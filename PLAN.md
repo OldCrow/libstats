@@ -1229,7 +1229,20 @@ From the four L7 results and Z's `pool_wake_bench` run.
    capture, so that step 7's L1 runs on the build contract that ships.
    Each item is decided by the user, then changed where it is enforced
    and stated where it is documented; every change is a "Breaking" entry
-   in `CHANGELOG.md` and a line in `MIGRATION_GUIDE.md`.
+   in `CHANGELOG.md` and a line in `MIGRATION_GUIDE.md`. Nothing is
+   decided before then; the review is done in detail, item by item, at
+   this step [user, 2026-11-28]. Each item is sorted into one of three:
+   - **going obsolete upstream**: a version whose own support ends
+     within the release's life (Python 3.11 is the example; its effect
+     on pylibstats' wheels and users is part of the case);
+   - **worth a bump for what it brings**: a newer floor that buys a
+     feature the build or code would use (CMake 3.28 is the candidate;
+     what it would be used for is to be named, not assumed);
+   - **following the ecosystem**: floors that move because the platforms
+     and toolchains around them have (OS minimums; macOS 13 is thought
+     still safe).
+   For each: the current floor, the proposed one, the reason in one of
+   the three, who it breaks, and where it is enforced and documented.
    - **corvus**: fetched pin is v1.2.1 (`ba1463f`, done). Open: the
      `find_package` floor (`cmake/FindOrFetchCorvus.cmake`) and the
      installed config's `find_dependency`, both 1.2 today; raising them
