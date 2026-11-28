@@ -1175,10 +1175,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (indicative). **Owed on Linux and macOS:** run both on the unfixed
    head and on the branch. The idle guard should fail unfixed there;
    the latency guard targets the Windows tick and may pass unfixed.
-3. **Concurrency validation [OPEN].** ThreadSanitizer is owed on a
-   Linux or macOS machine: the stress suite, `test_work_stealing_pool`
-   and the guards. CI was dispatched on the branch 2026-11-26 (run
-   45919517500); its result is not recorded here.
+3. **Concurrency validation [OPEN].** **Linux: done by CI.** Run
+   45919517500 on `974704a`, green on every job; its ThreadSanitizer
+   leg (clang-17) runs the whole correctness suite, which includes the
+   stress suite, `test_work_stealing_pool` and the guards. **macOS: owed
+   on K** (runbook below).
    **Open points from the prototype [OPEN, user decides]:**
    - Single slow wake-ups on the fixed pool: one trial in 25 read 35 ms
      against a 22 µs median (Z, machine in use). Unverified guess: the
@@ -1217,19 +1218,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      indicative note here said unpinned was also quicker at the median;
      the quiet run does not show that. Whether the pool should pin at
      all on Windows is a design question [OPEN].
-4. **Measurements on the prototype**, quiet machine, one sitting each,
-   with the clock policy recorded ("Rules on every machine"). Check out
-   `proto/v3.0.0-pool-wake`; commit evidence to it, not here. Thread
-   counts: set `LIBSTATS_THREAD_COUNT` before the process starts.
-   Spacing: `strategy_profile --spaced` for 2 ms, `--gap-us 20000` for
-   20 ms; `tools/bench/batch_gap_bench` and `pool_wake_bench` as in L7.
-
-   | Machine | Owes |
-   |---|---|
-   | K | Thread pool at 4 and 8 threads on SIMD kernels (cheap and expensive row), back to back and at 2 and 20 ms gaps. Decides the thread count on hyper-threaded macOS. Run first. |
-   | Z | The same at 6 and 12 threads (the integer workload gave 1.6–1.9× for 12; SIMD kernels are not measured). |
-   | I | Spaced crossovers at 2 and 20 ms under `schedutil` and under `performance`. Sizes the conservative thresholds on Linux. |
-   | M | Spaced crossovers at 2 and 20 ms; 8 threads across 4 performance and 4 efficiency cores against 4. |
+4. **Measurements on the prototype**, one quiet sitting per machine,
+   run concurrently: "Prototype sitting — runbook" below has what each
+   machine runs, how and what it reports.
 
 5. **Decide** thread count per platform and the definition of
    conservative; merge the prototype to dev; CI.
@@ -1237,6 +1228,99 @@ From the four L7 results and Z's `pool_wake_bench` run.
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
 7. #52, #291, #323 and #333 close with the release.
+
+### Prototype sitting — runbook [user, 2026-11-28; the legs run concurrently]
+
+What each machine runs on `proto/v3.0.0-pool-wake` for step 4 above. The
+four sittings are independent: none needs another's result, and each
+commits only its own evidence directory.
+
+**What it decides.** The thread count per platform (4 or 8 on K and I,
+6 or 12 on Z, 4 or 8 on M), and the size of the spaced crossovers that
+the conservative thresholds are set from (crossover at a 2 ms busy gap,
+PARALLEL chosen only where it is at least 1.25× faster than VECTORIZED).
+
+**Setup, every machine.**
+1. A worktree of the prototype with its own Release build directory; do
+   not reuse a dev build:
+   `git fetch origin && git worktree add <dir> proto/v3.0.0-pool-wake`
+   (a local branch tracking it, so the evidence can be pushed), then
+   `cmake --preset release -G Ninja` (Z: clang-cl as for L1) and build.
+   The prototype is at `974704a` code, on `b30929c`; it predates dev's
+   corvus v1.2.1 pin and the `one_value` wrappers, which do not touch
+   threading. Do not merge dev into it.
+2. L1 on that build: 0 warnings, the correctness suite **137/137** (135,
+   the two guards' binary, and `test_thread_pool_count_override`),
+   `system_inspector --quick` showing the machine's own tier.
+3. Clock policy into the evidence ("Rules on every machine"): Linux the
+   `cpufreq` driver and governor and `intel_pstate/status`; macOS
+   `pmset -g`; Windows `powercfg /getactivescheme`.
+
+**A. The guards, unfixed and fixed** (I and K; Z did Windows).
+- Fixed: `ctest --test-dir <proto build> -R test_pool_idle_wake_guards
+  --output-on-failure`, five times. Expect pass every time.
+- Unfixed: a scratch worktree of `origin/dev/v3.0.0-corvus-adoption`
+  (no pool change), with the guard added and nothing else:
+  `git show origin/proto/v3.0.0-pool-wake:tests/test_pool_idle_wake_guards.cpp
+  > tests/test_pool_idle_wake_guards.cpp`, and in `tests/CMakeLists.txt`
+  after the `test_work_stealing_pool` line:
+  `create_libstats_gtest(test_pool_idle_wake_guards test_pool_idle_wake_guards.cpp)`.
+  Release build, run the binary five times. **Expect**
+  `IdleProcessBurnsNoCpu` to fail both its checks; `SubmitWakesAWorker`
+  may pass (the latency bound targets the Windows tick). A guard that
+  passes unfixed on the platform it targets is a stop-and-report. Remove
+  the scratch worktree afterwards; nothing from it is committed.
+
+**B. ThreadSanitizer on macOS** (K only; Linux is CI's, step 3). A
+separate build directory of the prototype, `-DCMAKE_BUILD_TYPE=RelWithDebInfo
+-DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread`, then `ctest -R
+"test_concurrency_stress|test_work_stealing_pool|test_thread_pool|test_pool_idle_wake_guards"`.
+Report pass counts and every `WARNING: ThreadSanitizer` with its stack.
+Not a timing run; do it before the quiet part, not during it.
+
+**C. The quiet measurement**, last in the sitting, under the leg rules
+(quiet gate, screen locked, nothing else running; Z: throttling opt-out
+and direct launch). The bench is the prototype's
+`tools/bench/batch_gap_bench.cpp`, built with the library's own flags
+against the prototype's `libstats.a` (`tools/bench/README.md`). Set
+`LIBSTATS_THREAD_COUNT` in the environment before each process starts
+(it is read once). Each line below is one process; run the list twice
+(rounds 1 and 2), the order within a round as written.
+
+    D=Poisson,LogNormal,GammaCDF
+    S=4096,10000,12500,15000,20000,25000,50000,100000,200000
+    G=0,2000,20000
+    LIBSTATS_THREAD_COUNT=<low>  batch_gap_bench --dist $D --sizes $S --gaps $G > r<k>_gap_t<low>.csv
+    LIBSTATS_THREAD_COUNT=<high> batch_gap_bench --dist $D --sizes $S --gaps $G > r<k>_gap_t<high>.csv
+
+The three rows are a cheap kernel (Poisson PDF, about 1–9 ns per
+element), a middle one (LogNormal PDF) and a costly one (Gamma CDF,
+about 300 ns). About 8 minutes a process on K; four processes.
+
+| Machine | `<low>` / `<high>` | Differences |
+|---|---|---|
+| **K** (AVX2, macOS, 4C/8T) | 4 / 8 | A, B and C. Run first. |
+| **I** (AVX, Linux, 4C/8T) | 4 / 8 | A and C. C twice: under `schedutil`, then under `performance` (the user switches the governor and restores `schedutil`); name the files `r<k>_gap_t<n>_<governor>.csv`. Quiet gate as I's: load below 0.30. |
+| **M** (NEON, macOS, 4P+4E) | 4 / 8 | C only. Record which cores the workers ran on if `powermetrics` is available [user approves]; otherwise say it was not recorded. |
+| **Z** (AVX-512, Windows, 6C/12T) | 6 / 12 | C only, with `S=10000,12500,15000,20000,25000` (Z's 2026-11-27 run has the rest). |
+
+**Report.** Evidence under `docs/bench-evidence/<date>-<machine>-pool-proto/`
+on the prototype branch: the CSVs, the run log with the gate reading at
+each start, the clock policy, `system_inspector --quick`, the scripts as
+`.txt`, and a README with, per row, thread count and gap, PARALLEL as a
+fraction of VECTORIZED at each size (mean of the two rounds; the layout
+of Z's `2026-11-27-zen4-pool-proto/README.md`), and the smallest size
+from which PARALLEL is at least 1.25× faster at every larger size.
+`git pull --rebase` before pushing to the prototype branch. Then the
+machine's status line on this branch gets one entry: done, head, the
+evidence path and the two findings (better thread count by size; the
+1.25× crossover at 2 ms per row).
+
+**Stop and report** on: a guard that passes unfixed where it should fail,
+or fails fixed; any ThreadSanitizer report; a correctness failure on the
+prototype; PARALLEL more than 1.25× slower than VECTORIZED at 25,000 or
+above.
 
 ### K against I: two mechanisms, one symptom [DERIVED from the two L7 runs, K, 2026-11-23]
 
