@@ -1237,7 +1237,15 @@ From the four L7 results and Z's `pool_wake_bench` run.
      on pylibstats' wheels and users is part of the case);
    - **worth a bump for what it brings**: a newer floor that buys a
      feature the build or code would use (CMake 3.28 is the candidate;
-     what it would be used for is to be named, not assumed);
+     what it would be used for is to be named, not assumed; the one use
+     found so far is `FetchContent_Declare(... EXCLUDE_FROM_ALL)`, new in
+     3.28, named in #287 and libhmm #146 as the way to keep a fetched
+     dependency's install rules out of the install set; #287 is fixed
+     here without it, by `INSTALL_GTEST` and `BUILD_GMOCK` OFF, so 3.28
+     would simplify that and could apply to the fetched corvus and
+     Highway as well; nothing else in the fleet's issues or the
+     standards repo names 3.28, whose house style sets 3.25 for all six
+     repos, so a change is a fleet change);
    - **following the ecosystem**: floors that move because the platforms
      and toolchains around them have (OS minimums; macOS 13 is thought
      still safe).
