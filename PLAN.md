@@ -1224,10 +1224,36 @@ From the four L7 results and Z's `pool_wake_bench` run.
 
 5. **Decide** thread count per platform and the definition of
    conservative; merge the prototype to dev; CI.
-6. **Capture**: every table again in the spaced mode (all existing
+6. **Dependency floors and minimum versions for the major release**
+   [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
+   capture, so that step 7's L1 runs on the build contract that ships.
+   Each item is decided by the user, then changed where it is enforced
+   and stated where it is documented; every change is a "Breaking" entry
+   in `CHANGELOG.md` and a line in `MIGRATION_GUIDE.md`.
+   - **corvus**: fetched pin is v1.2.1 (`ba1463f`, done). Open: the
+     `find_package` floor (`cmake/FindOrFetchCorvus.cmake`) and the
+     installed config's `find_dependency`, both 1.2 today; raising them
+     to 1.2.1 refuses a system v1.2.0, which returns the same bits.
+     libhmm ships the same corvus release (fleet coherence rule).
+   - **Highway**: whatever corvus requires (CI installs 1.4.0); state it,
+     since a system corvus brings a system Highway.
+   - **CMake**: 3.25 (`CMakeLists.txt`, `CMakePresets.json` schema 6).
+   - **Compilers and OS**: GCC 13, Clang 17, AppleClang 15, MSVC 19.38,
+     clang-cl from Clang 17; macOS 13 (`docs/BUILD_SYSTEM_GUIDE.md`,
+     `README.md`; enforced in `CMakeLists.txt`, whose messages still say
+     "libstats v2.x requires"). Where a floor is enforced, CI must build
+     at it.
+   - **Python**, for the repo's scripts and the mpmath oracle: unstated
+     (CI uses 3.12; `scripts/setup-pre-commit.sh` says 3.7+). pylibstats'
+     own floor (the 3.11 drop) is decided there, with its v3.0.0 pin.
+   Not breaking, and needing no entry: the `one_value` wrappers
+   (`05fdb41`, internal to `src/math_utils.cpp`) and the v1.2.0 → v1.2.1
+   patch (results and API unchanged). The breaking dependency change of
+   v3.0.0 is corvus and Highway becoming required at all.
+7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
-7. #52, #291, #323 and #333 close with the release.
+8. #52, #291, #323 and #333 close with the release.
 
 ### Prototype sitting — runbook [user, 2026-11-28; the legs run concurrently]
 
