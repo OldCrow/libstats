@@ -1307,7 +1307,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      CPUs minus one, or more ranges than threads, against the stranded
      range; a minimum range size in work against waking workers that cost
      more than their range.
-     **Owed**: I's and M's sittings, once, on the split.
+     **Owed**: I's and M's sittings, once, on the split, with the trace
+     (runbook part D, added 2026-11-29; tools at `06bc3f1`); Z's part D.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
@@ -1412,7 +1413,8 @@ PARALLEL chosen only where it is at least 1.25× faster than VECTORIZED).
    `git fetch origin && git worktree add <dir> proto/v3.0.0-pool-wake`
    (a local branch tracking it, so the evidence can be pushed), then
    `cmake --preset release -G Ninja` (Z: clang-cl as for L1) and build.
-   The prototype is at `974704a` code, on `b30929c`; it predates dev's
+   The prototype's library is at `71f527a` code (the even-range split of
+   `a85ee31`, which Z's and K's split sittings ran); it predates dev's
    corvus v1.2.1 pin and the `one_value` wrappers, which do not touch
    threading. Do not merge dev into it.
 2. L1 on that build: 0 warnings, the correctness suite **137/137** (135,
@@ -1470,6 +1472,27 @@ about 300 ns). About 8 minutes a process on K; four processes.
 | **I** (AVX, Linux, 4C/8T) | 4 / 8 | A and C. C twice: under `schedutil`, then under `performance` (the user switches the governor and restores `schedutil`); name the files `r<k>_gap_t<n>_<governor>.csv`. Quiet gate as I's: load below 0.30. |
 | **M** (NEON, macOS, 4P+4E) | 4 / 8 | C only. Record which cores the workers ran on if `powermetrics` is available [user approves]; otherwise say it was not recorded. |
 | **Z** (AVX-512, Windows, 6C/12T) | 6 / 12 | C only, with `S=10000,12500,15000,20000,25000` (Z's 2026-11-27 run has the rest). |
+
+**D. The trace** [user, 2026-11-29] (I, M and Z; K's is
+`docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`). After C,
+under the same quiet rules; about 10 minutes a round on K. It records which
+worker ran each range and when, to show per machine (1) whether a range is
+left waiting for a CPU when the pool has a thread per logical CPU, and (2)
+how late workers start after a gap: the inputs to step 5's range count and
+minimum work per range. Build `tools/bench/pool_trace.cpp` as
+`batch_gap_bench`, against the same `libstats.a`. Linux and macOS:
+`PROBE=<binary> LIB=<build>/libstats.a OUT=<evidence dir>/trace T_LOW=<low>
+T_HIGH=<high> MAX_LOAD=<gate> tools/bench/pool_trace_run.sh`, launched
+detached. `<high>` is the logical CPU count (8 on I and M, 12 on Z), so
+the matrix is Gamma CDF at 20,000 and 15,000 on `<high>` threads at nine
+gaps from 0 to 20 ms, Gamma CDF 20,000 on `<low>` and `<high>`−1 threads
+at 0, 2 and 20 ms, and LogNormal PDF 10,000 on every count from `<low>`
+to `<high>` at 0, 2 and 20 ms; two rounds. Z: the same matrix through
+`scripts/windows_quiet_run.ps1`. I: under `schedutil` only. M: P and E
+cores are not told apart by the probe; say so. Report in
+`<evidence dir>/trace/README.md`, the layout of K's: per cell the median
+ns per element, workers used, most pieces on one worker and the last start
+and end, and whether the `<high>` cells read two values.
 
 **Report.** Evidence under `docs/bench-evidence/<date>-<machine>-pool-proto/`
 on the prototype branch: the CSVs, the run log with the gate reading at
