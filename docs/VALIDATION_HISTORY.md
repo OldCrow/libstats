@@ -306,3 +306,23 @@ A/B) used the clang-cl performance build with each process opted out and a
 base clock), so the captures are comparable with each other. Whether Precision Boost 2 lowers the all-core sustained clock
 under heavy parallel load has not been measured here. Evidence:
 `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/README.md`.
+
+**Modern Standby: hold the display on [user, 2026-11-28].** The machine's
+only sleep state is S0 Low Power Idle (`powercfg /a`), so the display turning
+off after the lock enters Modern Standby (System log, Kernel-Power 506 on
+entry, 507 on exit). Processes keep running in its connected phase; its
+disconnected phase suspends them. On 2026-11-28 a run entered standby a
+minute after the lock and was suspended for 48 minutes between rounds; the
+2026-11-27 runs were in standby without being suspended, and a rerun read
+their ratios within 0.085, so standby is not known to change a timing that
+completes. The power-throttling opt-out does not prevent it. **Every timing
+run here holds the display on**: the launching script calls
+`SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED |
+ES_DISPLAY_REQUIRED)` for its lifetime (the counterpart of macOS
+`caffeinate -d -i`; per thread, no setting changes; the screen still locks),
+and the run's log lists every 506/507 between its start and end. A run with
+one is not a record. `scripts/windows_quiet_run.ps1` has both, with the
+throttling opt-out. PowerToys Awake set to keep the screen on is equivalent
+for the display; the event check is still owed. Evidence:
+`docs/bench-evidence/2026-11-28-zen4-pool-proto/README.md` (prototype
+branch).

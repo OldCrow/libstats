@@ -18,8 +18,9 @@
 #
 # POWER THROTTLING: a locked screen runs the measured processes at base clock (~1.5× slower),
 # which skews crossovers toward PARALLEL. Keep the screen unlocked, or opt each process out
-# (docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1; per process, not
-# inherited). See docs/VALIDATION_HISTORY.md, "Zen 4 timing: power throttling".
+# (per process, not inherited). Hold the display on as well, or Modern Standby can suspend
+# the run. Helpers: scripts/windows_quiet_run.ps1. See docs/VALIDATION_HISTORY.md,
+# "Zen 4 timing: power throttling".
 # =============================================================================
 [CmdletBinding()]
 param(

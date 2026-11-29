@@ -121,7 +121,9 @@ in the fleet standards repo; this section is self-sufficient for this repo. libs
 
 macOS requires Ventura 13+. On the Zen 4 box a locked screen puts running
 processes under Windows power throttling, which reads like a dispatch-threshold
-anomaly; opt measured processes out — see `docs/VALIDATION_HISTORY.md`,
+anomaly, and once the display turns off enters Modern Standby, which can
+suspend them. Opt measured processes out and hold the display on for the run
+(`scripts/windows_quiet_run.ps1`) — see `docs/VALIDATION_HISTORY.md`,
 "Zen 4 timing: power throttling".
 
 ### Windows Session Setup

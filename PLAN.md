@@ -462,12 +462,12 @@ design decision (all four machines' L7).
   to 100,000. The 1.25× crossover at 2 ms: Poisson PDF 10,000 and
   Gamma CDF 10,000 at either count; LogNormal PDF 25,000 at 12, 50,000
   at 6 (PARALLEL 1.7–1.9× slower than VECTORIZED at 10,000). No stop
-  condition. **Modern Standby [OPEN, user decides]**: on Z the display
-  turning off after the lock enters S0 Low Power Idle; a first attempt
-  ran in it and was suspended for 48 minutes (discarded), and the
-  2026-11-27 run was in it too, unsuspended (this run reproduces it
-  within 0.085). The quiet script now holds the display on and logs
-  Kernel-Power 506/507; the "screen locked" rule for Z needs the same.
+  condition. **Modern Standby [decided, user, 2026-11-28]**: on Z the
+  display turning off after the lock enters S0 Low Power Idle; a first
+  attempt ran in it and was suspended for 48 minutes (discarded), and
+  the 2026-11-27 run was in it too, unsuspended (this run reproduces it
+  within 0.085). Z's rule now holds the display on and checks the log
+  ("Rules on every machine"; `docs/VALIDATION_HISTORY.md`).
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
@@ -572,8 +572,12 @@ design decision (all four machines' L7).
   unlock. Opt each measured process out (`SetProcessInformation`,
   ProcessPowerThrottling, EXECUTION_SPEED in ControlMask, StateMask 0);
   children do not inherit it, so launch every binary yourself, not
-  through ctest. Helper:
-  `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1`.
+  through ctest. The lock also enters Modern Standby once the display
+  turns off, which can suspend the run: hold the display on for the
+  run's lifetime (`SetThreadExecutionState`, ES_SYSTEM_REQUIRED |
+  ES_DISPLAY_REQUIRED) and log Kernel-Power 506/507 over the run; a run
+  with one is not a record [user, 2026-11-28]. Helpers for all three:
+  `scripts/windows_quiet_run.ps1`.
   The CPU also steps down some 8–15 s into sustained load: set
   `LIBSTATS_BENCH_WARMUP_SECONDS=25` for the benches and precede each
   `strategy_profile` run with a discarded short pass.
@@ -1354,8 +1358,8 @@ Report pass counts and every `WARNING: ThreadSanitizer` with its stack.
 Not a timing run; do it before the quiet part, not during it.
 
 **C. The quiet measurement**, last in the sitting, under the leg rules
-(quiet gate, screen locked, nothing else running; Z: throttling opt-out
-and direct launch). The bench is the prototype's
+(quiet gate, screen locked, nothing else running; Z: throttling opt-out,
+direct launch, display held on and no Kernel-Power 506/507 in the run). The bench is the prototype's
 `tools/bench/batch_gap_bench.cpp`, built with the library's own flags
 against the prototype's `libstats.a` (`tools/bench/README.md`). Set
 `LIBSTATS_THREAD_COUNT` in the environment before each process starts
