@@ -17,6 +17,7 @@
 
 // Platform headers needed for template implementations
 #include "simd.h"
+#include "slice_ranges.h"
 
 // Level 1 infrastructure
 #include "libstats/core/math_utils.h"
@@ -277,20 +278,17 @@ class ParallelUtils {
     /// size). Below the gate the whole range is handed to task as ONE slice,
     /// preserving the single SIMD-pipeline call of the old serial branches.
     ///
-    /// A partial final slice is folded into the one before it, so every slice
-    /// starts at a multiple of `slice` and none is shorter than `slice`. A
-    /// remainder below a kernel's SIMD minimum would otherwise run that
-    /// kernel's scalar fallback, and one call would mix two kernels (#191).
-    ///
-    /// One pool task per thread (#323): each task runs a contiguous run of
-    /// ceil(S / T) whole slices, S the slice count and T the pool's thread
-    /// count, and calls task once per slice; the last task takes what is left.
-    /// One task per slice cost ceil(S / T) rounds of the pool with a last
-    /// round that left threads idle (T + 1 slices took two rounds). The
-    /// (start, len) pairs task receives are unchanged, so results are too.
+    /// One pool task per thread (#323): the elements are dealt out evenly in
+    /// blocks of detail::kSliceRangeAlign (64), one contiguous range per
+    /// thread, and each task calls `task` over its range in pieces of `slice`,
+    /// the range's remainder folded into its last piece. So no call is shorter
+    /// than min(slice, range) or below a kernel's SIMD minimum (#191), and the
+    /// only sub-vector tail is the one ending at `count`, as in a single
+    /// VECTORIZED call. slice_ranges.h has the arithmetic and why the unit is
+    /// a block, not a whole slice.
     ///
     /// Exception contract: identical to parallelFor (#118) on both branches.
-    /// A task that throws skips the rest of its own run of slices.
+    /// A task that throws skips the rest of its own range.
     template <typename Func>
     static void parallelForSlices(std::size_t count, std::size_t slice, Func&& task) {
         if (count == 0)
@@ -301,16 +299,15 @@ class ParallelUtils {
             task(std::size_t{0}, count);
             return;
         }
-        const std::size_t num_slices = std::max<std::size_t>(1, count / slice);
-        const std::size_t numThreads =
-            std::max<std::size_t>(1, ThreadPool::getOptimalThreadCount());
+        const std::size_t ranges =
+            detail::sliceRangeCount(count, ThreadPool::getOptimalThreadCount());
         parallelForUngated(
-            std::size_t{0}, num_slices,
-            [&task, slice, count, num_slices](std::size_t ci) {
-                const std::size_t begin = ci * slice;
-                task(begin, ci + 1 == num_slices ? count - begin : slice);
+            std::size_t{0}, ranges,
+            [&task, slice, count, ranges](std::size_t r) {
+                const detail::SliceRange range = detail::sliceRange(count, ranges, r);
+                detail::forEachSliceOfRange(range.begin, range.end, slice, task);
             },
-            (num_slices + numThreads - 1) / numThreads);  // grain, in slices
+            1);  // grain: one range per pool task
     }
 
    private:

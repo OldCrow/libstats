@@ -15,6 +15,7 @@
 
 // Platform headers needed for template implementations
 #include "simd.h"
+#include "slice_ranges.h"
 
 // Level 1 infrastructure
 #include "libstats/core/math_utils.h"
@@ -103,8 +104,9 @@ class WorkStealingPool {
      * (swallow; the latch must always decrement).
      *
      * One pool task per worker (#323), as in ParallelUtils::parallelForSlices:
-     * each task runs a contiguous run of ceil(S / T) whole slices and calls
-     * func once per slice. The (start, len) pairs func receives are unchanged.
+     * the elements are dealt out evenly in 64-element blocks, one range per
+     * worker, and each task calls func over its range in pieces of `slice`
+     * (slice_ranges.h).
      */
     template <typename Func>
     void parallelForSlices(std::size_t count, std::size_t slice, Func func);
@@ -301,21 +303,17 @@ void WorkStealingPool::parallelForSlices(std::size_t count, std::size_t slice, F
         func(std::size_t{0}, count);  // one full-range slice, single SIMD-kernel call
         return;
     }
-    // A partial final slice is folded into the one before it, as in
-    // ParallelUtils::parallelForSlices: a remainder below a kernel's SIMD
-    // minimum would run its scalar fallback and mix kernels in one call (#191).
-    const std::size_t num_slices = std::max<std::size_t>(1, count / slice);
-    // Grain is in SLICE units here: one task per worker, each a contiguous run
-    // of ceil(S / T) whole slices (#323).
-    const std::size_t numWorkers = std::max<std::size_t>(1, getThreadCount());
-    const std::size_t grain = (num_slices + numWorkers - 1) / numWorkers;
+    // One task per worker, each an even, block-aligned range called in pieces
+    // of `slice`, as in ParallelUtils::parallelForSlices (#191, #323;
+    // slice_ranges.h).
+    const std::size_t ranges = detail::sliceRangeCount(count, getThreadCount());
     parallelForImpl(
-        std::size_t{0}, num_slices,
-        [func, slice, count, num_slices](std::size_t ci) {
-            const std::size_t begin = ci * slice;
-            func(begin, ci + 1 == num_slices ? count - begin : slice);
+        std::size_t{0}, ranges,
+        [func, slice, count, ranges](std::size_t r) {
+            const detail::SliceRange range = detail::sliceRange(count, ranges, r);
+            detail::forEachSliceOfRange(range.begin, range.end, slice, func);
         },
-        grain);
+        1);  // grain: one range per pool task
 }
 
 template <typename Func>

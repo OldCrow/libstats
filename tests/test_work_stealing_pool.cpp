@@ -312,31 +312,38 @@ TEST(WorkStealingPool, ParallelForPerCallFencePreventsDataRace) {
               << ")\n";
 }
 
-// Slice sizing (#323, within #191). parallelForSlices submits one task per worker, each a
-// contiguous run of ceil(S / T) whole slices, where it used to aim for four tasks per worker.
-// The task count is read from the pool's own statistics, so the check is exact: 9 slices on 4
-// workers are 3 tasks of 3 (the old sizing: 9 tasks), 13 slices are 4 tasks (4, 4, 4, 1).
+// Task sizing (#323 as revised 2026-11-28; slice_ranges.h). parallelForSlices submits one task per
+// worker, each an even range of 64-element blocks, so every worker gets work whatever the slice
+// count. The task count is read from the pool's own statistics, so the check is exact. Runs of
+// ceil(S / T) whole slices, the sizing before, left workers idle: 5, 6 and 9 slices on 4 workers
+// made 3 tasks each, which fails here. Also checked: every element is covered once, and no call
+// is below 64 elements or a sub-block length except the one ending at count (#191).
 TEST(WorkStealingPool, ParallelForSlicesSubmitsOneTaskPerWorker) {
     constexpr std::size_t kWorkers = 4;
     WorkStealingPool pool(kWorkers);
     const std::size_t slice = stats::arch::get_min_elements_for_parallel();
-    for (const std::size_t numSlices : {std::size_t{4}, std::size_t{9}, std::size_t{13}}) {
-        const std::size_t perTask = (numSlices + kWorkers - 1) / kWorkers;
-        const std::size_t count = numSlices * slice + slice / 2;
-        std::vector<std::size_t> lengths(numSlices, 0);
-        std::atomic<int> badStarts{0};
+    for (const std::size_t numSlices :
+         {std::size_t{4}, std::size_t{5}, std::size_t{6}, std::size_t{9}, std::size_t{13}}) {
+        const std::size_t count = numSlices * slice + slice / 2 + 7;
+        std::vector<std::atomic<int>> covered(count);
+        std::atomic<int> badCalls{0};
         pool.resetStatistics();
         pool.parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
-            if (start % slice != 0 || start / slice >= numSlices)
-                badStarts.fetch_add(1);
-            else
-                lengths[start / slice] = len;  // one writer per slice
+            const bool lastCall = start + len == count;
+            if (start + len > count || len < 64 || (!lastCall && len % 64 != 0)) {
+                badCalls.fetch_add(1);
+                return;
+            }
+            for (std::size_t i = start; i < start + len; ++i)
+                covered[i].fetch_add(1);
         });
         pool.waitForAll();  // tasksExecuted is counted after a task's latch releases the caller
-        EXPECT_EQ(badStarts.load(), 0) << "a slice started off a slice multiple (#191)";
-        for (std::size_t s = 0; s < numSlices; ++s)
-            EXPECT_EQ(lengths[s], s + 1 == numSlices ? slice + slice / 2 : slice) << "slice " << s;
-        EXPECT_EQ(pool.getStatistics().tasksExecuted, (numSlices + perTask - 1) / perTask)
+        EXPECT_EQ(badCalls.load(), 0) << "a call broke the #191 shape";
+        std::size_t uncovered = 0;
+        for (std::size_t i = 0; i < count; ++i)
+            uncovered += covered[i].load() == 1 ? 0 : 1;
+        EXPECT_EQ(uncovered, 0u) << numSlices << " slices: elements not covered exactly once";
+        EXPECT_EQ(pool.getStatistics().tasksExecuted, kWorkers)
             << numSlices << " slices on " << kWorkers << " workers";
     }
 }

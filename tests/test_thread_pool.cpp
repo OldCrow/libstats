@@ -10,12 +10,13 @@
  */
 
 // Standard library includes
-#include <atomic>   // for std::atomic
-#include <chrono>   // for std::chrono::high_resolution_clock
-#include <cmath>    // for mathematical functions
-#include <cstdlib>  // for std::getenv, std::free
-#include <fstream>  // for std::ifstream (/proc/self/io)
-#include <future>   // for std::future, std::async
+#include <algorithm>  // for std::find, std::min, std::max
+#include <atomic>     // for std::atomic
+#include <chrono>     // for std::chrono::high_resolution_clock
+#include <cmath>      // for mathematical functions
+#include <cstdlib>    // for std::getenv, std::free
+#include <fstream>    // for std::ifstream (/proc/self/io)
+#include <future>     // for std::future, std::async
 #include <gtest/gtest.h>
 #include <iomanip>    // for std::setprecision
 #include <iostream>   // for std::cout, std::endl
@@ -794,67 +795,124 @@ TEST(ThreadPoolIntegration, DocumentationExamples) {
     t.testDocumentationExamples();
 }
 
-// Slice sizing (#323, within #191 and #118). parallelForSlices gives each pool thread one task: a
-// contiguous run of ceil(S / T) whole slices. Before, every slice was its own task, so T + 1
-// slices took two rounds of the pool. Checked: the (start, len) pairs are the #191 ones (every
-// start a slice multiple, none shorter than a slice, the remainder folded into the last), and the
-// slices of one run execute on one thread. The 1 ms body makes the old one-task-per-slice code
-// spread a run over several threads, which fails the second check.
-TEST(ThreadPoolIntegration, ParallelForSlicesRunsOneTaskPerThread) {
-    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
-    if (threads < 2)
-        GTEST_SKIP() << "one pool thread: every slice shares it";
-    const std::size_t slice = stats::arch::get_min_elements_for_parallel();
-    const std::size_t numSlices = 2 * threads + 1;  // not a multiple of the thread count
-    const std::size_t perTask = (numSlices + threads - 1) / threads;
-    const std::size_t count = numSlices * slice + slice / 2;
-
-    std::vector<std::size_t> lengths(numSlices, 0);
-    std::vector<std::thread::id> ranOn(numSlices);
-    std::atomic<int> badStarts{0};
-    stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
-        if (start % slice != 0 || start / slice >= numSlices) {
-            badStarts.fetch_add(1);
-            return;
+// Range arithmetic (#323 as revised 2026-11-28; slice_ranges.h). For every count and thread count:
+// min(T, count / 64) ranges that tile [0, count) in order; every range starts on a multiple of 64
+// and all but the last are multiples of 64 long; no range is shorter than 64; the ranges' block
+// counts differ by at most one; the longest is at most ceil(blocks / R) blocks plus the remainder.
+// The case that prompted it: 15,000 elements on 12 threads are 12 ranges of at most 1,280 + 24,
+// where the slice-unit runs made 7 tasks and a last one of 2,712.
+TEST(ThreadPoolIntegration, SliceRangesAreBalancedAndBlockAligned) {
+    using stats::detail::kSliceRangeAlign;
+    const std::size_t threadCounts[] = {1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 16, 24};
+    const std::size_t counts[] = {64,    100,   1023,  4096,  4225,  10000,  12500,
+                                  15000, 20000, 25000, 50000, 99999, 200000, 1000003};
+    for (const std::size_t threads : threadCounts) {
+        for (const std::size_t count : counts) {
+            const std::size_t blocks = std::max<std::size_t>(1, count / kSliceRangeAlign);
+            const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
+            ASSERT_EQ(ranges, std::min(threads, blocks)) << count << " on " << threads;
+            const std::size_t maxLen =
+                ((blocks + ranges - 1) / ranges) * kSliceRangeAlign + count % kSliceRangeAlign;
+            std::size_t expectBegin = 0;
+            std::size_t shortest = count;
+            std::size_t longest = 0;
+            for (std::size_t r = 0; r < ranges; ++r) {
+                const auto range = stats::detail::sliceRange(count, ranges, r);
+                const std::size_t len = range.end - range.begin;
+                EXPECT_EQ(range.begin, expectBegin)
+                    << count << " on " << threads << ", range " << r;
+                EXPECT_EQ(range.begin % kSliceRangeAlign, 0u);
+                EXPECT_GE(len, std::min(count, kSliceRangeAlign));
+                EXPECT_LE(len, maxLen) << count << " on " << threads << ", range " << r;
+                if (r + 1 < ranges) {
+                    EXPECT_EQ(len % kSliceRangeAlign, 0u) << count << " on " << threads;
+                    shortest = std::min(shortest, len);
+                    longest = std::max(longest, len);
+                }
+                expectBegin = range.end;
+            }
+            EXPECT_EQ(expectBegin, count) << "ranges do not end at count";
+            if (ranges > 2)
+                EXPECT_LE(longest - shortest, kSliceRangeAlign) << count << " on " << threads;
         }
-        lengths[start / slice] = len;  // one writer per slice
-        ranOn[start / slice] = std::this_thread::get_id();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    });
-
-    EXPECT_EQ(badStarts.load(), 0) << "a slice started off a slice multiple (#191)";
-    for (std::size_t s = 0; s < numSlices; ++s) {
-        EXPECT_EQ(lengths[s], s + 1 == numSlices ? slice + slice / 2 : slice) << "slice " << s;
-        const std::size_t runStart = (s / perTask) * perTask;
-        EXPECT_EQ(ranOn[s], ranOn[runStart])
-            << "slice " << s << " ran on another thread than slice " << runStart
-            << ", the first of its run of " << perTask << " (#323)";
+    }
+    EXPECT_EQ(stats::detail::sliceRangeCount(15000, 12), 12u);
+    for (std::size_t r = 0; r < 12; ++r) {
+        const auto range = stats::detail::sliceRange(15000, 12, r);
+        EXPECT_LE(range.end - range.begin, std::size_t{1280} + 15000 % 64) << "range " << r;
     }
 }
 
-// The #118 contract under the new sizing: every task is waited for, then the first exception in
-// task order reaches the caller. A throwing slice skips the rest of its own run only.
+// The calls parallelForSlices makes (#191 within #323). Every element is covered once; every call
+// starts on a multiple of 64 and is below 2 * slice long; only the call ending at count may be a
+// sub-block length; and the calls of one range execute on one thread (the 1 ms body would spread
+// them over several if each call were its own task). The count gives more slices than threads
+// but fewer than twice as many, the shape that left threads idle.
+TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEachRangeOnOneThread) {
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    if (threads < 2)
+        GTEST_SKIP() << "one pool thread: every range shares it";
+    constexpr std::size_t slice = 1024;  // the kernels' kBatchSlice
+    const std::size_t count = std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(),
+                                                    (threads + threads / 2) * slice + 664);
+    const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
+
+    std::vector<std::atomic<int>> covered(count);
+    std::vector<std::thread::id> ranOn(count);
+    std::atomic<int> badCalls{0};
+    stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
+        const bool lastCall = start + len == count;
+        if (start % stats::detail::kSliceRangeAlign != 0 || len >= 2 * slice ||
+            start + len > count || (!lastCall && len % stats::detail::kSliceRangeAlign != 0))
+            badCalls.fetch_add(1);
+        for (std::size_t i = start; i < std::min(start + len, count); ++i) {
+            covered[i].fetch_add(1);
+            ranOn[i] = std::this_thread::get_id();  // one writer per element
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+
+    EXPECT_EQ(badCalls.load(), 0) << "a call broke the #191 shape";
+    for (std::size_t i = 0; i < count; ++i)
+        ASSERT_EQ(covered[i].load(), 1) << "element " << i;
+    for (std::size_t r = 0; r < ranges; ++r) {
+        const auto range = stats::detail::sliceRange(count, ranges, r);
+        for (std::size_t i = range.begin; i < range.end; ++i)
+            ASSERT_EQ(ranOn[i], ranOn[range.begin])
+                << "range " << r << " ran on more than one thread (element " << i << ")";
+    }
+}
+
+// The #118 contract: every task is waited for, then the first exception in task order reaches the
+// caller. A throwing call skips the rest of its own range only.
 TEST(ThreadPoolIntegration, ParallelForSlicesWaitsForAllThenRethrowsFirst) {
     const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
-    const std::size_t slice = stats::arch::get_min_elements_for_parallel();
-    const std::size_t numSlices = 2 * threads + 1;
-    const std::size_t perTask = (numSlices + threads - 1) / threads;
-    std::vector<std::atomic<int>> ran(numSlices);
+    constexpr std::size_t slice = 1024;
+    const std::size_t count =
+        std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 3 * threads * slice);
+    const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
+    std::vector<std::size_t> rangeBegin(ranges);
+    for (std::size_t r = 0; r < ranges; ++r)
+        rangeBegin[r] = stats::detail::sliceRange(count, ranges, r).begin;
+    std::vector<std::atomic<int>> ran(count);
     try {
-        stats::ParallelUtils::parallelForSlices(numSlices * slice, slice,
-                                                [&](std::size_t start, std::size_t) {
-                                                    const std::size_t s = start / slice;
-                                                    ran[s].store(1);
-                                                    if (s % perTask == 0)
-                                                        throw std::runtime_error(std::to_string(s));
-                                                });
+        stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t) {
+            ran[start].store(1);
+            const auto it = std::find(rangeBegin.begin(), rangeBegin.end(), start);
+            if (it != rangeBegin.end())
+                throw std::runtime_error(std::to_string(it - rangeBegin.begin()));
+        });
         FAIL() << "no exception reached the caller";
     } catch (const std::runtime_error& e) {
         EXPECT_STREQ(e.what(), "0") << "not the first task's exception";
     }
-    // Every task ran its first slice (so all were waited for) and stopped there.
-    for (std::size_t s = 0; s < numSlices; ++s)
-        EXPECT_EQ(ran[s].load(), s % perTask == 0 ? 1 : 0) << "slice " << s;
+    // Every task ran its first call (so all were waited for) and stopped there.
+    std::size_t calls = 0;
+    for (std::size_t i = 0; i < count; ++i)
+        calls += static_cast<std::size_t>(ran[i].load());
+    EXPECT_EQ(calls, ranges);
+    for (std::size_t r = 0; r < ranges; ++r)
+        EXPECT_EQ(ran[rangeBegin[r]].load(), 1) << "range " << r;
 }
 
 // LIBSTATS_THREAD_COUNT (the measurement override): the count is read once per process, so the
