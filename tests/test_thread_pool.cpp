@@ -832,8 +832,9 @@ TEST(ThreadPoolIntegration, SliceRangesAreBalancedAndBlockAligned) {
                 expectBegin = range.end;
             }
             EXPECT_EQ(expectBegin, count) << "ranges do not end at count";
-            if (ranges > 2)
+            if (ranges > 2) {
                 EXPECT_LE(longest - shortest, kSliceRangeAlign) << count << " on " << threads;
+            }
         }
     }
     EXPECT_EQ(stats::detail::sliceRangeCount(15000, 12), 12u);
