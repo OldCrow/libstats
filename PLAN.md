@@ -475,8 +475,9 @@ design decision (all four machines' L7).
   records for standby (the System log reaches back only so far), and
   whether to re-measure the 2026-11-27 quantile figures at the v1.2.1
   tag or leave them with the correction above. The prototype worktree
-  `libstats-proto-pool-wake` (Release `build-clangcl/`, the bench built
-  beside it) stays on Z for step 5.
+  `libstats-proto-pool-wake` stays on Z for step 5: Release
+  `build-clangcl/` at `a85ee31` code (the commits after it are a test
+  and evidence), 137/137. Z owes nothing in this round.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
@@ -1276,9 +1277,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
      with a gap. VECTORIZED moved up to 10.6% between the two sittings,
      the noise floor of these comparisons. CI on `a85ee31` (run
      46218942545): green but for the strict leg (`-Wdangling-else` in a
-     new test, GCC only; fixed with the evidence) and the corvus canary
-     (the prototype pins v1.2.0 by the runbook; expected). **Owed**: C
-     at 10,000–25,000 on K, then I's and M's sittings.
+     new test, GCC only; fixed in `49c8b30`) and the corvus canary.
+     **CI on the prototype head `71f527a` (run 46222528482): every leg
+     green, ThreadSanitizer and the strict leg included, but the corvus
+     canary**, which fails by design until the merge of step 5 brings
+     dev's v1.2.1 pin (the runbook keeps v1.2.0 here). **Owed**: C at
+     10,000–25,000 on K on the split (same rows, gaps and two rounds,
+     4 and 8 threads; Z's `quiet.ps1.txt` in the evidence directory is
+     the shape), then I's and M's sittings, once, on the split.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
