@@ -1,0 +1,83 @@
+"""The even-range split (a85ee31) against the sitting before it (974704a code), Zen 4, the same
+rows, gaps, thread counts and rounds at 10,000-25,000. Prints PARALLEL/VECTORIZED (mean of two
+rounds) for both, the split's 12-against-6 ratio, PARALLEL ns/element before and after, the
+1.25x crossovers, round-to-round stability and the stop check."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "libstats-quiet-2026-11-28"))
+from analyze import load  # noqa: E402
+
+new_dir = Path(sys.argv[1])
+old_dir = Path(sys.argv[2])
+DISTS = ["Poisson", "LogNormal", "GammaCDF"]
+GAPS = [0, 2000, 20000]
+SIZES = [10000, 12500, 15000, 20000, 25000]
+THREADS = [6, 12]
+
+
+def means(d):
+    acc = {}
+    for t in THREADS:
+        for k in (1, 2):
+            for (dist, g, s, st), ns in load(d / f"r{k}_gap_t{t}.csv").items():
+                if s in SIZES:
+                    acc.setdefault((t, dist, g, s, st), []).append(ns)
+    return {key: sum(v) / len(v) for key, v in acc.items()}, acc
+
+
+new, new_raw = means(new_dir)
+old, _ = means(old_dir)
+gl = lambda g: "none" if g == 0 else f"{g // 1000} ms"
+
+
+def pv(m, t, d, g, s):
+    return m[(t, d, g, s, "PARALLEL")] / m[(t, d, g, s, "VECTORIZED")]
+
+
+print("## PARALLEL / VECTORIZED, split (before)\n")
+print("| Row | Threads | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " | 1.25x from (before) |")
+print("|---|---|---|" + "---|" * len(SIZES) + "---|")
+for d in DISTS:
+    for g in GAPS:
+        for t in THREADS:
+            def xo(m):
+                for i, s in enumerate(SIZES):
+                    if all(pv(m, t, d, g, u) <= 0.8 for u in SIZES[i:]):
+                        return f"{s:,}"
+                return "none"
+            cells = [f"{pv(new, t, d, g, s):.2f} ({pv(old, t, d, g, s):.2f})" for s in SIZES]
+            print(f"| {d} | {t} | {gl(g)} | " + " | ".join(cells) + f" | {xo(new)} ({xo(old)}) |")
+
+print("\n## PARALLEL ns/element, before -> split (ratio split/before)\n")
+print("| Row | Threads | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " |")
+print("|---|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for g in GAPS:
+        for t in THREADS:
+            cells = []
+            for s in SIZES:
+                a, b = old[(t, d, g, s, "PARALLEL")], new[(t, d, g, s, "PARALLEL")]
+                cells.append(f"{a:.1f} -> {b:.1f} ({b / a:.2f})")
+            print(f"| {d} | {t} | {gl(g)} | " + " | ".join(cells) + " |")
+
+print("\n## 12 threads against 6 on the split (time at 6 / time at 12), before in brackets\n")
+print("| Row | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " |")
+print("|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for g in GAPS:
+        cells = []
+        for s in SIZES:
+            r_new = new[(6, d, g, s, "PARALLEL")] / new[(12, d, g, s, "PARALLEL")]
+            r_old = old[(6, d, g, s, "PARALLEL")] / old[(12, d, g, s, "PARALLEL")]
+            cells.append(f"{r_new:.2f} ({r_old:.2f})")
+        print(f"| {d} | {gl(g)} | " + " | ".join(cells) + " |")
+
+vec = max(abs(new[k] / old[k] - 1) for k in new if k[4] == "VECTORIZED")
+print(f"\nVECTORIZED, split against before: largest difference {vec:.1%}")
+unstable = sum(1 for v in new_raw.values() if max(v) / min(v) - 1 > 0.10)
+worst = max(max(v) / min(v) - 1 for v in new_raw.values())
+print(f"cells differing >10% between rounds: {unstable} of {len(new_raw)}; largest {worst:.1%}")
+bad = [(k, pv(new, *k)) for k in [(t, d, g, 25000) for t in THREADS for d in DISTS for g in GAPS]
+       if pv(new, *k) > 1.25]
+print("stop check (P/V > 1.25 at 25,000):", bad or "none")

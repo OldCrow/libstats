@@ -1,0 +1,48 @@
+# Quiet rerun on Zen 4, 2026-11-28: part C of the prototype sitting at 10,000-25,000 after the
+# even-range task split (slice_ranges.h; PLAN.md, "the 15,000 dip"). Same rows, gaps, thread
+# counts and rounds as the earlier sitting (docs/bench-evidence/2026-11-28-zen4-pool-proto/), so
+# the two can be read cell by cell. Uses libstats dev's scripts/windows_quiet_run.ps1: every
+# measured process is launched directly and opted out of power throttling, the display is held
+# on, and Kernel-Power 506/507 over the run are logged.
+$ErrorActionPreference = "Continue"
+$run = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $run
+. "C:\Users\gdwol\Development\libstats-v3.0.0\scripts\windows_quiet_run.ps1"
+Disable-PowerThrottling ([System.Diagnostics.Process]::GetCurrentProcess()) | Out-Null
+$prev = Hold-Awake
+$log = "$run\run.log"
+function Log($m) { "{0}  {1}" -f (Get-Date -Format "HH:mm:ss"), $m | Add-Content $log }
+function Cpu() { [math]::Round((Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 -MaxSamples 1).CounterSamples[0].CookedValue, 1) }
+function Gate() {
+  $deadline = (Get-Date).AddMinutes(20)
+  while ((Get-Date) -lt $deadline) { $a = Cpu; $b = Cpu; if ($a -lt 8 -and $b -lt 8) { return "$a,$b" } }
+  return "TIMEOUT"
+}
+function Probe() {
+  $best = 1e9
+  1..5 | ForEach-Object { $sw = [Diagnostics.Stopwatch]::StartNew(); $x = 0L; for ($i = 0; $i -lt 2000000; $i++) { $x += $i }; $t = $sw.Elapsed.TotalMilliseconds; if ($t -lt $best) { $best = $t } }
+  [math]::Round($best, 1)
+}
+function RunOne($exe, $out, $argList, $threads) {
+  $g = Gate; $pr = Probe
+  $env:LIBSTATS_THREAD_COUNT = "$threads"
+  $t0 = Get-Date
+  $p = Start-Process -FilePath "$run\$exe" -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput "$run\$out" -RedirectStandardError "$run\$out.err"
+  Disable-PowerThrottling $p | Out-Null
+  $p.WaitForExit()
+  Log ("$exe $argList threads=$threads -> $out  gate=$g  probe_ms=$pr  exit=$($p.ExitCode)  start={0}" -f $t0.ToString("HH:mm:ss"))
+}
+$env:LIBSTATS_BENCH_WARMUP_SECONDS = "25"
+$start = Get-Date
+Log "start; PowerShell $($PSVersionTable.PSVersion); execution state held (previous 0x$('{0:X}' -f $prev)); power plan: $((powercfg /getactivescheme) -join ' ')"
+Log "first gate: $(Gate)"
+$gap = @("--dist","Poisson,LogNormal,GammaCDF","--sizes","10000,12500,15000,20000,25000","--gaps","0,2000,20000")
+foreach ($r in 1..2) {
+  RunOne "batch_gap_bench.exe" "r${r}_gap_t6.csv"  $gap 6
+  RunOne "batch_gap_bench.exe" "r${r}_gap_t12.csv" $gap 12
+}
+$ev = Get-StandbyEvents $start
+if ($ev) { foreach ($e in $ev) { Log ("MODERN STANDBY event {0} at {1}" -f $e.Id, $e.TimeCreated.ToString("HH:mm:ss")) } } else { Log "no Modern Standby entry or exit during the run" }
+Log "done"
+Release-Awake
+"done" | Set-Content "$run\DONE"
