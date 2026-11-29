@@ -250,6 +250,53 @@ design decision (all four machines' L7).
   **`turbostat` sampling skipped on I** [user, 2026-11-24]; reasons and
   the conditions for revisiting are under "Pool wake-up and batch
   spacing", measurement 3.
+  **Prototype sitting (step 4, parts A, C and D) done 2026-11-29** at
+  `06bc3f1` (code `71f527a`, the split), GCC 13.3, corvus v1.2.0
+  (evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-29-ivybridge-pool-proto/`, `927e98d`).
+  L1: 0 warnings, 137/137, AVX. A: the idle guard fails unfixed 5/5
+  (4.7–5.2 s of CPU in 2 s idle, dev at `1eb88ab`) and passes fixed 5/5
+  (0.04–0.09 ms); the latency guard passes both ways. C, quiet (starts at
+  load 0.24–0.28), under `schedutil` and again under `performance`.
+  **A stop condition is met under `schedutil` on 4 threads**: LogNormal
+  PDF at 25,000 is 1.26× (2 ms) and 1.29× (20 ms) slower under PARALLEL
+  than VECTORIZED; 8 threads read 1.19 and 1.16, `performance` 0.54.
+  **The 1.25× crossover at a 2 ms gap**, `schedutil`: Poisson PDF 200,000
+  (4 threads) and 25,000 (8), LogNormal PDF above 200,000 (4) and 100,000
+  (8), Gamma CDF 10,000 (4) and 4,096 (8); at 20 ms the 8-thread rows
+  move to 50,000 and 200,000. `performance`: Poisson PDF and Gamma CDF
+  4,096, LogNormal PDF 12,500, at either count. Back to back every row
+  reads 4,096 under both. So on I the spaced crossover is the governor's:
+  VECTORIZED and back-to-back PARALLEL do not move between the two, and
+  spaced PARALLEL on the cheap rows takes 1.6–2.8× longer under
+  `schedutil` from 10,000 to 50,000. **Thread count**: after a gap under
+  `schedutil` 8 beat 4 on every row from 10,000 up (0.32–0.97); back to
+  back 4 are level or ahead on the two cheap rows (8 at 0.91–1.16) and
+  Gamma CDF favours 8 from 20,000 (0.65–0.78). D, the trace, `schedutil`:
+  at 8 threads the eighth worker starts 0.2–0.7 ms late in every spaced
+  Gamma CDF call (0.9–3.5 ms at 10 and 20 ms gaps), one value per cell
+  where K read two; 7 threads strand no range but are slower than 8 at
+  every gap (164 against 139 ns back to back, 254–269 against 160 at
+  2 ms); LogNormal PDF at 10,000 after a gap reads 16–29 ns at every
+  count from 4 to 8 against 12 for VECTORIZED. Not explained: Gamma CDF,
+  8 threads, 20 ms under `schedutil` reads 0.26 of VECTORIZED at 10,000
+  and 0.70–0.78 at 12,500–20,000.
+  **corvus v1.2.1 proof done 2026-11-29** at `1eb88ab`: the same tree
+  built at v1.2.0 and at v1.2.1, 0 warnings each; `accuracy_sweep`'s
+  26,882 rows bit-identical between the two; correctness 135/135 and
+  `simd_verification` 70 pass at v1.2.1.
+  **L2 done again 2026-11-29** at `1eb88ab` (the Cauchy re-run of "Three
+  accuracy blocks", done with this sitting, before the pool merge, on the
+  user's word): 26,882 rows, 200 self-checks, 0 contract violations, row
+  gate against `allow_AVX.csv` 0 failing, AVX block regenerated. Against
+  the `98810cf` sweep only the 135 Cauchy lines differ, and the seven
+  `cauchy` rows read the accuracy document's v2.5.1 figures for AVX.
+  Three `bernoulli` rows also change in the block (cdf law_frac
+  4.075e-31 → 0, survival 1.133e-46 → 0) with no change in the library's
+  output or in the stored references; the new rows match the AVX2 and
+  AVX-512 blocks. Unverified reading: the 2026-11-21 block was scored
+  from cached references (about 45 digits) and this one from fresh ones.
+  Still owed on I: the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
