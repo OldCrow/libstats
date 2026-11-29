@@ -1364,6 +1364,18 @@ machine's status line on this branch gets one entry: done, head, the
 evidence path and the two findings (better thread count by size; the
 1.25× crossover at 2 ms per row).
 
+**K, done 2026-11-28** at `0b14ac9` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-28-kabylake-pool-proto/`, `c849147`).
+L1: 0 warnings, 137/137. A: the idle guard fails unfixed 5/5 (3.0 s of
+CPU in 2 s idle) and passes fixed 5/5 (0.04–0.10 ms); the latency guard
+passes both ways, as expected off Windows. B: ThreadSanitizer, 5/5
+pass, no report. C, quiet: the 1.25× crossover at a 2 ms gap is
+Poisson PDF 12,500 (4 threads) and 10,000 (8), LogNormal PDF 50,000,
+Gamma CDF at or below 4,096 (back to back: 4,096, 10,000, 4,096); 20 ms
+reads as 2 ms. 8 threads beat 4 from 50,000 up on every row and gap
+(0.61–0.94 of the time) and are level or slower on LogNormal between
+10,000 and 25,000. No stop condition met.
+
 **Stop and report** on: a guard that passes unfixed where it should fail,
 or fails fixed; any ThreadSanitizer report; a correctness failure on the
 prototype; PARALLEL more than 1.25× slower than VECTORIZED at 25,000 or
