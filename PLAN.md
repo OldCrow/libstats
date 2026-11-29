@@ -34,8 +34,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   back-ported. **The prototype is built [Z, 2026-11-26]:**
   `proto/v3.0.0-pool-wake` at `974704a`, pushed, not merged. **Next
   step: each machine owes one sitting on it** ("Prototype sitting —
-  runbook"): **K and Z done 2026-11-28; I and M owe theirs.** Then the
-  decision of step 5, and after the merge L1, with L2 again on I, K and
+  runbook"): **K and Z done 2026-11-28; I and M owe theirs, and hold
+  them until the even-range task split is on the prototype** ("the
+  15,000 dip" below), so they sit once, on the split. K and Z re-run C
+  at 10,000–25,000 on it. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
   M ("Three accuracy blocks" below).
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
@@ -1231,10 +1233,35 @@ From the four L7 results and Z's `pool_wake_bench` run.
    - The 1.25× margin is not implemented; it belongs in
      `scripts/derive_threshold_rows.py`.
    - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
-   - Z, 12 threads at 15,000: level with 6 on every row and gap, against
-     up to 1.85× faster at 12,500 (2026-11-28). The per-thread run of
-     slices (#323, `ceil(S / T)`) is the first suspect. Trace it before
-     step 5 sets Z's thresholds, or say why not.
+   - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,
+     2026-11-28; `thread_pool.h` `parallelForSlices` and the 2026-11-28
+     quiet data].** S = ⌊N / 1024⌋ slices go out as runs of ⌈S / T⌉,
+     so ⌈S / ⌈S / T⌉⌉ tasks run, which can be far fewer than T: at
+     15,000 on 12 threads, 14 slices make 7 tasks, five threads idle,
+     and the last task carries 2,712 elements. The longest task sets
+     the call's time, and its share of N is a sawtooth in N / T: on 12
+     threads 0.18 at 10,000 and 15,000, 0.10 at 12,500, 20,000 and from
+     25,000 up. Gamma CDF, the row where work dominates, reads 38.9 and
+     27.5 ns per element at the two 0.18 sizes and 20–21 at the 0.10
+     ones. The same sizing leaves K's 8 threads 5–7 tasks between
+     10,000 and 20,000. The sawtooth sits at the crossover sizes step 5
+     reads. **Decided [user, 2026-11-28]: split by elements**, written
+     on the prototype (`a85ee31`; `include/libstats/platform/slice_ranges.h`):
+     min(T, N / 64) ranges of whole 64-element blocks, dealt evenly,
+     the partial block in the last; each range calls the kernel in
+     pieces of `slice`, the remainder folded into its last piece. No
+     call is below 64 elements, and the only sub-vector tail ends at N.
+     **Shown on Z** (clang-cl): 0 warnings, 137/137; the new
+     work-stealing task-count guard fails on the old header (5, 6 and 9
+     slices on 4 workers made 3 tasks, not 4) and passes on the split;
+     FORCE_PARALLEL is bit-identical to FORCE_VECTORIZED for pdf,
+     logpdf and cdf of every `accuracy_sweep` instance tiled to nine
+     sizes from 4,096 to 100,003 (4,779 calls), at 6, 7 and 12
+     threads, old and new library alike (the same output hash); the
+     same checker with FORCE_SCALAR finds 238 mismatched calls of 531,
+     so it can fail. `accuracy_sweep` itself forces VECTORIZED and
+     cannot show this. **Owed**: C at 10,000–25,000 on Z and K, then
+     I's and M's sittings.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
