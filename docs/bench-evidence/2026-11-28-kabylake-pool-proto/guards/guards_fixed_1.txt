@@ -1,0 +1,15 @@
+Running main() from googletest/src/gtest_main.cc
+[==========] Running 2 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 2 tests from PoolIdleWakeGuards
+[ RUN      ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu
+  idle 2 s: 0.041 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2214 ms)
+[ RUN      ] PoolIdleWakeGuards.SubmitWakesAWorker
+  submit -> task entry over 25 trials: median 0.00968 ms, min 0.005039 ms, max 0.016717 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[----------] 2 tests from PoolIdleWakeGuards (2465 ms total)
+
+[----------] Global test environment tear-down
+[==========] 2 tests from 1 test suite ran. (2465 ms total)
+[  PASSED  ] 2 tests.

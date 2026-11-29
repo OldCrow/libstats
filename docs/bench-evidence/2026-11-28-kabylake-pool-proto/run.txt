@@ -1,0 +1,16 @@
+2026-11-28T23:46:25Z load=1.93 proto start sha=0b14ac9 smoke=0 max_load=2.0
+2026-11-28T23:46:26Z load=2.09 build ok: [4/4] Linking CXX executable tests/Release/test_exponential_basic_dynamic
+2026-11-28T23:46:26Z load=2.09 system_inspector: System: 8 logical cores, AVX2 SIMD, 8192 KB L3 cache
+2026-11-28T23:46:26Z load=2.09 round 1 threads 4 waiting for load < 2.0
+2026-11-28T23:48:26Z load=1.91 round 1 threads 4 start
+2026-11-28T23:52:16Z load=2.58 round 1 threads 4 end exit=0
+2026-11-28T23:52:16Z load=2.58 round 1 threads 8 waiting for load < 2.0
+2026-11-28T23:53:31Z load=1.92 round 1 threads 8 start
+2026-11-28T23:57:21Z load=3.40 round 1 threads 8 end exit=0
+2026-11-28T23:57:21Z load=3.40 round 2 threads 4 waiting for load < 2.0
+2026-11-28T23:59:06Z load=1.92 round 2 threads 4 start
+2026-11-29T00:02:55Z load=2.89 round 2 threads 4 end exit=0
+2026-11-29T00:02:55Z load=2.89 round 2 threads 8 waiting for load < 2.0
+2026-11-29T00:03:56Z load=1.91 round 2 threads 8 start
+2026-11-29T00:07:45Z load=2.89 round 2 threads 8 end exit=0
+2026-11-29T00:07:45Z load=2.89 proto DONE

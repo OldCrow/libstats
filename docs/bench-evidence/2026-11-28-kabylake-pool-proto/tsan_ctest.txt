@@ -1,0 +1,15 @@
+Test project /Users/wolfman/Development/libstats-proto/build-tsan
+    Start 17: test_thread_pool
+    Start 18: test_thread_pool_count_override
+1/5 Test #18: test_thread_pool_count_override ...   Passed    1.20 sec
+    Start 19: test_work_stealing_pool
+2/5 Test #17: test_thread_pool ..................   Passed    1.27 sec
+3/5 Test #19: test_work_stealing_pool ...........   Passed    0.98 sec
+    Start 20: test_pool_idle_wake_guards
+4/5 Test #20: test_pool_idle_wake_guards ........   Passed    3.30 sec
+    Start 88: test_concurrency_stress
+5/5 Test #88: test_concurrency_stress ...........   Passed  401.52 sec
+
+100% tests passed out of 5
+
+Total Test time (real) = 407.01 sec
