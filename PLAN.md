@@ -34,10 +34,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   back-ported. **The prototype is built [Z, 2026-11-26]:**
   `proto/v3.0.0-pool-wake` at `974704a`, pushed, not merged. **Next
   step: each machine owes one sitting on it** ("Prototype sitting —
-  runbook"): **K and Z done 2026-11-28; I and M owe theirs, and hold
-  them until the even-range task split is on the prototype** ("the
-  15,000 dip" below), so they sit once, on the split. K and Z re-run C
-  at 10,000–25,000 on it. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
+  runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
+  even-range split, with the trace; a stop condition met under
+  `schedutil`, I's status line); M owes its sitting, once, on the
+  split, and Z its part D.** K and Z re-ran C at 10,000–25,000 on the
+  split. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
   M ("Three accuracy blocks" below).
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
@@ -47,9 +48,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   **Proof on AVX2 (K, AppleClang 15, at `7c4b809`)**: the same tree built
   at v1.2.0 and at v1.2.1, 0 warnings each; `accuracy_sweep`'s 26,882
   rows are bit-identical between the two; correctness 135/135 and
-  `simd_verification` 140 pass at v1.2.1. I and M owe the same sweep
-  comparison, or L1 at the new pin, with their next sitting; Z's is done
-  (2026-11-28, byte-identical; Z's status line). Z, quiet
+  `simd_verification` 140 pass at v1.2.1. M owes the same sweep
+  comparison, or L1 at the new pin, with its next sitting; Z's is done
+  (2026-11-28, byte-identical; Z's status line) and I's (2026-11-29,
+  bit-identical; I's status line). Z, quiet
   [DERIVED, 2026-11-27,
   `docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`; the
   build was corvus `main` at `b089e83`, not the v1.2.1 tag (Z's status
@@ -1226,6 +1228,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
   initial definition, reassessed after the measurements]: crossover
   measured at a 2 ms busy gap, PARALLEL chosen only where it is at least
   1.25× faster than VECTORIZED (the #156 margin).
+  **Measured under the clock policy the machine runs by default**
+  [user, 2026-11-29]: a caller cannot change the governor, so on I the
+  crossovers are `schedutil`'s, not `performance`'s. I's `performance`
+  run separates the governor's cost from the wake-up; it is not a
+  source for kAvx. The cost of this, accepted with the definition: a
+  table is per SIMD tier, not per clock policy, so a machine of the
+  same tier under a kinder policy (a server on `performance`, a guest
+  whose host sets the clock) gets I's gates and gives up PARALLEL
+  between 4,096–12,500 and 25,000–200,000 on the cheap rows. Getting
+  that back is the v3.1.x work on thresholds by pool state or time.
 - **AVX2 under Linux is unmeasured.** Tables are per SIMD tier; the
   effect follows the operating system and its governor. kAvx2 comes from
   K under macOS and serves every AVX2 Linux machine. A virtual machine
@@ -1235,6 +1247,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
   tier, two operating systems, different CPUs; (b) K or Z booted into
   Linux from external media, Z capped to AVX2. Neither is planned; if
   none is run, the release notes state the gap.
+  **Who is exposed** [user, 2026-11-29: low risk, accepted; the kernel
+  defaults here are from memory, not checked against its documentation]:
+  the AVX2 machines Linux still runs under `schedutil` or `ondemand`,
+  that is, those without hardware-managed P-states: Haswell and
+  Broadwell (2013–2015) and early AMD Zen (2017–2019). There AUTO may
+  pick PARALLEL where I's `schedutil` run says it is slower for a spaced
+  caller. Skylake and later hand the clock to the CPU, which reacts
+  faster than `schedutil`; also unmeasured.
 
 **Order of work** [steps 1–2 DERIVED, Z, 2026-11-26; the rest OPEN]:
 1. **Prototype branch: built.** `proto/v3.0.0-pool-wake`, seven signed
@@ -1354,8 +1374,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      CPUs minus one, or more ranges than threads, against the stranded
      range; a minimum range size in work against waking workers that cost
      more than their range.
-     **Owed**: I's and M's sittings, once, on the split, with the trace
+     **Owed**: M's sitting, once, on the split, with the trace
      (runbook part D, added 2026-11-29; tools at `06bc3f1`); Z's part D.
+     I's is done (2026-11-29, below).
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
@@ -1577,6 +1598,22 @@ to back (1.15–1.39×); 12 beat 6 from 25,000 up on Poisson PDF and Gamma
 CDF (1.19–1.77×); LogNormal back to back is level or better on 6 up to
 100,000. At 15,000, 12 threads are level with 6 on every row (not
 traced). No stop condition met.
+
+**I, done 2026-11-29** at `06bc3f1` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-29-ivybridge-pool-proto/`, `927e98d`). L1:
+0 warnings, 137/137, AVX. A: the idle guard fails unfixed 5/5 (4.7–5.2 s
+of CPU in 2 s idle) and passes fixed 5/5; the latency guard passes both
+ways. C, quiet, under `schedutil` and under `performance`; D under
+`schedutil`. **A stop condition is met under `schedutil` on 4 threads**:
+LogNormal PDF at 25,000 is 1.26× (2 ms) and 1.29× (20 ms) slower under
+PARALLEL (8 threads 1.19 and 1.16; `performance` 0.54). The 1.25×
+crossover at a 2 ms gap under `schedutil` is Poisson PDF 200,000 (4
+threads) and 25,000 (8), LogNormal PDF above 200,000 (4) and 100,000
+(8), Gamma CDF 10,000 (4) and 4,096 (8); under `performance` 4,096,
+12,500 and 4,096 at either count. After a gap 8 threads beat 4 on every
+row from 10,000 up. The trace: the eighth worker starts 0.2–0.7 ms late
+in every spaced Gamma CDF call, and 7 threads are slower than 8 at
+every gap. Detail in I's status line.
 
 **Stop and report** on: a guard that passes unfixed where it should fail,
 or fails fixed; any ThreadSanitizer report; a correctness failure on the
