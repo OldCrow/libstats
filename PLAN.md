@@ -1290,13 +1290,23 @@ From the four L7 results and Z's `pool_wake_bench` run.
      its old time at 4 threads, 10,000, and 0.65–0.87 at 8 threads back
      to back and after 20 ms. The 1.25× crossovers at 2 ms do not move:
      Poisson PDF 12,500 (4) and 10,000 (8), Gamma CDF 10,000, LogNormal
-     PDF above 25,000. No stop condition. Two readings [OPEN, for step 5;
-     not traced]: Gamma CDF at 8 threads after a 2 ms gap runs at the
-     4-thread rate at every size, in both rounds (83–91 ns per element
-     against 56–76 back to back and after 20 ms; 1.20× slower than
-     before at 20,000). LogNormal PDF at 8 threads reads 1.09× and 1.12×
-     slower at 10,000, the same kind of cost as Z's at 12 threads. Z's
-     fewer-threads cost after a gap does not appear at 4 threads.
+     PDF above 25,000. No stop condition. Z's fewer-threads cost after a
+     gap does not appear at 4 threads. **Two readings, traced 2026-11-29**
+     (`trace/` in the same folder, `3a39f54`; a per-piece timeline of the PARALLEL
+     path, quiet, two rounds) [DERIVED]: (1) Gamma CDF at 8 threads is not
+     a gap effect. Each cell reads 57.6–63.5 or 84–109 ns per element at
+     any gap from 0 to 20 ms; in a slow call one range waits about 1 ms in
+     the queue until the first worker to finish takes it. 8 workers is
+     every logical CPU on K, and with one range per thread nobody else can
+     take a stranded range. At 7 threads it never happens (63.6–68.6 ns,
+     about 1.05–1.10× slower than a fast 8-thread cell). (2) LogNormal PDF
+     at 10,000 is the wake-up cost: after a gap 4–8 threads all read
+     10–12 ns, the later workers starting 55–80 µs into calls with 15–20 µs
+     of work per range; back to back, 8 threads are 1.08–1.21× slower than
+     4–6. **For step 5 [OPEN, user decides]**: a thread count of logical
+     CPUs minus one, or more ranges than threads, against the stranded
+     range; a minimum range size in work against waking workers that cost
+     more than their range.
      **Owed**: I's and M's sittings, once, on the split.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
