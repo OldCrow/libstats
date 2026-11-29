@@ -1,0 +1,102 @@
+# batch_gap_bench pool=plain gap=busy logical_cpus=8
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,busy,Poisson,PDF,10000,0,VECTORIZED,22.018
+plain,busy,Poisson,PDF,10000,0,PARALLEL,8.396
+plain,busy,Poisson,PDF,12500,0,VECTORIZED,21.496
+plain,busy,Poisson,PDF,12500,0,PARALLEL,7.770
+plain,busy,Poisson,PDF,15000,0,VECTORIZED,22.776
+plain,busy,Poisson,PDF,15000,0,PARALLEL,7.536
+plain,busy,Poisson,PDF,20000,0,VECTORIZED,21.503
+plain,busy,Poisson,PDF,20000,0,PARALLEL,7.278
+plain,busy,Poisson,PDF,25000,0,VECTORIZED,21.517
+plain,busy,Poisson,PDF,25000,0,PARALLEL,7.254
+plain,busy,Poisson,PDF,10000,2000,VECTORIZED,21.514
+plain,busy,Poisson,PDF,10000,2000,PARALLEL,17.827
+plain,busy,Poisson,PDF,12500,2000,VECTORIZED,21.510
+plain,busy,Poisson,PDF,12500,2000,PARALLEL,15.604
+plain,busy,Poisson,PDF,15000,2000,VECTORIZED,21.515
+plain,busy,Poisson,PDF,15000,2000,PARALLEL,13.664
+plain,busy,Poisson,PDF,20000,2000,VECTORIZED,21.526
+plain,busy,Poisson,PDF,20000,2000,PARALLEL,12.063
+plain,busy,Poisson,PDF,25000,2000,VECTORIZED,21.531
+plain,busy,Poisson,PDF,25000,2000,PARALLEL,10.521
+plain,busy,Poisson,PDF,10000,20000,VECTORIZED,24.404
+plain,busy,Poisson,PDF,10000,20000,PARALLEL,18.257
+plain,busy,Poisson,PDF,12500,20000,VECTORIZED,21.575
+plain,busy,Poisson,PDF,12500,20000,PARALLEL,15.594
+plain,busy,Poisson,PDF,15000,20000,VECTORIZED,21.517
+plain,busy,Poisson,PDF,15000,20000,PARALLEL,13.775
+plain,busy,Poisson,PDF,20000,20000,VECTORIZED,21.662
+plain,busy,Poisson,PDF,20000,20000,PARALLEL,11.459
+plain,busy,Poisson,PDF,25000,20000,VECTORIZED,21.550
+plain,busy,Poisson,PDF,25000,20000,PARALLEL,10.656
+plain,busy,LogNormal,PDF,10000,0,VECTORIZED,6.004
+plain,busy,LogNormal,PDF,10000,0,PARALLEL,4.277
+plain,busy,LogNormal,PDF,12500,0,VECTORIZED,6.184
+plain,busy,LogNormal,PDF,12500,0,PARALLEL,3.751
+plain,busy,LogNormal,PDF,15000,0,VECTORIZED,6.370
+plain,busy,LogNormal,PDF,15000,0,PARALLEL,3.404
+plain,busy,LogNormal,PDF,20000,0,VECTORIZED,6.339
+plain,busy,LogNormal,PDF,20000,0,PARALLEL,2.969
+plain,busy,LogNormal,PDF,25000,0,VECTORIZED,6.397
+plain,busy,LogNormal,PDF,25000,0,PARALLEL,2.799
+plain,busy,LogNormal,PDF,10000,2000,VECTORIZED,7.556
+plain,busy,LogNormal,PDF,10000,2000,PARALLEL,8.494
+plain,busy,LogNormal,PDF,12500,2000,VECTORIZED,7.568
+plain,busy,LogNormal,PDF,12500,2000,PARALLEL,8.730
+plain,busy,LogNormal,PDF,15000,2000,VECTORIZED,6.797
+plain,busy,LogNormal,PDF,15000,2000,PARALLEL,8.921
+plain,busy,LogNormal,PDF,20000,2000,VECTORIZED,6.661
+plain,busy,LogNormal,PDF,20000,2000,PARALLEL,7.339
+plain,busy,LogNormal,PDF,25000,2000,VECTORIZED,6.639
+plain,busy,LogNormal,PDF,25000,2000,PARALLEL,6.317
+plain,busy,LogNormal,PDF,10000,20000,VECTORIZED,7.387
+plain,busy,LogNormal,PDF,10000,20000,PARALLEL,11.225
+plain,busy,LogNormal,PDF,12500,20000,VECTORIZED,6.929
+plain,busy,LogNormal,PDF,12500,20000,PARALLEL,9.880
+plain,busy,LogNormal,PDF,15000,20000,VECTORIZED,6.832
+plain,busy,LogNormal,PDF,15000,20000,PARALLEL,8.516
+plain,busy,LogNormal,PDF,20000,20000,VECTORIZED,6.705
+plain,busy,LogNormal,PDF,20000,20000,PARALLEL,6.923
+plain,busy,LogNormal,PDF,25000,20000,VECTORIZED,6.614
+plain,busy,LogNormal,PDF,25000,20000,PARALLEL,5.902
+plain,busy,GammaCDF,CDF,10000,0,VECTORIZED,289.635
+plain,busy,GammaCDF,CDF,10000,0,PARALLEL,91.293
+plain,busy,GammaCDF,CDF,12500,0,VECTORIZED,290.956
+plain,busy,GammaCDF,CDF,12500,0,PARALLEL,90.660
+plain,busy,GammaCDF,CDF,15000,0,VECTORIZED,294.485
+plain,busy,GammaCDF,CDF,15000,0,PARALLEL,88.942
+plain,busy,GammaCDF,CDF,20000,0,VECTORIZED,290.902
+plain,busy,GammaCDF,CDF,20000,0,PARALLEL,86.629
+plain,busy,GammaCDF,CDF,25000,0,VECTORIZED,295.998
+plain,busy,GammaCDF,CDF,25000,0,PARALLEL,85.288
+plain,busy,GammaCDF,CDF,10000,2000,VECTORIZED,295.997
+plain,busy,GammaCDF,CDF,10000,2000,PARALLEL,94.629
+plain,busy,GammaCDF,CDF,12500,2000,VECTORIZED,289.297
+plain,busy,GammaCDF,CDF,12500,2000,PARALLEL,92.645
+plain,busy,GammaCDF,CDF,15000,2000,VECTORIZED,291.452
+plain,busy,GammaCDF,CDF,15000,2000,PARALLEL,90.652
+plain,busy,GammaCDF,CDF,20000,2000,VECTORIZED,291.014
+plain,busy,GammaCDF,CDF,20000,2000,PARALLEL,87.692
+plain,busy,GammaCDF,CDF,25000,2000,VECTORIZED,290.345
+plain,busy,GammaCDF,CDF,25000,2000,PARALLEL,85.642
+plain,busy,GammaCDF,CDF,10000,20000,VECTORIZED,293.093
+plain,busy,GammaCDF,CDF,10000,20000,PARALLEL,92.617
+plain,busy,GammaCDF,CDF,12500,20000,VECTORIZED,307.762
+plain,busy,GammaCDF,CDF,12500,20000,PARALLEL,92.256
+plain,busy,GammaCDF,CDF,15000,20000,VECTORIZED,300.581
+plain,busy,GammaCDF,CDF,15000,20000,PARALLEL,89.710
+plain,busy,GammaCDF,CDF,20000,20000,VECTORIZED,295.021
+plain,busy,GammaCDF,CDF,20000,20000,PARALLEL,87.189
+plain,busy,GammaCDF,CDF,25000,20000,VECTORIZED,290.723
+plain,busy,GammaCDF,CDF,25000,20000,PARALLEL,86.638
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# GammaCDF gap      0 us: P/V 0.32 0.31 0.30 0.30 0.29  crossover 10000
+# GammaCDF gap   2000 us: P/V 0.32 0.32 0.31 0.30 0.29  crossover 10000
+# GammaCDF gap  20000 us: P/V 0.32 0.30 0.30 0.30 0.30  crossover 10000
+# LogNormal gap      0 us: P/V 0.71 0.61 0.53 0.47 0.44  crossover 10000
+# LogNormal gap   2000 us: P/V 1.12 1.15 1.31 1.10 0.95  crossover 25000
+# LogNormal gap  20000 us: P/V 1.52 1.43 1.25 1.03 0.89  crossover 25000
+# Poisson  gap      0 us: P/V 0.38 0.36 0.33 0.34 0.34  crossover 10000
+# Poisson  gap   2000 us: P/V 0.83 0.73 0.64 0.56 0.49  crossover 10000
+# Poisson  gap  20000 us: P/V 0.75 0.72 0.64 0.53 0.49  crossover 10000

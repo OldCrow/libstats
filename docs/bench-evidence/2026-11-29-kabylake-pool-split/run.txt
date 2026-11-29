@@ -1,0 +1,16 @@
+2026-11-29T14:07:58Z load=3.19 split start sha=71f527a smoke=0 max_load=2.0
+2026-11-29T14:08:00Z load=3.19 build ok: [4/4] Linking CXX executable tests/Release/test_gaussian_basic_dynamic
+2026-11-29T14:08:00Z load=3.19 system_inspector: System: 8 logical cores, AVX2 SIMD, 8192 KB L3 cache
+2026-11-29T14:08:00Z load=3.19 round 1 threads 4 waiting for load < 2.0
+2026-11-29T14:15:46Z load=1.85 round 1 threads 4 start
+2026-11-29T14:17:53Z load=2.25 round 1 threads 4 end exit=0
+2026-11-29T14:17:53Z load=2.25 round 1 threads 8 waiting for load < 2.0
+2026-11-29T14:18:08Z load=1.75 round 1 threads 8 start
+2026-11-29T14:20:15Z load=3.18 round 1 threads 8 end exit=0
+2026-11-29T14:20:15Z load=3.18 round 2 threads 4 waiting for load < 2.0
+2026-11-29T14:23:00Z load=1.99 round 2 threads 4 start
+2026-11-29T14:25:07Z load=2.63 round 2 threads 4 end exit=0
+2026-11-29T14:25:07Z load=2.63 round 2 threads 8 waiting for load < 2.0
+2026-11-29T14:26:37Z load=1.89 round 2 threads 8 start
+2026-11-29T14:28:44Z load=2.72 round 2 threads 8 end exit=0
+2026-11-29T14:28:44Z load=2.72 split DONE

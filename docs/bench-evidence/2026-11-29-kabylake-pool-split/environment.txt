@@ -1,0 +1,81 @@
+date_utc:    2026-11-29T14-07-58Z
+proto:       71f527ade9a994fb4e5756eb299968e42c1c7f07 (proto/v3.0.0-pool-wake)
+os:          macOS 13.7.8 22H730
+kernel:      Darwin 22.6.0 x86_64
+cpu:         Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz
+cores:       4 physical, 8 logical
+caches:      L1d 32768 L2 262144 L3 8388608
+compiler:    Apple clang version 15.0.0 (clang-1500.1.0.2.5)
+build_type:  Release
+corvus:      v1.2.0
+uptime:       9:08  up 12:25, 1 user, load averages: 3.19 3.82 3.34
+binaries:
+3f388ae9ffd04ab541393fb75a0f02824d42e43002695074b22f3bbf51a5ce7a  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+5b8a5453491c9ffd37729e73b2739942ec3c025d9f98b79b3a89b2ae19ccc4a6  /Users/wolfman/Development/libstats-kleg/bench/batch_gap_split
+
+clock policy (pmset -g):
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by Claude, runningboardd, runningboardd, runningboardd, caffeinate, caffeinate)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, AVX2 SIMD, 8192 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          4
+Hyperthreading:          Enabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                Yes       Advanced Vector Ext 2         
+AVX                 Yes       Advanced Vector Ext           
+SSE2                Yes       Streaming SIMD Ext 2          
+NEON                No        ARM SIMD instructions         
+FMA                 Yes       Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             32          64 bytes       
+L2             256         64 bytes       
+L3             8192        64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+System inspection completed successfully.
+end: proto 71f527ade9a994fb4e5756eb299968e42c1c7f07 dirty=0

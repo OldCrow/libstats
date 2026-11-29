@@ -1,0 +1,103 @@
+"""The even-range split (a85ee31) against K's first sitting (974704a code), Kaby Lake, the same
+rows, gaps, thread counts and rounds at 10,000-25,000. Prints PARALLEL ns/element before and after,
+PARALLEL/VECTORIZED (mean of two rounds) with the 1.25x crossovers, the 8-against-4 ratio, task
+counts under the old sizing, round-to-round stability and the stop check.
+Usage: python3 compare.py.txt <split dir> <first sitting dir>"""
+import csv
+import math
+import sys
+from pathlib import Path
+
+DISTS = ["Poisson", "LogNormal", "GammaCDF"]
+GAPS = [0, 2000, 20000]
+SIZES = [10000, 12500, 15000, 20000, 25000]
+THREADS = [4, 8]
+
+
+def load(path):
+    rows = [r for r in path.read_text().splitlines() if not r.startswith("#")]
+    out = {}
+    for r in csv.DictReader(rows):
+        key = (r["Distribution"], int(r["Gap_us"]), int(r["BatchSize"]), r["Strategy"])
+        out[key] = float(r["MedianNsPerElement"])
+    return out
+
+
+def means(d):
+    acc = {}
+    for t in THREADS:
+        for k in (1, 2):
+            for (dist, g, s, st), ns in load(d / f"r{k}_gap_t{t}.csv").items():
+                if s in SIZES:
+                    acc.setdefault((t, dist, g, s, st), []).append(ns)
+    return {key: sum(v) / len(v) for key, v in acc.items()}, acc
+
+
+new, new_raw = means(Path(sys.argv[1]))
+old, _ = means(Path(sys.argv[2]))
+gl = lambda g: "none" if g == 0 else f"{g // 1000} ms"
+pv = lambda m, t, d, g, s: m[(t, d, g, s, "PARALLEL")] / m[(t, d, g, s, "VECTORIZED")]
+
+
+def old_tasks(n, t):
+    s = n // 1024
+    per = math.ceil(s / t)
+    return math.ceil(s / per)
+
+
+print("## Tasks per call under the old sizing (the split runs one per thread)\n")
+print("| Threads | " + " | ".join(f"{s:,}" for s in SIZES) + " |")
+print("|---|" + "---|" * len(SIZES))
+for t in THREADS:
+    print(f"| {t} | " + " | ".join(str(old_tasks(s, t)) for s in SIZES) + " |")
+
+print("\n## PARALLEL ns/element, before -> split (ratio split/before)\n")
+print("| Row | Threads | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " |")
+print("|---|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for g in GAPS:
+        for t in THREADS:
+            cells = []
+            for s in SIZES:
+                a, b = old[(t, d, g, s, "PARALLEL")], new[(t, d, g, s, "PARALLEL")]
+                cells.append(f"{a:.1f} → {b:.1f} ({b / a:.2f})")
+            print(f"| {d} | {t} | {gl(g)} | " + " | ".join(cells) + " |")
+
+print("\n## PARALLEL / VECTORIZED, split (before)\n")
+print("| Row | Threads | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " | 1.25x from (before) |")
+print("|---|---|---|" + "---|" * len(SIZES) + "---|")
+for d in DISTS:
+    for g in GAPS:
+        for t in THREADS:
+            def xo(m):
+                for i, s in enumerate(SIZES):
+                    if all(pv(m, t, d, g, u) <= 0.8 for u in SIZES[i:]):
+                        return f"{s:,}"
+                return "none"
+            cells = [f"{pv(new, t, d, g, s):.2f} ({pv(old, t, d, g, s):.2f})" for s in SIZES]
+            print(f"| {d} | {t} | {gl(g)} | " + " | ".join(cells) + f" | {xo(new)} ({xo(old)}) |")
+
+print("\n## 8 threads against 4 (PARALLEL time at 4 / time at 8), before in brackets\n")
+print("| Row | Gap | " + " | ".join(f"{s:,}" for s in SIZES) + " |")
+print("|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for g in GAPS:
+        cells = []
+        for s in SIZES:
+            rn = new[(4, d, g, s, "PARALLEL")] / new[(8, d, g, s, "PARALLEL")]
+            ro = old[(4, d, g, s, "PARALLEL")] / old[(8, d, g, s, "PARALLEL")]
+            cells.append(f"{rn:.2f} ({ro:.2f})")
+        print(f"| {d} | {gl(g)} | " + " | ".join(cells) + " |")
+
+vec = max(abs(new[k] / old[k] - 1) for k in new if k[4] == "VECTORIZED")
+print(f"\nVECTORIZED, split against before: largest difference {vec:.1%}")
+unstable = sum(1 for v in new_raw.values() if max(v) / min(v) - 1 > 0.10)
+worst = max(max(v) / min(v) - 1 for v in new_raw.values())
+print(f"cells differing >10% between rounds: {unstable} of {len(new_raw)}; largest {worst:.1%}")
+bad = [(k, round(pv(new, *k), 2)) for k in [(t, d, g, 25000) for t in THREADS for d in DISTS for g in GAPS]
+       if pv(new, *k) > 1.25]
+w = max(((t, d, g) for t in THREADS for d in DISTS for g in GAPS), key=lambda k: pv(new, *k, 25000))
+print("stop check (P/V > 1.25 at 25,000):", bad or "none", f"; worst {pv(new, *w, 25000):.2f} at {w}")
+top = sorted(new_raw.items(), key=lambda kv: max(kv[1]) / min(kv[1]), reverse=True)[:7]
+for k, v in top:
+    print(f"  round spread {max(v) / min(v) - 1:.1%}: {k}")
