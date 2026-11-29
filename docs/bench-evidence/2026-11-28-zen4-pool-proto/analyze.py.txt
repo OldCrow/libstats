@@ -1,0 +1,97 @@
+"""PARALLEL as a fraction of VECTORIZED from batch_gap_bench CSVs: per round, mean of rounds,
+round-to-round spread, and the smallest size from which PARALLEL is at least 1.25x faster
+(P/V <= 0.8) at every larger measured size."""
+import csv
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def load(path):
+    rows = {}
+    with open(path, newline="") as f:
+        for r in csv.reader(line for line in f if line.strip() and not line.startswith("#")):
+            if r[0] == "Pool":
+                continue
+            _, _, dist, op, size, gap, strat, ns = r
+            rows[(dist, int(gap), int(size), strat)] = float(ns)
+    return rows
+
+
+def ratios(rows):
+    out = {}
+    for (dist, gap, size, strat), ns in rows.items():
+        if strat == "PARALLEL":
+            out[(dist, gap, size)] = ns / rows[(dist, gap, size, "VECTORIZED")]
+    return out
+
+
+def crossover(sizes, pv, limit=0.8):
+    for i, s in enumerate(sizes):
+        if all(pv[t] <= limit for t in sizes[i:]):
+            return s
+    return None
+
+
+def main(run_dir, rounds=(1, 2), threads=(6, 12)):
+    run_dir = Path(run_dir)
+    per = {}
+    for t in threads:
+        for k in rounds:
+            per[(t, k)] = ratios(load(run_dir / f"r{k}_gap_t{t}.csv"))
+    keys = sorted(per[(threads[0], rounds[0])])
+    dists = sorted({d for d, _, _ in keys}, key=["Poisson", "LogNormal", "GammaCDF"].index)
+    gaps = sorted({g for _, g, _ in keys})
+    sizes = sorted({s for _, _, s in keys})
+    mean = {}
+    spread = 0.0
+    for t in threads:
+        for key in keys:
+            vals = [per[(t, k)][key] for k in rounds]
+            mean[(t, *key)] = sum(vals) / len(vals)
+            spread = max(spread, max(vals) / min(vals) - 1)
+    print("| Row | Threads | Gap | " + " | ".join(f"{s:,}" for s in sizes) + " | 1.25x from |")
+    print("|---|---|---|" + "---|" * len(sizes) + "---|")
+    for d in dists:
+        for g in gaps:
+            for t in threads:
+                pv = {s: mean[(t, d, g, s)] for s in sizes}
+                c = crossover(sizes, pv)
+                gl = "none" if g == 0 else f"{g // 1000} ms"
+                print(f"| {d} | {t} | {gl} | " + " | ".join(f"{pv[s]:.2f}" for s in sizes)
+                      + f" | {f'{c:,}' if c else 'none measured'} |")
+    print(f"\nlargest round-to-round difference of one ratio: {spread:.1%}")
+    print("\n12 threads against 6 (t6 time / t12 time of PARALLEL, mean of rounds; >1 = 12 faster):")
+    par = defaultdict(dict)
+    for t in threads:
+        for k in rounds:
+            rows = load(run_dir / f"r{k}_gap_t{t}.csv")
+            for (d, g, s, st), ns in rows.items():
+                if st == "PARALLEL":
+                    par[(t, d, g, s)][k] = ns
+    print("| Row | Gap | " + " | ".join(f"{s:,}" for s in sizes) + " |")
+    print("|---|---|" + "---|" * len(sizes))
+    for d in dists:
+        for g in gaps:
+            cells = []
+            for s in sizes:
+                a = sum(par[(6, d, g, s)].values()) / len(rounds)
+                b = sum(par[(12, d, g, s)].values()) / len(rounds)
+                cells.append(f"{a / b:.2f}")
+            gl = "none" if g == 0 else f"{g // 1000} ms"
+            print(f"| {d} | {gl} | " + " | ".join(cells) + " |")
+    print("\nstop check: P/V > 1.25 at >= 25,000:")
+    bad = [(t, *k, v) for (t, *k), v in mean.items() if k[2] >= 25000 and v > 1.25]
+    print(bad or "none")
+    print("\nVECTORIZED ns/element, round 1 against round 2 (largest relative difference):")
+    vd = 0.0
+    for t in threads:
+        r1, r2 = load(run_dir / f"r1_gap_t{t}.csv"), load(run_dir / f"r2_gap_t{t}.csv")
+        for key, ns in r1.items():
+            if key[3] == "VECTORIZED":
+                vd = max(vd, abs(ns / r2[key] - 1))
+    print(f"{vd:.1%}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else ".")

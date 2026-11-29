@@ -1,0 +1,58 @@
+# Quiet run for libstats on Zen 4, 2026-11-28 (second attempt): Z's part C of the prototype
+# sitting (PLAN.md, "Prototype sitting — runbook"). batch_gap_bench from proto/v3.0.0-pool-wake
+# at 974704a code (clang-cl, Release), three rows at every runbook size, 6 and 12 threads, two
+# rounds. Every measured process is launched directly and opted out of Windows power throttling.
+#
+# The first attempt ran mostly in Modern Standby: on this machine the display turning off after
+# the screen locks enters S0 Low Power Idle, and the disconnected phase suspended the run for 48
+# minutes. This script holds ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED for its lifetime (a
+# per-process request, no setting changes), and logs every Modern Standby entry and exit
+# (Kernel-Power 506/507) between its start and end, so a contaminated run shows in run.log.
+$ErrorActionPreference = "Continue"
+$run = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $run
+. "$run\nothrottle.ps1"
+Disable-PowerThrottling ([System.Diagnostics.Process]::GetCurrentProcess()) | Out-Null
+Add-Type -Namespace Win32 -Name Awake -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
+'@
+# ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+$prev = [Win32.Awake]::SetThreadExecutionState([uint32]"0x80000003")
+$log = "$run\run.log"
+function Log($m) { "{0}  {1}" -f (Get-Date -Format "HH:mm:ss"), $m | Add-Content $log }
+function Cpu() { [math]::Round((Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 -MaxSamples 1).CounterSamples[0].CookedValue, 1) }
+function Gate() {
+  $deadline = (Get-Date).AddMinutes(20)
+  while ((Get-Date) -lt $deadline) { $a = Cpu; $b = Cpu; if ($a -lt 8 -and $b -lt 8) { return "$a,$b" } }
+  return "TIMEOUT"
+}
+function Probe() {
+  $best = 1e9
+  1..5 | ForEach-Object { $sw = [Diagnostics.Stopwatch]::StartNew(); $x = 0L; for ($i = 0; $i -lt 2000000; $i++) { $x += $i }; $t = $sw.Elapsed.TotalMilliseconds; if ($t -lt $best) { $best = $t } }
+  [math]::Round($best, 1)
+}
+function RunOne($exe, $out, $argList, $threads) {
+  $g = Gate; $pr = Probe
+  if ($threads) { $env:LIBSTATS_THREAD_COUNT = "$threads" } else { Remove-Item Env:LIBSTATS_THREAD_COUNT -ErrorAction SilentlyContinue }
+  $a = @{ FilePath = "$run\$exe"; NoNewWindow = $true; PassThru = $true; RedirectStandardOutput = "$run\$out"; RedirectStandardError = "$run\$out.err" }
+  if ($argList) { $a.ArgumentList = $argList }
+  $t0 = Get-Date
+  $p = Start-Process @a
+  Disable-PowerThrottling $p | Out-Null
+  $p.WaitForExit()
+  Log ("$exe $argList threads=$threads -> $out  gate=$g  probe_ms=$pr  exit=$($p.ExitCode)  start={0}" -f $t0.ToString("HH:mm:ss"))
+}
+$env:LIBSTATS_BENCH_WARMUP_SECONDS = "25"
+$start = Get-Date
+Log "start; PowerShell $($PSVersionTable.PSVersion); execution state held (previous 0x$('{0:X}' -f $prev)); power plan: $((powercfg /getactivescheme) -join ' ')"
+Log "first gate: $(Gate)"
+$gap = @("--dist","Poisson,LogNormal,GammaCDF","--sizes","4096,10000,12500,15000,20000,25000,50000,100000,200000","--gaps","0,2000,20000")
+foreach ($r in 1..2) {
+  RunOne "batch_gap_bench.exe" "r${r}_gap_t6.csv"  $gap 6
+  RunOne "batch_gap_bench.exe" "r${r}_gap_t12.csv" $gap 12
+}
+$ev = Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Power'; Id=506,507; StartTime=$start} -ErrorAction SilentlyContinue
+if ($ev) { foreach ($e in $ev) { Log ("MODERN STANDBY event {0} at {1}" -f $e.Id, $e.TimeCreated.ToString("HH:mm:ss")) } } else { Log "no Modern Standby entry or exit during the run" }
+Log "done"
+[Win32.Awake]::SetThreadExecutionState([uint32]"0x80000000") | Out-Null
+"done" | Set-Content "$run\DONE"
