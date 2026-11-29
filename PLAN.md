@@ -1260,8 +1260,25 @@ From the four L7 results and Z's `pool_wake_bench` run.
      threads, old and new library alike (the same output hash); the
      same checker with FORCE_SCALAR finds 238 mismatched calls of 531,
      so it can fail. `accuracy_sweep` itself forces VECTORIZED and
-     cannot show this. **Owed**: C at 10,000–25,000 on Z and K, then
-     I's and M's sittings.
+     cannot show this. **Z's C at 10,000–25,000 on the split: done
+     2026-11-28**, quiet, no standby (prototype branch,
+     `docs/bench-evidence/2026-11-28-zen4-pool-split/`). The sawtooth
+     is gone at 12 threads (Gamma CDF 20.5–22.2 ns per element at every
+     size, against 38.9 and 27.5 at 10,000 and 15,000); the 1.25×
+     crossovers at 2 ms do not move. Two costs [OPEN, for step 5]:
+     LogNormal PDF back to back at 12 threads reads 1.25× and 1.18×
+     slower at 15,000 and 20,000 (crossover 15,000 → 20,000), the old
+     sizing's idle threads having helped this 1–2 ns row; and 6 threads
+     after a gap read 1.13–1.20× slower on Gamma CDF at 15,000 and
+     20,000, where the split wakes a sixth worker. 12 against 6 is now
+     smooth in size: Gamma CDF 12 at every size and gap, Poisson level
+     back to back and 12 with a gap, LogNormal 6 back to back and 12
+     with a gap. VECTORIZED moved up to 10.6% between the two sittings,
+     the noise floor of these comparisons. CI on `a85ee31` (run
+     46218942545): green but for the strict leg (`-Wdangling-else` in a
+     new test, GCC only; fixed with the evidence) and the corvus canary
+     (the prototype pins v1.2.0 by the runbook; expected). **Owed**: C
+     at 10,000–25,000 on K, then I's and M's sittings.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
