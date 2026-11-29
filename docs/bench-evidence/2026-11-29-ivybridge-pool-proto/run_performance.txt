@@ -1,0 +1,16 @@
+2026-11-29T21:26:15Z load=0.40 gov=performance sitting start sha=06bc3f1 parts=C smoke=0 max_load=0.30
+2026-11-29T21:26:15Z load=0.40 gov=performance build ok: ninja: no work to do.
+2026-11-29T21:26:15Z load=0.40 gov=performance system_inspector: System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+2026-11-29T21:26:15Z load=0.40 gov=performance C round 1 threads 4 waiting for load < 0.30
+2026-11-29T21:26:45Z load=0.24 gov=performance C round 1 threads 4 start
+2026-11-29T21:30:43Z load=1.64 gov=performance C round 1 threads 4 end exit=0
+2026-11-29T21:30:43Z load=1.64 gov=performance C round 1 threads 8 waiting for load < 0.30
+2026-11-29T21:32:29Z load=0.28 gov=performance C round 1 threads 8 start
+2026-11-29T21:36:27Z load=2.42 gov=performance C round 1 threads 8 end exit=0
+2026-11-29T21:36:27Z load=2.42 gov=performance C round 2 threads 4 waiting for load < 0.30
+2026-11-29T21:38:42Z load=0.25 gov=performance C round 2 threads 4 start
+2026-11-29T21:42:40Z load=1.55 gov=performance C round 2 threads 4 end exit=0
+2026-11-29T21:42:40Z load=1.55 gov=performance C round 2 threads 8 waiting for load < 0.30
+2026-11-29T21:44:25Z load=0.27 gov=performance C round 2 threads 8 start
+2026-11-29T21:48:23Z load=2.55 gov=performance C round 2 threads 8 end exit=0
+2026-11-29T21:48:23Z load=2.55 gov=performance sitting DONE

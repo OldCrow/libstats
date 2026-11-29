@@ -1,0 +1,96 @@
+# pool_trace GammaCDF n=20000 threads_env=8
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+GammaCDF,20000,0,139.202,8,2,9.6,1165.7,2772.8,1082.723,0.972,8
+#   worker start/end us by start rank: 10/2739 12/2745 15/2691 18/2706 22/2720 27/2739 31/2758 33/2768
+GammaCDF,20000,250,170.607,8,2,21.0,2015.8,3400.5,1060.313,0.776,8
+#   worker start/end us by start rank: 21/2748 57/2789 58/2745 60/2756 61/2775 68/2783 80/2804 398/3059
+GammaCDF,20000,500,171.142,8,2,21.9,2043.2,3394.0,1060.035,0.775,8
+#   worker start/end us by start rank: 22/2747 58/2792 60/2748 62/2759 63/2777 70/2780 82/2808 655/3229
+GammaCDF,20000,1000,174.364,8,2,21.9,2096.7,3440.0,1064.816,0.764,8
+#   worker start/end us by start rank: 22/2765 59/2799 60/2755 64/2765 66/2779 73/2793 84/2817 300/2976
+GammaCDF,20000,2000,158.956,8,2,21.7,1688.4,3159.7,1077.703,0.847,8
+#   worker start/end us by start rank: 22/2757 60/2797 61/2753 64/2761 65/2779 74/2789 83/2822 358/3022
+GammaCDF,20000,3000,155.143,8,2,23.7,1593.2,3090.6,1082.011,0.872,8
+#   worker start/end us by start rank: 24/2768 61/2801 62/2754 64/2767 66/2780 76/2782 87/2822 259/2942
+GammaCDF,20000,5000,180.470,8,2,25.9,2015.5,3559.3,1203.264,0.847,8
+#   worker start/end us by start rank: 26/3031 62/3135 65/3087 70/3096 72/3106 82/3101 101/3149 350/3294
+GammaCDF,20000,10000,380.998,8,2,26.8,5285.4,7557.3,1976.218,0.673,8
+#   worker start/end us by start rank: 27/4128 77/5200 81/5179 86/5137 87/5182 105/5128 125/5281 3263/7431
+GammaCDF,20000,20000,520.773,8,2,18.4,6523.3,10316.1,3012.599,0.744,8
+#   worker start/end us by start rank: 18/5702 67/7570 69/7445 72/7438 76/7485 100/7390 142/7559 3160/9899
+# pool_trace GammaCDF n=15000 threads_env=8
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+GammaCDF,15000,0,190.597,8,1,21.5,983.3,2820.5,1049.923,0.691,8
+#   worker start/end us by start rank: 21/2125 57/2132 58/2070 60/2067 61/2074 68/2074 80/2058 577/2488
+GammaCDF,15000,250,181.720,8,1,22.0,823.6,2674.4,1055.794,0.731,8
+#   worker start/end us by start rank: 22/2129 58/2135 59/2073 60/2072 61/2078 69/2076 81/2061 443/2419
+GammaCDF,15000,500,189.570,8,1,21.5,942.8,2832.2,1059.975,0.699,8
+#   worker start/end us by start rank: 21/2127 58/2139 59/2077 61/2076 62/2080 70/2085 82/2066 557/2483
+GammaCDF,15000,1000,203.112,8,1,22.8,966.7,3013.1,1065.865,0.673,8
+#   worker start/end us by start rank: 23/2149 61/2152 62/2079 66/2083 68/2089 77/2090 86/2070 394/2396
+GammaCDF,15000,2000,181.802,8,1,22.0,884.2,2718.1,1079.737,0.728,8
+#   worker start/end us by start rank: 22/2134 61/2154 61/2080 64/2079 66/2085 74/2086 84/2068 562/2506
+GammaCDF,15000,3000,183.366,8,1,23.3,802.6,2734.0,1128.154,0.758,8
+#   worker start/end us by start rank: 23/2177 63/2272 65/2191 70/2203 71/2201 80/2202 95/2182 424/2497
+GammaCDF,15000,5000,194.415,8,1,26.3,696.0,2905.6,1306.266,0.845,8
+#   worker start/end us by start rank: 26/2517 64/2625 67/2560 69/2567 70/2580 84/2579 110/2554 505/2681
+GammaCDF,15000,10000,511.356,8,1,42.6,3295.8,7587.4,2586.821,0.639,8
+#   worker start/end us by start rank: 43/3977 95/5060 101/4943 107/4963 110/4960 124/4995 140/4901 3296/7307
+GammaCDF,15000,20000,595.046,8,1,22.7,3159.7,8853.4,3208.905,0.678,8
+#   worker start/end us by start rank: 23/4729 75/6060 78/5978 89/5997 95/5997 118/6013 142/5945 3041/8823
+# pool_trace GammaCDF n=20000 threads_env=4
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+GammaCDF,20000,0,213.051,4,4,11.3,2628.9,4231.9,828.136,0.973,4
+#   worker start/end us by start rank: 11/4185 17/4108 41/4166 49/4232
+GammaCDF,20000,2000,268.612,4,4,54.2,3318.3,5322.7,1036.805,0.964,4
+#   worker start/end us by start rank: 54/5287 92/5197 93/5247 99/5322
+GammaCDF,20000,20000,622.779,4,4,46.4,7649.5,12374.9,2424.947,0.974,4
+#   worker start/end us by start rank: 46/12257 96/12085 97/12153 101/12360
+# pool_trace GammaCDF n=20000 threads_env=7
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+GammaCDF,20000,0,163.452,7,2,36.9,1247.7,3231.0,1060.544,0.927,7
+#   worker start/end us by start rank: 37/3227 44/3214 51/3173 56/3200 64/3137 90/3185 98/3210
+GammaCDF,20000,2000,268.755,7,2,51.2,2019.2,5322.1,1749.826,0.928,7
+#   worker start/end us by start rank: 51/4090 101/5315 103/5241 107/5187 109/5232 120/5251 133/5289
+GammaCDF,20000,20000,472.516,7,2,30.3,3495.1,9374.4,3104.825,0.938,7
+#   worker start/end us by start rank: 30/7132 91/9353 94/9249 106/9260 109/9222 129/9268 143/9321
+# pool_trace LogNormal n=10000 threads_env=4
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,6.318,4,2,5.7,29.5,54.9,15.164,0.595,4
+#   worker start/end us by start rank: 6/38 7/38 9/46 11/54
+LogNormal,10000,2000,21.955,4,2,12.7,127.0,195.5,44.318,0.511,4
+#   worker start/end us by start rank: 13/65 54/191 55/193 66/194
+LogNormal,10000,20000,21.845,4,2,12.2,128.0,197.9,47.172,0.543,4
+#   worker start/end us by start rank: 12/77 55/195 56/195 68/198
+# pool_trace LogNormal n=10000 threads_env=5
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,6.183,5,2,5.6,19.1,55.9,17.081,0.552,5
+#   worker start/end us by start rank: 6/32 7/32 10/40 11/56 12/56
+LogNormal,10000,2000,16.362,4,3,13.1,56.1,143.0,28.783,0.444,5
+#   worker start/end us by start rank: 13/102 53/109 54/113 56/134 69/178
+LogNormal,10000,20000,25.345,5,2,14.1,76.5,233.1,58.781,0.472,5
+#   worker start/end us by start rank: 14/82 66/176 69/178 76/230 71/245
+# pool_trace LogNormal n=10000 threads_env=6
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,5.447,6,1,6.1,14.1,50.9,19.511,0.609,6
+#   worker start/end us by start rank: 6/27 9/45 9/37 11/48 13/49 14/51
+LogNormal,10000,2000,25.267,5,2,13.4,63.9,230.8,58.406,0.459,6
+#   worker start/end us by start rank: 13/90 55/135 56/203 57/212 64/216 120/230
+LogNormal,10000,20000,19.269,5,2,22.0,69.0,174.0,38.606,0.406,6
+#   worker start/end us by start rank: 22/91 59/101 64/153 64/160 69/170 63/166
+# pool_trace LogNormal n=10000 threads_env=7
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,5.257,7,1,7.7,15.8,47.0,20.790,0.567,7
+#   worker start/end us by start rank: 8/38 8/32 10/40 11/42 13/43 15/47 16/47
+LogNormal,10000,2000,24.336,6,2,13.5,104.2,221.8,69.421,0.496,7
+#   worker start/end us by start rank: 14/128 67/199 72/204 87/211 90/213 92/217
+LogNormal,10000,20000,23.072,6,2,21.1,74.4,208.3,62.656,0.453,7
+#   worker start/end us by start rank: 21/85 59/148 60/169 65/191 67/200 74/199
+# pool_trace LogNormal n=10000 threads_env=8
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,6.505,7,2,7.4,36.3,57.6,20.332,0.445,8
+#   worker start/end us by start rank: 7/36 9/37 10/38 12/39 13/40 14/41 19/47 25/51
+LogNormal,10000,2000,20.878,6,3,13.6,78.1,189.6,66.145,0.521,8
+#   worker start/end us by start rank: 14/149 55/153 57/159 60/171 62/174 66/184 72/160 61/90
+LogNormal,10000,20000,19.217,7,2,16.4,86.7,170.3,61.418,0.452,8
+#   worker start/end us by start rank: 16/146 61/146 63/154 65/160 69/159 72/162 82/162

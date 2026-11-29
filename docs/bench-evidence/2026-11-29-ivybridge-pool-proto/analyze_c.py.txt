@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Part C summary: PARALLEL/VECTORIZED per row, threads, gap and size (mean of the rounds),
+the 1.25x crossover, and 8 threads against 4. usage: analyze_c.py <run dir> <governor>"""
+import csv, glob, sys, collections
+d, gov = sys.argv[1], sys.argv[2]
+ns = collections.defaultdict(list)  # (threads, dist, gap, size, strategy) -> [ns per round]
+for t in (4, 8):
+    for f in sorted(glob.glob(f"{d}/r?_gap_t{t}_{gov}.csv")):
+        for r in csv.DictReader(l for l in open(f) if not l.startswith("#")):
+            ns[(t, r["Distribution"], int(r["Gap_us"]), int(r["BatchSize"]), r["Strategy"])].append(float(r["MedianNsPerElement"]))
+mean = {k: sum(v) / len(v) for k, v in ns.items()}
+spread = {k: max(v) / min(v) for k, v in ns.items()}
+sizes = sorted({k[3] for k in ns}); gaps = sorted({k[2] for k in ns}); dists = sorted({k[1] for k in ns})
+print(f"rounds per cell: {sorted(set(len(v) for v in ns.values()))}; worst round-to-round spread: "
+      f"VECTORIZED {max(v for k, v in spread.items() if k[4]=='VECTORIZED'):.2f}x, PARALLEL {max(v for k, v in spread.items() if k[4]=='PARALLEL'):.2f}x")
+print("\nPARALLEL / VECTORIZED (mean of rounds); crossover = smallest size from which P is >= 1.25x faster at every larger size")
+print("| row | threads | gap | " + " | ".join(f"{s:,}" for s in sizes) + " | 1.25x crossover |"); print("|---" * (len(sizes) + 4) + "|")
+for dist in dists:
+    for t in (4, 8):
+        for g in gaps:
+            pv = [mean[(t, dist, g, s, "PARALLEL")] / mean[(t, dist, g, s, "VECTORIZED")] for s in sizes]
+            x = None
+            for i in range(len(sizes) - 1, -1, -1):
+                if pv[i] <= 0.8: x = sizes[i]
+                else: break
+            print(f"| {dist} | {t} | {g // 1000} ms | " + " | ".join(f"{v:.2f}" for v in pv) + f" | {f'{x:,}' if x else 'above 200,000'} |")
+print("\nPARALLEL, 8 threads / 4 threads (below 1: 8 faster)")
+print("| row | gap | " + " | ".join(f"{s:,}" for s in sizes) + " |"); print("|---" * (len(sizes) + 2) + "|")
+for dist in dists:
+    for g in gaps:
+        print(f"| {dist} | {g // 1000} ms | " + " | ".join(f"{mean[(8, dist, g, s, 'PARALLEL')] / mean[(4, dist, g, s, 'PARALLEL')]:.2f}" for s in sizes) + " |")
+print("\nns per element, mean of rounds (V = VECTORIZED at 4-thread runs / 8-thread runs, P4, P8)")
+print("| row | gap | what | " + " | ".join(f"{s:,}" for s in sizes) + " |"); print("|---" * (len(sizes) + 3) + "|")
+for dist in dists:
+    for g in gaps:
+        for lab, key in (("V (t4 run)", (4, "VECTORIZED")), ("V (t8 run)", (8, "VECTORIZED")), ("P4", (4, "PARALLEL")), ("P8", (8, "PARALLEL"))):
+            print(f"| {dist} | {g // 1000} ms | {lab} | " + " | ".join(f"{mean[(key[0], dist, g, s, key[1])]:.1f}" for s in sizes) + " |")
+print("\nstop condition (P more than 1.25x slower than V at 25,000 or above):")
+hit = [(t, dist, g, s, mean[(t, dist, g, s, 'PARALLEL')] / mean[(t, dist, g, s, 'VECTORIZED')]) for t in (4, 8) for dist in dists for g in gaps for s in sizes if s >= 25000]
+hit = [h for h in hit if h[4] > 1.25]
+print("  none" if not hit else "\n".join(f"  {h[1]} {h[0]} threads gap {h[2]//1000} ms size {h[3]:,}: {h[4]:.3f}" for h in hit))

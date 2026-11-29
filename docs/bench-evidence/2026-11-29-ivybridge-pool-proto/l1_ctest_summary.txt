@@ -1,0 +1,20 @@
+100% tests passed out of 137
+Total Test time (real) = 243.22 sec
+
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 4 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 4 tests from ParallelBackendSelection
+[ RUN      ] ParallelBackendSelection.Issue179_SameBackendWhateverWasIncludedFirst
+[       OK ] ParallelBackendSelection.Issue179_SameBackendWhateverWasIncludedFirst (0 ms)
+[ RUN      ] ParallelBackendSelection.Issue179_OpenMpFlagDoesNotChangeTheBackend
+[       OK ] ParallelBackendSelection.Issue179_OpenMpFlagDoesNotChangeTheBackend (0 ms)
+[ RUN      ] ParallelBackendSelection.Issue179_BackendMatchesTheBuild
+[       OK ] ParallelBackendSelection.Issue179_BackendMatchesTheBuild (0 ms)
+[ RUN      ] ParallelBackendSelection.Issue179_SafeForEachUsesMoreThanOneThread
+[       OK ] ParallelBackendSelection.Issue179_SafeForEachUsesMoreThanOneThread (37 ms)
+[----------] 4 tests from ParallelBackendSelection (37 ms total)
+
+[----------] Global test environment tear-down
+[==========] 4 tests from 1 test suite ran. (37 ms total)
+[  PASSED  ] 4 tests.

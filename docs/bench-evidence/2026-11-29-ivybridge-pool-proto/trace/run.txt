@@ -1,0 +1,38 @@
+2026-11-29T20:17:27Z load=1.92 trace start t_low=4 t_high=8 smoke=0
+2026-11-29T20:20:12Z load=0.25 start t=8 GammaCDF 20000 gaps=0,250,500,1000,2000,3000,5000,10000,20000
+2026-11-29T20:20:25Z load=1.44 end exit=0
+2026-11-29T20:22:10Z load=0.25 start t=8 GammaCDF 15000 gaps=0,250,500,1000,2000,3000,5000,10000,20000
+2026-11-29T20:22:23Z load=1.96 end exit=0
+2026-11-29T20:24:23Z load=0.26 start t=4 GammaCDF 20000 gaps=0,2000,20000
+2026-11-29T20:24:27Z load=0.56 end exit=0
+2026-11-29T20:25:27Z load=0.24 start t=7 GammaCDF 20000 gaps=0,2000,20000
+2026-11-29T20:25:31Z load=0.30 end exit=0
+2026-11-29T20:25:46Z load=0.23 start t=4 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:25:51Z load=0.29 end exit=0
+2026-11-29T20:25:51Z load=0.29 start t=5 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:25:55Z load=0.29 end exit=0
+2026-11-29T20:25:55Z load=0.29 start t=6 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:25:59Z load=0.75 end exit=0
+2026-11-29T20:26:59Z load=0.27 start t=7 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:27:03Z load=0.33 end exit=0
+2026-11-29T20:27:18Z load=0.26 start t=8 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:27:23Z load=0.32 end exit=0
+2026-11-29T20:27:38Z load=0.25 start t=8 GammaCDF 20000 gaps=0,250,500,1000,2000,3000,5000,10000,20000
+2026-11-29T20:27:50Z load=0.88 end exit=0
+2026-11-29T20:29:05Z load=0.25 start t=8 GammaCDF 15000 gaps=0,250,500,1000,2000,3000,5000,10000,20000
+2026-11-29T20:29:18Z load=1.41 end exit=0
+2026-11-29T20:31:03Z load=0.24 start t=4 GammaCDF 20000 gaps=0,2000,20000
+2026-11-29T20:31:07Z load=0.54 end exit=0
+2026-11-29T20:31:53Z load=0.25 start t=7 GammaCDF 20000 gaps=0,2000,20000
+2026-11-29T20:31:57Z load=0.31 end exit=0
+2026-11-29T20:32:12Z load=0.24 start t=4 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:32:16Z load=0.31 end exit=0
+2026-11-29T20:32:31Z load=0.24 start t=5 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:32:35Z load=0.24 end exit=0
+2026-11-29T20:32:35Z load=0.24 start t=6 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:32:40Z load=0.70 end exit=0
+2026-11-29T20:33:55Z load=0.26 start t=7 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:33:59Z load=0.80 end exit=0
+2026-11-29T20:34:59Z load=0.29 start t=8 LogNormal 10000 gaps=0,2000,20000
+2026-11-29T20:35:03Z load=0.35 end exit=0
+2026-11-29T20:35:03Z load=0.35 trace DONE

@@ -1,0 +1,57 @@
+2026-11-29T18:09:53Z load=4.23 afk start stages='1 2 3 4 5 6 7 8' dev=1eb88ab proto=06bc3f1
+2026-11-29T18:09:53Z load=4.23 1 prototype build
+2026-11-29T18:12:57Z load=4.66 1 build ok; own warnings (this log + the session's earlier one): 0
+2026-11-29T18:12:57Z load=4.66 1 System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+2026-11-29T18:17:01Z load=2.94 1 ctest exit=0 100% tests passed out of 137 Total Test time (real) = 243.22 sec 
+2026-11-29T18:17:01Z load=2.94 1 NOT 137/137
+        Start  23: test_parallel_backend_selection
+ 18/137 Test  #23: test_parallel_backend_selection ................   Passed    0.05 sec
+2026-11-29T18:17:04Z load=2.94 2 guards fixed run 1 exit=0 100% tests passed out of 1 Total Test time (real) =   2.48 sec 
+2026-11-29T18:17:06Z load=2.71 2 guards fixed run 2 exit=0 100% tests passed out of 1 Total Test time (real) =   2.47 sec 
+2026-11-29T18:17:09Z load=2.71 2 guards fixed run 3 exit=0 100% tests passed out of 1 Total Test time (real) =   2.48 sec 
+2026-11-29T18:17:12Z load=2.57 2 guards fixed run 4 exit=0 100% tests passed out of 1 Total Test time (real) =   2.48 sec 
+2026-11-29T18:17:14Z load=2.36 2 guards fixed run 5 exit=0 100% tests passed out of 1 Total Test time (real) =   2.48 sec 
+2026-11-29T18:17:17Z load=2.36 2 guards fixed direct run 1 exit=0
+2026-11-29T18:17:19Z load=2.17 2 guards fixed direct run 2 exit=0
+2026-11-29T18:17:22Z load=2.17 2 guards fixed direct run 3 exit=0
+2026-11-29T18:17:24Z load=2.00 2 guards fixed direct run 4 exit=0
+2026-11-29T18:17:27Z load=2.00 2 guards fixed direct run 5 exit=0
+2026-11-29T18:17:27Z load=2.00 3 unfixed build (dev 1eb88ab + guard file)
+2026-11-29T18:19:24Z load=6.13 3 guards unfixed run 1 exit=1 failed: [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2214 ms) 
+2026-11-29T18:19:26Z load=5.64 3 guards unfixed run 2 exit=1 failed: [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2211 ms) 
+2026-11-29T18:19:28Z load=5.64 3 guards unfixed run 3 exit=1 failed: [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2211 ms) 
+2026-11-29T18:19:31Z load=5.19 3 guards unfixed run 4 exit=1 failed: [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2211 ms) 
+2026-11-29T18:19:33Z load=5.19 3 guards unfixed run 5 exit=1 failed: [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu [  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2211 ms) 
+2026-11-29T18:19:38Z load=4.85 4 batch_gap_bench build exit=0
+2026-11-29T18:19:43Z load=4.54 4 pool_trace build exit=0
+2026-11-29T18:19:43Z load=4.54 5 SKIPPED: the prototype build or its suite failed
+2026-11-29T18:28:17Z load=5.68 6 build-ivb-c121 build exit=0 own warnings: 0
+2026-11-29T18:37:00Z load=4.86 6 build-ivb-c120 build exit=0 own warnings: 0
+2026-11-29T18:37:00Z load=4.86 6 corvus sources: c121 v1.2.1 / c120 v1.2.0
+2026-11-29T18:37:00Z load=4.86 7 sweep c121 exit=0 accuracy_sweep: wrote 26882 rows to /home/wolfman/Development/libstats/build-ivb-proto/afk-2026-11-29T18-09-53Z/sweep_c121.csv
+2026-11-29T18:37:01Z load=4.86 7 sweep c120 exit=0 accuracy_sweep: wrote 26882 rows to /home/wolfman/Development/libstats/build-ivb-proto/afk-2026-11-29T18-09-53Z/sweep_c120.csv
+# libstats accuracy_sweep v1
+# commit=1eb88ab  isa=AVX  date=2026-11-29
+2026-11-29T18:37:01Z load=4.86 7 sweeps IDENTICAL past the banner (26883 lines)
+2026-11-29T18:41:15Z load=2.92 7 ctest c121 exit=0 100% tests passed out of 135 Total Test time (real) = 254.52 sec 
+2026-11-29T18:41:15Z load=2.92 7 simd_verification exit=0 Passed: 70 (100.0%) Failed: 0 
+2026-11-29T18:41:15Z load=2.92 8 oracle start (about 25 minutes)
+2026-11-29T19:05:10Z load=1.00 8 oracle exit=0 (2 = a row failed the gate)
+  [progress] 24500/26882 rows
+  [progress] 25000/26882 rows
+  [progress] 25500/26882 rows
+  [progress] 26000/26882 rows
+  [progress] 26500/26882 rows
+Running oracle self-checks (mp.dps=50)...
+  200 self-checks passed.
+Parsed 26882 rows from /home/wolfman/Development/libstats/build-ivb-proto/afk-2026-11-29T18-09-53Z/sweep_c121.csv
+total contract violations: 0
+Wrote 26301 rows to /home/wolfman/Development/libstats/build-ivb-proto/afk-2026-11-29T18-09-53Z/rows_c121.csv
+Per-row gate: budget 4 (eps, or fractions of the tail law); 26301 rows scored, 5637 values over budget, 0 better than the baseline beyond noise, 0 FAILING
+  baseline rows matched 3039; 23262 rows are not in it (an allowlist holds only the rows over budget)
+2026-11-29T19:05:10Z load=1.00 8 doc diff:  1 file changed, 11 insertions(+), 11 deletions(-)
+2026-11-29T19:05:10Z load=1.00 afk DONE
+2026-11-29T19:54:03Z load=1.03 afk start stages='5' dev=1eb88ab proto=06bc3f1
+2026-11-29T19:54:03Z load=1.03 5 quiet part: i_proto_run.sh
+2026-11-29T20:35:03Z load=0.35 5 i_proto_run exit=0 2026-11-29T20:35:03Z load=0.35 gov=schedutil sitting DONE
+2026-11-29T20:35:03Z load=0.35 afk DONE

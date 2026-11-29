@@ -1,0 +1,163 @@
+#!/bin/bash
+# Ivy Bridge unattended session, 2026-11-29. Start from a terminal, close Claude, lock the screen.
+# Nothing is committed or pushed. Every stage logs to build-ivb-proto/afk-<UTC>/ and a failed
+# stage does not stop the later ones unless they depend on it. Re-running is safe: builds resume.
+#
+#   1  prototype: finish the Release build, L1 (warnings, tier, correctness suite, expect 137/137)
+#   2  part A fixed: the guards, five runs
+#   3  part A unfixed: dev + the guard file, five runs (IdleProcessBurnsNoCpu should FAIL here)
+#   4  build batch_gap_bench and pool_trace against the prototype's libstats.a
+#   5  QUIET: i_proto_run.sh under the active governor (schedutil: part C then part D)
+#   6  dev at corvus v1.2.1 and at v1.2.0: Release builds, warnings
+#   7  corvus proof: both sweeps, compared; correctness suite (expect 135/135) and
+#      simd_verification at v1.2.1
+#   8  L2: the oracle on the v1.2.1 sweep; regenerates the AVX block in the main checkout
+#      (left uncommitted), row gate against data/accuracy/allow_AVX.csv
+#
+# STAGES="1 2 3" runs a subset. SMOKE=1 is passed to stage 5 (checks, measures nothing).
+set -u
+REPO=/home/wolfman/Development/libstats
+ROOT=$REPO/build-ivb-proto
+W=$ROOT/wt
+WB=$W/build-release
+U=$ROOT/unfixed
+UB=$U/build-release
+C121=$REPO/build-ivb-c121
+C120=$REPO/build-ivb-c120
+PY=/home/wolfman/.venvs/fleet-oracle/bin/python
+STAGES="${STAGES:-1 2 3 4 5 6 7 8}"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+OUT="$ROOT/afk-$stamp"
+mkdir -p "$OUT"
+LOG="$OUT/afk.txt"
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(awk '{print $1}' /proc/loadavg) $*" | tee -a "$LOG"; }
+want() { case " $STAGES " in *" $1 "*) return 0 ;; esac; return 1; }
+ctest_summary() { grep -E "tests passed|tests failed|Total Test time" "$1" | tr '\n' ' '; }
+# our own warnings only: fetched dependencies are -isystem or their own targets
+warn_count() { cat "$@" 2>/dev/null | grep -E "warning:" | grep -v "_deps/" | sort -u | wc -l; }
+
+mark "afk start stages='$STAGES' dev=$(git -C "$REPO" rev-parse --short HEAD) proto=$(git -C "$W" rev-parse --short HEAD)"
+PROTO_OK=1
+
+if want 1; then
+    mark "1 prototype build"
+    if cmake --build "$WB" --parallel 8 >"$OUT/1_build.txt" 2>&1; then
+        mark "1 build ok; own warnings (this log + the session's earlier one): $(warn_count "$ROOT/build.txt" "$OUT/1_build.txt")"
+        "$WB/tools/system_inspector" --quick >"$OUT/1_system_inspector.txt" 2>&1
+        mark "1 $(grep -m1 '^System:' "$OUT/1_system_inspector.txt")"
+        (cd "$WB" && ctest -LE "timing|benchmark" -j4 --output-on-failure) >"$OUT/1_ctest.txt" 2>&1
+        mark "1 ctest exit=$? $(ctest_summary "$OUT/1_ctest.txt")"
+        grep -q "^100% tests passed.* out of 137$" "$OUT/1_ctest.txt" || { mark "1 NOT 137/137"; PROTO_OK=0; }
+        grep -h -i "backend" "$OUT/1_ctest.txt" | head -3 >>"$LOG"
+        "$(find "$WB/tests" -name test_parallel_backend_selection -type f | head -1)" >"$OUT/1_backend.txt" 2>&1 ||
+            "$WB"/tests/test_parallel_backend_selection >"$OUT/1_backend.txt" 2>&1
+    else
+        mark "1 build FAILED"; PROTO_OK=0
+    fi
+fi
+
+if want 2; then
+    for i in 1 2 3 4 5; do
+        (cd "$WB" && ctest -R test_pool_idle_wake_guards --output-on-failure) >"$OUT/2_guards_fixed_$i.txt" 2>&1
+        mark "2 guards fixed run $i exit=$? $(ctest_summary "$OUT/2_guards_fixed_$i.txt")"
+    done
+    gb="$(find "$WB/tests" -name test_pool_idle_wake_guards -type f | head -1)"
+    for i in 1 2 3 4 5; do
+        "$gb" >"$OUT/2_guards_fixed_direct_$i.txt" 2>&1
+        mark "2 guards fixed direct run $i exit=$?"
+    done
+fi
+
+if want 3; then
+    mark "3 unfixed build (dev $(git -C "$U" rev-parse --short HEAD) + guard file)"
+    git -C "$U" status --short >"$OUT/3_unfixed_tree.txt"
+    if cmake --build "$UB" --parallel 8 --target test_pool_idle_wake_guards >"$OUT/3_build.txt" 2>&1; then
+        gb="$(find "$UB/tests" -name test_pool_idle_wake_guards -type f | head -1)"
+        for i in 1 2 3 4 5; do
+            "$gb" >"$OUT/3_guards_unfixed_$i.txt" 2>&1
+            mark "3 guards unfixed run $i exit=$? failed: $(grep -E '^\[  FAILED  \] [A-Za-z]' "$OUT/3_guards_unfixed_$i.txt" | sort -u | tr '\n' ' ')"
+        done
+    else
+        mark "3 unfixed build FAILED"
+    fi
+fi
+
+if want 4; then
+    mkdir -p "$ROOT/bench"
+    CXXB="$(grep -m1 'CMAKE_CXX_COMPILER:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+    BFLAGS="-O3 -DNDEBUG -std=c++20 -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1"
+    : >"$OUT/4_bench_build.txt"
+    for b in batch_gap_bench pool_trace; do
+        echo "$CXXB $BFLAGS $b" >>"$OUT/4_bench_build.txt"
+        "$CXXB" $BFLAGS -I"$W/include" -I"$W/include/libstats" -I"$WB/generated" \
+            -isystem "$WB/_deps/corvus-src/include" \
+            "$W/tools/bench/$b.cpp" "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" \
+            "$WB/_deps/highway-build/libhwy.a" -ltbb -lpthread -o "$ROOT/bench/$b" \
+            >>"$OUT/4_bench_build.txt" 2>&1
+        mark "4 $b build exit=$?"
+    done
+fi
+
+if want 5; then
+    if [ "$PROTO_OK" = 1 ]; then
+        mark "5 quiet part: i_proto_run.sh"
+        SMOKE="${SMOKE:-0}" "$ROOT/i_proto_run.sh" >"$OUT/5_i_proto_run.txt" 2>&1
+        mark "5 i_proto_run exit=$? $(tail -1 "$OUT/5_i_proto_run.txt")"
+    else
+        mark "5 SKIPPED: the prototype build or its suite failed"
+    fi
+fi
+
+if want 6; then
+    [ -z "$(git -C "$REPO" status --porcelain)" ] || mark "6 WARNING: main checkout is not clean"
+    if [ ! -f "$C121/build.ninja" ]; then
+        cmake -S "$REPO" -B "$C121" -G Ninja -DCMAKE_BUILD_TYPE=Release >"$OUT/6_c121_configure.txt" 2>&1
+        mark "6 c121 configure exit=$?"
+    fi
+    if [ ! -f "$C120/build.ninja" ]; then
+        cmake -S "$REPO" -B "$C120" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DFETCHCONTENT_SOURCE_DIR_CORVUS="$WB/_deps/corvus-src" >"$OUT/6_c120_configure.txt" 2>&1
+        mark "6 c120 configure exit=$?"
+    fi
+    for d in "$C121" "$C120"; do
+        n="$(basename "$d")"
+        cmake --build "$d" --parallel 8 >"$OUT/6_${n}_build.txt" 2>&1
+        mark "6 $n build exit=$? own warnings: $(warn_count "$OUT/6_${n}_build.txt")"
+    done
+    mark "6 corvus sources: c121 $(git -C "$C121/_deps/corvus-src" describe --tags 2>&1) / c120 $(git -C "$WB/_deps/corvus-src" describe --tags 2>&1)"
+fi
+
+SWEEP121="$OUT/sweep_c121.csv"
+if want 7; then
+    # the sweep stamps the commit of the directory it runs in
+    (cd "$REPO" && "$C121/tools/accuracy_sweep" "$SWEEP121") >"$OUT/7_sweep_c121.txt" 2>&1
+    mark "7 sweep c121 exit=$? $(head -1 "$OUT/7_sweep_c121.txt")"
+    (cd "$REPO" && "$C120/tools/accuracy_sweep" "$OUT/sweep_c120.csv") >"$OUT/7_sweep_c120.txt" 2>&1
+    mark "7 sweep c120 exit=$? $(head -1 "$OUT/7_sweep_c120.txt")"
+    grep '^#' "$SWEEP121" | head -3 >>"$LOG"
+    if cmp -s <(grep -v '^#' "$SWEEP121") <(grep -v '^#' "$OUT/sweep_c120.csv"); then
+        mark "7 sweeps IDENTICAL past the banner ($(grep -vc '^#' "$SWEEP121") lines)"
+    else
+        mark "7 sweeps DIFFER: $(diff <(grep -v '^#' "$SWEEP121") <(grep -v '^#' "$OUT/sweep_c120.csv") | grep -c '^<') lines"
+    fi
+    (cd "$C121" && ctest -LE "timing|benchmark" -j4 --output-on-failure) >"$OUT/7_ctest_c121.txt" 2>&1
+    mark "7 ctest c121 exit=$? $(ctest_summary "$OUT/7_ctest_c121.txt")"
+    "$C121/tools/simd_verification" >"$OUT/7_simd_verification_c121.txt" 2>&1
+    mark "7 simd_verification exit=$? $(grep -i -E 'passed|failed|summary' "$OUT/7_simd_verification_c121.txt" | tail -2 | tr '\n' ' ')"
+fi
+
+if want 8; then
+    if [ -s "$SWEEP121" ] && [ -z "$(git -C "$REPO" status --porcelain)" ]; then
+        mark "8 oracle start (about 25 minutes)"
+        (cd "$REPO" && "$PY" tools/accuracy_vs_mpmath.py "$SWEEP121" --rows-out "$OUT/rows_c121.csv" \
+            --refs-out "$OUT/refs_c121.txt" --baseline data/accuracy/allow_AVX.csv) >"$OUT/8_oracle.txt" 2>&1
+        mark "8 oracle exit=$? (2 = a row failed the gate)"
+        grep -i -E "contract|violation|self-check|rows|fail" "$OUT/8_oracle.txt" | tail -12 >>"$LOG"
+        git -C "$REPO" status --short >"$OUT/8_git_status.txt"
+        git -C "$REPO" diff >"$OUT/8_doc.diff"
+        mark "8 doc diff: $(git -C "$REPO" diff --shortstat)"
+    else
+        mark "8 SKIPPED: no sweep, or the main checkout is not clean"
+    fi
+fi
+mark "afk DONE"

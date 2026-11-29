@@ -1,0 +1,7 @@
+head: 06bc3f1395c6df8422db40cc1c76b50028f2dcac
+f6ef81c94e40438b2ee2fd267a4d0b527982764614b9f798a215b685a91fd59e  /home/wolfman/Development/libstats/build-ivb-proto/bench/pool_trace
+e6b8e8f948a06ea86afcc25900b92db3b89125dab6c2bad379ee9df7ce7927e9  /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/libstats.a
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver: intel_cpufreq
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: schedutil
+/sys/devices/system/cpu/intel_pstate/status: passive
+ 15:17:27 up 15:28,  1 user,  load average: 1.92, 1.61, 1.22

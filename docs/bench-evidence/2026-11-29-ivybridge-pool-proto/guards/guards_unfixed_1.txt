@@ -1,0 +1,31 @@
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/unfixed/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 2 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 2 tests from PoolIdleWakeGuards
+[ RUN      ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu
+  idle 2 s: 5044.55 ms of CPU, 792595 idle worker passes
+/home/wolfman/Development/libstats/build-ivb-proto/unfixed/tests/test_pool_idle_wake_guards.cpp:116: Failure
+Expected equality of these values:
+  after.failedSteals
+    Which is: 872180
+  before.failedSteals
+    Which is: 79585
+idle workers are polling: they looked for work 792595 times in 2 s with none submitted (#333)
+
+/home/wolfman/Development/libstats/build-ivb-proto/unfixed/tests/test_pool_idle_wake_guards.cpp:121: Failure
+Expected: (cpuUsed) < (0.010), actual: 5.0445534169999995 vs 0.01
+an idle initialised process used 5044.5534169999992 ms of CPU in 2 s
+
+[  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2214 ms)
+[ RUN      ] PoolIdleWakeGuards.SubmitWakesAWorker
+  submit -> task entry over 25 trials: median 0.002619 ms, min 0.000656 ms, max 0.007323 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[----------] 2 tests from PoolIdleWakeGuards (2464 ms total)
+
+[----------] Global test environment tear-down
+[==========] 2 tests from 1 test suite ran. (2464 ms total)
+[  PASSED  ] 1 test.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu
+
+ 1 FAILED TEST
