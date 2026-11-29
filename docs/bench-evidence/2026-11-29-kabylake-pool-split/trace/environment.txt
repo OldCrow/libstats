@@ -1,0 +1,29 @@
+proto: b200c2aa82824290502d14a94cb1900de8c19cf4
+b965ab6babb93303b92e3c61f9cfc75ed6732877196ae43cc011d5e832626142  /Users/wolfman/Development/libstats-kleg/trace/pool_trace
+3f388ae9ffd04ab541393fb75a0f02824d42e43002695074b22f3bbf51a5ce7a  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by caffeinate, caffeinate, Claude)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+ 9:51  up 13:09, 1 user, load averages: 3.30 2.72 2.46

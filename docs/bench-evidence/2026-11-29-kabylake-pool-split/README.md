@@ -139,9 +139,23 @@ means not within these sizes; the first sitting puts LogNormal PDF at 50,000.
   at every size (0.82–0.94), and after 2 ms at 10,000 and 12,500 (0.81, 0.89);
   level from 15,000 up.
 
+## Traced
+
+`trace/README.md` (same day, quiet) traces both readings with a per-piece
+timeline of the PARALLEL path:
+
+- **Gamma CDF at 8 threads is not a gap effect.** Each cell reads either
+  57.6–63.5 or 84–109 ns per element, at any gap from 0 to 20 ms. In a slow
+  call one range waits about 1 ms in the queue, until the first worker to
+  finish takes it. 8 workers is every logical CPU on K. At 7 threads it never
+  happens (63.6–68.6 ns in every cell).
+- **LogNormal PDF at 10,000 is the wake-up cost.** After a gap every thread
+  count from 4 to 8 reads 10–12 ns per element; the later workers start 55–80
+  µs into a call that has 15–20 µs of work per range. Back to back, 8 threads
+  are 1.08–1.21× slower than 4–6.
+
 ## Not covered
 
 - Sizes above 25,000 (not re-run).
-- Why Gamma CDF at 8 threads after 2 ms runs at the 4-thread rate. A run on
-  that row at 8 threads with gaps between 1 and 20 ms would locate the step.
 - Why balanced sizes at 4 threads also read faster.
+- What else was runnable during the slow Gamma CDF cells.
