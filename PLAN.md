@@ -33,10 +33,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   workers, work stealing out of AUTO, #323 in the same change, nothing
   back-ported. **The prototype is built [Z, 2026-11-26]:**
   `proto/v3.0.0-pool-wake` at `974704a`, pushed, not merged. **Next
-  step: each machine owes one sitting on it** (ThreadSanitizer and the
-  guards on Linux and macOS, then the measurements; K first), and after
-  the merge L1, with L2 again on I, K and M ("Three accuracy blocks"
-  below).
+  step: each machine owes one sitting on it** ("Prototype sitting —
+  runbook"): **K and Z done 2026-11-28; I and M owe theirs.** Then the
+  decision of step 5, and after the merge L1, with L2 again on I, K and
+  M ("Three accuracy blocks" below).
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
   `cmake/FindOrFetchCorvus.cmake` (the fetched tag; the `find_package`
@@ -467,7 +467,14 @@ design decision (all four machines' L7).
   attempt ran in it and was suspended for 48 minutes (discarded), and
   the 2026-11-27 run was in it too, unsuspended (this run reproduces it
   within 0.085). Z's rule now holds the display on and checks the log
-  ("Rules on every machine"; `docs/VALIDATION_HISTORY.md`).
+  ("Rules on every machine"; `docs/VALIDATION_HISTORY.md`; fleet rule in
+  standards WINDOWS-TOOLCHAIN §6, standards #7, merged 2026-11-28).
+  **Open [user decides]**: whether to audit Z's earlier locked-screen
+  records for standby (the System log reaches back only so far), and
+  whether to re-measure the 2026-11-27 quantile figures at the v1.2.1
+  tag or leave them with the correction above. The prototype worktree
+  `libstats-proto-pool-wake` (Release `build-clangcl/`, the bench built
+  beside it) stays on Z for step 5.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
@@ -1224,6 +1231,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
    - The 1.25× margin is not implemented; it belongs in
      `scripts/derive_threshold_rows.py`.
    - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
+   - Z, 12 threads at 15,000: level with 6 on every row and gap, against
+     up to 1.85× faster at 12,500 (2026-11-28). The per-thread run of
+     slices (#323, `ceil(S / T)`) is the first suspect. Trace it before
+     step 5 sets Z's thresholds, or say why not.
+   - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
+     the display on but does neither itself. Make it use
+     `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
+     run it from a launcher that does.
    **Z, quiet run [DERIVED, 2026-11-27; clang-cl, prototype at
    `974704a`; evidence on the prototype branch,
    `docs/bench-evidence/2026-11-27-zen4-pool-proto/`, commit
@@ -1406,6 +1421,19 @@ Gamma CDF at or below 4,096 (back to back: 4,096, 10,000, 4,096); 20 ms
 reads as 2 ms. 8 threads beat 4 from 50,000 up on every row and gap
 (0.61–0.94 of the time) and are level or slower on LogNormal between
 10,000 and 25,000. No stop condition met.
+
+**Z, done 2026-11-28** at `0b14ac9` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-28-zen4-pool-proto/`, `a0207c0`). L1: 0
+warnings, 137/137, AVX-512. C only, quiet, display held on, no Modern
+Standby event in the run; all runbook sizes rather than 10,000–25,000
+alone, because the 2026-11-27 run has no LogNormal row. The 1.25×
+crossover at a 2 ms gap is Poisson PDF and Gamma CDF 10,000 (6 and 12
+threads), LogNormal PDF 50,000 (6) and 25,000 (12); at 20 ms LogNormal
+moves to 100,000 (6) and 50,000 (12). 6 threads beat 12 at 10,000 back
+to back (1.15–1.39×); 12 beat 6 from 25,000 up on Poisson PDF and Gamma
+CDF (1.19–1.77×); LogNormal back to back is level or better on 6 up to
+100,000. At 15,000, 12 threads are level with 6 on every row (not
+traced). No stop condition met.
 
 **Stop and report** on: a guard that passes unfixed where it should fail,
 or fails fixed; any ThreadSanitizer report; a correctness failure on the
