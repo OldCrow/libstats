@@ -57,6 +57,13 @@ label the run INDICATIVE otherwise.
   Runs: plain, `--init`, `--init --ws`; about two minutes each. Read the
   result with `scripts/fit_gap_model.py`, which fits the same two models to
   `batch_gap_bench` CSVs.
+- `pool_trace.cpp` — a per-piece timeline of the PARALLEL path of Gamma CDF
+  and LogNormal PDF (`parallelForSlices`, slice 1,024, the global pool): per
+  call, which worker ran each range and when it started and ended, with
+  `batch_gap_bench`'s gap and timing loop. Shows a range left waiting for a
+  CPU and how late workers wake. `pool_trace_run.sh` runs the matrix of
+  runbook part D (dev's `PLAN.md`) on Linux or macOS. First record:
+  `docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least
