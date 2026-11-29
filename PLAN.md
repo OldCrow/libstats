@@ -1281,10 +1281,23 @@ From the four L7 results and Z's `pool_wake_bench` run.
      **CI on the prototype head `71f527a` (run 46222528482): every leg
      green, ThreadSanitizer and the strict leg included, but the corvus
      canary**, which fails by design until the merge of step 5 brings
-     dev's v1.2.1 pin (the runbook keeps v1.2.0 here). **Owed**: C at
-     10,000–25,000 on K on the split (same rows, gaps and two rounds,
-     4 and 8 threads; Z's `quiet.ps1.txt` in the evidence directory is
-     the shape), then I's and M's sittings, once, on the split.
+     dev's v1.2.1 pin (the runbook keeps v1.2.0 here). **K's C at
+     10,000–25,000 on the split: done 2026-11-29** at `71f527a`, quiet
+     (loads 1.75–1.99 at the starts), L1 0 warnings and 137/137
+     (prototype branch, `docs/bench-evidence/2026-11-29-kabylake-pool-split/`, `b200c2a`).
+     The old sizing left 4 threads 3 tasks at 10,000 and 8 threads 5–7
+     tasks from 10,000 to 20,000. Those cells gain most: Gamma CDF 0.67 of
+     its old time at 4 threads, 10,000, and 0.65–0.87 at 8 threads back
+     to back and after 20 ms. The 1.25× crossovers at 2 ms do not move:
+     Poisson PDF 12,500 (4) and 10,000 (8), Gamma CDF 10,000, LogNormal
+     PDF above 25,000. No stop condition. Two readings [OPEN, for step 5;
+     not traced]: Gamma CDF at 8 threads after a 2 ms gap runs at the
+     4-thread rate at every size, in both rounds (83–91 ns per element
+     against 56–76 back to back and after 20 ms; 1.20× slower than
+     before at 20,000). LogNormal PDF at 8 threads reads 1.09× and 1.12×
+     slower at 10,000, the same kind of cost as Z's at 12 threads. Z's
+     fewer-threads cost after a gap does not appear at 4 threads.
+     **Owed**: I's and M's sittings, once, on the split.
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
      `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
