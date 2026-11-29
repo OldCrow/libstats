@@ -45,11 +45,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   **Proof on AVX2 (K, AppleClang 15, at `7c4b809`)**: the same tree built
   at v1.2.0 and at v1.2.1, 0 warnings each; `accuracy_sweep`'s 26,882
   rows are bit-identical between the two; correctness 135/135 and
-  `simd_verification` 140 pass at v1.2.1. I, M and Z owe the same sweep
-  comparison, or L1 at the new pin, with their next sitting. Z, quiet
+  `simd_verification` 140 pass at v1.2.1. I and M owe the same sweep
+  comparison, or L1 at the new pin, with their next sitting; Z's is done
+  (2026-11-28, byte-identical; Z's status line). Z, quiet
   [DERIVED, 2026-11-27,
-  `docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`]: this
-  branch built against it reads the scalar Gaussian quantile at 76.3 ns
+  `docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`; the
+  build was corvus `main` at `b089e83`, not the v1.2.1 tag (Z's status
+  line)]: this branch built against it reads the scalar Gaussian quantile at 76.3 ns
   and the LogNormal at 85.5, against 105.9 and 116.6 with v1.2.0 and 72
   and 76 in v2.5.1: 6% and 12% over v2.5.1, inside the 1.25× guard of
   #156. von Mises and Student's t gain 5% and 3%; nothing else moves.
@@ -441,6 +443,31 @@ design decision (all four machines' L7).
   2026-11-25** at `321ad02` (with #107), fresh builds in a standing
   worktree: 135/135 under clang-cl (0 warnings) and cl.exe (Highway's
   eight). Nothing owed on Z; L5 stays held.
+  **corvus v1.2.1 sweep comparison done 2026-11-28** at `e80a546`,
+  clang-cl, fresh builds against the v1.2.0 tag (`691db43`) and the
+  fetched v1.2.1 (`77bd92b`): 0 warnings each; the two `accuracy_sweep`
+  CSVs (26,882 rows) are byte-identical; at v1.2.1 correctness 135/135
+  and `simd_verification` 140 pass. **Correction to the 2026-11-27
+  quantile entry above**: its "v1.2.1" build took corvus from a local
+  checkout of corvus `main` (`b089e83`, `v1.2.0-52`), which does not
+  contain the v1.2.1 tag. The v1.2.1 figures there are corvus `main`'s.
+  **Prototype sitting (step 4, part C) done 2026-11-28** on
+  `proto/v3.0.0-pool-wake` (`974704a` code), clang-cl; L1 0 warnings,
+  137/137, AVX-512; all runbook sizes rather than 10,000–25,000 alone.
+  Evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-28-zen4-pool-proto/`. Better thread
+  count: 6 at 10,000 back to back (1.15–1.39× on all three rows),
+  level with a gap; 12 from 25,000 up on Poisson PDF and Gamma CDF
+  (1.19–1.77×); LogNormal PDF back to back is level or better on 6 up
+  to 100,000. The 1.25× crossover at 2 ms: Poisson PDF 10,000 and
+  Gamma CDF 10,000 at either count; LogNormal PDF 25,000 at 12, 50,000
+  at 6 (PARALLEL 1.7–1.9× slower than VECTORIZED at 10,000). No stop
+  condition. **Modern Standby [OPEN, user decides]**: on Z the display
+  turning off after the lock enters S0 Low Power Idle; a first attempt
+  ran in it and was suspended for 48 minutes (discarded), and the
+  2026-11-27 run was in it too, unsuspended (this run reproduces it
+  within 0.085). The quiet script now holds the display on and logs
+  Kernel-Power 506/507; the "screen locked" rule for Z needs the same.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
