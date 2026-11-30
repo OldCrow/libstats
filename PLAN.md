@@ -36,8 +36,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   step: each machine owes one sitting on it** ("Prototype sitting —
   runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
   even-range split, with the trace; a stop condition met under
-  `schedutil`, I's status line), Z's part D done 2026-11-29; M owes
-  its sitting, once, on the split.** K and Z re-ran C at 10,000–25,000 on the
+  `schedutil`, I's status line), Z's part D done 2026-11-29, M done
+  2026-11-29 (on the split, with the trace); all four sittings are
+  in.** K and Z re-ran C at 10,000–25,000 on the
   split. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
   M ("Three accuracy blocks" below).
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
@@ -407,6 +408,34 @@ design decision (all four machines' L7).
   suspended for the run [user approves each sitting], gate at two 10 s
   windows under 8% ambient CPU. Next on M: nothing until the #156
   decision or the pool design asks for a run.
+  **Prototype sitting done 2026-11-29** at `06bc3f1` (code `71f527a`, the
+  even-range split; evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-29-m1-pool-proto/`, `1c706a2`). L1: 0
+  warnings, NEON, 137/137. C, quiet (ambient 4.4–6.9% at the four starts,
+  nineteen user processes suspended; Time Machine and a Spotlight pass cost
+  two abandoned launches): **the 1.25× crossover at 2 ms is Poisson PDF
+  12,500 (4 and 8 threads), LogNormal PDF 50,000 (both), Gamma CDF at or
+  below 4,096**, K's gates; unlike K, **20 ms costs more than 2 ms here**
+  (Poisson 15,000 at 4 and 20,000 at 8; LogNormal at 25,000 reads 1.00 and
+  1.14). **8 threads against 4**: 1.2× faster on Gamma CDF at every size and
+  gap, faster on Poisson only from 50,000 back to back and after 2 ms, slower
+  after 20 ms below 50,000 on every row; LogNormal on 8 is level or slower
+  below 50,000 at every gap. D, traced: **no stranded range on M** (every
+  8-thread Gamma CDF cell one value, 67.5–69.9 ns at 20,000, 8 workers, at
+  every gap). What paces the 8-thread call is the even split on heterogeneous
+  cores: the four efficiency-core ranges end at 1,330–1,350 µs against
+  800–850 for the performance cores (piece rates 520 and 316 ns per element),
+  so the P cores idle for the last 40% of the call; a work-proportional
+  split, or more ranges than threads, would read about 50 ns against 68
+  (estimate). LogNormal 10,000 after a gap costs more with every added thread
+  (2 ms: 5.6 → 7.0 ns from 4 to 8 threads; 20 ms: 5.9–6.5 → 9.4–10.2; back to
+  back 4.7–5.0 at every count), the later workers starting 37–71 µs in with
+  pieces at half speed. Follow-up, same sitting (`followup/`): round 1's
+  three odd cells were one transient (re-run reads round 2's values);
+  LogNormal's 15,000 reading is a plateau from 12,500 (3 of 4 workers after a
+  2 ms gap), not a dip. No stop condition. Core placement: the probe cannot
+  tell P from E; `powermetrics` cluster residency per process is recorded.
+  Open on M: nothing until step 5.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -1637,6 +1666,22 @@ threads) and 25,000 (8), LogNormal PDF above 200,000 (4) and 100,000
 row from 10,000 up. The trace: the eighth worker starts 0.2–0.7 ms late
 in every spaced Gamma CDF call, and 7 threads are slower than 8 at
 every gap. Detail in I's status line.
+
+**M, done 2026-11-29** at `06bc3f1` (code `71f527a`; evidence on the
+prototype branch, `docs/bench-evidence/2026-11-29-m1-pool-proto/`,
+`1c706a2`). L1: 0 warnings, 137/137, NEON. C and D only, quiet, nineteen
+user processes suspended around each item, ambient 3.8–7.7% at every start;
+`powermetrics` cluster residency recorded per process (the probe cannot tell
+P from E). C: the 1.25× crossover at a 2 ms gap is Poisson PDF 12,500 (4 and
+8 threads), LogNormal PDF 50,000, Gamma CDF at or below 4,096, as on K;
+20 ms costs more than 2 ms (Poisson 15,000 and 20,000). 8 threads beat 4 by
+1.2× on Gamma CDF everywhere, on Poisson from 50,000 back to back and after
+2 ms, and lose after 20 ms below 50,000 on every row. D: no stranded range
+and no two-valued cell; the 8-thread Gamma CDF call is paced by the four
+efficiency-core ranges (1.65× the P-core range time), the P cores idle for
+its last 40%; LogNormal 10,000 after a gap costs more with each added
+thread. Round-1 transients re-checked clean, the LogNormal 15,000 reading
+traced to a plateau from 12,500. No stop condition met.
 
 **Stop and report** on: a guard that passes unfixed where it should fail,
 or fails fixed; any ThreadSanitizer report; a correctness failure on the
