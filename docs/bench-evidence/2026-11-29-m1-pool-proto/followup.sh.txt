@@ -1,0 +1,70 @@
+#!/bin/bash
+# Follow-up to the M1 sitting (same gate, list and conditions as quiet_run.sh), run after part D:
+#   F1  part C's round-1 interference episode re-checked: Poisson PDF, 4 threads, back to back,
+#       25,000-200,000, and Gamma CDF, 4 threads, 20 ms, 15,000-25,000 (one process each, rounds 3 and 4);
+#   F2  the LogNormal PDF bump at 15,000 on 4 threads after a 2 ms gap, traced: pool_trace LogNormal at
+#       12,500, 15,000 and 20,000 on 4 threads and 15,000 on 8, gaps 0, 2 ms, 20 ms, two rounds.
+set -u
+M=/Users/wolfman/Development/libstats-m-2026-11-29
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+O=/Users/wolfman/Development/libstats-m-2026-11-29/pool-proto-2026-11-29T22-55-57Z_sha-06bc3f1
+B=$M/bin
+SMOKE=0
+MAXAMB=8; WIN=10
+SUSPEND='mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper'
+
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+ambient() { /usr/bin/top -l 2 -s $WIN -n 0 2>/dev/null | grep 'CPU usage' | tail -1 \
+              | sed -E 's/.* ([0-9.]+)% idle.*/\1/' | awk '{printf "%.2f", 100-$1}'; }
+top3() { /bin/ps -Ao pcpu,comm -r | sed -n '2,4p' | awk '{n=$2; sub(/.*\//,"",n); printf "%s%%%s ", $1, n}'; }
+log() { echo "$(date -u '+%FT%TZ') load=$(load1) $*" >> "$LOG"; }
+hold() { local IFS='|'; for d in $SUSPEND; do pkill "-$1" -u "$(id -u)" -x "$d"; done; }
+trap 'hold CONT' EXIT
+trap 'exit 1' INT TERM
+gate() {  # processes suspended on return 0
+  local q a t0
+  [ "$SMOKE" = 1 ] && { log "$1: smoke, no gate"; return 0; }
+  while :; do
+    [ "$(date +%s)" -gt "$DEADLINE" ] && { log "$1: DEADLINE passed, SKIPPED"; return 1; }
+    hold STOP; q=0; t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 300 ]; do
+      hold STOP; a=$(ambient)   # again before each sample: mds spawns fresh mdworker_shared within a window
+      if awk -v a="$a" -v m="$MAXAMB" 'BEGIN{exit !(a<m)}'; then
+        q=$((q+1)); [ $q -ge 2 ] && { log "$1: gate passed (<${MAXAMB}%) ambient=${a}% top: $(top3)"; return 0; }
+      else
+        q=0; echo "$(date -u '+%FT%TZ') $1 ambient=${a}% top: $(top3)" >> "$O/gate_samples.txt"
+      fi
+    done
+    hold CONT; log "$1: no window in 5 min with the processes suspended; resumed, retry in 2 min"; sleep 120
+  done
+}
+run_item() {  # run_item <label> <outfile> <binary> [args...]   (LIBSTATS_THREAD_COUNT from the caller)
+  local label="$1" out="$2"; shift 2
+  gate "$label" || return 1
+  log "$label start LIBSTATS_THREAD_COUNT=${LIBSTATS_THREAD_COUNT:-}"
+  "$@" > "$out" 2> "$out.err"; local rc=$?
+  log "$label end exit=$rc top: $(top3)"
+  [ -s "$out.err" ] || /bin/rm -f "$out.err"
+}
+rest() { hold CONT; sleep 20; }
+F=$O/followup; mkdir -p "$F"; LOG=$F/run.txt
+DEADLINE=$(( $(date +%s) + 3*3600 ))
+caffeinate -is -w $$ &
+log "followup start"
+for r in 3 4; do
+  LIBSTATS_THREAD_COUNT=4 run_item "F1 round $r Poisson t4" "$F/r${r}_poisson_t4_gap0.csv" "$B/batch_gap_bench" --dist Poisson --sizes 25000,50000,100000,200000 --gaps 0
+  LIBSTATS_THREAD_COUNT=4 run_item "F1 round $r GammaCDF t4" "$F/r${r}_gammacdf_t4_gap20000.csv" "$B/batch_gap_bench" --dist GammaCDF --sizes 15000,20000,25000 --gaps 20000
+  rest
+done
+for r in 1 2; do
+  f="$F/trace_r${r}.txt"
+  for s in 12500 15000 20000; do
+    gate "F2 round $r LogNormal $s t4" && { log "F2 start t=4 LogNormal $s"; LIBSTATS_THREAD_COUNT=4 "$B/pool_trace" LogNormal $s 0,2000,20000 >> "$f" 2>&1; log "F2 end exit=$?"; }
+  done
+  gate "F2 round $r LogNormal 15000 t8" && { log "F2 start t=8 LogNormal 15000"; LIBSTATS_THREAD_COUNT=8 "$B/pool_trace" LogNormal 15000 0,2000,20000 >> "$f" 2>&1; log "F2 end exit=$?"; }
+  rest
+done
+hold CONT
+log "FOLLOWUP DONE"

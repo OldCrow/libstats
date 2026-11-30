@@ -1,0 +1,12 @@
+# batch_gap_bench pool=plain gap=busy logical_cpus=8
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,busy,Poisson,PDF,25000,0,VECTORIZED,9.152
+plain,busy,Poisson,PDF,25000,0,PARALLEL,4.247
+plain,busy,Poisson,PDF,50000,0,VECTORIZED,9.160
+plain,busy,Poisson,PDF,50000,0,PARALLEL,3.372
+plain,busy,Poisson,PDF,100000,0,VECTORIZED,9.192
+plain,busy,Poisson,PDF,100000,0,PARALLEL,2.937
+plain,busy,Poisson,PDF,200000,0,VECTORIZED,9.203
+plain,busy,Poisson,PDF,200000,0,PARALLEL,2.706
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# Poisson  gap      0 us: P/V 0.46 0.37 0.32 0.29  crossover 25000

@@ -1,0 +1,103 @@
+"""M's sitting on the pool prototype: part C tables (PARALLEL/VECTORIZED, mean of two rounds, the
+1.25x crossover at every gap; high threads against low; round-to-round spread; the stop check) and
+part D's trace summary (per cell: median ns/element over the gaps' medians, workers, most pieces on
+one worker, last start and end; whether the high-thread cells read two values).
+Usage: python3 report.py <evidence dir> [T_LOW T_HIGH]"""
+import csv
+import statistics
+import sys
+from pathlib import Path
+
+D = Path(sys.argv[1])
+T_LOW, T_HIGH = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (4, 8)
+DISTS = ["Poisson", "LogNormal", "GammaCDF"]
+NAMES = {"Poisson": "Poisson PDF", "LogNormal": "LogNormal PDF", "GammaCDF": "Gamma CDF"}
+GAPS = [0, 2000, 20000]
+gl = lambda g: "none" if g == 0 else f"{g // 1000} ms"
+
+
+def load(path):
+    rows = [r for r in path.read_text().splitlines() if not r.startswith("#")]
+    out = {}
+    for r in csv.DictReader(rows):
+        out[(r["Distribution"], int(r["Gap_us"]), int(r["BatchSize"]), r["Strategy"])] = float(r["MedianNsPerElement"])
+    return out
+
+
+raw = {}
+for t in (T_LOW, T_HIGH):
+    for k in (1, 2):
+        f = D / f"r{k}_gap_t{t}.csv"
+        if f.exists():
+            for key, ns in load(f).items():
+                raw.setdefault((t,) + key, []).append(ns)
+mean = {k: sum(v) / len(v) for k, v in raw.items()}
+SIZES = sorted({k[3] for k in mean})
+pv = lambda t, d, g, s: mean[(t, d, g, s, "PARALLEL")] / mean[(t, d, g, s, "VECTORIZED")]
+
+
+def xo(t, d, g):
+    for i, s in enumerate(SIZES):
+        if all(pv(t, d, g, u) <= 0.8 for u in SIZES[i:]):
+            return f"{s:,}"
+    return "none"
+
+
+hdr = " | ".join(f"{s:,}" for s in SIZES)
+print("## C. PARALLEL as a fraction of VECTORIZED (mean of two rounds)\n")
+print(f"| Row | Threads | Gap | {hdr} | 1.25× from |")
+print("|---|---|---|" + "---|" * len(SIZES) + "---|")
+for d in DISTS:
+    for t in (T_LOW, T_HIGH):
+        for g in GAPS:
+            print(f"| {NAMES[d]} | {t} | {gl(g)} | " + " | ".join(f"{pv(t, d, g, s):.2f}" for s in SIZES) + f" | {xo(t, d, g)} |")
+
+print(f"\n## {T_HIGH} threads against {T_LOW}, forced PARALLEL time (below 1: {T_HIGH} is faster)\n")
+print(f"| Row | Gap | {hdr} |")
+print("|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for g in GAPS:
+        print(f"| {NAMES[d]} | {gl(g)} | " + " | ".join(f"{mean[(T_HIGH, d, g, s, 'PARALLEL')] / mean[(T_LOW, d, g, s, 'PARALLEL')]:.2f}" for s in SIZES) + " |")
+
+print("\n## ns per element, VECTORIZED (V) and PARALLEL (P), mean of two rounds\n")
+print(f"| Row | Threads | Gap | {hdr} |")
+print("|---|---|---|" + "---|" * len(SIZES))
+for d in DISTS:
+    for t in (T_LOW, T_HIGH):
+        for g in GAPS:
+            print(f"| {NAMES[d]} | {t} | {gl(g)} | " + " | ".join(f"{mean[(t, d, g, s, 'VECTORIZED')]:.1f} / {mean[(t, d, g, s, 'PARALLEL')]:.1f}" for s in SIZES) + " |")
+
+spread = [(max(v) / min(v), k) for k, v in raw.items() if len(v) == 2]
+big = sorted((r, k) for r, k in spread if r > 1.2)
+print(f"\nRound-to-round: {len(spread)} cells, {len(big)} differ by more than 1.2×; largest " + (", ".join(f"{r:.2f}× ({NAMES[k[1]]}, {k[0]} threads, {k[3]:,}, {gl(k[2])}, {k[4]})" for r, k in big[-3:]) if big else "none") + ".")
+stop = [(t, d, g, s, pv(t, d, g, s)) for t in (T_LOW, T_HIGH) for d in DISTS for g in GAPS for s in SIZES if s >= 25000 and pv(t, d, g, s) > 1.25]
+print("Stop check (PARALLEL more than 1.25× slower than VECTORIZED at 25,000 or above): " + (", ".join(f"{NAMES[d]} {t} threads {gl(g)} {s:,}: {r:.2f}" for t, d, g, s, r in stop) if stop else "none."))
+
+# D
+tr = D / "trace"
+if tr.exists():
+    cells = {}
+    for k in (1, 2):
+        f = tr / f"r{k}.txt"
+        if not f.exists():
+            continue
+        threads = None
+        for line in f.read_text().splitlines():
+            if line.startswith("# pool_trace"):
+                threads = int(line.split("threads_env=")[1])
+            elif line.startswith("#") or line.startswith("Row"):
+                continue
+            else:
+                p = line.split(",")
+                cells.setdefault((p[0], int(p[1]), threads, int(p[2])), []).append(
+                    (float(p[3]), int(p[4]), int(p[5]), float(p[7]), float(p[8]), float(p[9]), float(p[10])))
+    print("\n## D. The trace: per cell, both rounds (ns per element; workers used; most pieces on one worker; last start / last end µs; piece ns per element)\n")
+    print("| Row | Size | Threads | Gap | round 1 | round 2 |")
+    print("|---|---|---|---|---|---|")
+    for key in sorted(cells, key=lambda k: (DISTS.index(k[0]) if k[0] in DISTS else 9, -k[1], k[2], k[3])):
+        vals = cells[key]
+        fmt = lambda v: f"{v[0]:.1f}; {v[1]}; {v[2]}; {v[3]:.0f} / {v[4]:.0f}; {v[5]:.0f}"
+        print(f"| {NAMES.get(key[0], key[0])} | {key[1]:,} | {key[2]} | {key[3] / 1000:g} ms | " + " | ".join(fmt(v) for v in vals) + " |")
+    for (row, size, threads) in sorted({k[:3] for k in cells}):
+        v = [c[0] for k, cs in cells.items() if k[:3] == (row, size, threads) for c in cs]
+        print(f"{NAMES.get(row, row)} {size:,} at {threads} threads: {len(v)} cells, {min(v):.1f}–{max(v):.1f} ns per element, median {statistics.median(v):.1f}")

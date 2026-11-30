@@ -1,0 +1,119 @@
+#!/bin/bash
+# M1 (NEON) sitting on the pool prototype (libstats PLAN.md, "Prototype sitting — runbook",
+# parts C and D for M; one sitting, on the even-range split):
+#   C  batch_gap_bench on Poisson PDF, LogNormal PDF and Gamma CDF at nine sizes, gaps 0, 2 ms,
+#      20 ms, LIBSTATS_THREAD_COUNT 4 and 8, two rounds (four processes);
+#   D  the pool_trace matrix of tools/bench/pool_trace_run.sh, two rounds, through trace_run.sh
+#      (the same matrix with this machine's gate in place of the 1-minute load).
+# Gate before every binary: ambient CPU = 100 - top's idle %, two consecutive 10 s windows below
+# 8% (the 2026-11-24 method). The processes in SUSPEND (the user's own: indexing, media analysis,
+# sync, plus Bartender 7, FollowUpUI, Siri and Grammarly, which held ambient at 13-15% on 2026-11-29;
+# approved per sitting) are stopped (SIGSTOP) around each group, again before every gate sample,
+# and resumed (SIGCONT) after it. Launch detached, outside the Claude Code sandbox, screen locked, under caffeinate.
+# Nothing is committed or pushed. Environment: SMOKE=1 runs one short cell per part and no gate.
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-11-29
+B=$M/bin
+SMOKE="${SMOKE:-0}"
+MAXAMB=8; WIN=10
+SUSPEND='mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper'
+DEADLINE=$(( $(date +%s) + 8*3600 ))
+D=Poisson,LogNormal,GammaCDF
+S=4096,10000,12500,15000,20000,25000,50000,100000,200000
+GAPS=0,2000,20000
+T_LOW=4; T_HIGH=8
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include tools cmake CMakeLists.txt)" ] || { echo "prototype sources are dirty" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/pool-proto-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && O="$M/smoke-pool-proto-${stamp}_sha-${sha}"
+mkdir -p "$O"
+LOG=$O/run.txt
+caffeinate -is -w $$ &
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+ambient() { /usr/bin/top -l 2 -s $WIN -n 0 2>/dev/null | grep 'CPU usage' | tail -1 \
+              | sed -E 's/.* ([0-9.]+)% idle.*/\1/' | awk '{printf "%.2f", 100-$1}'; }
+top3() { /bin/ps -Ao pcpu,comm -r | sed -n '2,4p' | awk '{n=$2; sub(/.*\//,"",n); printf "%s%%%s ", $1, n}'; }
+log() { echo "$(date -u '+%FT%TZ') load=$(load1) $*" >> "$LOG"; }
+hold() { local IFS='|'; for d in $SUSPEND; do pkill "-$1" -u "$(id -u)" -x "$d"; done; }
+trap 'hold CONT' EXIT
+trap 'exit 1' INT TERM
+gate() {  # processes suspended on return 0
+  local q a t0
+  [ "$SMOKE" = 1 ] && { log "$1: smoke, no gate"; return 0; }
+  while :; do
+    [ "$(date +%s)" -gt "$DEADLINE" ] && { log "$1: DEADLINE passed, SKIPPED"; return 1; }
+    hold STOP; q=0; t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 300 ]; do
+      hold STOP; a=$(ambient)   # again before each sample: mds spawns fresh mdworker_shared within a window
+      if awk -v a="$a" -v m="$MAXAMB" 'BEGIN{exit !(a<m)}'; then
+        q=$((q+1)); [ $q -ge 2 ] && { log "$1: gate passed (<${MAXAMB}%) ambient=${a}% top: $(top3)"; return 0; }
+      else
+        q=0; echo "$(date -u '+%FT%TZ') $1 ambient=${a}% top: $(top3)" >> "$O/gate_samples.txt"
+      fi
+    done
+    hold CONT; log "$1: no window in 5 min with the processes suspended; resumed, retry in 2 min"; sleep 120
+  done
+}
+run_item() {  # run_item <label> <outfile> <binary> [args...]   (LIBSTATS_THREAD_COUNT from the caller)
+  local label="$1" out="$2"; shift 2
+  gate "$label" || return 1
+  log "$label start LIBSTATS_THREAD_COUNT=${LIBSTATS_THREAD_COUNT:-}"
+  "$@" > "$out" 2> "$out.err"; local rc=$?
+  log "$label end exit=$rc top: $(top3)"
+  [ -s "$out.err" ] || /bin/rm -f "$out.err"
+}
+rest() { hold CONT; sleep 20; }
+
+for p in batch_gap_bench pool_trace; do
+  [ -x "$B/$p" ] || { log "missing $B/$p"; exit 1; }
+  [ "$B/$p" -nt "$WB/libstats.a" ] || { log "$p older than its library"; exit 1; }
+  [ "$B/$p" -nt "$W/tools/bench/$p.cpp" ] || { log "$p older than its source"; exit 1; }
+done
+
+{
+  echo "date_utc:    $stamp"
+  echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+  echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+  echo "kernel:      $(uname -srm)"
+  echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+  echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+  echo "compiler:    $(c++ --version | head -1)"
+  echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+  echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+  echo "uptime:      $(uptime)"
+  echo "suspended during the runs: $SUSPEND"
+  echo "binaries:"
+  shasum -a 256 "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$B/batch_gap_bench" "$B/pool_trace"
+  echo
+  echo "clock policy (pmset -g):"
+  pmset -g
+  echo
+  "$WB/tools/system_inspector" --quick
+} > "$O/environment.txt" 2>&1
+log "sitting start sha=$sha smoke=$SMOKE"
+grep -Eq '^L2 +[1-9]' "$O/environment.txt" || { log "cache sizes not visible: sandbox? ABORT"; exit 1; }
+
+# C
+if [ "$SMOKE" = 1 ]; then S=4096,10000; GAPS=0,2000; fi
+for round in 1 2; do
+  for t in $T_LOW $T_HIGH; do
+    LIBSTATS_THREAD_COUNT=$t run_item "C round $round threads $t" "$O/r${round}_gap_t${t}.csv" \
+      "$B/batch_gap_bench" --dist "$D" --sizes "$S" --gaps "$GAPS"
+  done
+  rest
+  [ "$SMOKE" = 1 ] && break
+done
+
+# D: the trace matrix, gated per cell by the same ambient gate (see trace_run.sh)
+export O B WB SMOKE T_LOW T_HIGH LOG DEADLINE MAXAMB WIN SUSPEND
+export -f gate log hold ambient top3 load1
+bash "$M/trace_run.sh"
+hold CONT
+log "DONE"

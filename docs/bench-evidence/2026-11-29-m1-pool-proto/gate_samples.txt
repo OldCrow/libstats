@@ -1,0 +1,144 @@
+2026-11-29T22:56:08Z C round 1 threads 4 ambient=14.03% top: 13.5%bzfilelist 5.6%iTerm2 4.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:56:19Z C round 1 threads 4 ambient=9.53% top: 34.2%usernoted 33.3%iconservicesagent 25.5%backupd 
+2026-11-29T22:56:30Z C round 1 threads 4 ambient=10.07% top: 37.8%diskimagesiod 8.7%bzfilelist 7.3%backupd 
+2026-11-29T22:56:52Z C round 1 threads 4 ambient=11.86% top: 45.5%backupd 6.5%com.apple.DriverKit-AppleBCMWLAN 6.4%locationd 
+2026-11-29T22:57:02Z C round 1 threads 4 ambient=11.72% top: 6.4%com.apple.DriverKit-AppleBCMWLAN 3.4%it.murus.VallumES.VES 2.4%bzfilelist 
+2026-11-29T22:57:13Z C round 1 threads 4 ambient=10.47% top: 51.2%backupd 13.9%diskimagesiod 11.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:57:35Z C round 1 threads 4 ambient=9.22% top: 18.0%diskimagesiod 16.4%backupd 6.1%bzfilelist 
+2026-11-29T22:57:46Z C round 1 threads 4 ambient=10.30% top: 46.4%bird 37.6%ContainerMetadataExtractor 9.5%backupd 
+2026-11-29T22:57:57Z C round 1 threads 4 ambient=8.24% top: 6.5%locationd 5.9%bzfilelist 4.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:58:07Z C round 1 threads 4 ambient=18.32% top: 10.3%locationd 10.2%Application 8.2%bzfilelist 
+2026-11-29T22:58:18Z C round 1 threads 4 ambient=12.80% top: 24.1%bzfilelist 14.5%backupd 6.4%python3 
+2026-11-29T22:58:29Z C round 1 threads 4 ambient=13.65% top: 81.8%backupd 6.1%SystemUIServer 5.8%locationd 
+2026-11-29T22:58:40Z C round 1 threads 4 ambient=9.41% top: 75.3%backupd 5.5%SystemUIServer 4.8%bzserv 
+2026-11-29T22:58:51Z C round 1 threads 4 ambient=17.66% top: 11.7%com.apple.DriverKit-AppleBCMWLAN 10.8%diskimagesiod 8.2%backupd 
+2026-11-29T22:59:02Z C round 1 threads 4 ambient=12.26% top: 15.4%backupd 9.0%loginwindow 8.7%bzfilelist 
+2026-11-29T22:59:12Z C round 1 threads 4 ambient=8.02% top: 4.2%com.apple.DriverKit-AppleBCMWLAN 3.2%locationd 1.8%python3 
+2026-11-29T22:59:23Z C round 1 threads 4 ambient=12.81% top: 11.4%backupd 8.4%diskimagesiod 7.4%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:59:34Z C round 1 threads 4 ambient=11.60% top: 38.6%backupd 10.3%runningboardd 9.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:59:45Z C round 1 threads 4 ambient=11.07% top: 75.2%backupd 14.8%python3 10.5%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T22:59:56Z C round 1 threads 4 ambient=11.40% top: 57.2%com.apple.Safari.SafeBrowsing.Service 7.3%bzfilelist 4.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:00:07Z C round 1 threads 4 ambient=12.67% top: 6.6%com.apple.DriverKit-AppleBCMWLAN 6.3%bzfilelist 5.9%diskimagesiod 
+2026-11-29T23:00:18Z C round 1 threads 4 ambient=13.50% top: 47.9%backupd 7.2%bzfilelist 5.7%locationd 
+2026-11-29T23:00:28Z C round 1 threads 4 ambient=12.81% top: 30.7%backupd 7.5%diskimagesiod 5.6%bzfilelist 
+2026-11-29T23:00:39Z C round 1 threads 4 ambient=16.20% top: 92.5%backupd 9.9%locationd 6.4%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:00:50Z C round 1 threads 4 ambient=14.46% top: 12.0%backupd 7.6%bzfilelist 4.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:01:01Z C round 1 threads 4 ambient=16.69% top: 127.9%backupd 15.4%loginwindow 8.0%SystemUIServer 
+2026-11-29T23:03:12Z C round 1 threads 4 ambient=13.54% top: 121.7%backupd 6.9%SystemUIServer 5.6%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:03:23Z C round 1 threads 4 ambient=13.67% top: 21.8%backupd 7.9%locationd 7.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:03:34Z C round 1 threads 4 ambient=14.31% top: 90.3%backupd 8.1%iTerm2 5.5%SystemUIServer 
+2026-11-29T23:03:45Z C round 1 threads 4 ambient=12.60% top: 5.8%com.apple.DriverKit-AppleBCMWLAN 1.7%python3 1.6%iTerm2 
+2026-11-29T23:03:56Z C round 1 threads 4 ambient=8.40% top: 52.4%backupd 4.9%SystemUIServer 4.7%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:17:11Z C round 2 threads 8 ambient=8.72% top: 5.3%bzfilelist 2.4%locationd 2.2%iTerm2 
+2026-11-29T23:21:53Z D t=8 GammaCDF 20000 ambient=10.30% top: 7.0%python3 5.5%com.apple.DriverKit-AppleBCMWLAN 4.1%diskimagesiod 
+2026-11-29T23:22:49Z D t=8 GammaCDF 15000 ambient=12.11% top: 25.6%backupd 9.4%locationd 6.4%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:23:00Z D t=8 GammaCDF 15000 ambient=8.16% top: 13.3%loginwindow 5.4%com.apple.DriverKit-AppleBCMWLAN 3.9%backupd 
+2026-11-29T23:23:11Z D t=8 GammaCDF 15000 ambient=8.03% top: 181.6%Claude 21.9%Application 13.6%it.murus.VallumES.VES 
+2026-11-29T23:23:22Z D t=8 GammaCDF 15000 ambient=14.17% top: 3.4%locationd 2.9%com.apple.DriverKit-AppleBCMWLAN 2.5%bzfilelist 
+2026-11-29T23:23:33Z D t=8 GammaCDF 15000 ambient=10.04% top: 6.3%locationd 5.3%backupd 3.6%airportd 
+2026-11-29T23:23:54Z D t=8 GammaCDF 15000 ambient=9.51% top: 67.0%backupd 7.4%iTerm2 5.7%SystemUIServer 
+2026-11-29T23:24:16Z D t=8 GammaCDF 15000 ambient=10.11% top: 7.0%backupd 5.2%iTerm2 4.6%locationd 
+2026-11-29T23:24:37Z D t=8 GammaCDF 15000 ambient=12.16% top: 7.9%locationd 6.4%sandboxd 5.2%bzfilelist 
+2026-11-29T23:24:48Z D t=8 GammaCDF 15000 ambient=10.51% top: 3.5%com.apple.DriverKit-AppleBCMWLAN 3.3%python3 1.9%bzfilelist 
+2026-11-29T23:24:59Z D t=8 GammaCDF 15000 ambient=11.80% top: 33.9%backupd 9.8%com.apple.DriverKit-AppleBCMWLAN 8.9%diskimagesiod 
+2026-11-29T23:25:10Z D t=8 GammaCDF 15000 ambient=9.47% top: 19.6%backupd 4.7%com.apple.DriverKit-AppleBCMWLAN 4.7%iTerm2 
+2026-11-29T23:25:21Z D t=8 GammaCDF 15000 ambient=12.18% top: 35.3%backupd 9.9%com.apple.DriverKit-AppleBCMWLAN 9.3%diskimagesiod 
+2026-11-29T23:25:31Z D t=8 GammaCDF 15000 ambient=8.13% top: 8.2%com.apple.DriverKit-AppleBCMWLAN 8.1%iTerm2 5.5%diskimagesiod 
+2026-11-29T23:25:42Z D t=8 GammaCDF 15000 ambient=15.50% top: 45.0%backupd 24.8%storagekitd 15.5%com.apple.MobileSoftwareUpdate.CleanupPreparePathService 
+2026-11-29T23:25:53Z D t=8 GammaCDF 15000 ambient=13.40% top: 12.3%backupd 9.6%com.apple.DriverKit-AppleBCMWLAN 7.9%bzfilelist 
+2026-11-29T23:26:04Z D t=8 GammaCDF 15000 ambient=13.25% top: 58.9%backupd 12.5%com.apple.DriverKit-AppleBCMWLAN 10.4%diskimagesiod 
+2026-11-29T23:26:15Z D t=8 GammaCDF 15000 ambient=11.22% top: 66.5%backupd 7.0%mdworker_shared 6.3%SystemUIServer 
+2026-11-29T23:26:26Z D t=8 GammaCDF 15000 ambient=13.87% top: 37.5%Application 28.4%backupd 20.1%it.murus.VallumES.VES 
+2026-11-29T23:26:36Z D t=8 GammaCDF 15000 ambient=10.31% top: 6.1%bzfilelist 3.6%com.apple.DriverKit-AppleBCMWLAN 2.3%Application 
+2026-11-29T23:26:47Z D t=8 GammaCDF 15000 ambient=13.59% top: 21.2%backupd 11.2%locationd 8.7%bzfilelist 
+2026-11-29T23:26:58Z D t=8 GammaCDF 15000 ambient=11.64% top: 48.4%backupd 5.8%com.apple.DriverKit-AppleBCMWLAN 4.8%bzfilelist 
+2026-11-29T23:27:09Z D t=8 GammaCDF 15000 ambient=11.52% top: 8.2%Application 7.9%bzfilelist 4.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:27:20Z D t=8 GammaCDF 15000 ambient=16.46% top: 12.6%bzfilelist 8.5%backupd 6.4%locationd 
+2026-11-29T23:27:30Z D t=8 GammaCDF 15000 ambient=12.64% top: 6.3%bzfilelist 3.6%com.apple.DriverKit-AppleBCMWLAN 2.8%backupd 
+2026-11-29T23:29:42Z D t=8 GammaCDF 15000 ambient=11.00% top: 39.6%backupd 5.1%SystemUIServer 4.8%bzfilelist 
+2026-11-29T23:29:53Z D t=8 GammaCDF 15000 ambient=14.05% top: 8.8%bzfilelist 7.7%Carbon 7.2%dasd 
+2026-11-29T23:30:03Z D t=8 GammaCDF 15000 ambient=20.40% top: 96.0%bztransmit 86.9%backupd 11.6%Carbon 
+2026-11-29T23:30:14Z D t=8 GammaCDF 15000 ambient=22.28% top: 99.9%bztransmit 11.3%backupd 4.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:30:25Z D t=8 GammaCDF 15000 ambient=17.48% top: 100.0%bztransmit 12.0%locationd 8.5%backupd 
+2026-11-29T23:30:36Z D t=8 GammaCDF 15000 ambient=19.78% top: 99.5%bztransmit 32.0%bzfilelist 7.4%iTerm2 
+2026-11-29T23:30:47Z D t=8 GammaCDF 15000 ambient=38.89% top: 265.5%backupd 86.5%bztransmit 49.5%bzfilelist 
+2026-11-29T23:30:58Z D t=8 GammaCDF 15000 ambient=24.40% top: 100.0%bztransmit 4.6%iTerm2 4.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:31:09Z D t=8 GammaCDF 15000 ambient=19.58% top: 99.0%bztransmit 3.5%iTerm2 3.5%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:31:19Z D t=8 GammaCDF 15000 ambient=19.36% top: 8.3%bzfilelist 6.8%locationd 5.4%iTerm2 
+2026-11-29T23:31:30Z D t=8 GammaCDF 15000 ambient=13.28% top: 63.8%bzfilelist 4.8%com.apple.DriverKit-AppleBCMWLAN 3.8%diskimagesiod 
+2026-11-29T23:31:41Z D t=8 GammaCDF 15000 ambient=9.67% top: 8.5%Application 5.8%com.apple.DriverKit-AppleBCMWLAN 4.3%locationd 
+2026-11-29T23:31:52Z D t=8 GammaCDF 15000 ambient=11.23% top: 13.5%bzfilelist 11.7%backupd 8.7%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:32:03Z D t=8 GammaCDF 15000 ambient=8.39% top: 6.1%diskimagesiod 5.1%com.apple.DriverKit-AppleBCMWLAN 4.9%iTerm2 
+2026-11-29T23:32:24Z D t=8 GammaCDF 15000 ambient=9.70% top: 13.0%bzfilelist 10.8%backupd 7.9%diskimagesiod 
+2026-11-29T23:32:35Z D t=8 GammaCDF 15000 ambient=8.05% top: 16.6%locationd 13.1%bzfilelist 11.0%backupd 
+2026-11-29T23:32:46Z D t=8 GammaCDF 15000 ambient=12.76% top: 8.5%bzfilelist 8.3%com.apple.DriverKit-AppleBCMWLAN 5.0%diskimagesiod 
+2026-11-29T23:32:57Z D t=8 GammaCDF 15000 ambient=9.55% top: 8.0%bzfilelist 7.7%com.apple.DriverKit-AppleBCMWLAN 5.7%backupd 
+2026-11-29T23:33:53Z D t=4 GammaCDF 20000 ambient=8.87% top: 9.7%diskimagesiod 8.0%backupd 8.0%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:34:04Z D t=4 GammaCDF 20000 ambient=10.84% top: 12.4%backupd 8.5%bzfilelist 5.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:34:15Z D t=4 GammaCDF 20000 ambient=8.08% top: 12.3%bzfilelist 6.0%locationd 4.7%iTerm2 
+2026-11-29T23:35:02Z D t=7 GammaCDF 20000 ambient=8.23% top: 8.7%backupd 4.0%com.apple.DriverKit-AppleBCMWLAN 3.3%bzfilelist 
+2026-11-29T23:38:59Z D t=4 GammaCDF 20000 ambient=9.60% top: 15.0%sandboxd 11.0%bzfilelist 10.0%locationd 
+2026-11-29T23:39:10Z D t=4 GammaCDF 20000 ambient=16.69% top: 15.1%bzfilelist 6.2%iTerm2 3.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:39:21Z D t=4 GammaCDF 20000 ambient=15.06% top: 13.4%bzfilelist 11.6%mdworker_shared 8.4%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:39:32Z D t=4 GammaCDF 20000 ambient=12.33% top: 16.2%com.apple.DriverKit-AppleBCMWLAN 15.4%mdworker_shared 13.1%diskimagesiod 
+2026-11-29T23:39:42Z D t=4 GammaCDF 20000 ambient=12.54% top: 17.0%com.apple.DriverKit-AppleBCMWLAN 12.0%diskimagesiod 11.7%locationd 
+2026-11-29T23:39:53Z D t=4 GammaCDF 20000 ambient=11.50% top: 16.3%mdworker_shared 14.2%com.apple.DriverKit-AppleBCMWLAN 12.5%diskimagesiod 
+2026-11-29T23:40:04Z D t=4 GammaCDF 20000 ambient=12.74% top: 12.7%com.apple.DriverKit-AppleBCMWLAN 9.7%diskimagesiod 8.7%dasd 
+2026-11-29T23:40:15Z D t=4 GammaCDF 20000 ambient=11.86% top: 7.9%com.apple.DriverKit-AppleBCMWLAN 7.0%diskimagesiod 6.0%mdworker_shared 
+2026-11-29T23:40:26Z D t=4 GammaCDF 20000 ambient=13.01% top: 13.7%diskimagesiod 13.5%com.apple.DriverKit-AppleBCMWLAN 10.5%mdworker_shared 
+2026-11-29T23:40:37Z D t=4 GammaCDF 20000 ambient=11.67% top: 17.3%mdworker_shared 9.3%com.apple.DriverKit-AppleBCMWLAN 6.7%diskimagesiod 
+2026-11-29T23:40:47Z D t=4 GammaCDF 20000 ambient=13.14% top: 10.5%mdworker_shared 10.4%com.apple.DriverKit-AppleBCMWLAN 8.4%sandboxd 
+2026-11-29T23:40:58Z D t=4 GammaCDF 20000 ambient=14.85% top: 15.1%com.apple.DriverKit-AppleBCMWLAN 11.9%diskimagesiod 6.9%it.murus.VallumES.VES 
+2026-11-29T23:41:09Z D t=4 GammaCDF 20000 ambient=16.72% top: 23.7%mdworker_shared 12.3%com.apple.DriverKit-AppleBCMWLAN 9.7%diskimagesiod 
+2026-11-29T23:41:20Z D t=4 GammaCDF 20000 ambient=13.50% top: 16.0%mdworker_shared 15.2%com.apple.DriverKit-AppleBCMWLAN 13.6%diskimagesiod 
+2026-11-29T23:41:31Z D t=4 GammaCDF 20000 ambient=18.18% top: 10.2%com.apple.DriverKit-AppleBCMWLAN 9.3%mdworker_shared 8.4%diskimagesiod 
+2026-11-29T23:41:41Z D t=4 GammaCDF 20000 ambient=12.30% top: 13.6%mdworker_shared 11.0%com.apple.DriverKit-AppleBCMWLAN 10.5%diskimagesiod 
+2026-11-29T23:41:52Z D t=4 GammaCDF 20000 ambient=11.45% top: 11.3%com.apple.DriverKit-AppleBCMWLAN 8.9%diskimagesiod 5.8%mds_stores 
+2026-11-29T23:42:03Z D t=4 GammaCDF 20000 ambient=13.56% top: 10.9%locationd 10.3%com.apple.DriverKit-AppleBCMWLAN 9.8%diskimagesiod 
+2026-11-29T23:42:14Z D t=4 GammaCDF 20000 ambient=10.74% top: 7.9%com.apple.DriverKit-AppleBCMWLAN 7.9%mdworker_shared 6.3%diskimagesiod 
+2026-11-29T23:42:35Z D t=4 GammaCDF 20000 ambient=12.60% top: 12.9%com.apple.DriverKit-AppleBCMWLAN 12.4%mdworker_shared 9.7%locationd 
+2026-11-29T23:42:46Z D t=4 GammaCDF 20000 ambient=13.16% top: 15.3%diskimagesiod 15.2%com.apple.DriverKit-AppleBCMWLAN 8.3%mdworker_shared 
+2026-11-29T23:42:57Z D t=4 GammaCDF 20000 ambient=11.47% top: 14.5%com.apple.DriverKit-AppleBCMWLAN 12.8%diskimagesiod 12.2%locationd 
+2026-11-29T23:43:08Z D t=4 GammaCDF 20000 ambient=14.29% top: 25.8%mdworker_shared 11.5%com.apple.DriverKit-AppleBCMWLAN 8.1%diskimagesiod 
+2026-11-29T23:43:19Z D t=4 GammaCDF 20000 ambient=12.56% top: 12.6%com.apple.DriverKit-AppleBCMWLAN 8.7%diskimagesiod 5.3%calaccessd 
+2026-11-29T23:43:30Z D t=4 GammaCDF 20000 ambient=13.90% top: 16.6%mds 16.0%mdworker_shared 13.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:43:40Z D t=4 GammaCDF 20000 ambient=18.13% top: 5.8%locationd 4.8%com.apple.DriverKit-AppleBCMWLAN 4.6%diskimagesiod 
+2026-11-29T23:46:03Z D t=4 GammaCDF 20000 ambient=50.51% top: 63.6%mds 48.8%mdworker_shared 48.4%mdworker_shared 
+2026-11-29T23:46:14Z D t=4 GammaCDF 20000 ambient=47.01% top: 62.5%mds 46.2%mdworker_shared 44.8%mdworker_shared 
+2026-11-29T23:46:24Z D t=4 GammaCDF 20000 ambient=50.56% top: 59.2%mds 50.3%mdworker_shared 46.8%mdworker_shared 
+2026-11-29T23:46:35Z D t=4 GammaCDF 20000 ambient=50.84% top: 58.3%mds 46.2%mdworker_shared 44.3%mdworker_shared 
+2026-11-29T23:46:46Z D t=4 GammaCDF 20000 ambient=49.89% top: 68.1%mds 51.2%mdworker_shared 48.2%mdworker_shared 
+2026-11-29T23:46:57Z D t=4 GammaCDF 20000 ambient=39.09% top: 69.4%mds 47.1%mdworker_shared 40.7%mdworker_shared 
+2026-11-29T23:47:08Z D t=4 GammaCDF 20000 ambient=37.17% top: 20.8%mds 9.4%mdworker_shared 7.2%mdworker_shared 
+2026-11-29T23:47:19Z D t=4 GammaCDF 20000 ambient=25.69% top: 64.3%mds 46.1%mdworker_shared 39.6%mdworker_shared 
+2026-11-29T23:47:29Z D t=4 GammaCDF 20000 ambient=40.62% top: 41.5%mds 31.5%mdworker_shared 29.1%mdworker_shared 
+2026-11-29T23:47:40Z D t=4 GammaCDF 20000 ambient=36.90% top: 72.2%mds 29.7%mdworker_shared 25.1%mdworker_shared 
+2026-11-29T23:47:51Z D t=4 GammaCDF 20000 ambient=36.36% top: 79.4%mds 31.0%mdworker_shared 29.3%mdworker_shared 
+2026-11-29T23:48:02Z D t=4 GammaCDF 20000 ambient=48.45% top: 58.5%mdworker_shared 54.4%mds 49.1%mdworker_shared 
+2026-11-29T23:48:13Z D t=4 GammaCDF 20000 ambient=23.83% top: 4.4%com.apple.DriverKit-AppleBCMWLAN 2.5%diskimagesiod 2.5%iTerm2 
+2026-11-29T23:48:24Z D t=4 GammaCDF 20000 ambient=16.60% top: 36.6%mds 18.1%mdworker_shared 10.8%mdsync 
+2026-11-29T23:48:34Z D t=4 GammaCDF 20000 ambient=44.63% top: 60.0%mds 31.1%mdworker_shared 30.4%mdworker_shared 
+2026-11-29T23:48:45Z D t=4 GammaCDF 20000 ambient=36.75% top: 76.0%mds 46.3%mdworker_shared 43.5%mdworker_shared 
+2026-11-29T23:48:56Z D t=4 GammaCDF 20000 ambient=45.52% top: 70.1%mds 48.0%biomesyncd 43.5%mdworker_shared 
+2026-11-29T23:49:07Z D t=4 GammaCDF 20000 ambient=36.78% top: 3.7%Application 3.4%powermetrics 2.7%Application 
+2026-11-29T23:49:18Z D t=4 GammaCDF 20000 ambient=36.70% top: 62.7%mds 47.0%mdworker_shared 43.0%mdworker_shared 
+2026-11-29T23:49:29Z D t=4 GammaCDF 20000 ambient=47.35% top: 98.1%Software 33.3%mdworker_shared 31.5%mds 
+2026-11-29T23:49:39Z D t=4 GammaCDF 20000 ambient=31.44% top: 11.9%locationd 5.5%sandboxd 5.0%airportd 
+2026-11-29T23:49:50Z D t=4 GammaCDF 20000 ambient=16.14% top: 60.2%mds 45.6%mdworker_shared 39.5%mdworker_shared 
+2026-11-29T23:50:01Z D t=4 GammaCDF 20000 ambient=49.50% top: 50.7%mds 34.1%mdworker_shared 31.2%mdworker_shared 
+2026-11-29T23:50:12Z D t=4 GammaCDF 20000 ambient=48.83% top: 57.4%WeatherWidgetKitExtension 56.6%mds 40.8%mdworker_shared 
+2026-11-29T23:50:23Z D t=4 GammaCDF 20000 ambient=50.61% top: 66.4%mds 51.8%mdworker_shared 51.0%mdworker_shared 
+2026-11-29T23:50:34Z D t=4 GammaCDF 20000 ambient=50.45% top: 62.4%mds 51.0%mdworker_shared 46.9%mdworker_shared 
+2026-11-29T23:50:45Z D t=4 GammaCDF 20000 ambient=50.00% top: 58.6%mds 42.0%mdworker_shared 40.3%mdworker_shared 
+2026-11-29T23:50:55Z D t=4 GammaCDF 20000 ambient=50.74% top: 64.9%mds 48.3%mdworker_shared 45.0%mdworker_shared 
+2026-11-29T23:53:07Z D t=4 GammaCDF 20000 ambient=35.71% top: 58.7%mds 37.4%mdworker_shared 35.6%mdworker_shared 
+2026-11-29T23:53:18Z D t=4 GammaCDF 20000 ambient=25.89% top: 19.5%mds 12.7%mdworker_shared 12.3%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:53:29Z D t=4 GammaCDF 20000 ambient=32.60% top: 28.2%mds 22.0%mdworker_shared 21.8%mdworker_shared 
+2026-11-29T23:53:39Z D t=4 GammaCDF 20000 ambient=13.50% top: 8.6%locationd 6.0%com.apple.DriverKit-AppleBCMWLAN 5.9%airportd 
+2026-11-29T23:53:50Z D t=4 GammaCDF 20000 ambient=30.90% top: 87.9%mds 14.2%com.apple.DriverKit-AppleBCMWLAN 13.6%mdworker_shared 
+2026-11-29T23:54:01Z D t=4 GammaCDF 20000 ambient=27.11% top: 16.2%bird 13.8%locationd 12.8%ContainerMetadataExtractor 
+2026-11-29T23:56:49Z D t=8 LogNormal 10000 ambient=9.11% top: 7.6%locationd 4.2%com.apple.DriverKit-AppleBCMWLAN 2.9%airportd 
+2026-11-29T23:59:58Z F1 round 3 Poisson t4 ambient=10.20% top: 3.4%locationd 3.3%iTerm2 2.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-30T00:00:42Z F1 round 3 GammaCDF t4 ambient=14.10% top: 4.2%iTerm2 2.9%Application 2.7%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-30T00:01:03Z F1 round 3 GammaCDF t4 ambient=10.47% top: 27.9%mdworker_shared 11.4%locationd 5.9%iTerm2 
+2026-11-30T00:07:03Z F2 round 2 LogNormal 15000 t8 ambient=8.08% top: 9.3%sandboxd 8.4%locationd 4.5%com.apple.DriverKit-AppleBCMWLAN 

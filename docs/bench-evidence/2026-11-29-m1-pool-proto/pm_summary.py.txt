@@ -1,0 +1,56 @@
+"""Per measured process, the E- and P-cluster mean active residency and frequency from the
+powermetrics log (cpu_power sampler, 5 s), over the window between its start and end lines in
+run.txt (UTC); powermetrics stamps local time. Usage: python3 pm_summary.py <powermetrics.txt> <run.txt> [<trace run.txt>]"""
+import re
+import sys
+from datetime import datetime, timezone
+
+samples = []
+cur = None
+for line in open(sys.argv[1], errors="replace"):
+    m = re.match(r"\*\*\* Sampled system activity \((.+?) [-+]\d{4}\)", line)
+    if m:
+        cur = {"t": datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %Y").astimezone(timezone.utc)}
+        samples.append(cur)
+        continue
+    if cur is None:
+        continue
+    m = re.match(r"(E|P)-Cluster HW active frequency: (\d+) MHz", line)
+    if m:
+        cur[m.group(1) + "f"] = int(m.group(2))
+    m = re.match(r"(E|P)-Cluster HW active residency:\s+([\d.]+)%", line)
+    if m:
+        cur[m.group(1) + "r"] = float(m.group(2))
+    m = re.match(r"CPU (\d) active residency:\s+([\d.]+)%", line)
+    if m:
+        cur["cpu%s" % m.group(1)] = float(m.group(2))
+
+def windows(path, start_re, end_re):
+    out, open_ = [], {}
+    for line in open(path):
+        ts = datetime.strptime(line[:20], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        m = re.search(start_re, line)
+        if m:
+            open_[m.group(1)] = ts
+            continue
+        m = re.search(end_re, line)
+        if m and open_:
+            label = m.group(1) if m.lastindex else list(open_)[-1]
+            if label not in open_:
+                label = list(open_)[-1]
+            out.append((label, open_.pop(label), ts))
+    return out
+
+wins = windows(sys.argv[2], r" (C round \d threads \d+) start", r" (C round \d threads \d+) end exit")
+if len(sys.argv) > 3:
+    wins += windows(sys.argv[3], r" (start t=\d+ \S+ \d+) gaps", r" (end) exit")
+print("| Process | Samples | E residency % | E MHz | P residency % | P MHz | per-CPU active % (0–3 E, 4–7 P) |")
+print("|---|---|---|---|---|---|---|")
+for label, a, b in wins:
+    s = [x for x in samples if a <= x["t"] <= b and "Er" in x and "Pr" in x]
+    if not s:
+        print(f"| {label} | 0 | | | | | |")
+        continue
+    mean = lambda k: sum(x.get(k, 0) for x in s) / len(s)
+    cpus = " ".join(f"{mean('cpu%d' % i):.0f}" for i in range(8))
+    print(f"| {label} | {len(s)} | {mean('Er'):.1f} | {mean('Ef'):.0f} | {mean('Pr'):.1f} | {mean('Pf'):.0f} | {cpus} |")

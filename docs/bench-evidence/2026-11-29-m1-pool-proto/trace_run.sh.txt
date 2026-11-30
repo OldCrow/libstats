@@ -1,0 +1,40 @@
+#!/bin/bash
+# Runbook part D on M: tools/bench/pool_trace_run.sh's matrix (two rounds), with this machine's
+# gate (ambient CPU below 8% over two 10 s windows, the noise processes suspended) in place of the
+# 1-minute load, which idles at 4-10 on the M1. Called by quiet_run.sh, which exports the gate.
+# P and E cores are not told apart by the probe.
+set -u
+: "${O:?}" "${B:?}" "${WB:?}" "${T_LOW:?}" "${T_HIGH:?}"
+SMOKE="${SMOKE:-0}"
+OUT="$O/trace"; mkdir -p "$OUT"
+PROBE=$B/pool_trace; LIB=$WB/libstats.a
+RUNLOG="$OUT/run.txt"
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*" | tee -a "$RUNLOG"; }
+{
+    echo "head: $(git rev-parse HEAD)"
+    shasum -a 256 "$PROBE" "$LIB"
+    pmset -g
+    uptime
+} >"$OUT/environment.txt" 2>&1
+mark "trace start t_low=$T_LOW t_high=$T_HIGH smoke=$SMOKE"
+one() { # threads row size gaps file
+    gate "D t=$1 $2 $3" || return 1
+    mark "start t=$1 $2 $3 gaps=$4"
+    LIBSTATS_THREAD_COUNT=$1 "$PROBE" "$2" "$3" "$4" >>"$5" 2>&1
+    mark "end exit=$?"
+}
+GG=0,250,500,1000,2000,3000,5000,10000,20000
+G3=0,2000,20000
+[ "$SMOKE" = 1 ] && GG=0,2000
+for r in 1 2; do
+    f="$OUT/r${r}.txt"
+    # (1) a stranded range: every logical CPU against one fewer and against T_LOW
+    one "$T_HIGH" GammaCDF 20000 "$GG" "$f"
+    one "$T_HIGH" GammaCDF 15000 "$GG" "$f"
+    one "$T_LOW" GammaCDF 20000 "$G3" "$f"
+    one $((T_HIGH - 1)) GammaCDF 20000 "$G3" "$f"
+    # (2) wake-up cost: worker start times on a row whose ranges are 15-20 us of work on K
+    for t in $(seq "$T_LOW" "$T_HIGH"); do one "$t" LogNormal 10000 "$G3" "$f"; done
+    [ "$SMOKE" = 1 ] && break
+done
+mark "trace DONE"
