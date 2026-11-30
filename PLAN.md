@@ -36,8 +36,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   step: each machine owes one sitting on it** ("Prototype sitting —
   runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
   even-range split, with the trace; a stop condition met under
-  `schedutil`, I's status line); M owes its sitting, once, on the
-  split, and Z its part D.** K and Z re-ran C at 10,000–25,000 on the
+  `schedutil`, I's status line), Z's part D done 2026-11-29; M owes
+  its sitting, once, on the split.** K and Z re-ran C at 10,000–25,000 on the
   split. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
   M ("Three accuracy blocks" below).
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
@@ -1374,8 +1374,30 @@ From the four L7 results and Z's `pool_wake_bench` run.
      CPUs minus one, or more ranges than threads, against the stranded
      range; a minimum range size in work against waking workers that cost
      more than their range.
+     **Z's part D, done 2026-11-29** at library code `a85ee31` (head
+     `927e98d`), quiet, display held on, no standby, gates 2.1–7.2%
+     (prototype branch, `docs/bench-evidence/2026-11-28-zen4-pool-split/trace/`)
+     [DERIVED]: (1) **no stranded range at 12 threads** (every logical
+     CPU): all 36 Gamma CDF cells at 20,000 and 15,000 run 12 workers,
+     one range each, one value per cell (20.8–24.2 and 21.0–26.1 ns per
+     element, rising with the gap). K's runs started at a load of
+     1.8–2.0, Z's with the CPU 93–98% idle, so K's reading (other
+     runnable work strands a range) is consistent with this and not
+     tested by it. 11 threads are 1.06–1.14× slower than 12 and showed a
+     range waiting 227–293 µs in two round-2 cells. (2) **Gaps up to
+     1 ms cost nothing** (workers still awake: last start 26–28 µs);
+     from 2–3 ms the last worker starts at 47–105 µs and the call is
+     1.04–1.23× longer. (3) **6 threads after a gap: one or two slow
+     workers, not late ones**: all start by 42 µs, most end with back to
+     back, one or two run about 1.4× longer; this is the 6-thread cost
+     on the split (not traced further). (4) **LogNormal 10,000**: ranges
+     of 1.5–3 µs of work against a first-worker start of 4–20 µs, so at
+     most half the workers run; back to back 12 threads are 1.44×
+     slower than 6–7, after 2 ms faster. **For step 5 on Z**: the
+     evidence does not support logical CPUs minus one here; it supports
+     a minimum work per range several times the wake-up.
      **Owed**: M's sitting, once, on the split, with the trace
-     (runbook part D, added 2026-11-29; tools at `06bc3f1`); Z's part D.
+     (runbook part D, added 2026-11-29; tools at `06bc3f1`).
      I's is done (2026-11-29, below).
    - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
      the display on but does neither itself. Make it use
