@@ -1,0 +1,101 @@
+"""Tables for Z's pool trace (runbook part D) from r1.txt and r2.txt, in the layout of I's trace
+README: per cell the median call ns/element, workers used, most pieces on one worker, the start of
+the last two workers by start rank, the call end and the piece ns/element, both rounds side by
+side. Also lists, per cell, whether the two rounds or neighbouring gaps read two distinct values
+(K's bimodal 12-thread reading)."""
+import sys
+from pathlib import Path
+
+run = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
+
+
+def parse(path):
+    cells = {}
+    threads = None
+    last = None
+    for line in path.read_text().splitlines():
+        if line.startswith("# pool_trace"):
+            threads = int(line.split("threads_env=")[1])
+        elif line.startswith("#   worker start/end"):
+            ranks = [tuple(float(x) for x in w.split("/")) for w in line.split(":", 1)[1].split()]
+            cells[last]["ranks"] = ranks
+        elif line and not line.startswith(("Row", "#")):
+            f = line.split(",")
+            key = (f[0], int(f[1]), threads, int(f[2]))
+            cells[key] = dict(ns=float(f[3]), workers=float(f[4]), most=float(f[5]),
+                              first=float(f[6]), last_start=float(f[7]), end=float(f[8]),
+                              piece=float(f[9]), busy=float(f[10]))
+            last = key
+    return cells
+
+
+r = [parse(run / "r1.txt"), parse(run / "r2.txt")]
+
+
+def pair(key, field, fmt="{:.1f}"):
+    return ", ".join(fmt.format(c[key][field]) for c in r)
+
+
+def rank_start(key, back):
+    out = []
+    for c in r:
+        ranks = c[key].get("ranks", [])
+        out.append(f"{ranks[-back][0]:.0f}" if len(ranks) >= back else "-")
+    return ", ".join(out)
+
+
+def gl(g):
+    return "none" if g == 0 else (f"{g} µs" if g < 1000 else f"{g // 1000} ms")
+
+
+def table(row, size, threads, gaps, last_two=True):
+    hdr = "| Gap | ns per element (r1, r2) | Workers | Most pieces on one |"
+    if last_two:
+        hdr += f" {threads - 1}th worker starts (µs) | {threads}th worker starts (µs) |"
+    hdr += " Call ends (µs) | Piece ns per element |"
+    print(hdr)
+    print("|" + "---|" * (hdr.count("|") - 1))
+    for g in gaps:
+        k = (row, size, threads, g)
+        line = f"| {gl(g)} | {pair(k, 'ns')} | {pair(k, 'workers', '{:.0f}')} | {pair(k, 'most', '{:.0f}')} |"
+        if last_two:
+            line += f" {rank_start(k, 2)} | {rank_start(k, 1)} |"
+        line += f" {pair(k, 'end', '{:.0f}')} | {pair(k, 'piece', '{:.0f}')} |"
+        print(line)
+    print()
+
+
+GG = [0, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000]
+G3 = [0, 2000, 20000]
+print("## Gamma CDF, 20,000, 12 threads\n")
+table("GammaCDF", 20000, 12, GG)
+print("## Gamma CDF, 15,000, 12 threads\n")
+table("GammaCDF", 15000, 12, GG)
+for t in (6, 11):
+    print(f"## Gamma CDF, 20,000, {t} threads\n")
+    table("GammaCDF", 20000, t, G3)
+
+print("## LogNormal PDF, 10,000: ns per element (r1, r2)\n")
+print("| Threads | Back to back | 2 ms gap | 20 ms gap |")
+print("|---|---|---|---|")
+for t in range(6, 13):
+    print(f"| {t} | " + " | ".join(pair(("LogNormal", 10000, t, g), "ns") for g in G3) + " |")
+print()
+print("## LogNormal PDF, 10,000: workers used, last start, call end (µs) (r1, r2)\n")
+print("| Threads | Gap | Workers | Most pieces on one | First start | Last start | Call ends |")
+print("|---|---|---|---|---|---|---|")
+for t in range(6, 13):
+    for g in G3:
+        k = ("LogNormal", 10000, t, g)
+        print(f"| {t} | {gl(g)} | {pair(k, 'workers', '{:.0f}')} | {pair(k, 'most', '{:.0f}')} | "
+              f"{pair(k, 'first')} | {pair(k, 'last_start')} | {pair(k, 'end', '{:.0f}')} |")
+print()
+
+# Two-value check on the 12-thread Gamma cells (K's reading): spread of ns/element over all
+# gaps and both rounds, and any cell with fewer than 12 workers or more than one piece on one.
+for size in (20000, 15000):
+    vals = [c[("GammaCDF", size, 12, g)]["ns"] for c in r for g in GG]
+    odd = [(i + 1, g) for i, c in enumerate(r) for g in GG
+           if c[("GammaCDF", size, 12, g)]["workers"] < 12 or c[("GammaCDF", size, 12, g)]["most"] > 1]
+    print(f"Gamma CDF {size:,} at 12 threads: ns/element {min(vals):.1f}-{max(vals):.1f} over 18 cells; "
+          f"cells with < 12 workers or 2 pieces on one: {odd or 'none'}")

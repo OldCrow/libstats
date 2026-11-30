@@ -1,0 +1,47 @@
+2026-11-29T18:39:15  trace start t_low=6 t_high=12
+2026-11-29T18:41:30  start t=12 GammaCDF 20000 gaps=0,250,500,1000,2000,3000,5000,10000,20000 gate=5.8,5 probe_ms=760.1
+2026-11-29T18:41:43  end exit=0
+2026-11-29T18:41:57  start t=12 GammaCDF 15000 gaps=0,250,500,1000,2000,3000,5000,10000,20000 gate=2.8,2.6 probe_ms=754.7
+2026-11-29T18:42:10  end exit=0
+2026-11-29T18:42:24  start t=6 GammaCDF 20000 gaps=0,2000,20000 gate=4.7,3.1 probe_ms=747
+2026-11-29T18:42:28  end exit=0
+2026-11-29T18:42:41  start t=11 GammaCDF 20000 gaps=0,2000,20000 gate=3.1,2.7 probe_ms=693
+2026-11-29T18:42:46  end exit=0
+2026-11-29T18:42:59  start t=6 LogNormal 10000 gaps=0,2000,20000 gate=2.9,3.3 probe_ms=697.1
+2026-11-29T18:43:03  end exit=0
+2026-11-29T18:43:17  start t=7 LogNormal 10000 gaps=0,2000,20000 gate=4,3.1 probe_ms=701.1
+2026-11-29T18:43:21  end exit=0
+2026-11-29T18:43:35  start t=8 LogNormal 10000 gaps=0,2000,20000 gate=4.1,4 probe_ms=691.9
+2026-11-29T18:43:39  end exit=0
+2026-11-29T18:43:53  start t=9 LogNormal 10000 gaps=0,2000,20000 gate=3.5,5.2 probe_ms=702.7
+2026-11-29T18:43:57  end exit=0
+2026-11-29T18:46:31  start t=10 LogNormal 10000 gaps=0,2000,20000 gate=2.9,4.1 probe_ms=700.7
+2026-11-29T18:46:35  end exit=0
+2026-11-29T18:46:48  start t=11 LogNormal 10000 gaps=0,2000,20000 gate=4.2,2.5 probe_ms=693.4
+2026-11-29T18:46:53  end exit=0
+2026-11-29T18:47:06  start t=12 LogNormal 10000 gaps=0,2000,20000 gate=3,2.7 probe_ms=690.9
+2026-11-29T18:47:10  end exit=0
+2026-11-29T18:47:24  start t=12 GammaCDF 20000 gaps=0,250,500,1000,2000,3000,5000,10000,20000 gate=4.4,5.3 probe_ms=708.8
+2026-11-29T18:47:37  end exit=0
+2026-11-29T18:47:50  start t=12 GammaCDF 15000 gaps=0,250,500,1000,2000,3000,5000,10000,20000 gate=3.1,2.1 probe_ms=730.1
+2026-11-29T18:48:03  end exit=0
+2026-11-29T18:48:17  start t=6 GammaCDF 20000 gaps=0,2000,20000 gate=3.6,3.2 probe_ms=732
+2026-11-29T18:48:21  end exit=0
+2026-11-29T18:48:35  start t=11 GammaCDF 20000 gaps=0,2000,20000 gate=3.2,3.6 probe_ms=722.4
+2026-11-29T18:48:39  end exit=0
+2026-11-29T18:48:52  start t=6 LogNormal 10000 gaps=0,2000,20000 gate=7.2,3.3 probe_ms=703.7
+2026-11-29T18:48:57  end exit=0
+2026-11-29T18:49:10  start t=7 LogNormal 10000 gaps=0,2000,20000 gate=4.5,2.7 probe_ms=703.6
+2026-11-29T18:49:14  end exit=0
+2026-11-29T18:49:28  start t=8 LogNormal 10000 gaps=0,2000,20000 gate=6.2,2.9 probe_ms=704.9
+2026-11-29T18:49:32  end exit=0
+2026-11-29T18:49:46  start t=9 LogNormal 10000 gaps=0,2000,20000 gate=3.9,2.9 probe_ms=704.1
+2026-11-29T18:49:50  end exit=0
+2026-11-29T18:50:04  start t=10 LogNormal 10000 gaps=0,2000,20000 gate=3.9,3.7 probe_ms=705.1
+2026-11-29T18:50:08  end exit=0
+2026-11-29T18:50:21  start t=11 LogNormal 10000 gaps=0,2000,20000 gate=2.4,2.5 probe_ms=702.8
+2026-11-29T18:50:26  end exit=0
+2026-11-29T18:50:39  start t=12 LogNormal 10000 gaps=0,2000,20000 gate=2.8,4.9 probe_ms=706
+2026-11-29T18:50:44  end exit=0
+2026-11-29T18:50:44  no Modern Standby entry or exit during the run
+2026-11-29T18:50:44  trace DONE

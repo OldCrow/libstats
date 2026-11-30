@@ -1,0 +1,69 @@
+# Runbook part D on Z (dev's PLAN.md, "Prototype sitting — runbook"): the pool_trace matrix of
+# tools/bench/pool_trace_run.sh, two rounds, through scripts/windows_quiet_run.ps1. T_LOW 6,
+# T_HIGH 12 (Z's logical CPUs). Every process is launched directly and opted out of power
+# throttling, the display is held on, a gate (CPU under 8% in two 5-second samples) and a clock
+# probe precede each, and Kernel-Power 506/507 over the run are logged. Writes r1.txt, r2.txt,
+# run.txt and environment.txt beside itself.
+$ErrorActionPreference = "Continue"
+$run = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $run
+. "C:\Users\gdwol\Development\libstats-v3.0.0\scripts\windows_quiet_run.ps1"
+Disable-PowerThrottling ([System.Diagnostics.Process]::GetCurrentProcess()) | Out-Null
+$prev = Hold-Awake
+$P = "C:\Users\gdwol\Development\libstats-proto-pool-wake"
+$probe = "$run\pool_trace.exe"
+$lib = "$P\build-clangcl\stats_static.lib"
+$log = "$run\run.txt"
+function Mark($m) { "{0}  {1}" -f (Get-Date -Format "yyyy-MM-ddTHH:mm:ss"), $m | Add-Content $log }
+function Cpu() { [math]::Round((Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 -MaxSamples 1).CounterSamples[0].CookedValue, 1) }
+function Gate() {
+  $deadline = (Get-Date).AddMinutes(20)
+  while ((Get-Date) -lt $deadline) { $a = Cpu; $b = Cpu; if ($a -lt 8 -and $b -lt 8) { return "$a,$b" } }
+  return "TIMEOUT"
+}
+function Probe() {
+  $best = 1e9
+  1..5 | ForEach-Object { $sw = [Diagnostics.Stopwatch]::StartNew(); $x = 0L; for ($i = 0; $i -lt 2000000; $i++) { $x += $i }; $t = $sw.Elapsed.TotalMilliseconds; if ($t -lt $best) { $best = $t } }
+  [math]::Round($best, 1)
+}
+function One($threads, $row, $size, $gaps, $file) {
+  $g = Gate
+  if ($g -eq "TIMEOUT") { Mark "gate did not settle in 20 min"; Mark "ABORT: an unquiet run is not a record"; Release-Awake; exit 2 }
+  $pr = Probe
+  Mark "start t=$threads $row $size gaps=$gaps gate=$g probe_ms=$pr"
+  $env:LIBSTATS_THREAD_COUNT = "$threads"
+  $tmp = "$run\_one.txt"
+  $p = Start-Process -FilePath $probe -ArgumentList $row, $size, $gaps -NoNewWindow -PassThru -RedirectStandardOutput $tmp -RedirectStandardError "$tmp.err"
+  Disable-PowerThrottling $p | Out-Null
+  $p.WaitForExit()
+  Get-Content $tmp, "$tmp.err" | Add-Content $file
+  Mark "end exit=$($p.ExitCode)"
+}
+
+if ((Get-Item $probe).LastWriteTime -lt (Get-Item $lib).LastWriteTime) { Mark "probe older than its library"; exit 1 }
+@(
+  "head: $(git -C $P rev-parse HEAD)"
+  (Get-FileHash -Algorithm SHA256 $probe, $lib | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" })
+  "power plan: $((powercfg /getactivescheme) -join ' ')"
+  "PowerShell $($PSVersionTable.PSVersion); execution state held (previous 0x$('{0:X}' -f $prev))"
+) | Set-Content "$run\environment.txt"
+$start = Get-Date
+Mark "trace start t_low=6 t_high=12"
+$GG = "0,250,500,1000,2000,3000,5000,10000,20000"
+$G3 = "0,2000,20000"
+foreach ($r in 1..2) {
+  $f = "$run\r$r.txt"
+  # (1) a stranded range: every logical CPU against one fewer and against T_LOW
+  One 12 GammaCDF 20000 $GG $f
+  One 12 GammaCDF 15000 $GG $f
+  One 6 GammaCDF 20000 $G3 $f
+  One 11 GammaCDF 20000 $G3 $f
+  # (2) wake-up cost: worker start times on LogNormal PDF 10,000 at every count from T_LOW to T_HIGH
+  foreach ($t in 6..12) { One $t LogNormal 10000 $G3 $f }
+}
+$ev = Get-StandbyEvents $start
+if ($ev) { foreach ($e in $ev) { Mark ("MODERN STANDBY event {0} at {1}" -f $e.Id, $e.TimeCreated.ToString("HH:mm:ss")) } } else { Mark "no Modern Standby entry or exit during the run" }
+Mark "trace DONE"
+Release-Awake
+Remove-Item "$run\_one.txt", "$run\_one.txt.err" -ErrorAction SilentlyContinue
+"done" | Set-Content "$run\DONE"
