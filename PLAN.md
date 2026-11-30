@@ -1464,6 +1464,78 @@ From the four L7 results and Z's `pool_wake_bench` run.
 
 5. **Decide** thread count per platform and the definition of
    conservative; merge the prototype to dev; CI.
+   **Shape of the decision [DERIVED, M, 2026-11-29, from the four
+   sittings; user: keep every factor in view even where no lever is
+   built].** This is not only the per-ISA crossover tables. Three
+   coupled knobs in the pool, then per-OS levers, and the tables are
+   downstream of all of them:
+   - **Thread count is a topology rule, not an ISA one.** The right
+     count differs by core layout: Z (SMT, 12 logical) wants all 12, 11
+     is slower; I (no SMT, 8) wants 8, 7 is slower at every gap; K (HT,
+     8 logical) is fastest at 8 but strands one range for about 1 ms
+     under other runnable load, and 7 avoids it at 1.05–1.10×; M (4 P +
+     4 E) gains only 1.2× from 8 over 4 because the even split lets the
+     E cores pace the call. "Logical CPUs" is right on two machines,
+     load-fragile on one and leaves the P cores idle for 40% of the
+     call on the fourth. The topology is readable at startup (macOS
+     `hw.perflevel*`); whether to act on it is the decision.
+   - **Range count and range size (the slice-to-thread ratio).** Today
+     ranges equal threads. Two costs pull against each other: (a) one
+     range per thread cannot absorb imbalance — K's stranded range and
+     M's E-core pacing are the same defect in two forms, and more ranges
+     than threads, or a work-proportional split, answers both (M's
+     estimate: about 50 ns against 68 per element on Gamma CDF); (b)
+     waking a worker that costs more than its range — Z's and M's
+     LogNormal at 10,000 read worse with every added thread, and a
+     minimum work per range answers it, which makes the effective thread
+     count size-dependent, what K's and Z's "one count is not right at
+     every size" asked for. At small N the floor on range work must win
+     over the range count.
+   - **The definition of conservative** (decided above: 2 ms gap,
+     1.25×, the default clock policy; table per SIMD tier). Two things
+     the sittings add are two separate problems that look alike, each
+     needing its own analysis before the gates are set:
+     (i) **the caller's gap**: on the same machine and policy, K and Z
+     read 20 ms as 2 ms, but M and I do not (M: Poisson's gate moves
+     from 12,500 to 15,000 and 20,000, LogNormal at 25,000 from 0.85–0.88
+     to 1.00–1.14; Gamma CDF does not move). A table keyed to 2 ms does
+     not know the caller's spacing, so what must be analyzed is the
+     exposure of 2 ms gates to a 20 ms caller on each machine: on M it is
+     a margin shortfall (0.77–0.85, still faster), on I under `schedutil`
+     a loss. Per-governor tables cannot touch this one; M has no policy
+     to switch.
+     (ii) **the OS clock policy**: I's stop condition at 25,000 appears
+     under `schedutil` only, so a setting the library cannot read on
+     every OS decides a win or a loss on the same silicon. Decided above
+     (default policy, one table per tier); what remains to analyze is
+     whether the gates must be keyed to the worst gap on the machines
+     where (i) bites, or 2 ms is kept and the shortfall stated.
+     Both are the same quantity seen from the pool, how cold the workers
+     are, which is why the v3.1.x pool-state thresholds answer both and
+     a per-policy table answers only (ii).
+     **Per-governor tables, or a per-row structure that carries both
+     values [user asked, 2026-11-29; assessed, not planned]:** they
+     address (ii) only. I's data
+     say the governor's shift is not a uniform factor (crossovers move
+     from 4,096–12,500 to 25,000–200,000+ by row), so a scalar on the
+     thresholds would not fit; full per-policy tables double the capture
+     and need governor detection at runtime, which exists on Linux
+     (`scaling_governor`) and in a weaker form on Windows (power plan),
+     and not on macOS. The 2026-11-29 decision stands: one table per
+     tier at the default policy, the cost accepted; the exact answer to
+     (i) and (ii) together is the v3.1.x thresholds-by-pool-state work,
+     where the pool's own recent history, not the governor, is read.
+   - **Per-OS levers outside the tables.** Windows worker pinning
+     [OPEN, Z]; macOS worker QoS class, which decides the cluster the
+     scheduler offers a worker, and so E-core avoidance (new from M's
+     sitting, untested); Linux has only the governor, which a caller
+     cannot change.
+   **Order that follows.** Thread-count rule, then ranging rule with its
+   work floor, then what conservative means for the gates; merge; then
+   the per-ISA tables fall out of step 7's capture. The tables cannot be
+   set first: any change to thread count or ranging moves PARALLEL's
+   time at every size between about 4,000 and 50,000. The tables are
+   the one mechanical part.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
