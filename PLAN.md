@@ -525,8 +525,9 @@ design decision (all four machines' L7).
   whether to re-measure the 2026-11-27 quantile figures at the v1.2.1
   tag or leave them with the correction above. The prototype worktree
   `libstats-proto-pool-wake` stays on Z for step 5: Release
-  `build-clangcl/` at `a85ee31` code (the commits after it are a test
-  and evidence), 137/137. Z owes nothing in this round.
+  `build-clangcl/` at `a85ee31` library code (later commits add a test,
+  the `pool_trace` tool and evidence only), 137/137. Z owes nothing in
+  this round; parts C and D are done.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
