@@ -1530,12 +1530,75 @@ From the four L7 results and Z's `pool_wake_bench` run.
      scheduler offers a worker, and so E-core avoidance (new from M's
      sitting, untested); Linux has only the governor, which a caller
      cannot change.
-   **Order that follows.** Thread-count rule, then ranging rule with its
-   work floor, then what conservative means for the gates; merge; then
-   the per-ISA tables fall out of step 7's capture. The tables cannot be
-   set first: any change to thread count or ranging moves PARALLEL's
-   time at every size between about 4,000 and 50,000. The tables are
-   the one mechanical part.
+   **Order that follows** [revised 2026-11-30, user: recorded; supersedes
+   thread count first]. Scheduling rule with its work floor, then the
+   thread count confirmed under it, then what conservative means for the
+   gates; merge; then the per-ISA tables fall out of step 7's capture.
+   The tables cannot be set first: any change to thread count or ranging
+   moves PARALLEL's time at every size between about 4,000 and 50,000.
+   The tables are the one mechanical part.
+   **Why scheduling first [DERIVED, the four traces].** Every machine
+   has a straggler that one range per thread makes every call wait for:
+   K a range waiting about 1 ms for a CPU under other load (1.4–1.8×);
+   I the eighth worker starting 0.2–3.5 ms late in every spaced call
+   (1.1–1.3×); M the E cores running their ranges about 1.6× longer, the
+   P cores idle the last 40%; Z one or two slow workers of six after a
+   gap (1.13–1.20×) and a waiting range at 11. K's 7-against-8, M's 1.2×
+   and I's "7 slower than 8" measure that defect, not the right count.
+   With a free worker able to take what a slow one has not started,
+   logical CPUs is expected to be right on all four and the topology
+   rule to be unneeded [inference, to test in E1]. Separately, on every
+   machine an extra worker costs more than its range on cheap rows (Z's
+   LogNormal ranges 1.5–3 µs against a 4–20 µs first wake; later
+   workers start 37–80 µs in on K, I and M).
+   **Approaches [OPEN, user decides after E1]:**
+   - **A. More ranges, same mechanism**: about k·T ranges as today's
+     futures, sized to a minimum work per range. Smallest change; a
+     future and a lock per range, and the caller still only waits.
+   - **B. Claimed pieces with the caller taking part** (recommended; the
+     OpenMP `dynamic`/`guided`, TBB and Rayon design): one job, an atomic
+     index, the caller and up to T−1 woken workers each take the next
+     piece; pieces shrink toward the end (guided) so a cold worker
+     cannot take a large last piece; the work floor caps how many
+     workers are woken. The caller's core is the awake one after a busy
+     gap (I's cold cores run pieces 2–3× slower), so a late wake should
+     degrade toward VECTORIZED time rather than lose to it, which would
+     shrink problems (i) and (ii) above [inference, to test in E4].
+     Keeps: `parallelFor` rethrows the first exception in piece order,
+     not claim order; the work-stealing pool's `parallelForSlices` takes
+     the same rule.
+   - **C. Per-OS levers** (macOS worker QoS, Windows pinning) on top of A
+     or B; expected to matter less under B, so later.
+   - Rejected: a static split in proportion to core speed (needs
+     per-core rates; a busy core breaks it).
+   **Experiments, in order [OPEN, none started]:**
+   - **E1. Scheduling probe, no library change.** Extend
+     `tools/bench/pool_trace.cpp` to run, through the global pool's
+     public `submit`: the even split; k·T ranges, k = 2, 4, 8 (A);
+     claimed pieces with the caller taking part, fixed and guided (B).
+     Gamma CDF 15,000 and 20,000, LogNormal and Poisson 10,000; gaps 0,
+     2 and 20 ms; logical, logical−1 and `<low>` threads; plus one
+     condition with 1–2 spinning threads on every machine, so K's
+     stranding is reproducible and Z's quiet gate no longer hides it.
+     K first, then I, M, Z. Decides A or B, k or the piece schedule,
+     and whether logical CPUs holds everywhere.
+   - **E2. The work floor.** Each machine's wake times (the part D
+     traces) and each row's VECTORIZED cost per element (part C CSVs);
+     floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
+     to 25,000 at 0, 2 and 20 ms. Decides the floor per architecture and
+     whether a per-row cost estimate is needed or a per-tier one will do.
+   - **E3. Overhead and large sizes.** Cost per claimed piece at the
+     64-element minimum (sets k's ceiling); no regression from 50,000 to
+     200,000.
+   - **E4. On the prototype, after the rule is chosen.** FORCE_PARALLEL
+     bit-identical to VECTORIZED (Z's checker); exception-order contract
+     tests; ThreadSanitizer on K; the idle-wake guards; a new guard,
+     shown to fail on the even split, that a slow or late worker no
+     longer sets the call's time. Then an abbreviated part C plus part D
+     on all four (I under `schedutil` for the 25,000 stop condition, M at
+     20 ms for the margin shortfall). Decides whether one table per tier
+     at 2 ms still needs the (i)/(ii) analysis.
+   Gates, then merge, only after E4. **Next concrete step: E1 on K.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
