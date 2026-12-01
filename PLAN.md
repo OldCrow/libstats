@@ -1670,8 +1670,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      20 ms for the margin shortfall). Decides whether one table per tier
      at 2 ms still needs the (i)/(ii) analysis.
    Gates, then merge, only after E4. **Next concrete step: E1 on I, M
-   and Z** (independent; `tools/bench/sched_probe_run.sh`, Z through
-   `scripts/windows_quiet_run.ps1`), then E2 on the chosen B rule.
+   and Z** (independent; "Step 5, E1 sitting — runbook" below), then E2
+   on the chosen B rule.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
@@ -1895,6 +1895,80 @@ traced to a plateau from 12,500. No stop condition met.
 or fails fixed; any ThreadSanitizer report; a correctness failure on the
 prototype; PARALLEL more than 1.25× slower than VECTORIZED at 25,000 or
 above.
+
+### Step 5, E1 sitting — runbook [I, M, Z; written 2026-12-01 from K's two runs]
+
+What I, M and Z run on `proto/v3.0.0-pool-wake` for step 5's E1. The three
+sittings are independent; each commits only its own evidence directory. K's
+records, whose layout to follow: `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`
+and `.../2026-12-01-kabylake-e1-followup/`.
+
+**What it decides** [user, after all three]: guided or fixed pieces, whether
+the caller takes part, and whether a thread per logical CPU holds under B. K's
+candidate is `guidedNC`; the question per machine is whether its scheduler
+starts woken workers late while the caller keeps its CPU (K: 40–63 µs against
+11–15 µs when the caller blocks).
+
+**Setup.**
+1. Update the prototype worktree from step 4's sitting: `git fetch origin &&
+   git pull --rebase` to `39a964f` or later. The library is unchanged since
+   `06bc3f1` (I and M need no rebuild); **Z's build is at `0b14ac9` and
+   predates the even split (`a85ee31`): rebuild it** (clang-cl, Ninja,
+   Release, `build-clangcl/`) and rerun the correctness suite (137/137).
+2. Build `tools/bench/sched_probe.cpp` as `batch_gap_bench` (`tools/bench/README.md`),
+   against the same `libstats.a` and the fetched corvus, with the library's
+   tier definitions. K's line, from the worktree root:
+   `c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX2=1 -DLIBSTATS_HAS_AVX=1
+   -DLIBSTATS_HAS_SSE2=1 -Iinclude -Iinclude/libstats -Ibuild-release/generated
+   -isystem build-release/_deps/corvus-src/include tools/bench/sched_probe.cpp
+   build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a -L<hwy lib dir>
+   -lhwy -lhwy_contrib -lpthread -o <scratch>/sched_probe`.
+   I: `-DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1`, g++ or clang++. M: no x86
+   definitions (NEON is detected from the compiler), `-L/opt/homebrew/lib`.
+   Z: the flags of part C's step 3 in "Windows (Zen 4)" of that README
+   (`/arch:AVX512`, the four `/DLIBSTATS_HAS_*=1`, `NOMINMAX`), linking
+   `stats_static.lib`, `corvus.lib`, `hwy.lib`, `hwy_contrib.lib`; the probe
+   is standard C++ only but has not been built under clang-cl yet. Build it
+   after the library: the run script stops if the probe is older.
+3. Smoke test: `SMOKE=1` with the variables below (one short pass, no
+   gate). Check the header line reads `T=<n> shared_dist=0` and every row
+   prints `BitIdentical=1`.
+4. Clock policy into the evidence, as in step 4 (the script records Linux's
+   and macOS's itself; Z: `powercfg /getactivescheme`).
+
+**The run.** `tools/bench/sched_probe_run.sh` (Linux, macOS), launched
+detached, screen locked:
+`PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T_LOW=<low> T_HIGH=<high>
+MAX_LOAD=<gate> tools/bench/sched_probe_run.sh`.
+Two rounds, each: quiet at `<high>`, `<high>`−1 and `<low>` threads; a
+traced quiet pass (`SCHED_TRACE=1`, five B rules) at `<high>` and
+`<high>`−1; then the three counts again with `SPIN` (default 2) busy loops
+running, the gate checked before they start. Rules `vec`, `even`,
+`ranges2`, `claim4`, `claim16`, `claim16NC`, `guided`, `guidedNC`; Gamma CDF
+15,000 and 20,000, LogNormal and Poisson PDF 10,000; gaps 0, 2 and 20 ms.
+About an hour on K.
+
+| Machine | `<low>` / `<high>` | Gate and differences |
+|---|---|---|
+| **I** (AVX, Linux, 4C/8T) | 4 / 8 | `MAX_LOAD=0.30`. Under `schedutil` only. |
+| **M** (NEON, macOS, 4P+4E) | 4 / 8 | The 1-minute load idles at 4–10 on M, so the script's load gate cannot pass: run its matrix through a wrapper with M's step-4 gate (ambient CPU below 8% in two 10 s windows, the noise processes suspended; `docs/bench-evidence/2026-11-29-m1-pool-proto/trace_run.sh.txt` is the pattern), or set `MAX_LOAD` above the idle load and record the ambient CPU at each start. `powermetrics` cluster residency if the user starts it; the probe cannot tell P from E cores, so the trace's runner numbers do not say which cluster ran a piece. |
+| **Z** (AVX-512, Windows, 6C/12T) | 6 / 12 | The same matrix in a PowerShell launcher through `scripts/windows_quiet_run.ps1` (dev): each process direct and opted out of throttling, the display held, the 8% CPU gate, Kernel-Power 506/507 logged. Pattern: `docs/bench-evidence/2026-11-28-zen4-pool-split/trace/quiet.ps1.txt` (prototype branch). Spinners: two `Start-Process` busy loops (e.g. `powershell -c "while(1){}"`), stopped after each round's loaded half. Environment variables `LIBSTATS_THREAD_COUNT` and `SCHED_TRACE` set per process. |
+
+**Report.** Evidence under `docs/bench-evidence/<date>-<machine>-e1-sched/`
+on the prototype branch: the CSVs and trace files, `run.txt` with the gate
+reading at each start, `environment.txt`, the scripts as `.txt`, and a README
+in the layout of K's follow-up: (1) Gamma CDF quiet per thread count and rule,
+median and 90th-percentile ranges and means, and how many cells exceed
+`even`'s typical tail; (2) the trace: first and last worker start, runners
+used, the caller's share, caller-joins against NC; (3) cheap rows as a
+fraction of `even`; (4) the spinner condition; (5) "For step 5". K's
+`analyze_e1b.py.txt` reads the CSVs and trace files of this matrix (rules not run print `-`).
+`git pull --rebase` before pushing. Then the machine's line in step 5's E1
+entry above gets one entry: done, head, evidence path, and whether
+`guidedNC` holds as the candidate there.
+
+**Stop and report** on: any `BitIdentical=0`; a probe that hangs (a
+lost completion count); a gate that never passes.
 
 ### K against I: two mechanisms, one symptom [DERIVED from the two L7 runs, K, 2026-11-23]
 
