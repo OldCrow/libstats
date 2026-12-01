@@ -1604,6 +1604,27 @@ From the four L7 results and Z's `pool_wake_bench` run.
      stranding is reproducible and Z's quiet gate no longer hides it.
      K first, then I, M, Z. Decides A or B, k or the piece schedule,
      and whether logical CPUs holds everywhere.
+     **K, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`, `a17a6fb`; probe
+     `tools/bench/sched_probe.cpp`, run script `sched_probe_run.sh`;
+     quiet, loads 1.74–1.99 at the starts; 576 cells, all bit-identical to
+     VECTORIZED). (a) **A is ruled out**: a future per range costs more
+     than it saves on cheap rows (LogNormal 10,000 at 8 threads 1.58,
+     2.88, 5.68× `even` for k = 2, 4, 8); on Gamma CDF A matches B.
+     (b) **B is the best rule on cheap rows** (0.70–0.93 of `even` at every
+     thread count and gap) and **cuts K's stranded range without removing
+     it**: Gamma CDF at 8 threads, `even` 57–61 ns in half the round-cells
+     and 74–94 in the rest, 90th percentile 86–122 throughout; B 58–80,
+     90th percentiles mostly 71–91. With two spinners after 20 ms, A and B
+     0.71–0.87 of `even`; back to back with two spinners no rule helps.
+     (c) **The caller taking part does not pay on K**: 1.02–1.20× `even`
+     on Gamma CDF at 7 threads (untraced), 0–13% gain on cheap rows; and
+     it does not bound PARALLEL at VECTORIZED after a gap (LogNormal
+     10,000: best B 9.2–10.5 ns against `vec` 7.0–7.4), so that inference
+     fails on K and the floor and gates still carry it. (d) **Thread
+     count**: under B, 7 and 8 read alike on Gamma CDF; nothing on K
+     argues against logical CPUs. Open after K: guided or fixed pieces,
+     and whether the caller takes part [user decides after I, M, Z].
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
@@ -1620,7 +1641,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      on all four (I under `schedutil` for the 25,000 stop condition, M at
      20 ms for the margin shortfall). Decides whether one table per tier
      at 2 ms still needs the (i)/(ii) analysis.
-   Gates, then merge, only after E4. **Next concrete step: E1 on K.**
+   Gates, then merge, only after E4. **Next concrete step: E1 on I, M
+   and Z** (independent; `tools/bench/sched_probe_run.sh`, Z through
+   `scripts/windows_quiet_run.ps1`), then E2 on the chosen B rule.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
