@@ -1,0 +1,30 @@
+proto: 1c706a2ce7b2024a1c618a6f92dacb9e26de425b
+90f6b4b30b8525d46493230862e8b62ea74c9652493eb8c64fd6d864d4fe5e43  /Users/wolfman/Development/libstats-kleg/e1/sched_probe
+3f388ae9ffd04ab541393fb75a0f02824d42e43002695074b22f3bbf51a5ce7a  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+1cc23df3969e5c6026025324d892d04b3a9e0116fbb85f8c915e8189a68218a5  /Users/wolfman/Development/libstats-proto/tools/bench/sched_probe.cpp
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by Claude, caffeinate, caffeinate)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+21:44  up 2 days,  1:01, 1 user, load averages: 6.37 4.77 3.56

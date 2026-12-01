@@ -64,6 +64,13 @@ label the run INDICATIVE otherwise.
   CPU and how late workers wake. `pool_trace_run.sh` runs the matrix of
   runbook part D (dev's `PLAN.md`) on Linux or macOS. First record:
   `docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`.
+- `sched_probe.cpp` — step 5 experiment E1: one PARALLEL batch timed under
+  several scheduling rules on the global pool, with no library change (today's
+  even ranges; more ranges than threads, one future each; pieces claimed from an
+  atomic index, fixed or guided, with or without the caller taking part).
+  `sched_probe_run.sh` runs the E1 matrix on Linux or macOS, quiet and with
+  busy-looping processes. First record:
+  `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least
