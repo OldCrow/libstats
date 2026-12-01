@@ -68,9 +68,11 @@ label the run INDICATIVE otherwise.
   several scheduling rules on the global pool, with no library change (today's
   even ranges; more ranges than threads, one future each; pieces claimed from an
   atomic index, fixed or guided, with or without the caller taking part).
-  `sched_probe_run.sh` runs the E1 matrix on Linux or macOS, quiet and with
-  busy-looping processes. First record:
-  `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`.
+  Each thread calls its own copy of the distribution (`SCHED_SHARED=1` shares
+  one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
+  runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,
+  with a traced pass. K's records: `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`
+  and `.../2026-12-01-kabylake-e1-followup/`.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least

@@ -1,7 +1,9 @@
 #!/bin/bash
 # Step 5 experiment E1 (dev's PLAN.md): sched_probe at T_HIGH, T_HIGH-1 and T_LOW threads, quiet
-# and with SPIN busy-looping processes, two rounds. Linux or macOS; Z runs the same matrix through
-# scripts/windows_quiet_run.ps1. K's run of this matrix: docs/bench-evidence/2026-12-01-kabylake-e1-sched/.
+# and with SPIN busy-looping processes, plus a traced quiet pass at T_HIGH and T_HIGH-1; two
+# rounds. Linux or macOS; Z runs the same matrix through scripts/windows_quiet_run.ps1. K's runs:
+# docs/bench-evidence/2026-12-01-kabylake-e1-sched/ and .../2026-12-01-kabylake-e1-followup/
+# (whose rules this matrix uses).
 #
 # usage: PROBE=<sched_probe binary> LIB=<build>/libstats.a OUT=<dir> T_LOW=4 T_HIGH=8 \
 #        MAX_LOAD=<gate> tools/bench/sched_probe_run.sh
@@ -9,7 +11,8 @@
 # gate on the 1-minute load (I: 0.30). SPIN (default 2) busy loops run through each round's
 # loaded half; the gate is checked before they start, not while they run. DELAY seconds (default
 # 180) pass before the first gate, to lock the screen. SMOKE=1: one short pass, no gate.
-# Writes r<k>_t<T>_quiet.csv, r<k>_t<T>_spin<SPIN>.csv, run.txt and environment.txt into OUT.
+# Writes r<k>_t<T>_quiet.csv, r<k>_t<T>_spin<SPIN>.csv, trace_r<k>_t<T>.txt, run.txt and
+# environment.txt into OUT.
 set -u
 : "${PROBE:?}" "${LIB:?}" "${OUT:?}" "${T_LOW:?}" "${T_HIGH:?}" "${MAX_LOAD:?}"
 WAIT_MIN="${WAIT_MIN:-60}"
@@ -78,7 +81,8 @@ wait_quiet() {
     exit 2
 }
 
-S=vec,even,ranges2,ranges4,ranges8,claim4,guided,guidedNC
+S=vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+ST=claim4,claim16,claim16NC,guided,guidedNC
 G=0,2000,20000
 [ "$SMOKE" = 1 ] && G=0
 one() { # threads file
@@ -86,6 +90,14 @@ one() { # threads file
     {
         LIBSTATS_THREAD_COUNT=$1 "$PROBE" GammaCDF 15000,20000 "$G" "$S"
         LIBSTATS_THREAD_COUNT=$1 "$PROBE" LogNormal,Poisson 10000 "$G" "$S"
+    } >>"$2" 2>&1
+    mark "end exit=$?"
+}
+trace() { # threads file
+    mark "start trace t=$1"
+    {
+        SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$PROBE" GammaCDF 20000 "$G" "$ST"
+        SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$PROBE" LogNormal 10000 "$G" "$ST"
     } >>"$2" 2>&1
     mark "end exit=$?"
 }
@@ -99,6 +111,11 @@ for r in 1 2; do
     for t in $TS; do
         wait_quiet
         one "$t" "$OUT/r${r}_t${t}_quiet.csv"
+        [ "$SMOKE" = 1 ] && break
+    done
+    for t in $T_HIGH $((T_HIGH - 1)); do
+        wait_quiet
+        trace "$t" "$OUT/trace_r${r}_t${t}.txt"
         [ "$SMOKE" = 1 ] && break
     done
     wait_quiet

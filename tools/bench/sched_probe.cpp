@@ -1,29 +1,38 @@
 // sched_probe: step 5 experiment E1 (dev's PLAN.md). Times one PARALLEL batch under several
 // scheduling rules, on the library's global pool, without changing the library:
 //
-//   vec       one public batch call, FORCE_VECTORIZED (the baseline)
-//   even      ParallelUtils::parallelForSlices: min(T, N/64) even ranges, one per pool task (today)
-//   rangesK   approach A: min(K*T, N/64) even ranges, one pool task each, the caller waits
-//   (K=2,4,8) claim4    approach B, fixed: min(4T, N/64) even pieces claimed from an atomic index
-//   by the
-//             caller and up to T-1 woken workers
-//   guided    approach B, guided: the same claimers; each claim takes max(256, remaining/(2T))
-//             elements, rounded down to 64, the remainder folded into a claim that would leave
-//             less than 64
-//   guidedNC  guided without the caller: up to T workers claim, the caller waits
+//   vec      one public batch call, FORCE_VECTORIZED (the baseline)
+//   even     ParallelUtils::parallelForSlices: min(T, N/64) even ranges, one pool task each
+//   rangesK  approach A: min(K*T, N/64) even ranges, one pool task each; the caller waits
+//   claimK   approach B, fixed: min(K*T, N/64) even pieces claimed from an atomic index by the
+//            caller and up to T-1 woken workers
+//   guidedD  approach B, guided: the same claimers; a claim takes max(256, remaining/(D*T))
+//            elements, rounded down to 64, the remainder folded into a claim that would leave
+//            less than 64; `guided` is guided2
+//   ...NC    suffix on a B rule: no caller; up to T workers claim and the caller waits
 //
 // Every piece is handed to the kernel in calls of 1,024 elements, the remainder folded into the
-// last (detail::forEachSliceOfRange), as the library does; a guided piece below 1,024 is one call.
-// In B the caller waits for the claimed pieces to finish, not for every woken worker to start:
-// a worker that wakes after the last claim finds nothing and returns.
+// last (detail::forEachSliceOfRange), as the library does; a guided piece below 1,024 is one
+// call. In B the caller waits for the claimed pieces to finish, not for every woken worker to
+// start: a worker that wakes after the last claim finds nothing and returns.
 //
 // usage: LIBSTATS_THREAD_COUNT=T sched_probe <rows> <sizes> <gaps_us> <schedules>
-//   rows: GammaCDF, LogNormal, Poisson (comma-separated); sizes, gaps and schedules
-//   comma-separated.
+//   rows from GammaCDF, LogNormal, Poisson; every argument comma-separated.
 // Per cell (row, size, gap, schedule; the schedules interleaved within each gap): 0.4 s warm-up,
 // then at least 1 s and 20 calls timed with the busy gap after each, as batch_gap_bench. Prints
 // the median, 10th and 90th percentile call in ns per element, and whether the output matched
 // the vec output bit for bit.
+//
+// SCHED_TRACE=1 (B rules only) also records who ran each piece (the caller is runner 0) and
+// when, and after each cell prints a `#trace` line of medians over the timed calls: the caller's
+// submit loop (us from the call's start to its first claim or its wait), the caller's share of
+// the elements, the caller's and the workers' ns per element inside pieces, the first and last
+// worker start, the last piece end, the longest piece (us) and the runners used. Two clock reads
+// per piece: a trace run is not a timing record.
+//
+// Each thread calls its own copy of the distribution, so pieces do not contend on one object's
+// shared_mutex (the library's PARALLEL path takes it once per batch). SCHED_SHARED=1 uses one
+// object for every thread, as K's first E1 run did.
 #include "libstats/distributions/gamma.h"
 #include "libstats/distributions/lognormal.h"
 #include "libstats/distributions/poisson.h"
@@ -88,6 +97,25 @@ std::vector<std::string> split(const char* s) {
 }
 
 constexpr std::size_t kSlice = 1024;
+
+struct Piece {
+    int runner;
+    double start_ns, end_ns;
+    std::size_t len;
+};
+struct Trace {
+    clk::time_point t0;
+    double submit_ns = 0;
+    std::vector<Piece> pieces;
+    std::atomic<std::size_t> np{0};
+};
+std::atomic<int> g_next_runner{1};
+thread_local int t_runner = -1;
+int workerRunner() {
+    if (t_runner < 0)
+        t_runner = g_next_runner.fetch_add(1);
+    return t_runner;
+}
 constexpr std::size_t kAlign = stats::detail::kSliceRangeAlign;
 
 // Approach A: `ranges` even ranges, one pool task each; the caller waits on the futures.
@@ -110,8 +138,10 @@ void runRanges(std::size_t n, std::size_t ranges, const Kernel& k) {
 struct Job {
     const Kernel* kernel = nullptr;
     std::size_t n = 0, threads = 0, fixedPieces = 0;  // fixedPieces 0: guided
-    std::atomic<std::size_t> next{0};                 // fixed: next piece; guided: next element
-    std::atomic<std::size_t> doneElems{0};            // the call is complete when this reaches n
+    std::size_t guideDiv = 2;
+    Trace* trace = nullptr;
+    std::atomic<std::size_t> next{0};       // fixed: next piece; guided: next element
+    std::atomic<std::size_t> doneElems{0};  // the call is complete when this reaches n
     std::mutex m;
     std::condition_variable cv;
 
@@ -131,7 +161,8 @@ struct Job {
             if (cur >= n)
                 return false;
             const std::size_t rem = n - cur;
-            std::size_t take = std::max<std::size_t>(256, rem / (2 * threads)) / kAlign * kAlign;
+            std::size_t take =
+                std::max<std::size_t>(256, rem / (guideDiv * threads)) / kAlign * kAlign;
             if (rem - std::min(take, rem) < kAlign)
                 take = rem;
             if (next.compare_exchange_weak(cur, cur + take, std::memory_order_relaxed)) {
@@ -142,10 +173,14 @@ struct Job {
         }
     }
 
-    void work() {
+    void work(int runner) {
         std::size_t b, e;
         while (claim(b, e)) {
+            const double s = trace ? nsSince(trace->t0) : 0;
             stats::detail::forEachSliceOfRange(b, e, kSlice, *kernel);
+            if (trace)
+                trace->pieces[trace->np.fetch_add(1, std::memory_order_relaxed)] = {
+                    runner, s, nsSince(trace->t0), e - b};
             if (doneElems.fetch_add(e - b, std::memory_order_acq_rel) + (e - b) == n) {
                 std::lock_guard<std::mutex> lk(m);
                 cv.notify_all();
@@ -159,9 +194,15 @@ struct Job {
     }
 };
 
-void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, bool callerJoins,
-              const Kernel& k) {
+void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::size_t guideDiv,
+              bool callerJoins, const Kernel& k, Trace* trace) {
     auto job = std::make_shared<Job>();
+    job->guideDiv = guideDiv;
+    job->trace = trace;
+    if (trace) {
+        trace->np.store(0, std::memory_order_relaxed);
+        trace->t0 = clk::now();
+    }
     job->kernel = &k;
     job->n = n;
     job->threads = threads;
@@ -172,9 +213,11 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, bool 
     const std::size_t helpers = callerJoins ? runners - 1 : runners;
     auto& pool = stats::ParallelUtils::getGlobalThreadPool();
     for (std::size_t h = 0; h < helpers; ++h)
-        pool.submitVoid([job] { job->work(); });
+        pool.submitVoid([job] { job->work(workerRunner()); });
+    if (trace)
+        trace->submit_ns = nsSince(trace->t0);
     if (callerJoins)
-        job->work();
+        job->work(0);
     job->waitAll();
     // Kernel lifetime: a late worker touches only `next`, never the kernel, once claims are gone.
 }
@@ -207,23 +250,43 @@ int main(int argc, char** argv) {
     const auto poisson = stats::PoissonDistribution::create(3.5).unwrap();
     const auto lognormal = stats::LogNormalDistribution::create(0.0, 1.0).unwrap();
     const auto gamma = stats::GammaDistribution::create(2.0, 1.0).unwrap();
+    // One copy per thread: the public batch call takes the distribution's shared_mutex, which the
+    // library's PARALLEL path takes once per batch, not per piece. With one shared object, small
+    // pieces on many threads measure that lock's contention. SCHED_SHARED=1 restores the single
+    // object (K's first E1 run, 2026-12-01).
+    const char* sharedEnv = std::getenv("SCHED_SHARED");
+    const bool sharedDist = sharedEnv && std::strcmp(sharedEnv, "1") == 0;
+    t_runner = 0;  // the calling thread
+    const std::vector<stats::PoissonDistribution> poissons(128, poisson);
+    const std::vector<stats::LogNormalDistribution> lognormals(128, lognormal);
+    const std::vector<stats::GammaDistribution> gammas(128, gamma);
     const Hint vecHint{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
 
-    std::printf("# sched_probe T=%zu threads_env=%s\n", T,
+    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s\n", T, sharedDist ? 1 : 0,
                 std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-");
     std::printf("Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical\n");
+    const char* traceEnv = std::getenv("SCHED_TRACE");
+    const bool tracing = traceEnv && std::strcmp(traceEnv, "1") == 0;
+    Trace trace;
+    trace.pieces.resize(max_n / kAlign + 64);
+    if (tracing)
+        std::printf(
+            "#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,"
+            "WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,"
+            "Runners\n");
 
     for (const auto& row : rows) {
         const std::vector<double>& xs = row == "Poisson" ? x_counts : x_pos;
         const Kernel kernel = [&](std::size_t start, std::size_t len) {
+            const std::size_t d = sharedDist ? 0 : static_cast<std::size_t>(workerRunner()) % 128;
             std::span<const double> in(xs.data() + start, len);
             std::span<double> out(ys.data() + start, len);
             if (row == "GammaCDF")
-                gamma.getCumulativeProbability(in, out, vecHint);
+                gammas[d].getCumulativeProbability(in, out, vecHint);
             else if (row == "LogNormal")
-                lognormal.getProbability(in, out, vecHint);
+                lognormals[d].getProbability(in, out, vecHint);
             else
-                poisson.getProbability(in, out, vecHint);
+                poissons[d].getProbability(in, out, vecHint);
         };
         for (std::size_t n : sizes) {
             kernel(0, n);
@@ -232,6 +295,7 @@ int main(int argc, char** argv) {
             for (double g : gaps) {
                 for (const auto& s : scheds) {
                     std::function<void()> call;
+                    bool isB = false;
                     if (s == "vec")
                         call = [&] { kernel(0, n); };
                     else if (s == "even")
@@ -240,14 +304,22 @@ int main(int argc, char** argv) {
                         const std::size_t k = std::strtoul(s.c_str() + 6, nullptr, 10);
                         const std::size_t r = std::min(k * T, blocks);
                         call = [&, r] { runRanges(n, r, kernel); };
-                    } else if (s == "claim4") {
-                        const std::size_t p = std::min(4 * T, blocks);
-                        call = [&, p] { runClaim(n, T, p, true, kernel); };
-                    } else if (s == "guided")
-                        call = [&] { runClaim(n, T, 0, true, kernel); };
-                    else if (s == "guidedNC")
-                        call = [&] { runClaim(n, T, 0, false, kernel); };
-                    else {
+                    } else if (s.rfind("claim", 0) == 0 || s.rfind("guided", 0) == 0) {
+                        const bool joins = !(s.size() > 2 && s.compare(s.size() - 2, 2, "NC") == 0);
+                        const bool guided = s.rfind("guided", 0) == 0;
+                        const std::size_t k =
+                            std::strtoul(s.c_str() + (guided ? 6 : 5), nullptr, 10);
+                        if (!guided && k == 0) {
+                            std::fprintf(stderr, "bad schedule %s\n", s.c_str());
+                            return 2;
+                        }
+                        const std::size_t p = guided ? 0 : std::min(k * T, blocks);
+                        const std::size_t div = guided && k ? k : 2;
+                        isB = true;
+                        call = [&, p, div, joins] {
+                            runClaim(n, T, p, div, joins, kernel, tracing ? &trace : nullptr);
+                        };
+                    } else {
                         std::fprintf(stderr, "unknown schedule %s\n", s.c_str());
                         return 2;
                     }
@@ -258,15 +330,53 @@ int main(int argc, char** argv) {
                     }
                     const bool same = std::memcmp(ys.data(), ref.data(), n * sizeof(double)) == 0;
                     std::vector<double> ns;
+                    std::vector<std::vector<double>> tr(9);
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
                         call();
                         ns.push_back(nsSince(a) / static_cast<double>(n));
+                        if (tracing && isB) {
+                            const std::size_t np = trace.np.load();
+                            double cE = 0, cNs = 0, wE = 0, wNs = 0, first = 1e18, last = 0,
+                                   lastEnd = 0, longest = 0;
+                            std::vector<int> used;
+                            for (std::size_t i = 0; i < np; ++i) {
+                                const Piece& pc = trace.pieces[i];
+                                const double d = pc.end_ns - pc.start_ns;
+                                (pc.runner == 0 ? cE : wE) += static_cast<double>(pc.len);
+                                (pc.runner == 0 ? cNs : wNs) += d;
+                                lastEnd = std::max(lastEnd, pc.end_ns);
+                                longest = std::max(longest, d);
+                                if (pc.runner != 0) {
+                                    first = std::min(first, pc.start_ns);
+                                    last = std::max(last, pc.start_ns);
+                                }
+                                if (std::find(used.begin(), used.end(), pc.runner) == used.end())
+                                    used.push_back(pc.runner);
+                            }
+                            tr[0].push_back(trace.submit_ns / 1e3);
+                            tr[1].push_back(cE / static_cast<double>(n));
+                            tr[2].push_back(cE > 0 ? cNs / cE : 0);
+                            tr[3].push_back(wE > 0 ? wNs / wE : 0);
+                            tr[4].push_back(first < 1e17 ? first / 1e3 : 0);
+                            tr[5].push_back(last / 1e3);
+                            tr[6].push_back(lastEnd / 1e3);
+                            tr[7].push_back(longest / 1e3);
+                            tr[8].push_back(static_cast<double>(used.size()));
+                        }
                         gap(g);
                     }
                     std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d\n", row.c_str(), n, g, T,
                                 s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1), quantile(ns, 0.9),
                                 ns.size(), same ? 1 : 0);
+                    if (tracing && isB)
+                        std::printf(
+                            "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"
+                            "%.1f,%.0f\n",
+                            row.c_str(), n, g, T, s.c_str(), quantile(tr[0], 0.5),
+                            quantile(tr[1], 0.5), quantile(tr[2], 0.5), quantile(tr[3], 0.5),
+                            quantile(tr[4], 0.5), quantile(tr[5], 0.5), quantile(tr[6], 0.5),
+                            quantile(tr[7], 0.5), quantile(tr[8], 0.5));
                     std::fflush(stdout);
                 }
             }
