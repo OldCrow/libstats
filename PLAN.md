@@ -1653,6 +1653,29 @@ From the four L7 results and Z's `pool_wake_bench` run.
      runs `tools/bench/sched_probe_run.sh` as revised (per-thread copies;
      rules `vec`, `even`, `ranges2`, `claim4`, `claim16`, `claim16NC`,
      `guided`, `guidedNC`; a traced quiet pass at `<high>` and `<high>`−1).
+     **Z, done 2026-12-01** [DERIVED] at `39a964f` (library `a85ee31`,
+     137/137) (prototype branch, `docs/bench-evidence/2026-12-01-zen4-e1-sched/`;
+     quiet, display held on, no standby, gates 1.8–5.5%; 1,152 rows, all
+     bit-identical). (a) **B beats `even` on Gamma CDF**: 0.83–1.03 of it
+     at 12 and 11 threads (fastest 18.6–18.8 ns against 20.8), 0.67–0.76
+     at 6 threads after a gap, where `even` has part D's slow worker.
+     (b) **The caller taking part does not delay the workers on Z**:
+     first worker start 5.3–5.8 µs back to back, 7.4–8.2 after 2 ms,
+     12.5–16.7 after 20 ms, with or without the caller; every worker
+     runs; the caller's pieces are the fastest (156–159 ns against
+     193–225) and it does 9–13% of the elements. K's late start does not
+     occur here. (c) **Cheap rows favour the caller joining**: at 6
+     threads `guided` 0.52–0.80 of `even` where `guidedNC` reads
+     1.00–1.23; at 12 and 11 LogNormal `guided` 0.73–0.90, `guidedNC`
+     0.87–1.13. On LogNormal back to back the workers finish (15 µs)
+     before the probe's submit loop does (19–26 µs). (d) **Two spinners
+     do not strand a range at 12 threads** (`even` at most 1.1× its quiet
+     value); `even` at 6 threads slows to 40 ns back to back and B
+     recovers 0.61–0.73. (e) **Thread count**: 12 holds under B
+     (`guidedNC` 1.02–1.10× faster than 11). **On Z `guidedNC` holds
+     against `even` on Gamma CDF, but `guided` is at least as good
+     everywhere and better on cheap rows**; the choice is open across
+     K, I, M and Z [user decides].
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
@@ -1912,9 +1935,9 @@ starts woken workers late while the caller keeps its CPU (K: 40–63 µs against
 **Setup.**
 1. Update the prototype worktree from step 4's sitting: `git fetch origin &&
    git pull --rebase` to `39a964f` or later. The library is unchanged since
-   `06bc3f1` (I and M need no rebuild); **Z's build is at `0b14ac9` and
-   predates the even split (`a85ee31`): rebuild it** (clang-cl, Ninja,
-   Release, `build-clangcl/`) and rerun the correctness suite (137/137).
+   `06bc3f1` (I and M need no rebuild); Z's build was already at the even
+   split (`a85ee31`, rebuilt 2026-11-28; `ninja` had no work on
+   2026-12-01), and its correctness suite was rerun (137/137).
 2. Build `tools/bench/sched_probe.cpp` as `batch_gap_bench` (`tools/bench/README.md`),
    against the same `libstats.a` and the fetched corvus, with the library's
    tier definitions. K's line, from the worktree root:
