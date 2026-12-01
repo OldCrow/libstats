@@ -1,0 +1,74 @@
+2026-12-01T08:20:35  e1 start t_low=6 t_high=12 spin=2 smoke=0
+2026-12-01T08:20:35  waiting 180s
+2026-12-01T08:23:49  start t=12 r1_t12_quiet.csv gate=5.5,4.2 probe_ms=615.6
+2026-12-01T08:23:49    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:24:58    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:26:05  end exit=0,0
+2026-12-01T08:26:19  start t=11 r1_t11_quiet.csv gate=4.3,3.4 probe_ms=633
+2026-12-01T08:26:19    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:27:26    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:28:34  end exit=0,0
+2026-12-01T08:28:47  start t=6 r1_t6_quiet.csv gate=3.9,2.8 probe_ms=634.5
+2026-12-01T08:28:47    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:29:55    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:31:02  end exit=0,0
+2026-12-01T08:31:15  start trace t=12 gate=4.5,5 probe_ms=654.9
+2026-12-01T08:31:15    args: GammaCDF | 20000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:31:36    args: LogNormal | 10000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:31:58  end exit=0,0
+2026-12-01T08:32:11  start trace t=11 gate=3,3 probe_ms=680
+2026-12-01T08:32:11    args: GammaCDF | 20000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:32:32    args: LogNormal | 10000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:32:53  end exit=0,0
+2026-12-01T08:33:03  pre-spin gate=2.6,1.8
+2026-12-01T08:33:03  spinners 11984 31204
+2026-12-01T08:33:07  start t=12 r1_t12_spin2.csv gate=not checked (spinners running) probe_ms=686.6
+2026-12-01T08:33:07    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:34:15    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:35:22  end exit=0,0
+2026-12-01T08:35:26  start t=11 r1_t11_spin2.csv gate=not checked (spinners running) probe_ms=633.9
+2026-12-01T08:35:26    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:36:33    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:37:41  end exit=0,0
+2026-12-01T08:37:44  start t=6 r1_t6_spin2.csv gate=not checked (spinners running) probe_ms=635.5
+2026-12-01T08:37:44    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:38:52    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:39:59  end exit=0,0
+2026-12-01T08:39:59  spinners stopped
+2026-12-01T08:40:13  start t=12 r2_t12_quiet.csv gate=3.9,3.3 probe_ms=629
+2026-12-01T08:40:13    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:41:20    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:42:28  end exit=0,0
+2026-12-01T08:42:41  start t=11 r2_t11_quiet.csv gate=3.6,3.3 probe_ms=627.2
+2026-12-01T08:42:41    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:43:49    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:44:56  end exit=0,0
+2026-12-01T08:45:09  start t=6 r2_t6_quiet.csv gate=4.7,3.3 probe_ms=627.9
+2026-12-01T08:45:09    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:46:17    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:47:24  end exit=0,0
+2026-12-01T08:47:37  start trace t=12 gate=3.1,2.7 probe_ms=625.5
+2026-12-01T08:47:37    args: GammaCDF | 20000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:47:59    args: LogNormal | 10000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:48:20  end exit=0,0
+2026-12-01T08:48:33  start trace t=11 gate=4.1,3.8 probe_ms=622.1
+2026-12-01T08:48:33    args: GammaCDF | 20000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:48:54    args: LogNormal | 10000 | 0,2000,20000 | claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:49:15  end exit=0,0
+2026-12-01T08:49:25  pre-spin gate=3.8,4
+2026-12-01T08:49:25  spinners 29512 4476
+2026-12-01T08:49:29  start t=12 r2_t12_spin2.csv gate=not checked (spinners running) probe_ms=660.8
+2026-12-01T08:49:29    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:50:36    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:51:44  end exit=0,0
+2026-12-01T08:51:47  start t=11 r2_t11_spin2.csv gate=not checked (spinners running) probe_ms=635.6
+2026-12-01T08:51:47    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:52:55    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:54:02  end exit=0,0
+2026-12-01T08:54:06  start t=6 r2_t6_spin2.csv gate=not checked (spinners running) probe_ms=646.1
+2026-12-01T08:54:06    args: GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:55:14    args: LogNormal,Poisson | 10000 | 0,2000,20000 | vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+2026-12-01T08:56:21  end exit=0,0
+2026-12-01T08:56:21  spinners stopped
+2026-12-01T08:56:21  no Modern Standby entry or exit during the run
+2026-12-01T08:56:21  e1 DONE

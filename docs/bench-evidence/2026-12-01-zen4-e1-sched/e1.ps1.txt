@@ -1,0 +1,111 @@
+# Step 5 experiment E1 on Z (dev's PLAN.md, "Step 5, E1 sitting — runbook"): the matrix of
+# tools/bench/sched_probe_run.sh with T_LOW 6 and T_HIGH 12, two rounds, through dev's
+# scripts/windows_quiet_run.ps1. Every probe process is launched directly and opted out of power
+# throttling; the display is held on; the 8% CPU gate (two 5-second samples) and a clock probe
+# precede each quiet block; Kernel-Power 506/507 over the run are logged. The two spinners of the
+# loaded half are busy loops, also opted out of throttling so they spin at full speed under the
+# lock; the gate is checked before they start, not while they run (as the .sh does).
+#
+# usage: pwsh -NoProfile -File e1.ps1 [-Smoke]
+#   -Smoke: one short pass (gap 0, the first count of each part), no gate, no delay.
+# Writes r<k>_t<T>_quiet.csv, r<k>_t<T>_spin2.csv, trace_r<k>_t<T>.txt, run.txt and
+# environment.txt beside itself.
+param([switch]$Smoke)
+$ErrorActionPreference = "Continue"
+$run = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $run
+. "C:\Users\gdwol\Development\libstats-v3.0.0\scripts\windows_quiet_run.ps1"
+Disable-PowerThrottling ([System.Diagnostics.Process]::GetCurrentProcess()) | Out-Null
+$prev = Hold-Awake
+$P = "C:\Users\gdwol\Development\libstats-proto-pool-wake"
+$probe = "$run\sched_probe.exe"
+$lib = "$P\build-clangcl\stats_static.lib"
+$log = "$run\run.txt"
+$T_LOW = 6; $T_HIGH = 12; $SPIN_N = 2; $DELAY = 180
+function Mark($m) { "{0}  {1}" -f (Get-Date -Format "yyyy-MM-ddTHH:mm:ss"), $m | Add-Content $log }
+function Cpu() { [math]::Round((Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 -MaxSamples 1).CounterSamples[0].CookedValue, 1) }
+function Gate() {
+  if ($Smoke) { return "smoke" }
+  $deadline = (Get-Date).AddMinutes(60)
+  while ((Get-Date) -lt $deadline) { $a = Cpu; $b = Cpu; if ($a -lt 8 -and $b -lt 8) { return "$a,$b" } }
+  Mark "gate did not settle in 60 min"; Mark "ABORT: an unquiet run is not a record"
+  Stop-Spinners; Release-Awake; exit 2
+}
+function Probe() {
+  $best = 1e9
+  1..5 | ForEach-Object { $sw = [Diagnostics.Stopwatch]::StartNew(); $x = 0L; for ($i = 0; $i -lt 2000000; $i++) { $x += $i }; $t = $sw.Elapsed.TotalMilliseconds; if ($t -lt $best) { $best = $t } }
+  [math]::Round($best, 1)
+}
+function Invoke-Probe($threads, $trace, $argList, $file) {
+  $env:LIBSTATS_THREAD_COUNT = "$threads"
+  Mark ("  args: " + ($argList -join " | "))
+  if ($trace) { $env:SCHED_TRACE = "1" } else { Remove-Item Env:SCHED_TRACE -ErrorAction SilentlyContinue }
+  $tmp = "$run\_one.txt"
+  $proc = Start-Process -FilePath $probe -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput $tmp -RedirectStandardError "$tmp.err"
+  Disable-PowerThrottling $proc | Out-Null
+  $proc.WaitForExit()
+  Get-Content $tmp, "$tmp.err" | Add-Content $file
+  return $proc.ExitCode
+}
+$Rules = "vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC"
+$TraceRules = "claim4,claim16,claim16NC,guided,guidedNC"
+$Gaps = if ($Smoke) { "0" } else { "0,2000,20000" }
+function One($t, $file, $gated) {
+  $gateReading = if ($gated) { Gate } else { "not checked (spinners running)" }
+  Mark "start t=$t $(Split-Path -Leaf $file) gate=$gateReading probe_ms=$(Probe)"
+  $e1 = Invoke-Probe $t $false @("GammaCDF", "15000,20000", $Gaps, $Rules) $file
+  $e2 = Invoke-Probe $t $false @("LogNormal,Poisson", "10000", $Gaps, $Rules) $file
+  Mark "end exit=$e1,$e2"
+}
+function Trace($t, $file) {
+  Mark "start trace t=$t gate=$(Gate) probe_ms=$(Probe)"
+  $e1 = Invoke-Probe $t $true @("GammaCDF", "20000", $Gaps, $TraceRules) $file
+  $e2 = Invoke-Probe $t $true @("LogNormal", "10000", $Gaps, $TraceRules) $file
+  Mark "end exit=$e1,$e2"
+}
+$script:spinners = @()
+function Start-Spinners() {
+  $script:spinners = 1..$SPIN_N | ForEach-Object {
+    $spinProc = Start-Process -FilePath "pwsh" -ArgumentList "-NoProfile", "-Command", "while (1) {}" -WindowStyle Hidden -PassThru
+    Disable-PowerThrottling $spinProc | Out-Null
+    $spinProc
+  }
+  Mark "spinners $(($script:spinners | ForEach-Object { $_.Id }) -join ' ')"
+}
+function Stop-Spinners() {
+  if (-not $script:spinners) { return }
+  $script:spinners | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+  $script:spinners = @()
+  Mark "spinners stopped"
+}
+
+if ((Get-Item $probe).LastWriteTime -lt (Get-Item $lib).LastWriteTime) { Mark "probe older than its library"; exit 1 }
+@(
+  "head: $(git -C $P rev-parse HEAD)"
+  (Get-FileHash -Algorithm SHA256 $probe, $lib | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" })
+  "power plan: $((powercfg /getactivescheme) -join ' ')"
+  "PowerShell $($PSVersionTable.PSVersion); execution state held (previous 0x$('{0:X}' -f $prev))"
+) | Set-Content "$run\environment.txt"
+$start = Get-Date
+Mark "e1 start t_low=$T_LOW t_high=$T_HIGH spin=$SPIN_N smoke=$([int][bool]$Smoke)"
+if (-not $Smoke) { Mark "waiting ${DELAY}s"; Start-Sleep -Seconds $DELAY }
+try {
+  $TS = @($T_HIGH, ($T_HIGH - 1), $T_LOW)
+  foreach ($r in 1..2) {
+    foreach ($t in $TS) { One $t "$run\r${r}_t${t}_quiet.csv" $true; if ($Smoke) { break } }
+    foreach ($t in @($T_HIGH, ($T_HIGH - 1))) { Trace $t "$run\trace_r${r}_t${t}.txt"; if ($Smoke) { break } }
+    Mark "pre-spin gate=$(Gate)"
+    Start-Spinners
+    foreach ($t in $TS) { One $t "$run\r${r}_t${t}_spin${SPIN_N}.csv" $false; if ($Smoke) { break } }
+    Stop-Spinners
+    if ($Smoke) { break }
+  }
+} finally {
+  Stop-Spinners
+  $ev = Get-StandbyEvents $start
+  if ($ev) { foreach ($e in $ev) { Mark ("MODERN STANDBY event {0} at {1}" -f $e.Id, $e.TimeCreated.ToString("HH:mm:ss")) } } else { Mark "no Modern Standby entry or exit during the run" }
+  Mark "e1 DONE"
+  Release-Awake
+  Remove-Item "$run\_one.txt", "$run\_one.txt.err" -ErrorAction SilentlyContinue
+  "done" | Set-Content "$run\DONE"
+}
