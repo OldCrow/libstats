@@ -815,6 +815,28 @@ back to back, which is what the pool design waits on.
   `test_concurrency_stress` (starvation at cl.exe-built corvus speed);
   say whether it passes natively. A capped-tier leg
   (`LIBSTATS_MAX_SIMD_TIER`) is optional.
+  **WSL2 guest on Z [reference, 2026-11-30; set up in another session,
+  nothing run on it here]**: distro `Ubuntu-26.04` (WSL 3.0.5), repos
+  under `~/Development` (the libstats clone is on `main`; check out the
+  branch first). GCC 15.2, Clang/clang-tidy/lld 23.1.7, CMake 4.2.3,
+  Ninja, ccache, TBB 2022.3, GTest 1.17, Highway 1.3, valgrind 3.26
+  (helgrind, drd), perf 7.0 (user-space counters; `perf sched` needs
+  `kernel.perf_event_paranoid=1`), libomp-23. `main` built warning-free
+  with GCC, `release` preset, 148/148, SIMD to AVX-512. Run from Windows
+  as `wsl -d Ubuntu-26.04 -- bash -c '…'`, multi-line work in a script
+  file (`wsl.exe` expands `$variables` first). Signing and SSH go
+  through the Windows YubiKey agent. **Good for**: Linux code paths
+  (futex wait/notify, EEVDF wake and migration), ThreadSanitizer with
+  Clang 23, helgrind/drd, before/after comparisons inside the guest.
+  **Not for**: Linux scheduling against Zen 4 power stepping. The guest
+  has no cpufreq, amd_pstate, EPP, CPPC ranking or cpuidle driver;
+  Windows sets clocks and C-states for the whole VM, and Hyper-V places
+  the 12 vCPUs on physical cores, so wake latency includes vCPU wake and
+  host C-state exit and Linux pinning does not pin a core. Label its
+  timings "WSL2 guest", on AC under the same plan, never as bare-metal
+  Linux and never as threshold data. That question needs Ubuntu booted
+  on Z from external media (`amd_pstate` status, EPP `performance`
+  against `balance_power`, `perf sched`, `turbostat`); not planned.
 - **K**: the only hyper-threaded macOS machine, so the only one where
   AUTO reaches WORK_STEALING. #47's AppleClang validation applies here
   too. **Done on K 2026-11-24** at `164cbce`, 996 points against mpmath:
