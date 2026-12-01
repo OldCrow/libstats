@@ -1625,6 +1625,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
      count**: under B, 7 and 8 read alike on Gamma CDF; nothing on K
      argues against logical CPUs. Open after K: guided or fixed pieces,
      and whether the caller takes part [user decides after I, M, Z].
+     **K follow-up, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-kabylake-e1-followup/`, `39a964f`;
+     quiet, loads 1.65–1.98 at the starts; 480 cells, all bit-identical).
+     The probe now gives each thread its own distribution copy: the public
+     call's `shared_mutex`, taken once per batch by the library, was
+     contended per piece in the first run (LogNormal, 16 pieces per thread:
+     9.1 against 5.6 ns, unquiet smoke); A stays ruled out either way.
+     (a) **On a quiet machine every B rule removes the slow tail; without
+     the caller best**: Gamma CDF 90th percentile 68–91 (mean 70–77) for
+     `guidedNC` and `claim16NC` against 87–109 for `even` at 8 threads and
+     95–100 at 7. Smaller pieces add nothing on Gamma CDF once the caller is
+     out, and fixed small pieces cost on cheap rows (LogNormal `claim16`
+     0.85–1.06 of `even`, `guided` and `guidedNC` 0.77–0.89). With two
+     spinners no rule is reliably better except after 20 ms (0.68–0.86).
+     (b) **The caller taking part costs on K because workers start late
+     while it keeps its CPU**: the first worker starts 40–63 µs in (11–15 µs
+     when the caller blocks) and 4–5 of 6–7 woken workers get a piece in
+     some cells; the caller does 13–22% of the elements. A scheduler
+     reading, not traced; I, M and Z test it. The probe's submit loop (one
+     `submitVoid` per helper) takes 15–28 µs of a 35–50 µs LogNormal call
+     back to back; a real B would wake helpers in one operation.
+     (c) **LogNormal 10,000 after a gap is bound by the wake-up and
+     hyper-threading on K** (pieces 11–25 ns per element against
+     VECTORIZED's 7.1): the floor's case, not the rule's. **Candidate after
+     K: `guidedNC`** [OPEN, user decides after I, M, Z]. E1 on I, M and Z
+     runs `tools/bench/sched_probe_run.sh` as revised (per-thread copies;
+     rules `vec`, `even`, `ranges2`, `claim4`, `claim16`, `claim16NC`,
+     `guided`, `guidedNC`; a traced quiet pass at `<high>` and `<high>`−1).
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
