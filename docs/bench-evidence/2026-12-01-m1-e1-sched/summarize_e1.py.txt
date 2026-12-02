@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""E1 on M: README summaries from sched_probe CSVs and trace files in one run folder.
+
+usage: python3 summarize_e1.py <run dir> [p90_tail]
+(1) Gamma CDF per condition, thread count and rule: median and p90 ranges and means over the
+    round-cells (2 sizes x 3 gaps x rounds), and how many p90 exceed p90_tail (default 95);
+(2) cheap rows (LogNormal, Poisson 10,000) per rule as a fraction of `even` at the same T and
+    gap: range over gaps, thread counts and rounds, per condition;
+(3) traces per row, thread count and group (caller joins / NC): first and last worker start,
+    last end, runners, caller share, ranges over the cells.
+"""
+import csv
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+
+RULES = ["vec", "even", "ranges2", "claim4", "claim16", "claim16NC", "guided", "guidedNC"]
+B_RULES = ["claim4", "claim16", "claim16NC", "guided", "guidedNC"]
+
+
+def load(d):
+    cells = defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(d, "r*_t*_*.csv"))):
+        m = re.match(r"r(\d+)_t(\d+)_(\w+)\.csv", os.path.basename(f))
+        assert m
+        rnd, cond = int(m.group(1)), m.group(3)
+        with open(f) as fh:
+            for row in csv.DictReader(line for line in fh if not line.startswith("#")):
+                if row["Row"] == "Row":
+                    continue
+                k = (cond, row["Row"], int(row["Size"]), int(float(row["Gap_us"])),
+                     int(row["Threads"]), row["Schedule"])
+                cells[k].append((rnd, float(row["MedianNsPerElement"]), float(row["P10"]),
+                                 float(row["P90"]), row["BitIdentical"]))
+    return cells
+
+
+def rng(v):
+    return f"{min(v):.0f}–{max(v):.0f} ({sum(v)/len(v):.1f})"
+
+
+def gamma(cells, tail):
+    conds = sorted({k[0] for k in cells}, key=lambda c: (c != "quiet", c))
+    threads = sorted({k[4] for k in cells}, reverse=True)
+    for cond in conds:
+        print(f"\n## (1) Gamma CDF, {cond}: per thread count and rule, over the round-cells")
+        print(f"| Threads | Rule | Median, range (mean) | p90, range (mean) | p90 > {tail} | n |")
+        print("|---|---|---|---|---|---|")
+        for t in threads:
+            for s in RULES:
+                v = [x for k, xs in cells.items() if k[0] == cond and k[1] == "GammaCDF"
+                     and k[4] == t and k[5] == s for x in xs]
+                if not v:
+                    continue
+                med = [x[1] for x in v]
+                p90 = [x[3] for x in v]
+                print(f"| {t} | {s} | {rng(med)} | {rng(p90)} | "
+                      f"{sum(1 for p in p90 if p > tail)} of {len(p90)} | {len(v)} |")
+
+
+def cheap(cells):
+    conds = sorted({k[0] for k in cells}, key=lambda c: (c != "quiet", c))
+    for cond in conds:
+        print(f"\n## (3) Cheap rows, {cond}: each rule as a fraction of even (same T, gap, round);"
+              " range over gaps, T and rounds")
+        print("| Row | Rule | " + " | ".join(f"T={t}" for t in sorted({k[4] for k in cells}, reverse=True)) + " | all |")
+        print("|---|---|" + "---|" * (len({k[4] for k in cells}) + 1))
+        for row in ("LogNormal", "Poisson"):
+            for s in RULES:
+                if s == "even":
+                    continue
+                per_t = {}
+                allv = []
+                for t in sorted({k[4] for k in cells}, reverse=True):
+                    fr = []
+                    for (c, r, sz, g, tt, ss), xs in cells.items():
+                        if c != cond or r != row or tt != t or ss != s:
+                            continue
+                        ev = {x[0]: x[1] for x in cells.get((c, r, sz, g, tt, "even"), [])}
+                        for x in xs:
+                            if x[0] in ev:
+                                fr.append(x[1] / ev[x[0]])
+                    per_t[t] = fr
+                    allv += fr
+                if not allv:
+                    continue
+                cols = [f"{min(v):.2f}–{max(v):.2f}" if v else "-" for v in per_t.values()]
+                print(f"| {row} | {s} | " + " | ".join(cols) + f" | {min(allv):.2f}–{max(allv):.2f} |")
+
+
+def traces(d):
+    rows = defaultdict(list)  # (row, size, T, group) -> list of dict
+    cols: list[str] = []
+    for f in sorted(glob.glob(os.path.join(d, "trace_r*_t*.txt"))):
+        for line in open(f):
+            if line.startswith("#trace,Row"):
+                cols = line.strip().split(",")[1:]
+                continue
+            if not line.startswith("#trace,"):
+                continue
+            p = line.strip().split(",")[1:]
+            rec = dict(zip(cols, p))
+            grp = "NC" if rec["Schedule"].endswith("NC") else "caller joins"
+            rows[(rec["Row"], int(rec["Size"]), int(rec["Threads"]), grp)].append(rec)
+    print("\n## (2) Traces: per row, thread count and group, ranges over the cells (rules x gaps x rounds)")
+    print("| Row | T | Group | First worker start (µs) | Last worker start (µs) | Last end (µs) | Runners | Caller share | Worker piece ns | n |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for (row, size, t, grp), v in sorted(rows.items(), key=lambda kv: (kv[0][0], -kv[0][2], kv[0][3])):
+        def r(key, fmt="{:.0f}"):
+            vals = [float(x[key]) for x in v]
+            return (fmt + "–" + fmt).format(min(vals), max(vals))
+        runners = sorted({int(x["Runners"]) for x in v})
+        print(f"| {row} {size} | {t} | {grp} | {r('FirstWorkerStartUs', '{:.1f}')} | {r('LastWorkerStartUs')} | "
+              f"{r('LastEndUs')} | {runners[0]}–{runners[-1]} | {r('CallerShare', '{:.2f}')} | "
+              f"{r('WorkerPieceNs')} | {len(v)} |")
+    print("\n### Traces by gap (first worker start µs, rules in order " + ", ".join(B_RULES) + "; r1 / r2)")
+    for (row, size, t, grp), v in sorted(rows.items(), key=lambda kv: (kv[0][0], -kv[0][2], kv[0][3])):
+        by = defaultdict(dict)
+        for x in v:
+            by[int(float(x["Gap_us"]))].setdefault(x["Schedule"], []).append(x["FirstWorkerStartUs"])
+        for g in sorted(by):
+            print(f"- {row} {size}, T={t}, {grp}, {g/1000:g} ms: " +
+                  "; ".join(f"{s} {' / '.join(by[g][s])}" for s in B_RULES if s in by[g]))
+
+
+if __name__ == "__main__":
+    d = sys.argv[1]
+    tail = float(sys.argv[2]) if len(sys.argv) > 2 else 95.0
+    cells = load(d)
+    bad = [k for k, v in cells.items() for x in v if x[4] != "1"]
+    print(f"cells: {len(cells)}; not bit-identical: {len(bad)}")
+    gamma(cells, tail)
+    traces(d)
+    cheap(cells)

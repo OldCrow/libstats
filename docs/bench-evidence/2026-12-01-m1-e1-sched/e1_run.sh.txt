@@ -1,0 +1,146 @@
+#!/bin/bash
+# Step 5 E1 on M (dev's PLAN.md, "Step 5, E1 sitting — runbook"): the matrix of
+# tools/bench/sched_probe_run.sh with this machine's gate in place of the 1-minute load, which
+# idles at 3-10 on the M1. Gate before every binary: ambient CPU = 100 - top's idle %, two
+# consecutive 10 s windows below 8%, with the user's noise processes (SUSPEND; approved per
+# sitting) stopped (SIGSTOP) before each sample and resumed (SIGCONT) after each item — the
+# 2026-11-29 method (docs/bench-evidence/2026-11-29-m1-pool-proto/quiet_run.sh.txt, trace_run.sh.txt).
+# Two rounds, each: quiet at 8, 7 and 4 threads; a traced quiet pass (SCHED_TRACE=1, five B rules)
+# at 8 and 7; then 8, 7 and 4 with SPIN (2) busy loops, the gate checked before they start.
+# Rules vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC; Gamma CDF 15,000 and 20,000,
+# LogNormal and Poisson PDF 10,000; gaps 0, 2 and 20 ms. The probe cannot tell P from E cores;
+# `sudo powermetrics --samplers cpu_power -i 5000` alongside is the user's.
+# Launch detached, outside the Claude Code sandbox, screen locked, under caffeinate. Nothing is
+# committed or pushed. SMOKE=1: one short pass per group, no gate.
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-12-01
+P=$M/bin/sched_probe
+SMOKE="${SMOKE:-0}"
+SPIN_N="${SPIN:-2}"
+MAXAMB=8; WIN=10
+SUSPEND='mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper'
+DEADLINE=$(( $(date +%s) + 8*3600 ))
+T_LOW=4; T_HIGH=8
+S=vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC
+ST=claim4,claim16,claim16NC,guided,guidedNC
+G=0,2000,20000
+[ "$SMOKE" = 1 ] && G=0
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include tools cmake CMakeLists.txt)" ] || { echo "prototype sources are dirty" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/e1-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && O="$M/smoke-e1-${stamp}_sha-${sha}"
+mkdir -p "$O"
+LOG=$O/run.txt
+caffeinate -is -w $$ &
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+ambient() { /usr/bin/top -l 2 -s $WIN -n 0 2>/dev/null | grep 'CPU usage' | tail -1 \
+              | sed -E 's/.* ([0-9.]+)% idle.*/\1/' | awk '{printf "%.2f", 100-$1}'; }
+top3() { /bin/ps -Ao pcpu,comm -r | sed -n '2,4p' | awk '{n=$2; sub(/.*\//,"",n); printf "%s%%%s ", $1, n}'; }
+log() { echo "$(date -u '+%FT%TZ') load=$(load1) $*" | tee -a "$LOG"; }
+hold() { local IFS='|'; for d in $SUSPEND; do pkill "-$1" -u "$(id -u)" -x "$d"; done; }
+SPIN_PIDS=()
+spin_stop() {
+  [ -n "${SPIN_PIDS[*]-}" ] || return 0
+  kill "${SPIN_PIDS[@]}" 2>/dev/null; wait "${SPIN_PIDS[@]}" 2>/dev/null
+  SPIN_PIDS=(); log "spinners stopped"
+}
+spin_start() {
+  local _
+  for _ in $(seq 1 "$SPIN_N"); do sh -c 'while :; do :; done' & SPIN_PIDS+=($!); done
+  log "spinners ${SPIN_PIDS[*]}"
+}
+trap 'spin_stop; hold CONT' EXIT
+trap 'exit 1' INT TERM
+gate() {  # processes suspended on return 0
+  local q a t0
+  [ "$SMOKE" = 1 ] && { log "$1: smoke, no gate"; return 0; }
+  while :; do
+    [ "$(date +%s)" -gt "$DEADLINE" ] && { log "$1: DEADLINE passed, SKIPPED"; return 1; }
+    hold STOP; q=0; t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 300 ]; do
+      hold STOP; a=$(ambient)   # again before each sample: mds spawns fresh mdworker_shared within a window
+      if awk -v a="$a" -v m="$MAXAMB" 'BEGIN{exit !(a<m)}'; then
+        q=$((q+1)); [ $q -ge 2 ] && { log "$1: gate passed (<${MAXAMB}%) ambient=${a}% top: $(top3)"; return 0; }
+      else
+        q=0; echo "$(date -u '+%FT%TZ') $1 ambient=${a}% top: $(top3)" >> "$O/gate_samples.txt"
+      fi
+    done
+    hold CONT; log "$1: no window in 5 min with the processes suspended; resumed, retry in 2 min"; sleep 120
+  done
+}
+one() {  # threads file label   (quiet: gated; loaded: the caller gated before the spinners)
+  log "start t=$1 $3 $(basename "$2")"
+  { LIBSTATS_THREAD_COUNT=$1 "$P" GammaCDF 15000,20000 "$G" "$S"
+    LIBSTATS_THREAD_COUNT=$1 "$P" LogNormal,Poisson 10000 "$G" "$S"; } >>"$2" 2>&1
+  log "end exit=$? top: $(top3)"
+}
+trace() {  # threads file
+  log "start trace t=$1 $(basename "$2")"
+  { SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$P" GammaCDF 20000 "$G" "$ST"
+    SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$P" LogNormal 10000 "$G" "$ST"; } >>"$2" 2>&1
+  log "end exit=$? top: $(top3)"
+}
+rest() { hold CONT; [ "$SMOKE" = 1 ] || sleep 20; }
+
+[ -x "$P" ] || { log "missing $P"; exit 1; }
+[ "$P" -nt "$WB/libstats.a" ] || { log "probe older than its library"; exit 1; }
+[ "$P" -nt "$W/tools/bench/sched_probe.cpp" ] || { log "probe older than its source"; exit 1; }
+
+{
+  echo "date_utc:    $stamp"
+  echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+  echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+  echo "kernel:      $(uname -srm)"
+  echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+  echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+  echo "compiler:    $(c++ --version | head -1)"
+  echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+  echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+  echo "uptime:      $(uptime)"
+  echo "matrix:      t_low=$T_LOW t_high=$T_HIGH spin=$SPIN_N gaps=$G rules=$S trace_rules=$ST"
+  echo "suspended during the runs: $SUSPEND"
+  echo "binaries:"
+  shasum -a 256 "$P" "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$W/tools/bench/sched_probe.cpp"
+  echo
+  echo "clock policy (pmset -g):"
+  pmset -g
+  echo
+  "$WB/tools/system_inspector" --quick
+} > "$O/environment.txt" 2>&1
+log "e1 start sha=$sha smoke=$SMOKE t_low=$T_LOW t_high=$T_HIGH spin=$SPIN_N"
+grep -Eq '^L2 +[1-9]' "$O/environment.txt" || { log "cache sizes not visible: sandbox? ABORT"; exit 1; }
+
+TS="$T_HIGH $((T_HIGH - 1)) $T_LOW"
+for r in 1 2; do
+  for t in $TS; do
+    gate "r$r quiet t=$t" || continue
+    one "$t" "$O/r${r}_t${t}_quiet.csv" quiet
+    rest
+    [ "$SMOKE" = 1 ] && break
+  done
+  for t in $T_HIGH $((T_HIGH - 1)); do
+    gate "r$r trace t=$t" || continue
+    trace "$t" "$O/trace_r${r}_t${t}.txt"
+    rest
+    [ "$SMOKE" = 1 ] && break
+  done
+  if gate "r$r spin$SPIN_N"; then
+    spin_start
+    for t in $TS; do
+      one "$t" "$O/r${r}_t${t}_spin${SPIN_N}.csv" "spin$SPIN_N"
+      [ "$SMOKE" = 1 ] && break
+    done
+    spin_stop
+    rest
+  fi
+  [ "$SMOKE" = 1 ] && break
+done
+hold CONT
+log "e1 DONE"

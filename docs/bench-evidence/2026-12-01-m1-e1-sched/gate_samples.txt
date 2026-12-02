@@ -1,0 +1,7 @@
+2026-12-01T23:01:03Z r1 quiet t=8 ambient=16.57% top: 70.5%Claude 30.2%WindowServer 7.0%Claude 
+2026-12-01T23:01:14Z r1 quiet t=8 ambient=19.71% top: 36.9%WindowServer 16.3%Claude 10.5%locationd 
+2026-12-01T23:01:25Z r1 quiet t=8 ambient=17.16% top: 34.2%WindowServer 9.0%WallpaperAerialsExtension 5.8%VTDecoderXPCService 
+2026-12-01T23:01:36Z r1 quiet t=8 ambient=12.54% top: 30.6%WindowServer 13.4%locationd 8.9%backupd 
+2026-12-01T23:01:47Z r1 quiet t=8 ambient=13.35% top: 3.5%com.apple.DriverKit-AppleBCMWLAN 2.1%bzserv 1.6%runningboardd 
+2026-12-01T23:01:58Z r1 quiet t=8 ambient=13.60% top: 16.3%sandboxd 14.7%locationd 8.6%MenuBarAgent 
+2026-12-01T23:27:16Z r2 quiet t=4 ambient=8.20% top: 6.1%it.murus.VallumES.VES 3.8%com.apple.DriverKit-AppleBCMWLAN 3.7%locationd 

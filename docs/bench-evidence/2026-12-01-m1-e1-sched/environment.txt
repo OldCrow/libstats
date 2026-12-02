@@ -1,0 +1,73 @@
+date_utc:    2026-12-01T23-00-51Z
+proto:       39a964f18b4664856a3e8d705180ba4d6d5bb473 (proto/v3.0.0-pool-wake) dirty=0
+machine:     Macmini9,1 Apple M1, macOS 27.2.1 (26B131)
+kernel:      Darwin 27.2.0 arm64
+cores:       8 physical, 8 logical (4 performance, 4 efficiency)
+caches:      L1d 65536 L2 4194304
+compiler:    Apple clang version 21.0.0 (clang-2100.4.1.1)
+build_type:  Release
+corvus:      v1.2.0
+uptime:      18:00  up 5 days, 51 mins, 3 users, load averages: 2.63 3.73 4.19
+matrix:      t_low=4 t_high=8 spin=2 gaps=0,2000,20000 rules=vec,even,ranges2,claim4,claim16,claim16NC,guided,guidedNC trace_rules=claim4,claim16,claim16NC,guided,guidedNC
+suspended during the runs: mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper
+binaries:
+00383f19fb29f13ae4d3c53e2b4cde13e542b16adf934c2bf6f19eab17d3d3b8  /Users/wolfman/Development/libstats-m-2026-12-01/bin/sched_probe
+b597cce7b29b78ab62e2bb485f185c8e4756715c97a93bcacae966f215028e69  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+bee38abc7fc72cac925e3dc03e780aa7e605024559277a6607d8e7bdc7d6ae08  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/_deps/corvus-build/libcorvus.a
+e784ab152a3812d1f8df730e0cb38a2cb3605fd923fb899202cde0474da1b9e5  /Users/wolfman/Development/libstats-proto-pool-wake/tools/bench/sched_probe.cpp
+
+clock policy (pmset -g):
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by sharingd, backupd, Claude, caffeinate, caffeinate, powerd)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          8
+Hyperthreading:          Disabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                No        Advanced Vector Ext 2         
+AVX                 No        Advanced Vector Ext           
+SSE2                No        Streaming SIMD Ext 2          
+NEON                Yes       ARM SIMD instructions         
+FMA                 No        Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             64          64 bytes       
+L2             4096        64 bytes       
+L3             0           64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+Warning: L2 cache larger than L3 cache - may be normal on some systems
+System inspection completed successfully.
