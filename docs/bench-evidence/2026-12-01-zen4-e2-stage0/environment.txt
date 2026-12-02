@@ -1,0 +1,5 @@
+head: e77e56dba773b38a6a86d2c5171312fb7bcc4c7f
+b7616d15ccd1e7e5ec6fe3f80b829eb8f866a19c89e6f701eaa59928b38864c3  C:\Users\gdwol\Development\libstats-quiet-2026-12-01-e2s0\sched_probe.exe
+7e1f85e2c26fec4d6d5c0158b5b2a64f869bef94185846a2c6df22a4809ce058  C:\Users\gdwol\Development\libstats-proto-pool-wake\build-clangcl\stats_static.lib
+power plan: Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+PowerShell 7.7.0; execution state held (previous 0x80000000)

@@ -1,0 +1,77 @@
+"""E2 stage 0 tables from r<k>_<busy|sleep>.csv and trace_r<k>_<busy|sleep>.txt in one folder.
+
+usage: python tabulate_s0.py <run dir>
+Per gap mode, row size and gap: each rule's median ns/element (mean of the rounds, rounds in
+brackets), guided/guidedNC (below 1: the caller taking part is faster), the median gap achieved,
+and bit-identity. Then sleeping against busy for each rule, and the trace's first worker start,
+caller share and call end for guided and guidedNC.
+"""
+import csv
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+
+d = sys.argv[1] if len(sys.argv) > 1 else "."
+cells = defaultdict(list)  # (mode, size, gap, rule) -> [(round, ns, achieved)]
+bad = []
+for f in sorted(glob.glob(os.path.join(d, "r*_*.csv"))):
+    m = re.match(r"r(\d+)_(busy|sleep)\.csv", os.path.basename(f))
+    if not m:
+        continue
+    rnd, mode = int(m.group(1)), m.group(2)
+    with open(f, encoding="utf-8") as fh:
+        for row in csv.DictReader(line for line in fh if not line.startswith("#")):
+            assert row["GapMode"] == mode, (f, row["GapMode"])
+            k = (mode, int(row["Size"]), int(float(row["Gap_us"])), row["Schedule"])
+            cells[k].append((rnd, float(row["MedianNsPerElement"]), float(row["GapAchievedUs"])))
+            if row["BitIdentical"] != "1":
+                bad.append(k)
+
+mean = lambda v: sum(v) / len(v)
+RULES = ["vec", "even", "guided", "guidedNC"]
+print(f"cells: {len(cells)}; not bit-identical: {len(bad)}\n")
+for mode in ("busy", "sleep"):
+    print(f"## {mode} gap: median ns/element, mean of rounds (r1, r2)\n")
+    print("| Size | Gap | " + " | ".join(RULES) + " | guided/guidedNC | gap achieved (us) |")
+    print("|---|---|" + "---|" * len(RULES) + "---|---|")
+    for size in (15000, 20000):
+        for gap in (0, 2000, 20000):
+            vals = {r: cells[(mode, size, gap, r)] for r in RULES}
+            txt = [f"{mean([v[1] for v in vals[r]]):.1f} ({', '.join(f'{v[1]:.1f}' for v in vals[r])})" for r in RULES]
+            g = mean([v[1] for v in vals["guided"]]) / mean([v[1] for v in vals["guidedNC"]])
+            ach = [v[2] for r in RULES for v in vals[r]]
+            print(f"| {size:,} | {gap // 1000} ms | " + " | ".join(txt) +
+                  f" | {g:.2f} | {min(ach):.0f}–{max(ach):.0f} |")
+    print()
+
+print("## sleeping gap against busy gap (time ratio, mean of rounds)\n")
+print("| Size | Gap | " + " | ".join(RULES) + " |")
+print("|---|---|" + "---|" * len(RULES))
+for size in (15000, 20000):
+    for gap in (2000, 20000):
+        r = [mean([v[1] for v in cells[("sleep", size, gap, x)]]) /
+             mean([v[1] for v in cells[("busy", size, gap, x)]]) for x in RULES]
+        print(f"| {size:,} | {gap // 1000} ms | " + " | ".join(f"{x:.2f}" for x in r) + " |")
+print()
+
+tr = defaultdict(list)
+for f in sorted(glob.glob(os.path.join(d, "trace_r*_*.txt"))):
+    mode = re.match(r"trace_r\d+_(busy|sleep)\.txt", os.path.basename(f)).group(1)
+    for line in open(f, encoding="utf-8"):
+        if line.startswith("#trace,GammaCDF"):
+            x = line.strip().split(",")
+            tr[(mode, int(float(x[3])), x[5])].append(
+                (float(x[7]), float(x[8]), float(x[9]), float(x[10]), float(x[11]), float(x[12]), float(x[14])))
+print("## trace, Gamma CDF 20,000 (r1 / r2): caller share, caller and worker piece ns/element, "
+      "first and last worker start (us), call end (us), runners\n")
+print("| Gap mode | Gap | Rule | Caller share | Caller piece ns | Worker piece ns | First worker | Last worker | Call end | Runners |")
+print("|---|---|---|---|---|---|---|---|---|---|")
+for mode in ("busy", "sleep"):
+    for gap in (0, 2000, 20000):
+        for rule in ("guided", "guidedNC"):
+            v = tr[(mode, gap, rule)]
+            col = lambda i, f="{:.1f}": " / ".join(f.format(t[i]) for t in v)
+            print(f"| {mode} | {gap // 1000} ms | {rule} | {col(0, '{:.3f}')} | {col(1)} | {col(2)} | "
+                  f"{col(3)} | {col(4)} | {col(5)} | {col(6, '{:.0f}')} |")

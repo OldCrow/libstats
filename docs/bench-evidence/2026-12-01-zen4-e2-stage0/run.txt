@@ -1,0 +1,28 @@
+2026-12-01T22:05:27  e2 stage 0 start t=12 smoke=0
+2026-12-01T22:05:27  waiting 180s
+2026-12-01T22:08:41  start gap=busy r1_busy.csv gate=2.9,2.5 probe_ms=606.5
+2026-12-01T22:08:41    args: SCHED_GAP=busy SCHED_TRACE=0 GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,guided,guidedNC
+2026-12-01T22:09:15  end exit=0
+2026-12-01T22:09:28  start trace gap=busy gate=3.2,2.3 probe_ms=599.8
+2026-12-01T22:09:28    args: SCHED_GAP=busy SCHED_TRACE=1 GammaCDF | 20000 | 0,2000,20000 | guided,guidedNC
+2026-12-01T22:09:36  end exit=0
+2026-12-01T22:09:49  start gap=sleep r1_sleep.csv gate=3.6,2.2 probe_ms=600.8
+2026-12-01T22:09:49    args: SCHED_GAP=sleep SCHED_TRACE=0 GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,guided,guidedNC
+2026-12-01T22:10:23  end exit=0
+2026-12-01T22:10:36  start trace gap=sleep gate=3.5,1.8 probe_ms=599.7
+2026-12-01T22:10:36    args: SCHED_GAP=sleep SCHED_TRACE=1 GammaCDF | 20000 | 0,2000,20000 | guided,guidedNC
+2026-12-01T22:10:45  end exit=0
+2026-12-01T22:10:58  start gap=busy r2_busy.csv gate=3.2,2.4 probe_ms=604.7
+2026-12-01T22:10:58    args: SCHED_GAP=busy SCHED_TRACE=0 GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,guided,guidedNC
+2026-12-01T22:11:32  end exit=0
+2026-12-01T22:11:45  start trace gap=busy gate=3.7,3.1 probe_ms=604.3
+2026-12-01T22:11:45    args: SCHED_GAP=busy SCHED_TRACE=1 GammaCDF | 20000 | 0,2000,20000 | guided,guidedNC
+2026-12-01T22:11:53  end exit=0
+2026-12-01T22:12:06  start gap=sleep r2_sleep.csv gate=1.9,2.4 probe_ms=597.9
+2026-12-01T22:12:06    args: SCHED_GAP=sleep SCHED_TRACE=0 GammaCDF | 15000,20000 | 0,2000,20000 | vec,even,guided,guidedNC
+2026-12-01T22:12:40  end exit=0
+2026-12-01T22:12:53  start trace gap=sleep gate=2.4,2.5 probe_ms=597.7
+2026-12-01T22:12:53    args: SCHED_GAP=sleep SCHED_TRACE=1 GammaCDF | 20000 | 0,2000,20000 | guided,guidedNC
+2026-12-01T22:13:02  end exit=0
+2026-12-01T22:13:02  no Modern Standby entry or exit during the run
+2026-12-01T22:13:02  e2 stage 0 DONE
