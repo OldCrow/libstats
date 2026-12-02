@@ -439,8 +439,9 @@ design decision (all four machines' L7).
   2 ms gap), not a dip. No stop condition. Core placement: the probe cannot
   tell P from E; `powermetrics` cluster residency per process is recorded.
   Open on M: nothing until step 5. **E1 done 2026-12-01**
-  (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). Open on
-  M: nothing until E2.
+  (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). **E2
+  stage 0 done 2026-12-02** (not owed; step 5's E2 entry): a sleeping
+  caller moves the whole batch to the E cluster. Open on M: E2 stage 2.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -2010,6 +2011,33 @@ From the four L7 results and Z's `pool_wake_bench` run.
        5.0–5.4× down to 4.2–4.4×. Workers start at 50–59 µs after the sleep
        under either rule. K does not separate gate (b) from (c); I's run
        decides.
+       **M, done 2026-12-02** [DERIVED] (not owed; run while I was away;
+       prototype branch, `docs/bench-evidence/2026-12-02-m1-e2-stage0/`,
+       `b55b830`, probe `70d44fd`; M's ambient gate, 4.0–7.0% at the starts; 144 cells, all
+       bit-identical). Adds `SCHED_CPU=1` to the probe (macOS on Apple
+       silicon: each piece's CPU via `pthread_cpu_number_np`; CPUs 0–3 E,
+       4–7 P, checked by loop timing) and a 4-thread traced pass. **The
+       sleeping gaps meet the stop condition**, as K's do: 2 ms reads 3.01
+       ms, 20 ms reads 28.4–30.0 (at the 1.5× line); unlocked 2.5 and
+       24–25 ms. Accepted as ≈3 and ≈30 ms, not rerun [user, 2026-12-02].
+       (a) **After a ≈30 ms sleep macOS runs the whole batch on the E
+       cluster**: calls start on an E core 90–100% of the time, 95–100% of
+       elements run there, at 4 and 8 threads, under either rule; the P
+       cluster sits idle (the unlocked smoke at 24–25 ms reads the same).
+       E pieces at 1,334–1,403 ns per element against 836–875 after a busy
+       gap and 315 on P. VECTORIZED 1.8–2.0× slower, PARALLEL 5.0–6.2×;
+       PARALLEL's lead falls from 4.6× to 1.45–1.7× (K kept 4.2×). (b)
+       **The caller's choice is level** after the sleep (`guided` ÷
+       `guidedNC` 1.00–1.04) and after a busy gap (1.00). The busy caller's
+       head start on M (315 against 497 ns per element at 8 threads) is
+       cluster placement: the caller is always a P runner, four workers
+       E runners; at 4 threads all are P. (c) **≈3 ms is a mixed state**:
+       a quarter of calls start on E, rounds differ by up to 1.7×. M does
+       not separate gate (b) from (c). **For stage 2**: M's sleeping floor
+       is an E-cluster floor, its busy one a P-cluster floor; and a short
+       probe test of worker QoS (`thread_pool.cpp` sets none;
+       `work_stealing_pool.cpp` sets `USER_INITIATED`) against the
+       demotion [proposed, M, 2026-12-02].
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
