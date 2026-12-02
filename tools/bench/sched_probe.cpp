@@ -33,6 +33,10 @@
 // Each thread calls its own copy of the distribution, so pieces do not contend on one object's
 // shared_mutex (the library's PARALLEL path takes it once per batch). SCHED_SHARED=1 uses one
 // object for every thread, as K's first E1 run did.
+//
+// SCHED_GAP=sleep (E2 stage 0): the caller blocks for the gap instead of spinning; see gap().
+// Every row then also reports GapMode and GapAchievedUs, the median gap measured (columns after
+// BitIdentical, so readers keyed on column names are unaffected).
 #include "libstats/distributions/gamma.h"
 #include "libstats/distributions/lognormal.h"
 #include "libstats/distributions/poisson.h"
@@ -55,7 +59,15 @@
 #include <random>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
+
+#ifdef _WIN32
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+#endif
 
 using clk = std::chrono::steady_clock;
 using Hint = stats::detail::PerformanceHint;
@@ -66,12 +78,49 @@ double nsSince(clk::time_point t) {
     return std::chrono::duration<double, std::nano>(clk::now() - t).count();
 }
 
-void gap(double us) {
-    if (us <= 0)
-        return;
-    const auto t0 = clk::now();
-    while (std::chrono::duration<double, std::micro>(clk::now() - t0).count() < us) {
+// The gap after each call (E2 stage 0, dev's PLAN.md). SCHED_GAP=busy (the default, E1's gap):
+// the caller spins, so its core stays busy through the gap. SCHED_GAP=sleep: the caller blocks,
+// as a caller that sleeps between batches does. On Windows a plain sleep lasts to the next timer
+// tick (15.6 ms), so the probe waits on a high-resolution waitable timer instead (Sleep() if the
+// timer cannot be created); elsewhere std::this_thread::sleep_for. gap() returns the gap achieved,
+// in us, which the CSV reports, since a sleep can overshoot.
+bool g_sleepGap = false;
+
+#ifdef _WIN32
+HANDLE hiresTimer() {
+    static HANDLE h = CreateWaitableTimerExW(
+        nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    return h;
+}
+#endif
+
+void sleepFor(double us) {
+#ifdef _WIN32
+    if (HANDLE h = hiresTimer()) {
+        LARGE_INTEGER due;
+        due.QuadPart = -static_cast<LONGLONG>(us * 10.0);  // relative, in 100 ns units
+        if (SetWaitableTimer(h, &due, 0, nullptr, nullptr, FALSE)) {
+            WaitForSingleObject(h, INFINITE);
+            return;
+        }
     }
+    Sleep(static_cast<DWORD>(std::ceil(us / 1000.0)));
+#else
+    std::this_thread::sleep_for(std::chrono::duration<double, std::micro>(us));
+#endif
+}
+
+double gap(double us) {
+    if (us <= 0)
+        return 0;
+    const auto t0 = clk::now();
+    if (g_sleepGap) {
+        sleepFor(us);
+    } else {
+        while (std::chrono::duration<double, std::micro>(clk::now() - t0).count() < us) {
+        }
+    }
+    return std::chrono::duration<double, std::micro>(clk::now() - t0).count();
 }
 
 double quantile(std::vector<double> v, double q) {
@@ -261,10 +310,20 @@ int main(int argc, char** argv) {
     const std::vector<stats::LogNormalDistribution> lognormals(128, lognormal);
     const std::vector<stats::GammaDistribution> gammas(128, gamma);
     const Hint vecHint{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+    const char* gapEnv = std::getenv("SCHED_GAP");
+    if (gapEnv && std::strcmp(gapEnv, "sleep") == 0) {
+        g_sleepGap = true;
+    } else if (gapEnv && *gapEnv && std::strcmp(gapEnv, "busy") != 0) {
+        std::fprintf(stderr, "SCHED_GAP must be busy or sleep, not %s\n", gapEnv);
+        return 2;
+    }
 
-    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s\n", T, sharedDist ? 1 : 0,
-                std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-");
-    std::printf("Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical\n");
+    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s\n", T, sharedDist ? 1 : 0,
+                std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
+                g_sleepGap ? "sleep" : "busy");
+    std::printf(
+        "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
+        "GapAchievedUs\n");
     const char* traceEnv = std::getenv("SCHED_TRACE");
     const bool tracing = traceEnv && std::strcmp(traceEnv, "1") == 0;
     Trace trace;
@@ -330,6 +389,7 @@ int main(int argc, char** argv) {
                     }
                     const bool same = std::memcmp(ys.data(), ref.data(), n * sizeof(double)) == 0;
                     std::vector<double> ns;
+                    std::vector<double> gapsDone;
                     std::vector<std::vector<double>> tr(9);
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
@@ -364,11 +424,12 @@ int main(int argc, char** argv) {
                             tr[7].push_back(longest / 1e3);
                             tr[8].push_back(static_cast<double>(used.size()));
                         }
-                        gap(g);
+                        gapsDone.push_back(gap(g));
                     }
-                    std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d\n", row.c_str(), n, g, T,
-                                s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1), quantile(ns, 0.9),
-                                ns.size(), same ? 1 : 0);
+                    std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f\n", row.c_str(),
+                                n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
+                                quantile(ns, 0.9), ns.size(), same ? 1 : 0,
+                                g_sleepGap ? "sleep" : "busy", quantile(gapsDone, 0.5));
                     if (tracing && isB)
                         std::printf(
                             "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"

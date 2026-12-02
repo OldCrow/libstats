@@ -72,7 +72,12 @@ label the run INDICATIVE otherwise.
   one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
   runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,
   with a traced pass. K's records: `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`
-  and `.../2026-12-01-kabylake-e1-followup/`.
+  and `.../2026-12-01-kabylake-e1-followup/`. `SCHED_GAP=sleep` (E2 stage 0)
+  makes the caller block for the gap instead of spinning (Windows: a
+  high-resolution waitable timer), and every row reports `GapMode` and the
+  median `GapAchievedUs`. `e2_stage0_run.sh` runs stage 0 on Linux or macOS:
+  Gamma CDF, `vec`, `even`, `guided` and `guidedNC`, busy against sleeping gaps,
+  with a traced pass; Z runs the same matrix through its PowerShell launcher.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least
