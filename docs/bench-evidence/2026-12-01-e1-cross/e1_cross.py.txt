@@ -1,0 +1,91 @@
+"""Cross-machine E1 view: the caller-joins question, from each machine's CSVs and traces.
+
+usage: python e1_cross.py <prototype worktree>
+For every machine (K's follow-up matrix, I, M, Z), at its logical and logical-1 thread counts,
+quiet and with two spinners: per row, size and gap, `even` in ns/element and guided, guidedNC,
+claim16, claim16NC and vec as a fraction of `even` (mean of the rounds), and guided/guidedNC
+(below 1: the caller taking part is faster). Then the traced first-worker start with the caller
+(guided, claim16) against without (guidedNC, claim16NC).
+"""
+import glob
+import importlib.util
+import os
+import re
+import sys
+from collections import defaultdict
+
+root = sys.argv[1]
+ev = os.path.join(root, "docs", "bench-evidence")
+import importlib.machinery
+_src = os.path.join(ev, "2026-12-01-kabylake-e1-followup", "analyze_e1b.py.txt")
+_ld = importlib.machinery.SourceFileLoader("analyze_e1b", _src)
+loader = importlib.util.module_from_spec(importlib.util.spec_from_loader("analyze_e1b", _ld))
+_ld.exec_module(loader)
+
+MACHINES = [("K", "2026-12-01-kabylake-e1-followup", 8), ("I", "2026-12-01-ivybridge-e1-sched", 8),
+            ("M", "2026-12-01-m1-e1-sched", 8), ("Z", "2026-12-01-zen4-e1-sched", 12)]
+ROWS = [("GammaCDF", 20000), ("GammaCDF", 15000), ("LogNormal", 10000), ("Poisson", 10000)]
+GAPS = [0, 2000, 20000]
+
+
+def m(cells, k):
+    v = cells.get(k)
+    return sum(x[1] for x in v) / len(v) if v else None
+
+
+def fmt(x, d=2):
+    return "-" if x is None else f"{x:.{d}f}"
+
+
+ratio_summary = defaultdict(list)  # (machine, row kind, gap kind) -> guided/guidedNC values
+for name, folder, high in MACHINES:
+    d = os.path.join(ev, folder)
+    cells, bad = loader.load(d)
+    print(f"\n## {name} ({folder}); not bit-identical: {len(bad)}")
+    for cond in ("quiet", "spin2"):
+        print(f"\n### {name} {cond}\n")
+        print("| T | Row | Gap | even ns | guided | guidedNC | claim16 | claim16NC | vec | guided/guidedNC |")
+        print("|---|---|---|---|---|---|---|---|---|---|")
+        for T in (high, high - 1):
+            for row, size in ROWS:
+                for g in GAPS:
+                    e = m(cells, (cond, row, size, g, T, "even"))
+                    if e is None:
+                        continue
+                    f = {s: (m(cells, (cond, row, size, g, T, s)) or 0) / e for s in
+                         ("guided", "guidedNC", "claim16", "claim16NC", "vec")}
+                    gr = f["guided"] / f["guidedNC"] if f["guidedNC"] else None
+                    if gr:
+                        kind = "costly" if row == "GammaCDF" else "cheap"
+                        ratio_summary[(name, cond, kind, "b2b" if g == 0 else "gap")].append(gr)
+                    print(f"| {T} | {row} {size} | {g // 1000} ms | {e:.1f} | {fmt(f['guided'])} | "
+                          f"{fmt(f['guidedNC'])} | {fmt(f['claim16'])} | {fmt(f['claim16NC'])} | "
+                          f"{fmt(f['vec'])} | {fmt(gr)} |")
+    # traces: first worker start, caller-joins vs NC
+    starts = defaultdict(list)
+    for tf in glob.glob(os.path.join(d, "trace_r*_t*.txt")):
+        for line in open(tf, encoding="utf-8", errors="replace"):
+            if not line.startswith("#trace,") or line.startswith("#trace,Row"):
+                continue
+            f = line.strip().split(",")
+            row, gap, T, sched, first = f[1], int(float(f[3])), int(f[4]), f[5], float(f[10])
+            key = (row, gap, T, "NC" if sched.endswith("NC") else "joins")
+            if sched in ("guided", "claim16", "guidedNC", "claim16NC"):
+                starts[key].append(first)
+    print(f"\n### {name} trace: first worker start (us), caller joins / NC (guided, claim16 / their NC)\n")
+    print("| T | Row | Gap | joins | NC |")
+    print("|---|---|---|---|---|")
+    for (row, gap, T, _) in sorted({(k[0], k[1], k[2], 0) for k in starts}, key=lambda k: (-k[2], k[0], k[1])):
+        j, n = starts.get((row, gap, T, "joins"), []), starts.get((row, gap, T, "NC"), [])
+        print(f"| {T} | {row} | {gap // 1000} ms | {min(j):.0f}–{max(j):.0f} | {min(n):.0f}–{max(n):.0f} |")
+
+print("\n## guided / guidedNC by machine (below 1: the caller taking part is faster)\n")
+print("| Machine | Condition | Row kind | Back to back | After a gap |")
+print("|---|---|---|---|---|")
+for name, _, _ in MACHINES:
+    for cond in ("quiet", "spin2"):
+        for kind in ("costly", "cheap"):
+            b = ratio_summary.get((name, cond, kind, "b2b"), [])
+            g = ratio_summary.get((name, cond, kind, "gap"), [])
+            rng = lambda v: f"{min(v):.2f}–{max(v):.2f}" if v else "-"
+            print(f"| {name} | {cond} | {kind} | {rng(b)} | {rng(g)} |")
