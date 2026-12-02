@@ -46,6 +46,15 @@
 // element of pieces on each cluster, and the efficiency-core runners; and the fraction of calls
 // that started on an efficiency core and whose last-ending piece ran on one. Separate lines, so
 // `#trace` readers are unaffected.
+//
+// Scheduling levers on macOS (Apple silicon; refused elsewhere), for the E-cluster placement E2
+// stage 0 found on M after a sleeping gap:
+//   SCHED_WORKER_QOS=interactive|initiated|default|utility: each pool worker sets its own QoS
+//     class the first time it runs a piece (unset: the pool's, QOS_CLASS_DEFAULT on macOS 27).
+//   SCHED_CALLER_QOS=...: the calling thread's QoS class (unset: a CLI main thread's,
+//     USER_INTERACTIVE).
+//   SCHED_WORKGROUP=1: the caller and each worker join one os_workgroup_parallel.
+// The header and a closing `# qos` line report what was asked and what each thread reads back.
 #include "libstats/distributions/gamma.h"
 #include "libstats/distributions/lognormal.h"
 #include "libstats/distributions/poisson.h"
@@ -72,7 +81,9 @@
 #include <vector>
 
 #if defined(__APPLE__) && defined(__aarch64__)
+    #include <os/workgroup.h>
     #include <pthread.h>
+    #include <pthread/qos.h>
     #include <sys/sysctl.h>
     #define SCHED_HAS_CPU 1
 #endif
@@ -187,9 +198,73 @@ struct Trace {
 };
 std::atomic<int> g_next_runner{1};
 thread_local int t_runner = -1;
+#ifdef SCHED_HAS_CPU
+qos_class_t g_workerQos = QOS_CLASS_UNSPECIFIED;  // UNSPECIFIED: leave the pool's
+os_workgroup_t g_workgroup = nullptr;
+std::atomic<int> g_wgFailures{0};
+std::mutex g_qosMutex;
+std::vector<qos_class_t> g_workerQosSeen;  // read back by each worker after its setup
+const char* qosName(qos_class_t q) {
+    switch (q) {
+        case QOS_CLASS_USER_INTERACTIVE:
+            return "interactive";
+        case QOS_CLASS_USER_INITIATED:
+            return "initiated";
+        case QOS_CLASS_DEFAULT:
+            return "default";
+        case QOS_CLASS_UTILITY:
+            return "utility";
+        case QOS_CLASS_BACKGROUND:
+            return "background";
+        case QOS_CLASS_UNSPECIFIED:
+            return "unspecified";
+    }
+    return "?";
+}
+bool parseQos(const char* v, qos_class_t& q) {
+    for (qos_class_t c : {QOS_CLASS_USER_INTERACTIVE, QOS_CLASS_USER_INITIATED, QOS_CLASS_DEFAULT,
+                          QOS_CLASS_UTILITY}) {
+        if (std::strcmp(v, qosName(c)) == 0) {
+            q = c;
+            return true;
+        }
+    }
+    return false;
+}
+// Joins g_workgroup until the thread exits: a thread that exits while joined traps in
+// libdispatch (SIGTRAP), so each thread's membership leaves in a thread_local destructor.
+struct WorkgroupMembership {
+    os_workgroup_join_token_s token{};
+    bool joined = false;
+    ~WorkgroupMembership() {
+        if (joined)
+            os_workgroup_leave(g_workgroup, &token);
+    }
+};
+void joinWorkgroup() {
+    if (!g_workgroup)
+        return;
+    thread_local WorkgroupMembership m;
+    if (m.joined)
+        return;
+    if (os_workgroup_join(g_workgroup, &m.token) == 0)
+        m.joined = true;
+    else
+        g_wgFailures.fetch_add(1);
+}
+#endif
+
 int workerRunner() {
-    if (t_runner < 0)
+    if (t_runner < 0) {
         t_runner = g_next_runner.fetch_add(1);
+#ifdef SCHED_HAS_CPU
+        if (g_workerQos != QOS_CLASS_UNSPECIFIED)
+            pthread_set_qos_class_self_np(g_workerQos, 0);
+        joinWorkgroup();
+        std::lock_guard<std::mutex> lk(g_qosMutex);
+        g_workerQosSeen.push_back(qos_class_self());
+#endif
+    }
     return t_runner;
 }
 constexpr std::size_t kAlign = stats::detail::kSliceRangeAlign;
@@ -337,6 +412,46 @@ int main(int argc, char** argv) {
     const char* sharedEnv = std::getenv("SCHED_SHARED");
     const bool sharedDist = sharedEnv && std::strcmp(sharedEnv, "1") == 0;
     t_runner = 0;  // the calling thread
+    const char* wqEnv = std::getenv("SCHED_WORKER_QOS");
+    const char* cqEnv = std::getenv("SCHED_CALLER_QOS");
+    const char* wgEnv = std::getenv("SCHED_WORKGROUP");
+    const bool wantWg = wgEnv && std::strcmp(wgEnv, "1") == 0;
+#ifdef SCHED_HAS_CPU
+    if (wqEnv && *wqEnv && !parseQos(wqEnv, g_workerQos)) {
+        std::fprintf(stderr,
+                     "SCHED_WORKER_QOS must be interactive, initiated, default or "
+                     "utility, not %s\n",
+                     wqEnv);
+        return 2;
+    }
+    qos_class_t callerQos = QOS_CLASS_UNSPECIFIED;
+    if (cqEnv && *cqEnv) {
+        if (!parseQos(cqEnv, callerQos)) {
+            std::fprintf(stderr,
+                         "SCHED_CALLER_QOS must be interactive, initiated, default or "
+                         "utility, not %s\n",
+                         cqEnv);
+            return 2;
+        }
+        pthread_set_qos_class_self_np(callerQos, 0);
+    }
+    if (wantWg) {
+        os_workgroup_attr_s attr = OS_WORKGROUP_ATTR_INITIALIZER_DEFAULT;
+        g_workgroup = os_workgroup_parallel_create("sched_probe", &attr);
+        if (!g_workgroup) {
+            std::fprintf(stderr, "os_workgroup_parallel_create failed\n");
+            return 2;
+        }
+        joinWorkgroup();
+    }
+#else
+    if ((wqEnv && *wqEnv) || (cqEnv && *cqEnv) || wantWg) {
+        std::fprintf(stderr,
+                     "SCHED_WORKER_QOS, SCHED_CALLER_QOS and SCHED_WORKGROUP need macOS "
+                     "on Apple silicon\n");
+        return 2;
+    }
+#endif
     const std::vector<stats::PoissonDistribution> poissons(128, poisson);
     const std::vector<stats::LogNormalDistribution> lognormals(128, lognormal);
     const std::vector<stats::GammaDistribution> gammas(128, gamma);
@@ -349,6 +464,11 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+#ifdef SCHED_HAS_CPU
+    std::printf("# qos worker_asked=%s caller_asked=%s caller_reads=%s workgroup=%d\n",
+                qosName(g_workerQos), cqEnv && *cqEnv ? cqEnv : "-", qosName(qos_class_self()),
+                wantWg ? 1 : 0);
+#endif
     std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s\n", T, sharedDist ? 1 : 0,
                 std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
                 g_sleepGap ? "sleep" : "busy");
@@ -554,4 +674,15 @@ int main(int argc, char** argv) {
             }
         }
     }
+#ifdef SCHED_HAS_CPU
+    {
+        std::lock_guard<std::mutex> lk(g_qosMutex);
+        std::printf("# qos end caller_reads=%s workers=%zu worker_reads=",
+                    qosName(qos_class_self()), g_workerQosSeen.size());
+        for (std::size_t i = 0; i < g_workerQosSeen.size(); ++i)
+            std::printf("%s%s", i ? "|" : "", qosName(g_workerQosSeen[i]));
+        std::printf(" workgroup_join_failures=%d\n", g_wgFailures.load());
+        std::fflush(stdout);
+    }
+#endif
 }
