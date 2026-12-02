@@ -1892,6 +1892,45 @@ From the four L7 results and Z's `pool_wake_bench` run.
      above. The floor is expected per row: after a gap LogNormal 10,000
      loses to VECTORIZED under every rule on K, I and M while Poisson
      mostly stays ahead.
+     **What E2 needs built, and in what order [proposed, Z, 2026-12-01;
+     stage 1 needs the user's approval, being a library change]:**
+     - **Stage 0, the sleeping gap (probe only, small).** `sched_probe`'s
+       gap (`gap()`) is a busy loop on the caller; add a mode where the
+       caller blocks for the gap. On Windows `sleep_for(2ms)` can last to
+       the 15.6 ms timer tick, so Z uses a high-resolution waitable timer;
+       every machine records the gap it achieved, not only the one asked
+       for. Then a short run, I first, then K: Gamma CDF 15,000 and 20,000,
+       `guided` against `guidedNC`, busy against sleeping gaps of 2 and
+       20 ms, about 15 minutes a machine. It settles the caller's gate
+       ((a), (b) or (c) in "E1 decided") before the costly stages: if I's
+       3× goes when the caller sleeps, the gate and the floor share one
+       key, cost per call, and E2 simplifies. Z builds it and smoke-tests
+       it; I and K run it.
+     - **Stage 1, waking the helpers in one operation (library, on the
+       prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
+       probe wakes each helper with its own `submitVoid` (a lock, a queue
+       push and a notify each), 15–28 µs a call. Floors of 10–25 µs
+       measured on top of that would measure the probe, not the rule. A
+       batch submit, such as `submitBatch(n, task)` (one lock, one wake
+       for all), is what any B rule needs ("E1 decided"). With tests, CI
+       (ThreadSanitizer included) and a guard shown to fail on the
+       one-at-a-time path.
+     - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
+       N × cost per element ÷ F helpers, and none (the caller runs the
+       batch alone, as VECTORIZED) when that is zero. Since E2 decides
+       whether the cost is per row or per tier, the probe takes both: per
+       row from its own `vec` cells, and one constant per tier. The
+       matrix: Poisson and LogNormal from 4,096 to 25,000; floors 0, 10,
+       25, 50 and 100 µs; busy gaps of 0, 2 and 20 ms and sleeping gaps
+       of 2 and 20 ms; Gamma CDF 15,000 and 20,000 under the sleeping gap,
+       with the caller taking part and waiting. With it: the run script,
+       Z's launcher and an analysis script. Built on stages 0 and 1.
+     **Machine order**: results are independent, so the order does not
+     change them. It matters twice: I's sleeping-gap run answers the gate
+     question (I's 3× is all that keeps (c) out), and the first machine to
+     run new tools finds their defects (Z's launcher caught one in E1).
+     Hence stage 0 on I then K; for stage 2's full matrix, K and I first
+     (the largest effects), then M and Z.
    - **E3. Overhead and large sizes.** Cost per claimed piece at the
      64-element minimum (sets k's ceiling); no regression from 50,000 to
      200,000.
@@ -1906,7 +1945,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). Next concrete step: E2** on `guided`
    with the caller taking part, with the sleeping gap that decides the
-   caller's gate.
+   caller's gate: **stage 0 first** (the sleeping gap in the probe, built
+   and smoke-tested on Z, run on I then K; "What E2 needs built" under E2).
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
