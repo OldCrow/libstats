@@ -1800,8 +1800,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      every gap; a thread per logical CPU holds under B (K 7 ≈ 8; I 8 is
      1.05–1.16× faster than 7; M 8 best; Z 12 is 1.02–1.10× faster than
      11); `guided` is at least as good as `claim16` (better on K's cheap
-     rows: LogNormal 0.79–0.83 of `even` against 0.98–1.02); a real B
-     wakes its helpers in one operation (the probe's submit loop, 16–28 µs,
+     rows: LogNormal 0.77–0.83 of `even` against 0.85–1.02 over the three
+     gaps, 0.79–0.83 against 0.98–1.02 back to back); a real B
+     wakes its helpers in one operation (the probe's submit loop, 15–28 µs,
      is a large share of a cheap call everywhere).
      **The caller question, `guided` / `guidedNC`** at logical threads,
      quiet (below 1: the caller taking part is faster):
@@ -1838,8 +1839,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      LogNormal 10,000 loses to VECTORIZED under every rule on K, I and M
      (`vec` 0.41–0.60 of `even`, best B 0.77–0.94), while Poisson mostly
      stays ahead, so a per-tier floor alone misjudges one of them. K's
-     stranded range is K's alone: with two spinners no rule helps on K back
-     to back; I, M and Z show no stranded tail (on I the spinners remove
+     stranded range is K's alone: with two spinners no rule is reliably
+     better on K back to back (`guided` 0.91 of `even` at 15,000, 1.32 at
+     20,000); I, M and Z show no stranded tail (on I the spinners remove
      the gap's cost).
      **Where it points, for now**: B with guided pieces; a thread per
      logical CPU; the caller taking part by default, with the gate of
