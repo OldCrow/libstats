@@ -1990,6 +1990,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
        (it runs only on the caller's core), PARALLEL 0.99–1.23×; the floor
        of stage 2 needs the sleeping gap too. Workers start at 19–45 µs
        after a 20 ms sleep, against 11–15 after a busy 20 ms.
+       **K, done 2026-12-02** [DERIVED] at `e6754f3` (prototype branch,
+       `docs/bench-evidence/2026-12-02-kabylake-e2-stage0/`, `c871b95`;
+       quiet, loads 1.67–1.97 at the starts; 96 cells, all bit-identical).
+       **The 2 ms sleeping gap meets the stop condition**: 13 of 16 cells
+       above 1.5× (2.54–3.08 ms; 20 ms 22.3–26.4, inside). macOS stretches
+       short sleeps while the user is idle (`sleep_for(2 ms)` 3.18 ms,
+       20 ms up to 30, screen locked, with or without `caffeinate -i -m -s
+       -d`; `caffeinate -u` brings them to 2.6 and 20.9 but turns the
+       display on). So K's 2 ms sleeping cells are a ≈3 ms gap; accepted
+       as such, not rerun [user, 2026-12-02]. (a) **After a 20 ms sleep the
+       caller's choice is level on K** (`guided` ÷ `guidedNC` 0.97–1.00);
+       its cost is back to back only (1.00–1.28, mean 1.12). (b) **K's
+       caller has no head start**: its pieces run at the workers' speed
+       after a busy gap and a sleeping one, share 12.5–14.4%. (c) **After a
+       20 ms sleep the package runs at about half speed**: pieces 773–826
+       ns per element against 410–417 after a busy 20 ms; VECTORIZED
+       1.48–1.62× slower, PARALLEL 1.83–1.90×, its lead over VECTORIZED
+       5.0–5.4× down to 4.2–4.4×. Workers start at 50–59 µs after the sleep
+       under either rule. K does not separate gate (b) from (c); I's run
+       decides.
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
