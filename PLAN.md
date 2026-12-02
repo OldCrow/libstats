@@ -2079,6 +2079,20 @@ From the four L7 results and Z's `pool_wake_bench` run.
        of 2 and 20 ms; Gamma CDF 15,000 and 20,000 under the sleeping gap,
        with the caller taking part and waiting. With it: the run script,
        Z's launcher and an analysis script. Built on stages 0 and 1.
+       **Open: `vec` bimodality after a sleep [OPEN; user, 2026-12-02]**.
+       On M, VECTORIZED Gamma CDF 20,000 after a ≈30 ms sleep reads ≈490
+       or ≈815 ns per element per process, both E-core rates (P: 293); the
+       ratio (1.66) fits two E-cluster clock states [unverified].
+       LogNormal 10,000 is steady (32.0–33.6). It decides nothing so far:
+       PARALLEL (330–352) wins after the sleep at either level. It matters
+       to stage 2, whose per-row cost comes from `vec` cells: measured after
+       a sleep, that cost can move 1.7× between processes. Not investigated
+       on its own; two guards go into stage 2 instead: (1) the CPU tag
+       extended to non-B rules (the cluster a `vec` call starts on), and (2)
+       the per-row cost taken from busy-gap `vec` cells, with the sleeping
+       state a separate key (time since the previous call), not another cost
+       sample. Investigate only if stage 2's `vec` cells read bimodal under
+       those guards.
      **Machine order**: results are independent, so the order does not
      change them. It matters twice: I's sleeping-gap run answers the gate
      question (I's 3× is all that keeps (c) out), and the first machine to
