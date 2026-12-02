@@ -1938,6 +1938,42 @@ From the four L7 results and Z's `pool_wake_bench` run.
        3× goes when the caller sleeps, the gate and the floor share one
        key, cost per call, and E2 simplifies. Z builds it and smoke-tests
        it; I and K run it.
+       **Built [Z, 2026-12-01]** on the prototype branch (`e77e56d`): `SCHED_GAP=sleep`
+       in `tools/bench/sched_probe.cpp` (the caller blocks for the gap;
+       Windows waits on a high-resolution waitable timer, other systems
+       use `std::this_thread::sleep_for`) and two CSV columns after
+       `BitIdentical`, `GapMode` and `GapAchievedUs` (the median gap
+       achieved; K's `analyze_e1b` reads by column name and is
+       unaffected); `tools/bench/e2_stage0_run.sh` for Linux and macOS.
+       Smoke-tested on Z with clang-cl: sleeping gaps land at 2.06–2.17 ms
+       for 2 ms and 20.28–20.35 ms for 20 ms; every row bit-identical; an
+       unknown `SCHED_GAP` is refused. The shell script passes `bash -n`
+       and `shellcheck`, and has not been run on Linux or macOS yet.
+       **Stage-0 runbook (I, K; Z through its launcher)**: update the
+       prototype worktree; build `sched_probe.cpp` as for E1 ("Step 5, E1
+       sitting — runbook", setup step 2), after the library; smoke test
+       with `SMOKE=1` (gap 2 ms only, both modes, no gate): the header
+       reads `gap=busy` then `gap=sleep`, every row `BitIdentical=1`, and
+       `GapAchievedUs` near 2000. Then, detached, screen locked:
+       `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T=<logical
+       CPUs> MAX_LOAD=<gate> tools/bench/e2_stage0_run.sh`. I: `T=8
+       MAX_LOAD=0.30`, under `schedutil` (the governor of I's 3×). K: `T=8
+       MAX_LOAD=2.0`. Z: its launcher, `e2s0.ps1` (the E1 launcher's
+       pattern, 12 threads; kept with the evidence as `.txt`). Two rounds,
+       each: busy then sleeping gaps, Gamma CDF 15,000 and 20,000, rules
+       `vec`, `even`, `guided`, `guidedNC`, gaps 0, 2 and 20 ms, each
+       followed by a traced pass of `guided` and `guidedNC` at 20,000. About
+       10–15 minutes a machine with the gate waits. **Report** under
+       `docs/bench-evidence/<date>-<machine>-e2-stage0/` on the prototype
+       branch: the CSVs, traces, `run.txt`, `environment.txt`, the script
+       as `.txt`, and a README with, per gap mode, `guided`/`guidedNC` on
+       Gamma CDF at 0, 2 and 20 ms, `vec` against its busy-gap value, the
+       achieved gaps, and from the trace the first worker start and the
+       caller's share; then the machine's line here: whether I's 3× after
+       20 ms survives the sleeping gap. **Stop and report** on any
+       `BitIdentical=0`, a hung probe, a gate that never passes, or a
+       median `GapAchievedUs` above 1.5× the gap asked for (the sleep is
+       then not the gap under test).
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
