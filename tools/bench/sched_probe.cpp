@@ -37,6 +37,15 @@
 // SCHED_GAP=sleep (E2 stage 0): the caller blocks for the gap instead of spinning; see gap().
 // Every row then also reports GapMode and GapAchievedUs, the median gap measured (columns after
 // BitIdentical, so readers keyed on column names are unaffected).
+//
+// SCHED_CPU=1 (macOS on Apple silicon only; implies SCHED_TRACE) also reads the CPU number
+// (pthread_cpu_number_np) at each piece's start and end and at each call's start, and after each
+// cell prints a `#cpu` line: medians over the timed calls of the elements run on efficiency cores
+// (CPUs below hw.perflevel1.logicalcpu; by the piece's start CPU), the caller's own elements on
+// them, the pieces that changed CPU and that changed cluster between start and end, the ns per
+// element of pieces on each cluster, and the efficiency-core runners; and the fraction of calls
+// that started on an efficiency core and whose last-ending piece ran on one. Separate lines, so
+// `#trace` readers are unaffected.
 #include "libstats/distributions/gamma.h"
 #include "libstats/distributions/lognormal.h"
 #include "libstats/distributions/poisson.h"
@@ -62,6 +71,11 @@
 #include <thread>
 #include <vector>
 
+#if defined(__APPLE__) && defined(__aarch64__)
+    #include <pthread.h>
+    #include <sys/sysctl.h>
+    #define SCHED_HAS_CPU 1
+#endif
 #ifdef _WIN32
     #ifndef WIN32_LEAN_AND_MEAN
         #define WIN32_LEAN_AND_MEAN
@@ -147,14 +161,27 @@ std::vector<std::string> split(const char* s) {
 
 constexpr std::size_t kSlice = 1024;
 
+// The CPU the calling thread runs on, -1 where SCHED_CPU is unsupported or off.
+bool g_cpuTag = false;
+int cpuNow() {
+#ifdef SCHED_HAS_CPU
+    std::size_t c = 0;
+    if (g_cpuTag && pthread_cpu_number_np(&c) == 0)
+        return static_cast<int>(c);
+#endif
+    return -1;
+}
+
 struct Piece {
     int runner;
     double start_ns, end_ns;
     std::size_t len;
+    int cpu0 = -1, cpu1 = -1;  // SCHED_CPU: the CPU at the piece's start and end
 };
 struct Trace {
     clk::time_point t0;
     double submit_ns = 0;
+    int callCpu = -1;  // SCHED_CPU: the caller's CPU at the call's start
     std::vector<Piece> pieces;
     std::atomic<std::size_t> np{0};
 };
@@ -225,11 +252,14 @@ struct Job {
     void work(int runner) {
         std::size_t b, e;
         while (claim(b, e)) {
+            const int c0 = trace ? cpuNow() : -1;
             const double s = trace ? nsSince(trace->t0) : 0;
             stats::detail::forEachSliceOfRange(b, e, kSlice, *kernel);
-            if (trace)
+            if (trace) {
+                const double t1 = nsSince(trace->t0);
                 trace->pieces[trace->np.fetch_add(1, std::memory_order_relaxed)] = {
-                    runner, s, nsSince(trace->t0), e - b};
+                    runner, s, t1, e - b, c0, cpuNow()};
+            }
             if (doneElems.fetch_add(e - b, std::memory_order_acq_rel) + (e - b) == n) {
                 std::lock_guard<std::mutex> lk(m);
                 cv.notify_all();
@@ -250,6 +280,7 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     job->trace = trace;
     if (trace) {
         trace->np.store(0, std::memory_order_relaxed);
+        trace->callCpu = cpuNow();
         trace->t0 = clk::now();
     }
     job->kernel = &k;
@@ -324,8 +355,22 @@ int main(int argc, char** argv) {
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
         "GapAchievedUs\n");
+    const char* cpuEnv = std::getenv("SCHED_CPU");
+    g_cpuTag = cpuEnv && std::strcmp(cpuEnv, "1") == 0;
+    int eCpus = 0;  // CPUs [0, eCpus) are the efficiency cores
+#ifdef SCHED_HAS_CPU
+    {
+        std::size_t len = sizeof(eCpus);
+        if (g_cpuTag && sysctlbyname("hw.perflevel1.logicalcpu", &eCpus, &len, nullptr, 0) != 0)
+            eCpus = 0;
+    }
+#endif
+    if (g_cpuTag && eCpus <= 0) {
+        std::fprintf(stderr, "SCHED_CPU=1 needs macOS on Apple silicon with efficiency cores\n");
+        return 2;
+    }
     const char* traceEnv = std::getenv("SCHED_TRACE");
-    const bool tracing = traceEnv && std::strcmp(traceEnv, "1") == 0;
+    const bool tracing = g_cpuTag || (traceEnv && std::strcmp(traceEnv, "1") == 0);
     Trace trace;
     trace.pieces.resize(max_n / kAlign + 64);
     if (tracing)
@@ -333,6 +378,11 @@ int main(int argc, char** argv) {
             "#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,"
             "WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,"
             "Runners\n");
+    if (g_cpuTag)
+        std::printf(
+            "#cpu,Row,Size,Gap_us,Threads,Schedule,ECpus,ElemsOnE,CallerElemsOnE,"
+            "PiecesMovedCpu,PiecesMovedCluster,PNsPerElem,ENsPerElem,ERunners,"
+            "CallStartOnE,LastEndOnE\n");
 
     for (const auto& row : rows) {
         const std::vector<double>& xs = row == "Poisson" ? x_counts : x_pos;
@@ -391,6 +441,7 @@ int main(int argc, char** argv) {
                     std::vector<double> ns;
                     std::vector<double> gapsDone;
                     std::vector<std::vector<double>> tr(9);
+                    std::vector<std::vector<double>> cu(9);  // SCHED_CPU, per call
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
                         call();
@@ -423,6 +474,50 @@ int main(int argc, char** argv) {
                             tr[6].push_back(lastEnd / 1e3);
                             tr[7].push_back(longest / 1e3);
                             tr[8].push_back(static_cast<double>(used.size()));
+                            if (g_cpuTag) {
+                                const auto onE = [eCpus](int c) { return c >= 0 && c < eCpus; };
+                                double eE = 0, cEonE = 0, moved = 0, movedCl = 0, pE = 0, pNs = 0,
+                                       eNs = 0, eEl = 0, endAt = -1;
+                                bool lastOnE = false;
+                                std::vector<int> eRun;
+                                for (std::size_t i = 0; i < np; ++i) {
+                                    const Piece& pc = trace.pieces[i];
+                                    const double len = static_cast<double>(pc.len);
+                                    const double d = pc.end_ns - pc.start_ns;
+                                    const bool e0 = onE(pc.cpu0);
+                                    if (e0) {
+                                        eE += len;
+                                        eEl += len;
+                                        eNs += d;
+                                        if (pc.runner == 0)
+                                            cEonE += len;
+                                        if (std::find(eRun.begin(), eRun.end(), pc.runner) ==
+                                            eRun.end())
+                                            eRun.push_back(pc.runner);
+                                    } else {
+                                        pE += len;
+                                        pNs += d;
+                                    }
+                                    moved += pc.cpu0 != pc.cpu1 ? 1 : 0;
+                                    movedCl += e0 != onE(pc.cpu1) ? 1 : 0;
+                                    if (pc.end_ns > endAt) {
+                                        endAt = pc.end_ns;
+                                        lastOnE = onE(pc.cpu1);
+                                    }
+                                }
+                                const double pieces = np ? static_cast<double>(np) : 1;
+                                cu[0].push_back(eE / static_cast<double>(n));
+                                cu[1].push_back(cE > 0 ? cEonE / cE : 0);
+                                cu[2].push_back(moved / pieces);
+                                cu[3].push_back(movedCl / pieces);
+                                if (pE > 0)
+                                    cu[4].push_back(pNs / pE);
+                                if (eEl > 0)
+                                    cu[5].push_back(eNs / eEl);
+                                cu[6].push_back(static_cast<double>(eRun.size()));
+                                cu[7].push_back(onE(trace.callCpu) ? 1 : 0);
+                                cu[8].push_back(lastOnE ? 1 : 0);
+                            }
                         }
                         gapsDone.push_back(gap(g));
                     }
@@ -438,6 +533,22 @@ int main(int argc, char** argv) {
                             quantile(tr[1], 0.5), quantile(tr[2], 0.5), quantile(tr[3], 0.5),
                             quantile(tr[4], 0.5), quantile(tr[5], 0.5), quantile(tr[6], 0.5),
                             quantile(tr[7], 0.5), quantile(tr[8], 0.5));
+                    if (g_cpuTag && isB) {
+                        const auto med = [&](std::size_t i) {
+                            return cu[i].empty() ? 0.0 : quantile(cu[i], 0.5);
+                        };
+                        const auto mean = [&](std::size_t i) {
+                            double t = 0;
+                            for (double v : cu[i])
+                                t += v;
+                            return cu[i].empty() ? 0.0 : t / static_cast<double>(cu[i].size());
+                        };
+                        std::printf(
+                            "#cpu,%s,%zu,%.0f,%zu,%s,%d,%.3f,%.3f,%.3f,%.3f,%.1f,%.1f,%.0f,"
+                            "%.3f,%.3f\n",
+                            row.c_str(), n, g, T, s.c_str(), eCpus, med(0), med(1), med(2), med(3),
+                            med(4), med(5), med(6), mean(7), mean(8));
+                    }
                     std::fflush(stdout);
                 }
             }
