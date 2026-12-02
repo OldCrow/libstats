@@ -435,7 +435,9 @@ design decision (all four machines' L7).
   LogNormal's 15,000 reading is a plateau from 12,500 (3 of 4 workers after a
   2 ms gap), not a dip. No stop condition. Core placement: the probe cannot
   tell P from E; `powermetrics` cluster residency per process is recorded.
-  Open on M: nothing until step 5.
+  Open on M: nothing until step 5. **E1 done 2026-12-01**
+  (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). Open on
+  M: nothing until E2.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -1676,6 +1678,36 @@ From the four L7 results and Z's `pool_wake_bench` run.
      against `even` on Gamma CDF, but `guided` is at least as good
      everywhere and better on cheap rows**; the choice is open across
      K, I, M and Z [user decides].
+     **M, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-m1-e1-sched/`, `b2d5f29`, run at
+     `39a964f`; quiet
+     by M's ambient gate, 4.2–7.8% at the twelve starts; 576 cells, all
+     bit-identical; 40 min). (a) **Every B rule removes the E-core pacing**:
+     Gamma CDF at 8 threads 62–63 ns against `even`'s 69 (0.89–0.92), 90th
+     percentile 63–71 against 73–85 for `guidedNC`; at 7 threads 66–67.5
+     against 77.4 (0.85–0.88, `claim16`/`claim16NC` best by 1–2%); at 4
+     threads every rule 81–85, nothing to balance. Not the ~49 ns a
+     work-proportional split predicts: the worker piece rate rises with the
+     thread count (330 / 365 / 402 / 465 ns per element at 4 / 5 / 6 / 8) and
+     the longest piece runs at 2.5–4× the median rate; `powermetrics` has the
+     P cluster at 3.05–3.12 GHz at every count, so not the P cores slowing:
+     placement on the E cluster or interruptions, open. (b) **The
+     caller's late first worker exists on M too, at a third of K's delay, and
+     costs nothing**: first worker 13–30 µs in with the caller against 6–11
+     without, every woken worker gets a piece, same call end (`guided` and
+     `guidedNC` both 63.2). (c) **The caller taking part pays on M**: level on
+     Gamma CDF, 3–8% better on cheap rows at 7–8 threads (`guided` 0.75–0.99
+     of `even` against `guidedNC` 0.83–1.02), and at 4 threads after a gap the
+     NC rules lose to `even` in both rounds (LogNormal 10,000: `guidedNC`
+     7.4–7.6 ns against `guided` 4.3–4.4, `even` 5.6–6.9, `vec` 3.9). (d)
+     **Thread count**: logical CPUs holds under B, quiet (62 / 67 / 82 at 8 /
+     7 / 4) and under two spinners (B 0.84–0.98 of `even` in every loaded
+     Gamma CDF cell, unlike K's bimodal reading; 8 still best); on the cheap
+     rows after a gap 4 threads beats 7–8 under every rule, E2's case. (e) A
+     (`ranges2`) out, as on K and Z. **`guidedNC` holds on M as level-best on
+     Gamma CDF** (within 1% at 8, 2% behind `claim16NC` at 7); M, like Z,
+     argues for the caller taking part, K against: `guided` if I agrees, or
+     `guided` gated as the next item proposes.
    - **Caller-joins as a gated choice, not only `guided` or `guidedNC`
      [OPEN, undecided; user, 2026-12-01]. To be weighed with the other
      factors E1–E4 expose, after I's and M's E1.** What K and Z show so
@@ -1702,6 +1734,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
      exception contract, ThreadSanitizer, the guards). Z's reading,
      not a decision: (1) if I and M agree, since it adds one branch keyed
      on a quantity the library computes anyway.
+     M's reading, 2026-12-01: the late start exists on macOS Apple Silicon
+     too (first worker 13–30 µs in with the caller against 6–11 without, at
+     8 and 7 threads, no hyper-threading, load 2–5), at a third of K's delay
+     and with every worker running, so the caller costs nothing on Gamma CDF
+     and pays on cheap rows; the OS reading gains support, K's cost does not
+     follow from it. I decides between the OS and hyper-threading.
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
