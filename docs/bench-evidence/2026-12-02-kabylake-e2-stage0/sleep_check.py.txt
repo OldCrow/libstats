@@ -1,0 +1,6 @@
+import time,statistics as s
+for g in (0.002,0.02):
+    v=[]
+    for _ in range(60 if g<0.01 else 30):
+        t=time.perf_counter(); time.sleep(g); v.append((time.perf_counter()-t)*1e3)
+    print(g*1e3,"ms asked: median %.3f  p10 %.3f  p90 %.3f"%(s.median(v),sorted(v)[len(v)//10],sorted(v)[9*len(v)//10]))

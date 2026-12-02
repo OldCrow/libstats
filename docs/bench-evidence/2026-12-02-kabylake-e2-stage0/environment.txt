@@ -1,0 +1,29 @@
+head: e6754f3e38c870f8b7418a9928f26d0b1034613a
+db84a7c57c154811d0f825a4f9991b25adac5c2d8bb5189d5efc03f3aaa3bc12  /Users/wolfman/Development/libstats-kleg/e2s0/sched_probe
+3f388ae9ffd04ab541393fb75a0f02824d42e43002695074b22f3bbf51a5ce7a  build-release/libstats.a
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by Claude, dasd, caffeinate, caffeinate)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+22:58  up 3 days,  2:15, 1 user, load averages: 6.67 5.54 3.37
