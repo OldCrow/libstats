@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""E1 follow-up on K: tables from sched_probe CSVs (r<k>_t<T>_<cond>.csv in one run folder).
+
+usage: python3 analyze_e1.py <run dir>
+Prints, per condition, row/size and gap: the median ns per element of every schedule and thread
+count (mean of the rounds), each schedule's time as a fraction of `even` at the same thread count,
+the round-to-round spread, and any cell whose output was not bit-identical to VECTORIZED.
+"""
+import csv
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+
+SCHEDS = ["vec", "even", "ranges2", "claim4", "claim8", "claim16", "claim16NC", "guided",
+          "guided4", "guidedNC"]
+
+
+def load(d):
+    cells = defaultdict(list)  # (cond, row, size, gap, T, sched) -> [(round, median, p10, p90)]
+    bad = []
+    for f in sorted(glob.glob(os.path.join(d, "r*_t*_*.csv"))):
+        m = re.match(r"r(\d+)_t(\d+)_(\w+)\.csv", os.path.basename(f))
+        assert m
+        rnd, cond = int(m.group(1)), m.group(3)
+        with open(f) as fh:
+            for row in csv.DictReader(line for line in fh if not line.startswith("#")):
+                if row["Row"] == "Row":
+                    continue
+                k = (cond, row["Row"], int(row["Size"]), int(float(row["Gap_us"])),
+                     int(row["Threads"]), row["Schedule"])
+                cells[k].append((rnd, float(row["MedianNsPerElement"]), float(row["P10"]),
+                                 float(row["P90"])))
+                if row["BitIdentical"] != "1":
+                    bad.append(k)
+    return cells, bad
+
+
+def mean(v):
+    return sum(v) / len(v)
+
+
+def main(d):
+    cells, bad = load(d)
+    conds = sorted({k[0] for k in cells}, key=lambda c: (c != "quiet", c))
+    rowsizes = sorted({(k[1], k[2]) for k in cells})
+    gaps = sorted({k[3] for k in cells})
+    threads = sorted({k[4] for k in cells}, reverse=True)
+    print(f"cells: {len(cells)}; not bit-identical: {len(bad)}")
+    for k in bad:
+        print("  NOT IDENTICAL", k)
+    spreads = []
+    for k, v in cells.items():
+        if len(v) > 1:
+            ms = [x[1] for x in v]
+            spreads.append((max(ms) / min(ms) - 1, k))
+    spreads.sort(reverse=True)
+    print(f"round spread > 10%: {sum(1 for s, _ in spreads if s > 0.10)} of {len(spreads)}; "
+          f"largest {spreads[0][0]*100:.1f}% at {spreads[0][1]}" if spreads else "one round")
+    for cond in conds:
+        for rs in rowsizes:
+            print(f"\n## {cond}: {rs[0]} {rs[1]}  (median ns/element, mean of rounds; "
+                  f"[x] = fraction of even at the same T; p90 in parentheses)")
+            print("| Gap | T | " + " | ".join(SCHEDS) + " |")
+            print("|---" * (len(SCHEDS) + 2) + "|")
+            for g in gaps:
+                for t in threads:
+                    ev = cells.get((cond, rs[0], rs[1], g, t, "even"))
+                    evm = mean([x[1] for x in ev]) if ev else None
+                    out = []
+                    for s in SCHEDS:
+                        c = cells.get((cond, rs[0], rs[1], g, t, s))
+                        if not c:
+                            out.append("-")
+                            continue
+                        m = mean([x[1] for x in c])
+                        p90 = mean([x[3] for x in c])
+                        frac = f" [{m/evm:.2f}]" if evm and s not in ("even", "vec") else ""
+                        out.append(f"{m:.1f}{frac} ({p90:.0f})")
+                    print(f"| {g/1000:g} ms | {t} | " + " | ".join(out) + " |")
+
+
+TRACE_COLS = ["SubmitUs", "CallerShare", "CallerPieceNs", "WorkerPieceNs", "FirstWorkerStartUs",
+              "LastWorkerStartUs", "LastEndUs", "LongestPieceUs", "Runners"]
+
+
+def traces(d):
+    """The #trace lines of trace_r<k>_t<T>.txt, one table per row and thread count."""
+    rows = defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(d, "trace_r*_t*.txt"))):
+        m = re.match(r"trace_r(\d+)_t(\d+)\.txt", os.path.basename(f))
+        assert m
+        for line in open(f):
+            if not line.startswith("#trace,") or line.startswith("#trace,Row"):
+                continue
+            p = line.strip().split(",")[1:]
+            rows[(p[0], int(p[1]), int(p[3]))].append((int(m.group(1)), int(float(p[2])), p[4],
+                                                        p[5:]))
+    for (row, size, t), v in sorted(rows.items()):
+        print(f"\n## trace: {row} {size}, {t} threads (medians over the calls; r1 / r2)")
+        print("| Gap | Schedule | " + " | ".join(TRACE_COLS) + " |")
+        print("|---" * (len(TRACE_COLS) + 2) + "|")
+        keys = sorted({(g, s) for _, g, s, _ in v}, key=lambda k: (k[0], k[1]))
+        for g, s in keys:
+            vals = [x for x in v if x[1] == g and x[2] == s]
+            vals.sort()
+            cells = [" / ".join(x[3][i] for x in vals) for i in range(len(TRACE_COLS))]
+            print(f"| {g/1000:g} ms | {s} | " + " | ".join(cells) + " |")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
+    traces(sys.argv[1])

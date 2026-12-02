@@ -1,0 +1,39 @@
+2026-12-02T01:14:38Z load=1.12 e1 start t_low=4 t_high=8 spin=2 smoke=0
+2026-12-02T01:14:38Z load=1.12 waiting 180s
+2026-12-02T01:17:38Z load=0.05 start t=8 r1_t8_quiet.csv
+2026-12-02T01:19:54Z load=2.89 end exit=0
+2026-12-02T01:22:24Z load=0.23 start t=7 r1_t7_quiet.csv
+2026-12-02T01:24:39Z load=2.03 end exit=0
+2026-12-02T01:26:39Z load=0.27 start t=4 r1_t4_quiet.csv
+2026-12-02T01:28:55Z load=1.73 end exit=0
+2026-12-02T01:30:55Z load=0.23 start trace t=8
+2026-12-02T01:31:37Z load=2.41 end exit=0
+2026-12-02T01:33:52Z load=0.26 start trace t=7
+2026-12-02T01:34:35Z load=1.57 end exit=0
+2026-12-02T01:36:20Z load=0.27 spinners 26681 26682
+2026-12-02T01:36:20Z load=0.27 start t=8 r1_t8_spin2.csv
+2026-12-02T01:38:35Z load=4.34 end exit=0
+2026-12-02T01:38:35Z load=4.34 start t=7 r1_t7_spin2.csv
+2026-12-02T01:40:50Z load=4.52 end exit=0
+2026-12-02T01:40:50Z load=4.52 start t=4 r1_t4_spin2.csv
+2026-12-02T01:43:05Z load=4.06 end exit=0
+2026-12-02T01:43:05Z load=4.06 spinners stopped
+2026-12-02T01:45:50Z load=0.27 start t=8 r2_t8_quiet.csv
+2026-12-02T01:48:06Z load=2.57 end exit=0
+2026-12-02T01:50:21Z load=0.27 start t=7 r2_t7_quiet.csv
+2026-12-02T01:52:36Z load=1.98 end exit=0
+2026-12-02T01:54:36Z load=0.26 start t=4 r2_t4_quiet.csv
+2026-12-02T01:56:52Z load=1.58 end exit=0
+2026-12-02T01:58:52Z load=0.26 start trace t=8
+2026-12-02T01:59:34Z load=1.89 end exit=0
+2026-12-02T02:02:34Z load=0.29 start trace t=7
+2026-12-02T02:03:17Z load=1.63 end exit=0
+2026-12-02T02:05:02Z load=0.28 spinners 28973 28974
+2026-12-02T02:05:02Z load=0.28 start t=8 r2_t8_spin2.csv
+2026-12-02T02:07:17Z load=4.59 end exit=0
+2026-12-02T02:07:17Z load=4.59 start t=7 r2_t7_spin2.csv
+2026-12-02T02:09:32Z load=4.70 end exit=0
+2026-12-02T02:09:32Z load=4.70 start t=4 r2_t4_spin2.csv
+2026-12-02T02:11:47Z load=4.07 end exit=0
+2026-12-02T02:11:47Z load=4.07 spinners stopped
+2026-12-02T02:11:47Z load=4.07 e1 DONE
