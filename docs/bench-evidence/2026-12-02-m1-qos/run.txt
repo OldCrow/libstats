@@ -1,0 +1,73 @@
+2026-12-02T05:21:46Z load=2.75 qos start sha=b55b830 smoke=0 t=8
+2026-12-02T05:26:46Z load=2.49 r1 busy: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-12-02T05:33:47Z load=2.02 r1 busy: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-12-02T05:36:31Z load=1.78 r1 busy: gate passed (<8%) ambient=6.14% top: 10.7%bzfilelist 1.5%com.apple.DriverKit-AppleBCMWLAN 1.0%locationd 
+2026-12-02T05:36:31Z load=1.78 start gap=busy cfg=base r1_busy_base.txt
+2026-12-02T05:36:56Z load=2.23 end exit=0 top: 10.9%python3 9.7%bzfilelist 7.3%backupd 
+2026-12-02T05:36:56Z load=2.23 start gap=busy cfg=wqI r1_busy_wqI.txt
+2026-12-02T05:37:21Z load=4.24 end exit=0 top: 69.6%backupd 14.4%bzfilelist 9.4%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T05:37:21Z load=4.24 start gap=busy cfg=wqN r1_busy_wqN.txt
+2026-12-02T05:37:47Z load=3.84 end exit=0 top: 9.3%iTerm2 7.9%bzfilelist 3.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T05:37:47Z load=3.84 start gap=busy cfg=wqU r1_busy_wqU.txt
+2026-12-02T05:38:12Z load=4.14 end exit=0 top: 4.9%bzfilelist 2.9%locationd 2.7%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T05:38:12Z load=4.14 start gap=busy cfg=cqD r1_busy_cqD.txt
+2026-12-02T05:38:38Z load=4.25 end exit=0 top: 29.1%spotlightknowledged.updater 9.9%backupd 8.6%locationd 
+2026-12-02T05:38:38Z load=4.25 start gap=busy cfg=cqDwqI r1_busy_cqDwqI.txt
+2026-12-02T05:39:03Z load=3.64 end exit=0 top: 50.7%bzfilelist 5.1%locationd 3.5%iTerm2 
+2026-12-02T05:39:03Z load=3.64 start gap=busy cfg=wg r1_busy_wg.txt
+2026-12-02T05:39:28Z load=3.88 end exit=0 top: 42.7%backupd 17.4%secd 6.9%launchd 
+2026-12-02T05:39:28Z load=3.88 start gap=busy cfg=wgwqI r1_busy_wgwqI.txt
+2026-12-02T05:39:54Z load=3.38 end exit=0 top: 12.7%backupd 8.3%diskimagesiod 7.0%bzfilelist 
+2026-12-02T05:45:15Z load=1.60 r1 sleep: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-12-02T05:52:15Z load=1.62 r1 sleep: gate passed (<8%) ambient=6.30% top: 3.9%com.apple.DriverKit-AppleBCMWLAN 3.7%bzfilelist 3.5%iTerm2 
+2026-12-02T05:52:15Z load=1.62 start gap=sleep cfg=base r1_sleep_base.txt
+2026-12-02T05:52:40Z load=1.79 end exit=0 top: 8.2%Application 6.2%bzfilelist 4.0%locationd 
+2026-12-02T05:52:40Z load=1.79 start gap=sleep cfg=wqI r1_sleep_wqI.txt
+2026-12-02T05:53:06Z load=3.56 end exit=0 top: 6.1%locationd 6.1%sandboxd 4.7%iTerm2 
+2026-12-02T05:53:06Z load=3.56 start gap=sleep cfg=wqN r1_sleep_wqN.txt
+2026-12-02T05:53:31Z load=4.56 end exit=0 top: 7.6%iTerm2 3.4%com.apple.DriverKit-AppleBCMWLAN 2.3%Application 
+2026-12-02T05:53:31Z load=4.56 start gap=sleep cfg=wqU r1_sleep_wqU.txt
+2026-12-02T05:53:57Z load=3.77 end exit=0 top: 94.4%backupd 9.5%SystemUIServer 7.2%bzfilelist 
+2026-12-02T05:53:57Z load=3.77 start gap=sleep cfg=cqD r1_sleep_cqD.txt
+2026-12-02T05:54:23Z load=4.78 end exit=0 top: 56.9%backupd 6.0%SystemUIServer 4.9%bzfilelist 
+2026-12-02T05:54:23Z load=4.78 start gap=sleep cfg=cqDwqI r1_sleep_cqDwqI.txt
+2026-12-02T05:54:48Z load=3.87 end exit=0 top: 23.1%backupd 8.0%bzfilelist 5.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T05:54:48Z load=3.87 start gap=sleep cfg=wg r1_sleep_wg.txt
+2026-12-02T05:55:14Z load=2.93 end exit=0 top: 13.8%mdworker_shared 7.5%bzfilelist 4.9%locationd 
+2026-12-02T05:55:14Z load=2.93 start gap=sleep cfg=wgwqI r1_sleep_wgwqI.txt
+2026-12-02T05:55:39Z load=3.03 end exit=0 top: 19.8%backupd 8.3%diskimagesiod 6.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T06:00:18Z load=1.81 r2 busy: gate passed (<8%) ambient=5.44% top: 15.7%sandboxd 13.2%locationd 9.4%MenuBarAgent 
+2026-12-02T06:00:18Z load=1.81 start gap=busy cfg=wgwqI r2_busy_wgwqI.txt
+2026-12-02T06:00:43Z load=2.57 end exit=0 top: 19.6%backupd 16.3%airportd 11.9%nehelper 
+2026-12-02T06:00:43Z load=2.57 start gap=busy cfg=wg r2_busy_wg.txt
+2026-12-02T06:01:08Z load=3.20 end exit=0 top: 15.6%backupd 6.8%iTerm2 5.7%bzfilelist 
+2026-12-02T06:01:08Z load=3.20 start gap=busy cfg=cqDwqI r2_busy_cqDwqI.txt
+2026-12-02T06:01:34Z load=4.76 end exit=0 top: 7.6%com.apple.DriverKit-AppleBCMWLAN 5.3%Finder 4.8%bzfilelist 
+2026-12-02T06:01:34Z load=4.76 start gap=busy cfg=cqD r2_busy_cqD.txt
+2026-12-02T06:01:59Z load=4.46 end exit=0 top: 31.0%nehelper 14.9%iTerm2 12.3%lsd 
+2026-12-02T06:01:59Z load=4.46 start gap=busy cfg=wqU r2_busy_wqU.txt
+2026-12-02T06:02:25Z load=4.03 end exit=0 top: 11.1%bzfilelist 4.6%backupd 3.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T06:02:25Z load=4.03 start gap=busy cfg=wqN r2_busy_wqN.txt
+2026-12-02T06:02:50Z load=4.72 end exit=0 top: 7.3%com.apple.DriverKit-AppleBCMWLAN 6.9%locationd 5.3%bzfilelist 
+2026-12-02T06:02:50Z load=4.72 start gap=busy cfg=wqI r2_busy_wqI.txt
+2026-12-02T06:03:15Z load=4.31 end exit=0 top: 6.8%diskimagesiod 6.5%com.apple.DriverKit-AppleBCMWLAN 5.5%iTerm2 
+2026-12-02T06:03:15Z load=4.31 start gap=busy cfg=base r2_busy_base.txt
+2026-12-02T06:03:41Z load=4.48 end exit=0 top: 6.3%iTerm2 3.9%com.apple.DriverKit-AppleBCMWLAN 1.9%diskimagesiod 
+2026-12-02T06:05:17Z load=3.08 r2 sleep: gate passed (<8%) ambient=7.25% top: 4.0%com.apple.DriverKit-AppleBCMWLAN 2.8%python3 2.0%iTerm2 
+2026-12-02T06:05:17Z load=3.08 start gap=sleep cfg=wgwqI r2_sleep_wgwqI.txt
+2026-12-02T06:05:42Z load=2.86 end exit=0 top: 13.8%backupd 12.5%iTerm2 8.8%python3 
+2026-12-02T06:05:42Z load=2.86 start gap=sleep cfg=wg r2_sleep_wg.txt
+2026-12-02T06:06:08Z load=2.42 end exit=0 top: 7.0%iTerm2 6.3%com.apple.DriverKit-AppleBCMWLAN 5.2%locationd 
+2026-12-02T06:06:08Z load=2.42 start gap=sleep cfg=cqDwqI r2_sleep_cqDwqI.txt
+2026-12-02T06:06:33Z load=2.67 end exit=0 top: 5.8%bzfilelist 4.6%com.apple.DriverKit-AppleBCMWLAN 3.8%locationd 
+2026-12-02T06:06:33Z load=2.67 start gap=sleep cfg=cqD r2_sleep_cqD.txt
+2026-12-02T06:06:59Z load=2.76 end exit=0 top: 8.5%iTerm2 5.9%locationd 5.7%bzfilelist 
+2026-12-02T06:06:59Z load=2.76 start gap=sleep cfg=wqU r2_sleep_wqU.txt
+2026-12-02T06:07:25Z load=2.26 end exit=0 top: 11.4%dasd 10.2%com.apple.DriverKit-AppleBCMWLAN 7.8%backupd 
+2026-12-02T06:07:25Z load=2.26 start gap=sleep cfg=wqN r2_sleep_wqN.txt
+2026-12-02T06:07:50Z load=3.11 end exit=0 top: 26.4%backupd 17.3%iTerm2 13.5%bzfilelist 
+2026-12-02T06:07:50Z load=3.11 start gap=sleep cfg=wqI r2_sleep_wqI.txt
+2026-12-02T06:08:16Z load=3.48 end exit=0 top: 10.6%bzfilelist 7.6%sandboxd 7.3%iTerm2 
+2026-12-02T06:08:16Z load=3.48 start gap=sleep cfg=base r2_sleep_base.txt
+2026-12-02T06:08:41Z load=4.26 end exit=0 top: 13.1%backupd 7.7%com.apple.DriverKit-AppleBCMWLAN 7.6%diskimagesiod 
+2026-12-02T06:09:02Z load=8.62 qos DONE

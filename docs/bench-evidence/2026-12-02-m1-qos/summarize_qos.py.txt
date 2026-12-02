@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Summarise M's QoS / workgroup run: per configuration, gap mode, row and gap, the mean of the two
+rounds of the median ns per element (vec, guided, guidedNC) and the #cpu placement of guided and
+guidedNC (elements on E cores, calls starting on one).
+
+usage: summarize_qos.py <run dir>
+"""
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+
+d = sys.argv[1]
+CONFIGS = ["base", "wqI", "wqN", "wqU", "cqD", "cqDwqI", "wg", "wgwqI"]
+LABEL = {
+    "base": "as shipped (workers default, caller interactive)",
+    "wqI": "workers interactive",
+    "wqN": "workers initiated",
+    "wqU": "workers utility",
+    "cqD": "caller default",
+    "cqDwqI": "caller default, workers interactive",
+    "wg": "parallel workgroup",
+    "wgwqI": "workgroup, workers interactive",
+}
+ns = defaultdict(list)  # (cfg, mode, row, gap, rule) -> medians
+cpu = defaultdict(list)  # (cfg, mode, row, gap, rule) -> (ElemsOnE, CallStartOnE)
+bad = cells = 0
+qos_lines = defaultdict(set)
+for p in sorted(glob.glob(os.path.join(d, "r*_*_*.txt"))):
+    m = re.match(r"r(\d)_(busy|sleep)_(\w+)\.txt", os.path.basename(p))
+    assert m, p
+    _, mode, cfg = m.groups()
+    hdr: list[str] = []
+    chdr: list[str] = []
+    for line in open(p):
+        line = line.rstrip("\n")
+        if line.startswith("# qos end"):
+            qos_lines[cfg].add(re.sub(r"workers=\d+ ", "", line))
+        elif line.startswith("Row,"):
+            hdr = line.split(",")
+        elif line.startswith("#cpu,Row"):
+            chdr = line.split(",")[1:]
+        elif line.startswith("#cpu,"):
+            r = dict(zip(chdr, line.split(",")[1:]))
+            cpu[(cfg, mode, r["Row"], int(r["Gap_us"]), r["Schedule"])].append(
+                (float(r["ElemsOnE"]), float(r["CallStartOnE"]))
+            )
+        elif hdr and line and not line.startswith("#"):
+            r = dict(zip(hdr, line.split(",")))
+            cells += 1
+            if r["BitIdentical"] != "1":
+                bad += 1
+                print(f"BitIdentical=0: {os.path.basename(p)} {line}")
+            ns[(cfg, mode, r["Row"], int(r["Gap_us"]), r["Schedule"])].append(
+                float(r["MedianNsPerElement"])
+            )
+
+print(f"cells: {cells}, BitIdentical=0: {bad}\n")
+print("QoS read back at exit, per configuration:\n")
+for c in CONFIGS:
+    for q in sorted(qos_lines[c]):
+        print(f"- `{c}`: {q[len('# qos end '):]}")
+
+
+def mean(v):
+    return sum(v) / len(v) if v else float("nan")
+
+
+for row, size in (("GammaCDF", 20000), ("LogNormal", 10000)):
+    for mode, gap in (("busy", 20000), ("sleep", 2000), ("sleep", 20000), ("busy", 0)):
+        print(f"\n### {row} {size:,}, {mode} gap {gap/1000:g} ms\n")
+        print("| Config | vec | guided | guidedNC | guided on E / calls start on E | "
+              "guidedNC on E / calls start on E |")
+        print("|---|---|---|---|---|---|")
+        for c in CONFIGS:
+            cols = [f"`{c}` {LABEL[c]}"]
+            for s in ("vec", "guided", "guidedNC"):
+                v = ns.get((c, mode, row, gap, s), [])
+                cols.append(f"{mean(v):.1f}" + (f" ({min(v):.0f}-{max(v):.0f})" if len(v) > 1 else ""))
+            for s in ("guided", "guidedNC"):
+                v = cpu.get((c, mode, row, gap, s), [])
+                cols.append(f"{mean([a for a, _ in v])*100:.0f}% / {mean([b for _, b in v])*100:.0f}%")
+            print("| " + " | ".join(cols) + " |")
