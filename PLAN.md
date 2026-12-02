@@ -299,7 +299,10 @@ design decision (all four machines' L7).
   output or in the stored references; the new rows match the AVX2 and
   AVX-512 blocks. Unverified reading: the 2026-11-21 block was scored
   from cached references (about 45 digits) and this one from fresh ones.
-  Still owed on I: the kAvx re-capture (step 7).
+  **E1 done 2026-12-01** (step 5's E1 entry; evidence on the prototype
+  branch, `docs/bench-evidence/2026-12-01-ivybridge-e1-sched/`, `31f3508`), in a
+  fresh worktree `build-ivb-proto/wt` (the step-4 one was gone), Release
+  0 warnings, 137/137. Still owed on I: the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -1708,6 +1711,43 @@ From the four L7 results and Z's `pool_wake_bench` run.
      Gamma CDF** (within 1% at 8, 2% behind `claim16NC` at 7); M, like Z,
      argues for the caller taking part, K against: `guided` if I agrees, or
      `guided` gated as the next item proposes.
+     **I, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-ivybridge-e1-sched/`, `31f3508`, run at `b2d5f29`,
+     library `71f527a`; `schedutil`, on AC, screen locked, load gate
+     0.05–0.29 at every start; 1,152 rows, all bit-identical; 57 min). (a)
+     **After a gap only the caller-joining rules help on Gamma CDF**: after
+     20 ms `guided`, `claim16` and `claim4` read 0.27–0.39 of `even` at 8, 7
+     and 4 threads, `guidedNC` and `claim16NC` 0.80–1.02 (8 threads: `guided`
+     154–166 ns per element, `guidedNC` 442–465, `even` 443–572; `vec`
+     779–800). Back to back every B rule beats `even` at 8 threads (0.66–0.91),
+     the NC rules 3–7% ahead of the caller-joining ones. (b) **The trace: when
+     the caller blocks after 20 ms, every worker piece runs about 2.8× slower**
+     (2,925–3,077 ns per element against 1,045–1,119 with the caller joining;
+     the call ends at 7.9–9.1 ms against 3.0–3.5). The probe's gap is a busy
+     loop on the caller, so through the gap the caller's CPU is the one with
+     recent utilization; Ivy Bridge runs every core at one frequency, so a
+     caller that keeps running holds `schedutil`'s request, and one that
+     blocks leaves the package to decayed workers [inference; ratio matches
+     the 1.2 GHz floor against turbo; no frequency sampled]. The spinner
+     condition is the control: with two busy loops the gap costs no rule
+     anything (`even` 253–259 at 0, 2 and 20 ms) and the NC rules match the
+     caller-joining ones (0.62–0.78 of `even` at 8 and 7 threads, no bimodal
+     cell). (c) **K's late first worker occurs on I in some cells and costs
+     at most 3–7%**: Gamma CDF back to back at 8 threads, first worker 31–34
+     µs with the caller against 14 without; LogNormal after a gap 55–79
+     against 13–16; not in Gamma CDF after 2 ms. Not a macOS effect. (d)
+     **Cheap rows**: after a gap `guided` 0.53–0.72 of `even` on Poisson
+     (1.3–1.7× faster than `vec`), `guidedNC` 0.79–0.97 (level with `vec`);
+     LogNormal 10,000 after a gap loses to `vec` under every rule (best 15.8
+     against 12.0–14.9), E2's floor case. (e) **Thread count**: 8 holds under
+     B with the caller (1.05–1.16× faster than 7 on `guided` and `claim16`;
+     4 threads 1.4–1.6× slower). (f) A (`ranges2`) out, as on K, M and Z.
+     **`guidedNC` does not hold on I**: after 20 ms `guided` is 2.5–3.0×
+     faster than it on Gamma CDF. Three of four machines argue for the
+     caller taking part (I strongly, Z and M on cheap rows); K's cost is
+     1.02–1.20×. Caveat for E2 and E4: I's gain needs a caller that was
+     running before the call; a caller that sleeps between calls has a cold
+     core too [inference, untested].
    - **Caller-joins as a gated choice, not only `guided` or `guidedNC`
      [OPEN, undecided; user, 2026-12-01]. To be weighed with the other
      factors E1–E4 expose, after I's and M's E1.** What K and Z show so
@@ -1740,6 +1780,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
      and with every worker running, so the caller costs nothing on Gamma CDF
      and pays on cheap rows; the OS reading gains support, K's cost does not
      follow from it. I decides between the OS and hyper-threading.
+     I's reading, 2026-12-01: the late start occurs on I (Linux,
+     hyper-threaded) at K's size in some cells (Gamma CDF back to back: 31–34
+     µs against 14) and costs at most 3–7% there; so it is not macOS's doing,
+     and option (2), an OS gate, is not supported. Neither the OS nor
+     hyper-threading alone accounts for it (K and I yes, M small without
+     hyper-threading, Z none with SMT). Option (1) does not fit I either: I
+     wants the caller on the costly row (Gamma CDF after 20 ms, 2.5–3.0×
+     over `guidedNC`), K wants it off there. On I the caller's value is the
+     clock it holds under `schedutil`, not its share of the work. I's
+     reading, not a decision: `guided` ungated, K's 1.02–1.20× accepted.
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
