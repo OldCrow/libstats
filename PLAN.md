@@ -1974,6 +1974,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `BitIdentical=0`, a hung probe, a gate that never passes, or a
        median `GapAchievedUs` above 1.5× the gap asked for (the sleep is
        then not the gap under test).
+       **Z, done 2026-12-01** [DERIVED] at `e77e56d` (prototype branch,
+       `docs/bench-evidence/2026-12-01-zen4-e2-stage0/`; quiet, display
+       held on, no standby, gates 1.8–3.7%; 48 cells, all bit-identical;
+       sleeping gaps 2.04–2.58 ms for 2 ms and 20.23–20.65 ms for 20 ms,
+       inside the 1.5× stop). (a) **The caller's choice stays neutral on
+       Z**: `guided`/`guidedNC` 0.97–1.00 with a sleeping gap, 0.93–1.00
+       with a busy one. (b) **A sleeping caller loses its head start**:
+       after a busy gap its pieces run at 157–158 ns per element against
+       the workers' 216–226 (its core has been spinning); after a sleeping
+       gap at 234–241 against 231–237, and its share falls from 12–13%
+       to 7.7–9.0%. That head start is the mechanism of I's 3×, so Z
+       expects I's gain to shrink with a sleeping caller; I's run is the
+       test. (c) **Everything slows after a sleep**: VECTORIZED 1.19–1.25×
+       (it runs only on the caller's core), PARALLEL 0.99–1.23×; the floor
+       of stage 2 needs the sleeping gap too. Workers start at 19–45 µs
+       after a 20 ms sleep, against 11–15 after a busy 20 ms.
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
