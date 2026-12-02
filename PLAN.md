@@ -1676,6 +1676,32 @@ From the four L7 results and Z's `pool_wake_bench` run.
      against `even` on Gamma CDF, but `guided` is at least as good
      everywhere and better on cheap rows**; the choice is open across
      K, I, M and Z [user decides].
+   - **Caller-joins as a gated choice, not only `guided` or `guidedNC`
+     [OPEN, undecided; user, 2026-12-01]. To be weighed with the other
+     factors E1–E4 expose, after I's and M's E1.** What K and Z show so
+     far: on costly rows (Gamma CDF) the caller taking part costs
+     1.02–1.20× on K (workers start 40–63 µs late) and is level on Z at
+     12 threads; on cheap rows it helps on both (K 0–13%; Z `guided`
+     0.52–0.90 of `even` where `guidedNC` reads 0.87–1.23). Three ways to
+     gate it:
+     (1) **by work per call**: the caller joins below a work threshold
+     and waits above it. Fits K and Z without naming either; it needs a
+     per-call cost estimate, which E2's work floor needs too (per row or
+     per tier). (2) **by OS, at compile time** (e.g. the caller waits on
+     macOS), as `dispatch_thresholds.h` is per architecture. Holds only if
+     K's late start is macOS's doing: K is also the hyper-threaded machine
+     and ran at a load near 1.9, while Z ran 12 workers plus the caller on
+     12 logical CPUs without it. M (macOS, Apple Silicon) and I (Linux,
+     hyper-threaded) separate the causes: M late and I not points to the
+     OS; I late too points to hyper-threading or load, and an OS gate
+     would be wrong. (3) **at runtime**: the caller waits briefly, then
+     joins if no worker has started. Adapts anywhere, but adds a timing
+     parameter and a path hard to test deterministically; held in
+     reserve. **Cost of any gate**: each branch is a scheduling path that
+     needs E4's coverage on all four machines (bit-identity, the
+     exception contract, ThreadSanitizer, the guards). Z's reading,
+     not a decision: (1) if I and M agree, since it adds one branch keyed
+     on a quantity the library computes anyway.
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
