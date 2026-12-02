@@ -1750,7 +1750,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
      core too [inference, untested].
    - **Caller-joins as a gated choice, not only `guided` or `guidedNC`
      [OPEN, undecided; user, 2026-12-01]. To be weighed with the other
-     factors E1–E4 expose, after I's and M's E1.** What K and Z show so
+     factors E1–E4 expose, after I's and M's E1.** *Narrowed by "E1
+     decided" below (2026-12-01): `guided` with the caller taking part is
+     the base; the OS gate and `guidedNC` are out; the gate is decided
+     after E2's sleeping gap, among (a), (b) and (c) there. The text that
+     follows is the record of how it got there.* What K and Z show so
      far: on costly rows (Gamma CDF) the caller taking part costs
      1.02–1.20× on K (workers start 40–63 µs late) and is level on Z at
      12 threads; on cheap rows it helps on both (K 0–13%; Z `guided`
@@ -1847,11 +1851,47 @@ From the four L7 results and Z's `pool_wake_bench` run.
      logical CPU; the caller taking part by default, with the gate of
      (iii) held for after E2; then E2 with a per-row floor and a sleeping
      gap [user decides].
+   - **E1 decided [user, 2026-12-01]** (from the analysis above).
+     **Settled, no live alternative**: B, not A or `even`; a thread per
+     logical CPU; the caller never taking part (`guidedNC`, `claim16NC`)
+     is out (up to 3.0× slower, I after 20 ms); coarse fixed pieces
+     (`claim4`) are out (never best on Z, last to end, 107–124 µs pieces);
+     helpers are woken in one operation (a requirement of any rule: the
+     probe's one-at-a-time submit loop is 15–28 µs of a cheap call).
+     **Chosen: `guided` pieces (divisor 2), not fixed `claim16`.** The
+     two are level on Gamma CDF; on cheap rows K favours `guided`
+     (LogNormal back to back 0.79–0.83 of `even` against 0.98–1.02), Z
+     favours `claim16` on Poisson (0.68–0.78 against 0.79–0.91 at 12
+     threads), I and M are close. `guided` has the milder worst case and
+     its pieces shrink towards the end of a call, where fixed pieces grow
+     with N. E3's cost per claimed piece could reopen it. Divisor 2 is the
+     only one run on all four.
+     **Chosen as the base: the caller takes part**, built so that a gate
+     can be added without reworking the rule. **The gate is decided after
+     E2 [OPEN]**, among: (a) the caller always takes part (K pays up to
+     1.24× back to back on the costly row; level or a gain elsewhere, up
+     to 3× on I); (b) the caller waits when the call is costly and follows
+     the previous one closely (recovers K's 1.24×, gains I 3–6%, costs M
+     and Z nothing; a second key and a further path for E4); (c) the
+     caller waits on costly calls whatever the gap (contradicted now by
+     I, which wants the caller on the costly row). **What separates them
+     is a sleeping gap**: I's 3× exists because the probe's busy-loop gap
+     keeps the caller's clock up under `schedutil`. If a caller that
+     sleeps between calls loses it, the caller has no upside on costly
+     rows on any machine, K's cost decides, and (c) is the simple correct
+     rule. Both (b) and (c) need the per-call cost estimate E2 builds.
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
      to 25,000 at 0, 2 and 20 ms. Decides the floor per architecture and
      whether a per-row cost estimate is needed or a per-tier one will do.
+     **Added from E1 [user, 2026-12-01]**: run on `guided` with the caller
+     taking part, and add a sleeping gap (the caller blocks between calls,
+     rather than busy-looping) on Gamma CDF as well as the cheap rows,
+     with the caller taking part and waiting; it decides the caller's gate
+     above. The floor is expected per row: after a gap LogNormal 10,000
+     loses to VECTORIZED under every rule on K, I and M while Poisson
+     mostly stays ahead.
    - **E3. Overhead and large sizes.** Cost per claimed piece at the
      64-element minimum (sets k's ceiling); no regression from 50,000 to
      200,000.
@@ -1863,10 +1903,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      on all four (I under `schedutil` for the 25,000 stop condition, M at
      20 ms for the margin shortfall). Decides whether one table per tier
      at 2 ms still needs the (i)/(ii) analysis.
-   Gates, then merge, only after E4. **E1 is done on all four
-   (2026-12-01); preliminary analysis above. Next concrete step: the
-   user's choices from E1** (B rule, thread count, the caller), **then E2
-   on the chosen B rule.**
+   Gates, then merge, only after E4. **E1 is done on all four and decided
+   (2026-12-01; "E1 decided" above). Next concrete step: E2** on `guided`
+   with the caller taking part, with the sleeping gap that decides the
+   caller's gate.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
