@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Summarise M's E2 stage-0 run: timed cells, #trace and #cpu lines (SCHED_CPU=1).
+
+usage: summarize_e2s0.py <run dir>
+Prints markdown: correctness and achieved gaps; per size/gap the mean of the two rounds of the
+median ns per element for vec, even, guided and guidedNC, busy against sleep; per round the trace
+and the P/E placement of the 8- and 4-thread traced passes.
+"""
+import glob
+import os
+import sys
+from collections import defaultdict
+
+d = sys.argv[1]
+
+
+def rows(path, prefix=None):
+    out = []
+    hdr = None
+    with open(path) as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if prefix is None:
+                if line.startswith("#"):
+                    continue
+                if line.startswith("Row,"):
+                    hdr = line.split(",")
+                    continue
+            else:
+                if not line.startswith(prefix):
+                    continue
+                parts = line.split(",")[1:]
+                if parts[0] == "Row":
+                    hdr = parts
+                    continue
+                line = ",".join(parts)
+            if hdr and line:
+                out.append(dict(zip(hdr, line.split(","))))
+    return out
+
+
+timed = defaultdict(list)  # (size, gap, sched, mode) -> [median]
+gaps = defaultdict(list)  # (gap, mode) -> achieved
+bad = 0
+cells = 0
+for p in sorted(glob.glob(os.path.join(d, "r*_*.csv"))) + sorted(
+    glob.glob(os.path.join(d, "trace*.txt"))
+):
+    for r in rows(p):
+        cells += 1
+        if r["BitIdentical"] != "1":
+            bad += 1
+            print(f"BitIdentical=0: {os.path.basename(p)} {r}")
+        if os.path.basename(p).startswith("r"):
+            k = (int(r["Size"]), int(r["Gap_us"]), r["Schedule"], r["GapMode"])
+            timed[k].append(float(r["MedianNsPerElement"]))
+            gaps[(int(r["Gap_us"]), r["GapMode"])].append(float(r["GapAchievedUs"]))
+
+print(f"cells: {cells}, BitIdentical=0: {bad}\n")
+print("| Gap | Mode | achieved (us), min-max of cell medians | over 1.5x |")
+print("|---|---|---|---|")
+for (g, m), v in sorted(gaps.items()):
+    if g == 0:
+        continue
+    over = sum(1 for x in v if x > 1.5 * g)
+    print(f"| {g/1000:g} ms | {m} | {min(v):.0f}-{max(v):.0f} | {over} of {len(v)} |")
+
+print("\n| Size | Gap | vec busy / sleep | even busy / sleep | guided busy / sleep | "
+      "guidedNC busy / sleep | guided / guidedNC, busy / sleep |")
+print("|---|---|---|---|---|---|---|")
+
+
+def mean(k):
+    v = timed.get(k, [])
+    return sum(v) / len(v) if v else float("nan")
+
+
+for n in (15000, 20000):
+    for g in (0, 2000, 20000):
+        c = [f"{n:,}", f"{g/1000:g} ms"]
+        for s in ("vec", "even", "guided", "guidedNC"):
+            c.append(f"{mean((n, g, s, 'busy')):.1f} / {mean((n, g, s, 'sleep')):.1f}")
+        c.append(
+            f"{mean((n, g, 'guided', 'busy')) / mean((n, g, 'guidedNC', 'busy')):.2f} / "
+            f"{mean((n, g, 'guided', 'sleep')) / mean((n, g, 'guidedNC', 'sleep')):.2f}"
+        )
+        print("| " + " | ".join(c) + " |")
+
+print("\n## Traced passes (Gamma CDF 20,000), per file\n")
+print("| File | Gap | Rule | ns/elem | first worker us | caller share | caller / worker ns | "
+      "last end us | elems on E | caller elems on E | pieces moved CPU / cluster | "
+      "P / E ns per elem | E runners | calls start on E | last end on E |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+for p in sorted(glob.glob(os.path.join(d, "trace*.txt"))):
+    t = {(r["Gap_us"], r["Schedule"]): r for r in rows(p, "#trace")}
+    c = {(r["Gap_us"], r["Schedule"]): r for r in rows(p, "#cpu")}
+    m = {(r["Gap_us"], r["Schedule"]): r for r in rows(p)}
+    for k in sorted(t, key=lambda k: (int(k[0]), k[1])):
+        a, b, x = t[k], c.get(k, {}), m.get(k, {})
+        print(
+            f"| {os.path.basename(p)} | {int(k[0])/1000:g} ms | {k[1]} | "
+            f"{float(x.get('MedianNsPerElement', 'nan')):.1f} | {a['FirstWorkerStartUs']} | "
+            f"{float(a['CallerShare'])*100:.1f}% | {a['CallerPieceNs']} / {a['WorkerPieceNs']} | "
+            f"{a['LastEndUs']} | {float(b.get('ElemsOnE', 'nan'))*100:.0f}% | "
+            f"{float(b.get('CallerElemsOnE', 'nan'))*100:.0f}% | "
+            f"{float(b.get('PiecesMovedCpu', 'nan'))*100:.0f}% / "
+            f"{float(b.get('PiecesMovedCluster', 'nan'))*100:.0f}% | "
+            f"{b.get('PNsPerElem')} / {b.get('ENsPerElem')} | {b.get('ERunners')} | "
+            f"{float(b.get('CallStartOnE', 'nan'))*100:.0f}% | "
+            f"{float(b.get('LastEndOnE', 'nan'))*100:.0f}% |"
+        )

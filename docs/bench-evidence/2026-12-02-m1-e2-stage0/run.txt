@@ -1,0 +1,39 @@
+2026-12-02T04:34:52Z load=4.95 e2s0 start sha=c871b95 smoke=0 t=8
+2026-12-02T04:36:30Z load=2.10 r1 busy: gate passed (<8%) ambient=5.40% top: 13.6%sandboxd 11.6%locationd 10.6%iTerm2 
+2026-12-02T04:36:30Z load=2.10 start gap=busy r1_busy.csv
+2026-12-02T04:37:03Z load=3.10 end exit=0 top: 17.5%locationd 14.3%airportd 4.0%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:38:07Z load=2.34 r1 trace busy: gate passed (<8%) ambient=7.03% top: 5.3%ControlCenter 3.0%bluetoothd 2.8%python3 
+2026-12-02T04:38:07Z load=2.34 start trace gap=busy t=8 trace_r1_busy.txt
+2026-12-02T04:38:16Z load=2.72 end exit=0 top: 5.6%locationd 3.3%com.apple.DriverKit-AppleBCMWLAN 3.3%iTerm2 
+2026-12-02T04:38:58Z load=2.40 r1 trace4 busy: gate passed (<8%) ambient=6.59% top: 6.3%launchd 4.9%iTerm2 4.6%locationd 
+2026-12-02T04:38:58Z load=2.40 start trace gap=busy t=4 trace4_r1_busy.txt
+2026-12-02T04:39:06Z load=2.48 end exit=0 top: 7.8%iTerm2 4.0%com.apple.DriverKit-AppleBCMWLAN 2.1%Application 
+2026-12-02T04:44:27Z load=2.52 r1 sleep: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-12-02T04:50:55Z load=1.77 r1 sleep: gate passed (<8%) ambient=6.25% top: 36.0%spotlightknowledged.updater 10.7%backupd 4.6%locationd 
+2026-12-02T04:50:55Z load=1.77 start gap=sleep r1_sleep.csv
+2026-12-02T04:51:29Z load=2.58 end exit=0 top: 17.7%iTerm2 4.2%com.apple.DriverKit-AppleBCMWLAN 3.2%backupd 
+2026-12-02T04:52:32Z load=3.12 r1 trace sleep: gate passed (<8%) ambient=6.66% top: 13.3%iTerm2 5.3%backupd 3.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:52:32Z load=3.12 start trace gap=sleep t=8 trace_r1_sleep.txt
+2026-12-02T04:52:41Z load=3.25 end exit=0 top: 5.1%locationd 3.9%ControlCenter 3.7%iTerm2 
+2026-12-02T04:53:23Z load=4.10 r1 trace4 sleep: gate passed (<8%) ambient=5.09% top: 2.5%backupd 2.5%com.apple.DriverKit-AppleBCMWLAN 2.2%python3 
+2026-12-02T04:53:23Z load=4.10 start trace gap=sleep t=4 trace4_r1_sleep.txt
+2026-12-02T04:53:32Z load=3.76 end exit=0 top: 7.0%locationd 5.0%iTerm2 4.6%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:54:14Z load=3.86 r2 busy: gate passed (<8%) ambient=5.26% top: 8.0%locationd 6.7%com.apple.DriverKit-AppleBCMWLAN 6.5%backupd 
+2026-12-02T04:54:14Z load=3.86 start gap=busy r2_busy.csv
+2026-12-02T04:54:48Z load=3.72 end exit=0 top: 8.9%locationd 4.2%airportd 4.0%dasd 
+2026-12-02T04:55:30Z load=2.63 r2 trace busy: gate passed (<8%) ambient=4.87% top: 6.4%locationd 4.0%com.apple.DriverKit-AppleBCMWLAN 2.7%airportd 
+2026-12-02T04:55:30Z load=2.63 start trace gap=busy t=8 trace_r2_busy.txt
+2026-12-02T04:55:38Z load=3.16 end exit=0 top: 10.0%iTerm2 2.5%locationd 1.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:56:20Z load=4.42 r2 trace4 busy: gate passed (<8%) ambient=4.00% top: 3.0%locationd 2.5%com.apple.DriverKit-AppleBCMWLAN 1.2%iTerm2 
+2026-12-02T04:56:20Z load=4.42 start trace gap=busy t=4 trace4_r2_busy.txt
+2026-12-02T04:56:29Z load=4.47 end exit=0 top: 3.5%locationd 3.0%iTerm2 2.2%python3 
+2026-12-02T04:57:11Z load=3.24 r2 sleep: gate passed (<8%) ambient=5.05% top: 3.2%iTerm2 1.8%python3 0.7%airportd 
+2026-12-02T04:57:11Z load=3.24 start gap=sleep r2_sleep.csv
+2026-12-02T04:57:45Z load=4.08 end exit=0 top: 19.0%backupd 5.8%com.apple.DriverKit-AppleBCMWLAN 5.2%iTerm2 
+2026-12-02T04:58:27Z load=3.13 r2 trace sleep: gate passed (<8%) ambient=5.54% top: 6.8%iTerm2 6.6%locationd 3.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:58:27Z load=3.13 start trace gap=sleep t=8 trace_r2_sleep.txt
+2026-12-02T04:58:36Z load=3.60 end exit=0 top: 13.2%locationd 10.6%backupd 8.0%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T04:59:39Z load=2.68 r2 trace4 sleep: gate passed (<8%) ambient=4.77% top: 17.8%iTerm2 4.6%locationd 2.0%iPulse 
+2026-12-02T04:59:39Z load=2.68 start trace gap=sleep t=4 trace4_r2_sleep.txt
+2026-12-02T04:59:48Z load=2.87 end exit=0 top: 10.2%locationd 5.7%airportd 5.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-02T05:00:08Z load=2.91 e2s0 DONE
