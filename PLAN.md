@@ -441,7 +441,8 @@ design decision (all four machines' L7).
   Open on M: nothing until step 5. **E1 done 2026-12-01**
   (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). **E2
   stage 0 done 2026-12-02** (not owed; step 5's E2 entry): a sleeping
-  caller moves the whole batch to the E cluster. Open on M: E2 stage 2.
+  caller moves the whole batch to the E cluster; QoS and parallel
+  workgroups do not change that (same entry). Open on M: E2 stage 2.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -2034,10 +2035,31 @@ From the four L7 results and Z's `pool_wake_bench` run.
        E runners; at 4 threads all are P. (c) **≈3 ms is a mixed state**:
        a quarter of calls start on E, rounds differ by up to 1.7×. M does
        not separate gate (b) from (c). **For stage 2**: M's sleeping floor
-       is an E-cluster floor, its busy one a P-cluster floor; and a short
-       probe test of worker QoS (`thread_pool.cpp` sets none;
-       `work_stealing_pool.cpp` sets `USER_INITIATED`) against the
-       demotion [proposed, M, 2026-12-02].
+       is an E-cluster floor, its busy one a P-cluster floor.
+       **M, QoS follow-up, done 2026-12-02** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-02-m1-qos/`, `24d4fd8`, probe `ddabddf`;
+       requested by the user before
+       any design choice rests on Apple silicon): the probe gains
+       `SCHED_WORKER_QOS`, `SCHED_CALLER_QOS` and `SCHED_WORKGROUP=1`
+       (`os_workgroup_parallel`). Eight configurations, busy and sleeping
+       gaps, Gamma CDF 20,000 and LogNormal 10,000, two rounds; 576 cells,
+       all bit-identical; every thread read back the class asked. As
+       shipped the caller is `USER_INTERACTIVE` and the pool's workers
+       `DEFAULT`. (a) **No lever keeps the batch on P after a sleep**:
+       worker QoS `UTILITY` to `USER_INTERACTIVE`, a `DEFAULT` caller, a
+       parallel workgroup with or without interactive workers, all 96–100%
+       of elements on E after ≈30 ms (`guided` 330–352 ns per element against
+       63–64 busy). (b) **None costs anything under a busy gap** (62.2–64.0,
+       26–28% on E). So no QoS or workgroup code belongs in the pool on this
+       evidence; real-time policies and spinning are untested and not
+       proposed. (c) **On a cheap row a ≈3 ms sleep already puts everything on
+       E and flips the crossover**: LogNormal 10,000 VECTORIZED 3.9–4.0 busy
+       against 32.0–33.6 after a sleep; `guided` 6.7–8.3 busy (VECTORIZED wins
+       2×) against 14.8–18.4 after a sleep (PARALLEL wins 2×). On M the time
+       since the previous call is a dispatch input in its own right, gate
+       (b)'s key; stage 2's floor rules on M need it. (d) Unresolved:
+       VECTORIZED Gamma CDF after the ≈30 ms sleep is bimodal per process
+       (≈490 or ≈815), not attributable to a configuration in two rounds.
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
