@@ -1790,6 +1790,61 @@ From the four L7 results and Z's `pool_wake_bench` run.
      over `guidedNC`), K wants it off there. On I the caller's value is the
      clock it holds under `schedutil`, not its share of the work. I's
      reading, not a decision: `guided` ungated, K's 1.02–1.20× accepted.
+   - **E1 across all four: preliminary analysis [DERIVED, preliminary; Z,
+     2026-12-01; nothing here is decided].** One script over every
+     machine's CSVs and traces (prototype branch,
+     `docs/bench-evidence/2026-12-01-e1-cross/`: `e1_cross.py.txt` on K's
+     `analyze_e1b` loader, output `e1_cross.md`); every timed row on all
+     four is bit-identical to VECTORIZED.
+     **Where all four agree**: A is out; B beats `even` on Gamma CDF at
+     every gap; a thread per logical CPU holds under B (K 7 ≈ 8; I 8 is
+     1.05–1.16× faster than 7; M 8 best; Z 12 is 1.02–1.10× faster than
+     11); `guided` is at least as good as `claim16` (better on K's cheap
+     rows: LogNormal 0.79–0.83 of `even` against 0.98–1.02); a real B
+     wakes its helpers in one operation (the probe's submit loop, 16–28 µs,
+     is a large share of a cheap call everywhere).
+     **The caller question, `guided` / `guidedNC`** at logical threads,
+     quiet (below 1: the caller taking part is faster):
+
+     | Machine | Gamma CDF, back to back | after 2 ms | after 20 ms | Cheap rows |
+     |---|---|---|---|---|
+     | K (macOS, HT) | 1.10–1.24 | 0.81–0.98 | 1.02–1.07 | 0.92–1.01 |
+     | I (Linux, HT, `schedutil`) | 1.03–1.06 | 0.87–0.92 | 0.33–0.37 | 0.62–1.04 |
+     | M (macOS, no HT) | 1.00 | 1.00 | 1.00 | 0.94–1.03 |
+     | Z (Windows, SMT) | 1.00 | 0.97–0.99 | 0.98–1.07 | 0.82–0.96 |
+
+     (i) **The losses are asymmetric**: the caller taking part costs at
+     most 1.24× (K back to back); the caller waiting costs up to 3.0× (I
+     after 20 ms). On the worst case, `guided` ungated (I's reading).
+     (ii) **The late first worker is not macOS's**: K, I and M show it
+     (Gamma CDF at logical threads, first worker with the caller: K 40–63
+     µs, I 30–69, M 11–30; without it 6–29, except I after 2 ms where it
+     is later without, 50–56), Z does not, and it costs only on K. So option (2) of the item above, an OS gate, is not
+     supported; option (1), by work alone, is contradicted (K wants the
+     caller out of the costly row, I wants it in).
+     (iii) **A narrower gate fits all four [candidate, after E2]**: K's loss
+     is back to back on the costly row, I's gain after a gap. "The caller
+     waits only when the call is costly and follows the previous one
+     closely" recovers K's 1.10–1.24×, gains I 3–6% back to back, costs M
+     and Z nothing at logical threads, and keeps the caller's gains
+     elsewhere. The pool can know
+     when it last ran a batch; the cost estimate is E2's. It is a second
+     key and a further scheduling path to test in E4.
+     (iv) **I's 3× rests on a busy-loop gap**: the caller holds
+     `schedutil`'s clock because the probe's gap keeps it running. A caller
+     that sleeps between calls has a cold core too [untested]; E2 or E4
+     adds a sleeping gap.
+     **Other factors**: the work floor is needed and per row: after a gap
+     LogNormal 10,000 loses to VECTORIZED under every rule on K, I and M
+     (`vec` 0.41–0.60 of `even`, best B 0.77–0.94), while Poisson mostly
+     stays ahead, so a per-tier floor alone misjudges one of them. K's
+     stranded range is K's alone: with two spinners no rule helps on K back
+     to back; I, M and Z show no stranded tail (on I the spinners remove
+     the gap's cost).
+     **Where it points, for now**: B with guided pieces; a thread per
+     logical CPU; the caller taking part by default, with the gate of
+     (iii) held for after E2; then E2 with a per-row floor and a sleeping
+     gap [user decides].
    - **E2. The work floor.** Each machine's wake times (the part D
      traces) and each row's VECTORIZED cost per element (part C CSVs);
      floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
@@ -1806,9 +1861,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      on all four (I under `schedutil` for the 25,000 stop condition, M at
      20 ms for the margin shortfall). Decides whether one table per tier
      at 2 ms still needs the (i)/(ii) analysis.
-   Gates, then merge, only after E4. **Next concrete step: E1 on I, M
-   and Z** (independent; "Step 5, E1 sitting — runbook" below), then E2
-   on the chosen B rule.
+   Gates, then merge, only after E4. **E1 is done on all four
+   (2026-12-01); preliminary analysis above. Next concrete step: the
+   user's choices from E1** (B rule, thread count, the caller), **then E2
+   on the chosen B rule.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
