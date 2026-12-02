@@ -1355,6 +1355,38 @@ From the four L7 results and Z's `pool_wake_bench` run.
      stress tests skip on every machine and the profiler's
      WORK_STEALING column repeats PARALLEL. Keep, force by hint, or
      remove the path.
+     **Proposed: remove it in v3.0.0 [Z, 2026-12-01; user decides].**
+     (1) **Nothing planned can make it viable again.** Its purpose was
+     load balancing, so a slow or late worker does not hold up a call.
+     B does that for a flat batch more cheaply (claims from one counter;
+     no per-worker queues or steal sweeps), and E1 showed it removing
+     the stranded range (K) and the slow worker (Z, M). Work stealing wins
+     on nested or recursive work (tasks that spawn tasks, irregular task
+     graphs); the batch API is flat. The one signal that could matter is
+     contention on B's counter with many threads and small pieces, and
+     the answer to that would be per-worker counters inside B, not
+     `WorkStealingPool`; E3 gains the check below. (2) **Remove the
+     path, not only its AUTO selection** (gone already, `6c31612`):
+     `Strategy::WORK_STEALING`, the work-stealing lambdas of every
+     distribution, `WorkStealingPool` with its #333 wake fix and tests,
+     and stale comments (`exponential.h` still says large batches use
+     WORK_STEALING). `performance_dispatcher.h` (the `Strategy` enum) and
+     `work_stealing_pool.h` are installed headers, so it is a breaking
+     change: a "Breaking" entry in `CHANGELOG.md` and a line in
+     `MIGRATION_GUIDE.md`; v3.0.0 is the release for it. (3) **No hint
+     for users.** For a statistics batch WORK_STEALING is a slower
+     PARALLEL with a weaker contract (it swallows exceptions, #118).
+     Consumers who want work stealing write nested or recursive parallel
+     code of their own and need a task scheduler, not libstats. What they
+     need from libstats is that a batch called inside their parallel code
+     neither deadlocks nor oversubscribes: B with the caller taking part
+     gives that (a caller with no free helper does the work itself), to
+     be documented as a guarantee and tested (E4 below). (4) **When**: its
+     own change after B lands (step 5's merge), not inside E2.
+     **Constraint this puts on the caller gate** ("E1 decided"): under
+     (b) or (c) a caller sometimes waits, and a caller that is itself a
+     pool thread could wait on helpers that never come; whatever gate is
+     chosen, a pool thread always joins.
    - The 1.25× margin is not implemented; it belongs in
      `scripts/derive_threshold_rows.py`.
    - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
@@ -1933,7 +1965,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
      (the largest effects), then M and Z.
    - **E3. Overhead and large sizes.** Cost per claimed piece at the
      64-element minimum (sets k's ceiling); no regression from 50,000 to
-     200,000.
+     200,000. **Added [proposed, Z, 2026-12-01]**: how the cost per claim
+     scales with the thread count, on Z (12 threads, the fleet's
+     highest): contention on B's one counter is the only signal that
+     could argue for per-worker queues (the WORK_STEALING item under the
+     prototype's open points).
    - **E4. On the prototype, after the rule is chosen.** FORCE_PARALLEL
      bit-identical to VECTORIZED (Z's checker); exception-order contract
      tests; ThreadSanitizer on K; the idle-wake guards; a new guard,
@@ -1941,7 +1977,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
      longer sets the call's time. Then an abbreviated part C plus part D
      on all four (I under `schedutil` for the 25,000 stop condition, M at
      20 ms for the margin shortfall). Decides whether one table per tier
-     at 2 ms still needs the (i)/(ii) analysis.
+     at 2 ms still needs the (i)/(ii) analysis. **Added [proposed, Z,
+     2026-12-01], replacing what the work-stealing cross-waiting tests
+     (C7, #180) covered**: concurrent batches on the shared pool, from
+     several user threads, each waiting only on its own pieces and
+     bit-identical; and nested calls, a batch called from inside a pool
+     worker and from inside a user's own parallel loop, under each caller
+     policy, showing no deadlock and that a pool thread always joins.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). Next concrete step: E2** on `guided`
    with the caller taking part, with the sleeping gap that decides the
