@@ -2140,6 +2140,99 @@ From the four L7 results and Z's `pool_wake_bench` run.
        for all), is what any B rule needs ("E1 decided"). With tests, CI
        (ThreadSanitizer included) and a guard shown to fail on the
        one-at-a-time path.
+       **Stage-1 runbook [proposed, Z, 2026-12-02; the user approves the
+       library change before code is written]. Who: Z implements (the most
+       threads, so the most contention for a combined wake; both Windows
+       compilers; native 12-thread stress, which CI's cl.exe leg skips;
+       ThreadSanitizer and helgrind at 12 vCPUs in its WSL guest); K adds
+       ThreadSanitizer on macOS after CI; I and M owe nothing for stage 1.
+       No quiet measurement: stage 1's effect is measured as stage 2's
+       first step, on all four.**
+       *Where the code is*, on `proto/v3.0.0-pool-wake`: `ThreadPool` in
+       `include/libstats/platform/thread_pool.h` and
+       `src/thread_pool.cpp`. One `std::queue<Task> tasks_` under
+       `queueMutex_`; `submitVoid` locks, refuses after `stop_` (throws
+       `std::runtime_error`), pushes one task, unlocks, then
+       `condition_.notify_one()`; `workerLoop` waits on `condition_` with
+       the predicate `stop_ || !tasks_.empty()`, pops one task, runs it
+       outside the lock, reports a thrown exception to `std::cerr`, and
+       signals `finished_` when the queue is empty and `activeTasks_` is 0.
+       The probe's one-at-a-time wake is `tools/bench/sched_probe.cpp`,
+       `runClaim`: `for (h < helpers) pool.submitVoid([job] { ... })`.
+       *The design to implement* (open to the implementer's judgement, the
+       deviations stated in the commit):
+       (1) `void ThreadPool::submitBatch(std::size_t n, const Task& task)`:
+       `n` copies of `task` pushed under one lock; all or nothing (after
+       `stop_` it throws and queues none); `n == 0` does nothing; then one
+       `condition_.notify_all()` when `n > 1`, `notify_one()` when `n == 1`.
+       `notify_all` wakes every idle worker, and those beyond `n` find the
+       queue empty and wait again; whether that costs more than `n`
+       `notify_one` calls at 12 threads is measured in stage 2 with the
+       probe switch, not assumed. The tasks run in FIFO order relative to
+       other submissions, like `submitVoid`'s.
+       (2) **A submit-lock statistic**, as `WorkStealingPool` already
+       exposes `getStatistics()`: a relaxed `std::atomic<std::size_t>`
+       counting queue-lock acquisitions by `submit`, `submitVoid` and
+       `submitBatch`, read by `ThreadPool::getSubmitLockCount()` (or a
+       `Statistics` struct). It is the deterministic observable for the
+       guard.
+       (3) **No change to the library's dispatch** in stage 1:
+       `ParallelUtils::parallelForSlices` keeps its futures, so every
+       distribution's results and timings are untouched; B's
+       implementation is a later step ("E1 decided").
+       (4) **The probe switch**: `SCHED_WAKE=loop|batch` in
+       `sched_probe.cpp` (default `loop`, E1's wake), `batch` calling
+       `pool.submitBatch(helpers, ...)` in `runClaim`; the header line and
+       every row report the wake (a `Wake` column after `GapAchievedUs`),
+       and an unknown value is refused, as `SCHED_GAP` is.
+       *Tests* (`tests/test_thread_pool.cpp`, with the #323 tests):
+       (a) **the guard**: `submitBatch(n)` raises the lock count by exactly
+       1 for n = 1, 4 and 64, while `n` calls of `submitVoid` raise it by
+       `n`; it must be shown to fail against the one-at-a-time path, by
+       building it once with `submitBatch` implemented as a `submitVoid`
+       loop (expect the counts n, not 1) and reporting that run; (b) every
+       task of a batch runs exactly once, n = 1 to 4× the thread count, on
+       pools of 1, 2 and the default size; (c) **contiguity**: two threads
+       each submit a tagged batch to a one-thread pool held busy by a
+       latched task, and after release each batch's tasks run contiguously
+       (a single lock gives this; a loop can interleave); (d) after the
+       pool stops, `submitBatch` throws and queues nothing; (e) a task that
+       throws is reported and does not stop the batch's other tasks or the
+       pool; (f) `n == 0` is a no-op. The concurrency stress suite and the
+       guards (`test_pool_idle_wake_guards`) must pass unchanged.
+       *Z's validation, before CI*: (i) clang-cl, `build-clangcl/`
+       (Ninja, Release): 0 warnings, the correctness suite (`ctest -LE
+       "timing|benchmark"`) passes with the new tests; (ii) cl.exe (Visual
+       Studio x64 Release, `build/`): the same, and
+       `test_concurrency_stress` run natively (CI's cl.exe leg excludes
+       it); (iii) WSL guest (`Ubuntu-26.04`, Clang 23, a clone at the
+       prototype head): `-DCMAKE_BUILD_TYPE=RelWithDebInfo` with
+       `-fsanitize=thread` on C++, exe and shared linker flags, then `ctest
+       -R "test_thread_pool|test_concurrency_stress|test_work_stealing_pool|test_pool_idle_wake_guards"`
+       at 12 vCPUs; helgrind on `test_thread_pool` (expect noise from
+       C++ atomics, which helgrind does not model; report what remains);
+       (iv) the guard's failing run against the loop; (v) the probe rebuilt
+       and smoke-tested with `SCHED_WAKE=batch` and `loop`, every row
+       bit-identical; an indicative (unquiet) note of the trace's
+       `SubmitUs` under each, kept in conversation, not written as a
+       record; (vi) clang-format on the changed files. Then commit (signed)
+       and dispatch CI: `gh workflow run ci.yml --ref proto/v3.0.0-pool-wake`
+       (the corvus canary fails by design on the prototype; every other leg
+       must pass).
+       *K's validation, after CI*: ThreadSanitizer on macOS as E1's runbook
+       part B (a separate RelWithDebInfo build with `-fsanitize=thread` on
+       C++, exe and shared linker flags, `ctest -R
+       "test_thread_pool|test_concurrency_stress|test_work_stealing_pool|test_pool_idle_wake_guards"`);
+       report pass counts and every `WARNING: ThreadSanitizer` with its
+       stack. Not a timing run.
+       *Stage 2's first step, on all four, with this*: K's back-to-back
+       re-check runs `guided` against `guidedNC` with `SCHED_WAKE=loop` and
+       `batch` in the same process sitting, so the wake is compared on one
+       machine and build (VECTORIZED alone has varied up to 10.6% between
+       sittings); I, M and Z run the same cells as controls.
+       **Stop and report** on: a ThreadSanitizer warning; a guard that
+       passes against the loop; any correctness failure; a probe row with
+       `BitIdentical=0`.
      - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
        N × cost per element ÷ F helpers, and none (the caller runs the
        batch alone, as VECTORIZED) when that is zero. Since E2 decides
