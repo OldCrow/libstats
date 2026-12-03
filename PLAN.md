@@ -2095,6 +2095,42 @@ From the four L7 results and Z's `pool_wake_bench` run.
        a sleeping one; (b) is right for both, (c) only for the sleeper. I's
        reading, not a decision. **For stage 2**: I's floor needs the sleeping
        key after 20 ms, not after 2 ms.
+       **Stage 0 across all four: analysis [DERIVED; Z, 2026-12-02; the gate
+       is not decided].** All four records are complete: 96 rows each, all
+       bit-identical. Sleeping gaps achieved: Z 2.04–2.58 and 20.2–20.6 ms;
+       I 2.15–2.17 and 20.16–20.18; K 2.54–3.08 and 22.3–26.4; M 3.01 and
+       28.4–30.0 (K's and M's accepted as ≈3 and ≈30 ms [user,
+       2026-12-02]; macOS stretches short sleeps while the screen is
+       locked).
+       **Settled by stage 0**: (i) I's 3× needs a caller that keeps
+       running: `guided` ÷ `guidedNC` after 20 ms is 0.33–0.39 with a busy
+       caller and 0.92–0.96 with a sleeping one; a sleeping caller reads
+       alike on all four. (ii) **Gate (c) is out**: it makes a caller that
+       computes between calls wait on the costly row after a gap, costing
+       it 2.6–3.0× on I, and the pool cannot tell a busy caller from a
+       sleeping one. (iii) **The choice is (a) against (b)**: (a) costs K
+       1.00–1.28× back to back on the costly row (mean 1.12) and nothing
+       elsewhere; (b) recovers that, keeps I's gain for a busy caller, and
+       costs at most about 2% (Z back to back). (iv) **The time since the
+       previous call is a dispatch input regardless of the gate**: after
+       ≈30 ms asleep macOS runs M's whole batch on the E cluster, beyond
+       any QoS or workgroup setting tried, and on a cheap row a ≈3 ms sleep
+       already flips the crossover (LogNormal 10,000: VECTORIZED ahead 2×
+       after a busy gap, PARALLEL ahead 2× after the sleep). Stage 2's floor
+       needs that key, so (b)'s main cost, a second key, largely falls
+       away. On the data so far (b) leads [Z's reading; user decides].
+       **Not resolved by stage 0, and where each is resolved**: (1) **(b)'s
+       back-to-back threshold** lies between 0 and 2 ms (K's loss is at 0;
+       after a busy 2 ms the caller already helps on K, 0.81–0.98), and the
+       data has only 0, 2 and 20 ms. **After stage 1, not before**: part of
+       K's loss is the workers' late start while the caller keeps its CPU,
+       and part of that start is the probe's one-at-a-time wake (15–28
+       µs). Stage 1's one-operation wake may shrink K's loss, possibly to
+       where (a) suffices; a threshold measured now would be set against
+       the probe's overhead. (2) **"Costly"** needs the per-call cost
+       estimate, which stage 2 builds. (3) **M's `vec` bimodality after a
+       sleep**: guarded in stage 2, as decided (the open item under stage
+       2). All three are folded into stage 2 below.
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
@@ -2128,6 +2164,17 @@ From the four L7 results and Z's `pool_wake_bench` run.
        state a separate key (time since the previous call), not another cost
        sample. Investigate only if stage 2's `vec` cells read bimodal under
        those guards.
+       **Added from stage 0 [Z, 2026-12-02]**: (1) **K's back-to-back loss
+       re-checked on the stage-1 wake first**: `guided` against `guidedNC`
+       on Gamma CDF 15,000 and 20,000 at gap 0 on K (and I, Z, M as the
+       control). If the loss is gone, gate (a) is enough and no threshold is
+       needed. (2) **Only if it remains, a fine gap sweep** on K, with I as
+       the check that nothing is lost there: busy gaps of 0, 50, 100, 250
+       and 500 µs and 1 ms, to place (b)'s back-to-back threshold. (3) The
+       sleeping key (time since the previous call) is part of the floor on
+       every machine: M's sleeping floor is an E-cluster floor; I's needs
+       the key after 20 ms, not after 2 ms; K's ≈3 ms and ≈30 ms sleeps are
+       the gaps macOS gives a locked screen.
      **Machine order**: results are independent, so the order does not
      change them. It matters twice: I's sleeping-gap run answers the gate
      question (I's 3× is all that keeps (c) out), and the first machine to
@@ -2156,10 +2203,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
      worker and from inside a user's own parallel loop, under each caller
      policy, showing no deadlock and that a pool thread always joins.
    Gates, then merge, only after E4. **E1 is done on all four and decided
-   (2026-12-01; "E1 decided" above). Next concrete step: E2** on `guided`
-   with the caller taking part, with the sleeping gap that decides the
-   caller's gate: **stage 0 first** (the sleeping gap in the probe, built
-   and smoke-tested on Z, run on I then K; "What E2 needs built" under E2).
+   (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
+   (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
+   against (b) is left to stage 2. **Next concrete step: E2 stage 1**, the
+   one-operation wake in the prototype's pool (a library change: the
+   user's approval first), then stage 2 with K's back-to-back re-check
+   first ("What E2 needs built" under E2).
    **Stage 0 is done on all four (2026-12-02)**; the caller's gate among
    (a), (b) and (c) is the user's to decide, then stage 1.
 6. **Dependency floors and minimum versions for the major release**
