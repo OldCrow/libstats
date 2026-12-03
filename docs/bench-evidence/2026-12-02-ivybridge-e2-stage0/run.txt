@@ -1,0 +1,19 @@
+2026-12-03T02:26:12Z load=0.72 e2 stage 0 start t=8 smoke=0
+2026-12-03T02:26:12Z load=0.72 waiting 180s
+2026-12-03T02:33:57Z load=0.24 start gap=busy r1_busy.csv
+2026-12-03T02:34:31Z load=1.70 end exit=0
+2026-12-03T02:36:46Z load=0.29 start trace gap=busy
+2026-12-03T02:36:55Z load=0.67 end exit=0
+2026-12-03T02:38:10Z load=0.23 start gap=sleep r1_sleep.csv
+2026-12-03T02:38:44Z load=0.77 end exit=0
+2026-12-03T02:39:59Z load=0.26 start trace gap=sleep
+2026-12-03T02:40:08Z load=0.88 end exit=0
+2026-12-03T02:41:38Z load=0.25 start gap=busy r2_busy.csv
+2026-12-03T02:42:12Z load=1.30 end exit=0
+2026-12-03T02:43:42Z load=0.29 start trace gap=busy
+2026-12-03T02:43:50Z load=0.34 end exit=0
+2026-12-03T02:44:05Z load=0.27 start gap=sleep r2_sleep.csv
+2026-12-03T02:44:39Z load=1.91 end exit=0
+2026-12-03T02:46:54Z load=0.26 start trace gap=sleep
+2026-12-03T02:47:03Z load=1.53 end exit=0
+2026-12-03T02:47:03Z load=1.53 e2 stage 0 DONE
