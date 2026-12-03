@@ -835,7 +835,10 @@ back to back, which is what the pool design waits on.
   with GCC, `release` preset, 148/148, SIMD to AVX-512. Run from Windows
   as `wsl -d Ubuntu-26.04 -- bash -c '…'`, multi-line work in a script
   file (`wsl.exe` expands `$variables` first). Signing and SSH go
-  through the Windows YubiKey agent. **Good for**: Linux code paths
+  through the Windows YubiKey agent. **Build with `--parallel 4`**: the
+  guest has about 7.5 GB, and a 12-job ThreadSanitizer build of libstats
+  exhausted it and hung the guest (2026-12-02; `wsl --terminate` recovers
+  it). **Good for**: Linux code paths
   (futex wait/notify, EEVDF wake and migration), ThreadSanitizer with
   Clang 23, helgrind/drd, before/after comparisons inside the guest.
   **Not for**: Linux scheduling against Zen 4 power stepping. The guest
@@ -2233,6 +2236,36 @@ From the four L7 results and Z's `pool_wake_bench` run.
        **Stop and report** on: a ThreadSanitizer warning; a guard that
        passes against the loop; any correctness failure; a probe row with
        `BitIdentical=0`.
+       **Z, done 2026-12-02** [DERIVED] (prototype `9351aef`):
+       `ThreadPool::submitBatch(n, task)` and `getSubmitLockCount()` as
+       designed above; five tests, `ThreadPoolSubmitBatch.*`; the probe's
+       `SCHED_WAKE=loop|batch` with a `Wake` column. **Deviation**: no
+       "throws after stop" test, since the pool sets `stop_` only in its
+       destructor and has no public shutdown; the check copies
+       `submitVoid`'s. **Checks**: clang-cl and cl.exe, 0 warnings of
+       libstats' own, 137/137 each; `test_concurrency_stress` natively
+       under cl.exe, passed (its 27 skips are the work-stealing
+       cross-waiting tests, skipped everywhere); ThreadSanitizer (Clang 23,
+       WSL, 12 vCPUs) on the pool, stress, work-stealing and guard tests,
+       5/5 binaries, no warning; helgrind on the new tests, 100 reports, all
+       on the test's own `std::atomic<bool>`, none in `submitBatch`, the
+       queue lock or the condition variable; **the guard fails against a
+       `submitVoid` loop** (lock counts 4 and 64 where 1 is expected) and so
+       does the contiguity test (3 switches where 1); probe rows with
+       `SCHED_WAKE=batch` bit-identical, an unknown value refused (exit 2);
+       clang-format clean. Indicative (unquiet; the machine was building):
+       with the caller taking part the trace's `SubmitUs` on LogNormal
+       10,000–20,000 falls from 4.5–5.0 to 0.9–1.2 µs, while on Gamma CDF it
+       reads 20–24 µs under either wake; these levels do not match Z's E1
+       traces and the probe has changed since, so stage 2 reads its own
+       traces rather than these. **CI on `9351aef`** (run 47034877164):
+       every build and test leg green, ThreadSanitizer, ASan/UBSan, the FMA
+       contraction leg and the strict leg included; the corvus canary failed
+       by design; pre-commit failed on one file of Z's E1 evidence
+       (`analyze_e1b.py.txt`, a copy of K's script that kept its shebang and
+       lost the executable bit on Windows, `976088c`), not on stage 1.
+       Fixed in `bbb1e20` (mode only, as K's original); CI dispatched again
+       on it. **Owed**: K's macOS ThreadSanitizer (K's validation above).
      - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
        N × cost per element ÷ F helpers, and none (the caller runs the
        batch alone, as VECTORIZED) when that is zero. Since E2 decides
