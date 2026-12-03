@@ -109,6 +109,7 @@ class ThreadPool {
             }
 
             tasks_.emplace([taskPtr]() { (*taskPtr)(); });
+            submitLocks_.fetch_add(1, std::memory_order_relaxed);
         }
 
         condition_.notify_one();
@@ -118,6 +119,25 @@ class ThreadPool {
     /// Submit a task without return value
     /// @param task Task to execute
     void submitVoid(Task task);
+
+    /// Submit `n` copies of one task in one operation: one queue lock for all of
+    /// them, then one wake (notify_all when n > 1). For waking the helpers of a
+    /// batch at once (step 5, E2 stage 1, dev's PLAN.md), where `n` submitVoid
+    /// calls take a lock, a push and a notify each.
+    ///
+    /// All or nothing: after the pool has stopped it throws std::runtime_error and
+    /// queues none. `n == 0` does nothing. The copies run in FIFO order relative to
+    /// other submissions, as submitVoid's do, and contiguously: no task another
+    /// thread submits lands between them in the queue. A copy that throws is
+    /// reported as any task is and does not stop the others.
+    void submitBatch(std::size_t n, const Task& task);
+
+    /// Queue-lock acquisitions made by submit, submitVoid and submitBatch since the
+    /// pool was built (one per call). A statistic for tests: it shows a batch costs
+    /// one lock where a loop of submitVoid costs one per task.
+    std::size_t getSubmitLockCount() const noexcept {
+        return submitLocks_.load(std::memory_order_relaxed);
+    }
 
     /// Get number of worker threads
     /// @return Number of threads in the pool
@@ -156,6 +176,9 @@ class ThreadPool {
     /// Stop flag and active task counter with C++20 atomic enhancements
     std::atomic<bool> stop_;
     std::atomic<std::size_t> activeTasks_;
+
+    /// Queue-lock acquisitions by the submit functions (getSubmitLockCount)
+    std::atomic<std::size_t> submitLocks_{0};
 
     /// C++20 atomic notification support for better performance
     /// @note These improve upon traditional condition variables for simple state changes

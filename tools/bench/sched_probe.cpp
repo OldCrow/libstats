@@ -38,6 +38,11 @@
 // Every row then also reports GapMode and GapAchievedUs, the median gap measured (columns after
 // BitIdentical, so readers keyed on column names are unaffected).
 //
+// SCHED_WAKE=loop|batch (E2 stage 1): how a B rule wakes its helpers. loop (the default, E1's
+// wake): one ThreadPool::submitVoid per helper, a queue lock, a push and a notify each. batch: one
+// ThreadPool::submitBatch for all of them, one lock and one wake. Rows report it in a Wake column
+// after GapAchievedUs.
+//
 // SCHED_CPU=1 (macOS on Apple silicon only; implies SCHED_TRACE) also reads the CPU number
 // (pthread_cpu_number_np) at each piece's start and end and at each call's start, and after each
 // cell prints a `#cpu` line: medians over the timed calls of the elements run on efficiency cores
@@ -110,6 +115,9 @@ double nsSince(clk::time_point t) {
 // timer cannot be created); elsewhere std::this_thread::sleep_for. gap() returns the gap achieved,
 // in us, which the CSV reports, since a sleep can overshoot.
 bool g_sleepGap = false;
+
+// SCHED_WAKE=batch: a B rule wakes its helpers with one submitBatch (see the file header).
+bool g_batchWake = false;
 
 #ifdef _WIN32
 HANDLE hiresTimer() {
@@ -367,8 +375,12 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     const std::size_t runners = std::min(threads, maxPieces);
     const std::size_t helpers = callerJoins ? runners - 1 : runners;
     auto& pool = stats::ParallelUtils::getGlobalThreadPool();
-    for (std::size_t h = 0; h < helpers; ++h)
-        pool.submitVoid([job] { job->work(workerRunner()); });
+    if (g_batchWake) {
+        pool.submitBatch(helpers, [job] { job->work(workerRunner()); });
+    } else {
+        for (std::size_t h = 0; h < helpers; ++h)
+            pool.submitVoid([job] { job->work(workerRunner()); });
+    }
     if (trace)
         trace->submit_ns = nsSince(trace->t0);
     if (callerJoins)
@@ -463,18 +475,26 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SCHED_GAP must be busy or sleep, not %s\n", gapEnv);
         return 2;
     }
+    const char* wakeEnv = std::getenv("SCHED_WAKE");
+    if (wakeEnv && std::strcmp(wakeEnv, "batch") == 0) {
+        g_batchWake = true;
+    } else if (wakeEnv && *wakeEnv && std::strcmp(wakeEnv, "loop") != 0) {
+        std::fprintf(stderr, "SCHED_WAKE must be loop or batch, not %s\n", wakeEnv);
+        return 2;
+    }
 
 #ifdef SCHED_HAS_CPU
     std::printf("# qos worker_asked=%s caller_asked=%s caller_reads=%s workgroup=%d\n",
                 qosName(g_workerQos), cqEnv && *cqEnv ? cqEnv : "-", qosName(qos_class_self()),
                 wantWg ? 1 : 0);
 #endif
-    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s\n", T, sharedDist ? 1 : 0,
+    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s wake=%s\n", T,
+                sharedDist ? 1 : 0,
                 std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
-                g_sleepGap ? "sleep" : "busy");
+                g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop");
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
-        "GapAchievedUs\n");
+        "GapAchievedUs,Wake\n");
     const char* cpuEnv = std::getenv("SCHED_CPU");
     g_cpuTag = cpuEnv && std::strcmp(cpuEnv, "1") == 0;
     int eCpus = 0;  // CPUs [0, eCpus) are the efficiency cores
@@ -641,10 +661,11 @@ int main(int argc, char** argv) {
                         }
                         gapsDone.push_back(gap(g));
                     }
-                    std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f\n", row.c_str(),
-                                n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
-                                quantile(ns, 0.9), ns.size(), same ? 1 : 0,
-                                g_sleepGap ? "sleep" : "busy", quantile(gapsDone, 0.5));
+                    std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s\n",
+                                row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5),
+                                quantile(ns, 0.1), quantile(ns, 0.9), ns.size(), same ? 1 : 0,
+                                g_sleepGap ? "sleep" : "busy", quantile(gapsDone, 0.5),
+                                g_batchWake ? "batch" : "loop");
                     if (tracing && isB)
                         std::printf(
                             "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"

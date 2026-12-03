@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 #include <iomanip>    // for std::setprecision
 #include <iostream>   // for std::cout, std::endl
+#include <mutex>      // for std::mutex, std::lock_guard
 #include <numeric>    // for std::iota, std::accumulate
 #include <random>     // for std::random_device, std::mt19937
 #include <stdexcept>  // for std::runtime_error
@@ -914,6 +915,116 @@ TEST(ThreadPoolIntegration, ParallelForSlicesWaitsForAllThenRethrowsFirst) {
     EXPECT_EQ(calls, ranges);
     for (std::size_t r = 0; r < ranges; ++r)
         EXPECT_EQ(ran[rangeBegin[r]].load(), 1) << "range " << r;
+}
+
+// submitBatch (step 5, E2 stage 1, dev's PLAN.md): n copies of one task in one queue lock and
+// one wake, where n submitVoid calls take a lock, a push and a notify each.
+
+namespace {
+/// Spin until `flag` is set; the tests below hold a one-thread pool busy with it.
+void spinUntil(const std::atomic<bool>& flag) {
+    while (!flag.load(std::memory_order_acquire))
+        std::this_thread::yield();
+}
+}  // namespace
+
+// The guard: a batch takes the queue lock once, whatever n; n submitVoid calls take it n times.
+// Shown failing (2026-12-02, Z) with submitBatch built as a loop of submitVoid: the counts read
+// 4 and 64 where 1 is expected.
+TEST(ThreadPoolSubmitBatch, TakesTheQueueLockOnce) {
+    stats::ThreadPool pool(2);
+    for (const std::size_t n : {std::size_t{1}, std::size_t{4}, std::size_t{64}}) {
+        const std::size_t before = pool.getSubmitLockCount();
+        pool.submitBatch(n, [] {});
+        pool.waitForAll();
+        EXPECT_EQ(pool.getSubmitLockCount() - before, 1u) << "submitBatch(" << n << ")";
+    }
+    const std::size_t before = pool.getSubmitLockCount();
+    for (int i = 0; i < 4; ++i)
+        pool.submitVoid([] {});
+    pool.waitForAll();
+    EXPECT_EQ(pool.getSubmitLockCount() - before, 4u) << "four submitVoid calls";
+}
+
+// Every copy runs exactly once, for batches from one task to four per thread, on pools of one,
+// two and the default number of threads.
+TEST(ThreadPoolSubmitBatch, RunsEveryCopyOnce) {
+    for (const std::size_t threads :
+         {std::size_t{1}, std::size_t{2}, stats::ThreadPool::getOptimalThreadCount()}) {
+        stats::ThreadPool pool(threads);
+        for (const std::size_t n : {std::size_t{1}, threads, 4 * threads}) {
+            std::atomic<std::size_t> ran{0};
+            pool.submitBatch(n, [&ran] { ran.fetch_add(1); });
+            pool.waitForAll();
+            EXPECT_EQ(ran.load(), n) << n << " copies on " << threads << " threads";
+        }
+    }
+}
+
+// A batch is queued under one lock, so another thread's batch cannot land inside it: on a
+// one-thread pool held busy while two threads submit, each batch's copies run contiguously.
+// (A loop of submitVoid can interleave the two; this test asserts the property, the lock count
+// above is the guard.)
+TEST(ThreadPoolSubmitBatch, BatchesFromTwoThreadsDoNotInterleave) {
+    constexpr std::size_t kCopies = 200;
+    for (int trial = 0; trial < 20; ++trial) {
+        stats::ThreadPool pool(1);
+        std::atomic<bool> release{false};
+        pool.submitVoid([&release] { spinUntil(release); });
+        std::mutex orderMutex;
+        std::vector<char> order;
+        std::atomic<bool> go{false};
+        auto submitter = [&](char tag) {
+            spinUntil(go);
+            pool.submitBatch(kCopies, [&orderMutex, &order, tag] {
+                std::lock_guard<std::mutex> lock(orderMutex);
+                order.push_back(tag);
+            });
+        };
+        std::thread a(submitter, 'a');
+        std::thread b(submitter, 'b');
+        go.store(true, std::memory_order_release);
+        a.join();
+        b.join();
+        release.store(true, std::memory_order_release);
+        pool.waitForAll();
+        ASSERT_EQ(order.size(), 2 * kCopies);
+        std::size_t switches = 0;
+        for (std::size_t i = 1; i < order.size(); ++i)
+            switches += order[i] != order[i - 1] ? 1 : 0;
+        EXPECT_EQ(switches, 1u) << "trial " << trial << ": the two batches interleaved";
+    }
+}
+
+// A copy that throws is reported (as any pool task is) and does not stop the other copies or
+// the pool.
+TEST(ThreadPoolSubmitBatch, AThrowingCopyDoesNotStopTheOthers) {
+    stats::ThreadPool pool(2);
+    std::atomic<int> seen{0};
+    std::atomic<int> ran{0};
+    pool.submitBatch(3, [&seen, &ran] {
+        if (seen.fetch_add(1) == 0)
+            throw std::runtime_error("first copy throws");
+        ran.fetch_add(1);
+    });
+    pool.waitForAll();
+    EXPECT_EQ(seen.load(), 3);
+    EXPECT_EQ(ran.load(), 2);
+    std::atomic<int> after{0};
+    pool.submitBatch(2, [&after] { after.fetch_add(1); });
+    pool.waitForAll();
+    EXPECT_EQ(after.load(), 2) << "the pool stopped working after a throwing copy";
+}
+
+// n == 0 queues nothing and takes no lock.
+TEST(ThreadPoolSubmitBatch, ZeroCopiesIsANoOp) {
+    stats::ThreadPool pool(2);
+    const std::size_t before = pool.getSubmitLockCount();
+    std::atomic<int> ran{0};
+    pool.submitBatch(0, [&ran] { ran.fetch_add(1); });
+    pool.waitForAll();
+    EXPECT_EQ(ran.load(), 0);
+    EXPECT_EQ(pool.getSubmitLockCount(), before);
 }
 
 // LIBSTATS_THREAD_COUNT (the measurement override): the count is read once per process, so the

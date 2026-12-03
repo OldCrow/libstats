@@ -71,9 +71,37 @@ void ThreadPool::submitVoid(Task task) {
         }
 
         tasks_.emplace(std::move(task));
+        submitLocks_.fetch_add(1, std::memory_order_relaxed);
     }
 
     condition_.notify_one();
+}
+
+void ThreadPool::submitBatch(std::size_t n, const Task& task) {
+    if (n == 0) {
+        return;
+    }
+    {
+        std::unique_lock<std::mutex> lock(queueMutex_);
+
+        if (stop_) {
+            throw std::runtime_error("Cannot submit task to stopped ThreadPool");
+        }
+
+        for (std::size_t i = 0; i < n; ++i) {
+            tasks_.push(task);
+        }
+        submitLocks_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    // One wake for the batch. notify_all wakes every idle worker; those beyond n find
+    // the queue empty and wait again. Whether that costs more than n notify_one calls
+    // is measured in E2 stage 2 (sched_probe's SCHED_WAKE), not assumed.
+    if (n == 1) {
+        condition_.notify_one();
+    } else {
+        condition_.notify_all();
+    }
 }
 
 std::size_t ThreadPool::getPendingTasks() const {
