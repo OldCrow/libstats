@@ -2264,8 +2264,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
        by design; pre-commit failed on one file of Z's E1 evidence
        (`analyze_e1b.py.txt`, a copy of K's script that kept its shebang and
        lost the executable bit on Windows, `976088c`), not on stage 1.
-       Fixed in `bbb1e20` (mode only, as K's original); CI dispatched again
-       on it. **Owed**: K's macOS ThreadSanitizer (K's validation above).
+       Fixed in `bbb1e20` (mode only, as K's original). **CI on `bbb1e20`**
+       (run 47046866346): every leg green, pre-commit included, but the
+       corvus canary (by design until step 5's merge). **Owed**: K's macOS
+       ThreadSanitizer (K's validation above).
      - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
        N × cost per element ÷ F helpers, and none (the caller runs the
        batch alone, as VECTORIZED) when that is zero. Since E2 decides
