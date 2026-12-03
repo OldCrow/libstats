@@ -302,7 +302,10 @@ design decision (all four machines' L7).
   **E1 done 2026-12-01** (step 5's E1 entry; evidence on the prototype
   branch, `docs/bench-evidence/2026-12-01-ivybridge-e1-sched/`, `31f3508`), in a
   fresh worktree `build-ivb-proto/wt` (the step-4 one was gone), Release
-  0 warnings, 137/137. Still owed on I: the kAvx re-capture (step 7).
+  0 warnings, 137/137. **E2 stage 0 done 2026-12-02** (step 5's E2 entry;
+  prototype branch, `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`,
+  `236b420`): I's 3× needs a caller that keeps running between calls. Still
+  owed on I: E2 stage 2; the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -2060,6 +2063,38 @@ From the four L7 results and Z's `pool_wake_bench` run.
        (b)'s key; stage 2's floor rules on M need it. (d) Unresolved:
        VECTORIZED Gamma CDF after the ≈30 ms sleep is bimodal per process
        (≈490 or ≈815), not attributable to a configuration in two rounds.
+       **I, done 2026-12-02** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`, `236b420`, run at
+       `24d4fd8`, library `71f527a`; `schedutil`, on AC, screen locked, load
+       gate 0.23–0.29 at every start; 96 cells, all bit-identical; sleeping
+       gaps 2.15–2.17 ms and 20.16–20.18 ms, inside the stop; the script's
+       first Linux run, unchanged). The rounds agree to within 1% in most
+       cells. (a) **I's 3× does not survive a sleeping caller**: after a busy
+       20 ms `guided` ÷ `guidedNC` 0.33–0.39 (E1 reproduced); after a 20 ms
+       sleep 0.92–0.96, after a 2 ms sleep 0.89–0.95; back to back 1.03–1.05
+       in both modes. A sleeping caller on I reads like K, M and Z. (b) **On
+       Ivy Bridge the busy caller lifts the whole package, not only its own
+       core**: after a busy 20 ms the caller and every worker run pieces at
+       1,097–1,123 ns per element; with the caller waiting the workers run at
+       2,954–3,291, and after a sleep everyone runs at 3,249–3,466, caller
+       included, for the whole 8–9.5 ms call (one package clock under
+       `schedutil`; ratio ≈3.0 fits the 1.2 GHz floor against turbo
+       [inference; no frequency sampled]). Z's head start was the caller's
+       core alone. (c) After a sleep the caller still finishes the call 6–7%
+       sooner (share 12.2%), though the first worker starts later (102–103 µs
+       against 75–79). (d) **A 2 ms sleep barely cools I** (VECTORIZED 1.01×
+       its busy value; Z 1.19–1.25, K's ≈3 ms 1.21–1.26); **20 ms asleep
+       does**: VECTORIZED 1.67–2.07× slower, `guided` 2.6–2.8×, PARALLEL's lead
+       4.6–5.0× down to 3.0–3.7×, still wide on the costly row. (e) `even`
+       loses to the 2 ms sleep (213–253 against 161–184 busy) where `guided`
+       moves 6–8%. **I separates gate (b) from (c), in (b)'s favour, for a
+       caller that computes between calls**: (c) makes that caller wait on
+       the costly row after a gap and costs it 2.6–3.0× on I; (b) keys on the
+       time since the previous call, lets it join, and waits only back to
+       back, where K's 1.12–1.28 is. The pool cannot tell a busy caller from
+       a sleeping one; (b) is right for both, (c) only for the sleeper. I's
+       reading, not a decision. **For stage 2**: I's floor needs the sleeping
+       key after 20 ms, not after 2 ms.
      - **Stage 1, waking the helpers in one operation (library, on the
        prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
        probe wakes each helper with its own `submitVoid` (a lock, a queue
@@ -2125,6 +2160,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    with the caller taking part, with the sleeping gap that decides the
    caller's gate: **stage 0 first** (the sleeping gap in the probe, built
    and smoke-tested on Z, run on I then K; "What E2 needs built" under E2).
+   **Stage 0 is done on all four (2026-12-02)**; the caller's gate among
+   (a), (b) and (c) is the user's to decide, then stage 1.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
