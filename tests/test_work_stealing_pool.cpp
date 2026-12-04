@@ -254,7 +254,7 @@ TEST(WorkStealingPool, ParallelForDoesNotDeadlockOnTaskException) {
 }
 
 // TEST-7a: getOptimalThreadCount() must be capped at 32.
-// AGENTS.md / Batch 9A: 'WorkStealingPool::getOptimalThreadCount() capped at 32 workers'.
+// The pool caps its worker count at 32 however many cores the machine reports.
 TEST(WorkStealingPool, OptimalThreadCountCappedAt32) {
     const std::size_t cap = 32u;
     const std::size_t optimal = WorkStealingPool::getOptimalThreadCount();
