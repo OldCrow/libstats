@@ -1,0 +1,75 @@
+"""Late-join tables from r<k>_<loop|batch>.csv and trace_r<k>_<loop|batch>.txt (K's layout).
+
+usage: python tabulate_join.py <run dir>
+Per size and wake, round by round: guided and guidedJ as a fraction of guidedNC; the medians of
+every rule (mean of rounds); then, from the traces, the first worker start, the runners and the
+caller's share for guided, guidedNC and guidedJ.
+"""
+import csv
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+
+d = sys.argv[1] if len(sys.argv) > 1 else "."
+cells = defaultdict(dict)  # (size, wake, rule) -> {round: ns}
+bad = 0
+for f in sorted(glob.glob(os.path.join(d, "r*_*.csv"))):
+    m = re.match(r"r(\d+)_(loop|batch)\.csv", os.path.basename(f))
+    if not m:
+        continue
+    rnd, wake = int(m.group(1)), m.group(2)
+    with open(f, encoding="utf-8") as fh:
+        for row in csv.DictReader(line for line in fh if not line.startswith("#")):
+            assert row["Wake"] == wake and row["Gap_us"] == "0"
+            cells[(int(row["Size"]), wake, row["Schedule"])][rnd] = float(row["MedianNsPerElement"])
+            bad += row["BitIdentical"] != "1"
+rounds = sorted({r for v in cells.values() for r in v})
+print(f"timed cells: {sum(len(v) for v in cells.values())}; not bit-identical: {bad}; rounds: {rounds}\n")
+
+RULES = ["vec", "even", "guided", "guidedNC", "guidedJ"]
+mean = lambda v: sum(v) / len(v)
+print("## median ns/element, mean of four rounds (range)\n")
+print("| Size | Wake | " + " | ".join(RULES) + " |")
+print("|---|---|" + "---|" * len(RULES))
+for size in (15000, 20000):
+    for wake in ("loop", "batch"):
+        txt = []
+        for r in RULES:
+            v = list(cells[(size, wake, r)].values())
+            txt.append(f"{mean(v):.1f} ({min(v):.1f}–{max(v):.1f})")
+        print(f"| {size:,} | {wake} | " + " | ".join(txt) + " |")
+print()
+
+print("## guided and guidedJ as a fraction of guidedNC, round by round (r1, r2, r3, r4)\n")
+print("| Size | Wake | guided ÷ guidedNC | guidedJ ÷ guidedNC | guidedJ ÷ guided |")
+print("|---|---|---|---|---|")
+for size in (15000, 20000):
+    for wake in ("loop", "batch"):
+        nc = cells[(size, wake, "guidedNC")]
+        g = cells[(size, wake, "guided")]
+        j = cells[(size, wake, "guidedJ")]
+        f = lambda a, b: ", ".join(f"{a[r] / b[r]:.2f}" for r in rounds)
+        print(f"| {size:,} | {wake} | {f(g, nc)} | {f(j, nc)} | {f(j, g)} |")
+print()
+
+tr = defaultdict(list)  # (size, wake, rule) -> [(share, first, runners, lastEnd)]
+for f in sorted(glob.glob(os.path.join(d, "trace_r*_*.txt"))):
+    wake = re.match(r"trace_r\d+_(loop|batch)\.txt", os.path.basename(f)).group(1)
+    for line in open(f, encoding="utf-8"):
+        if line.startswith("#trace,GammaCDF"):
+            x = line.strip().split(",")
+            tr[(int(x[2]), wake, x[5])].append((float(x[7]), float(x[10]), float(x[14]), float(x[12]), float(x[6])))
+print("## trace: caller's share, first worker start (us), runners, call end (us), submit (us); "
+      "range over the four rounds\n")
+print("| Size | Wake | Rule | Caller share | First worker | Runners | Call end | Submit |")
+print("|---|---|---|---|---|---|---|---|")
+rng = lambda v, fmt="{:.1f}": (fmt.format(min(v)) + "–" + fmt.format(max(v))) if min(v) != max(v) else fmt.format(v[0])
+for size in (15000, 20000):
+    for wake in ("loop", "batch"):
+        for rule in ("guided", "guidedNC", "guidedJ"):
+            v = tr[(size, wake, rule)]
+            print(f"| {size:,} | {wake} | {rule} | {rng([t[0] for t in v], '{:.3f}')} | "
+                  f"{rng([t[1] for t in v])} | {rng([t[2] for t in v], '{:.0f}')} | "
+                  f"{rng([t[3] for t in v], '{:.0f}')} | {rng([t[4] for t in v])} |")

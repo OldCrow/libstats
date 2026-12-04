@@ -1,0 +1,52 @@
+2026-12-04T15:03:18  e2 join start t=12 gaps=0 sizes=15000,20000 rounds=4 smoke=0
+2026-12-04T15:03:18  waiting 180s
+2026-12-04T15:06:34  start wake=loop r1_loop.csv gate=4.5,5 probe_ms=658.9
+2026-12-04T15:06:34    args: SCHED_WAKE=loop SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:06:49  end exit=0
+2026-12-04T15:07:02  start trace wake=loop gate=4.2,4.2 probe_ms=655.1
+2026-12-04T15:07:02    args: SCHED_WAKE=loop SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:07:10  end exit=0
+2026-12-04T15:07:24  start wake=batch r1_batch.csv gate=3.4,2.3 probe_ms=657.6
+2026-12-04T15:07:24    args: SCHED_WAKE=batch SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:07:38  end exit=0
+2026-12-04T15:07:51  start trace wake=batch gate=4.6,5.9 probe_ms=655.3
+2026-12-04T15:07:51    args: SCHED_WAKE=batch SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:08:00  end exit=0
+2026-12-04T15:08:13  start wake=batch r2_batch.csv gate=2.5,3.3 probe_ms=651.6
+2026-12-04T15:08:13    args: SCHED_WAKE=batch SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:08:27  end exit=0
+2026-12-04T15:08:40  start trace wake=batch gate=3.2,4.5 probe_ms=655.5
+2026-12-04T15:08:40    args: SCHED_WAKE=batch SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:08:49  end exit=0
+2026-12-04T15:09:02  start wake=loop r2_loop.csv gate=2.7,4.5 probe_ms=648.4
+2026-12-04T15:09:02    args: SCHED_WAKE=loop SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:09:16  end exit=0
+2026-12-04T15:09:30  start trace wake=loop gate=5.5,5.4 probe_ms=648.2
+2026-12-04T15:09:30    args: SCHED_WAKE=loop SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:09:38  end exit=0
+2026-12-04T15:09:51  start wake=loop r3_loop.csv gate=3.7,4.2 probe_ms=651.6
+2026-12-04T15:09:51    args: SCHED_WAKE=loop SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:10:05  end exit=0
+2026-12-04T15:10:19  start trace wake=loop gate=4.9,4.8 probe_ms=684.2
+2026-12-04T15:10:19    args: SCHED_WAKE=loop SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:10:27  end exit=0
+2026-12-04T15:10:41  start wake=batch r3_batch.csv gate=3.9,4.2 probe_ms=644.1
+2026-12-04T15:10:41    args: SCHED_WAKE=batch SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:10:55  end exit=0
+2026-12-04T15:11:08  start trace wake=batch gate=5.3,4.8 probe_ms=652.7
+2026-12-04T15:11:08    args: SCHED_WAKE=batch SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:11:17  end exit=0
+2026-12-04T15:11:30  start wake=batch r4_batch.csv gate=3.9,3.1 probe_ms=649.7
+2026-12-04T15:11:30    args: SCHED_WAKE=batch SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:11:44  end exit=0
+2026-12-04T15:11:57  start trace wake=batch gate=5.4,5.4 probe_ms=649
+2026-12-04T15:11:57    args: SCHED_WAKE=batch SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:12:06  end exit=0
+2026-12-04T15:12:19  start wake=loop r4_loop.csv gate=5.3,2.4 probe_ms=654.7
+2026-12-04T15:12:19    args: SCHED_WAKE=loop SCHED_TRACE=0 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | vec,even,guided,guidedNC,guidedJ
+2026-12-04T15:12:33  end exit=0
+2026-12-04T15:12:46  start trace wake=loop gate=4.1,4.6 probe_ms=646.6
+2026-12-04T15:12:46    args: SCHED_WAKE=loop SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=12 GammaCDF | 15000,20000 | 0 | guided,guidedNC,guidedJ
+2026-12-04T15:12:55  end exit=0
+2026-12-04T15:12:55  no Modern Standby entry or exit during the run
+2026-12-04T15:12:55  e2 join DONE
