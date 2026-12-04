@@ -118,20 +118,14 @@ milestone.
 
 ### Rules on every machine
 
-- Commit or push only when the user asks. Commits are signed; never
-  disable signing. `git pull --rebase` before editing your status line.
-- A failure, a new warning or an unexpected oracle row: stop and report
-  with evidence. Fix nothing in library code without the user's decision;
-  a fix goes to `main` through a PR and the affected machines rerun.
-- Release builds for every number. Fresh configure (remove the build
-  directory first), so the warning count is the build's and not a cache's.
-- Timing (P3) on a quiet machine: no builds, sweeps or other sessions. On I
-  the rule is a 1-minute load below 0.30, run by the user from a terminal;
-  on K a load below 2.0; on Z opt every timed process out of power
-  throttling and launch each binary yourself (`docs/VALIDATION_HISTORY.md`,
-  "Zen 4 timing: power throttling").
-- On the Macs, run every library binary outside the Claude Code sandbox
-  (it hides the `hw.*cachesize` sysctls and the SSH agent).
+Standing rules — commits and signing, validation findings, quiet timing
+runs, the Mac sandbox — are in `AGENTS.md` (Testing, Landing changes) and
+the global rules, not here. Specific to these legs:
+
+- `git pull --rebase` before editing your status line.
+- Fresh configure (remove the build directory first), so the warning count
+  is the build's and not a cache's.
+- On I, the user runs timing (P3) from a terminal.
 
 ### The legs
 
@@ -1016,28 +1010,14 @@ Status by machine (each machine edits only its own line):
   worktrees `libstats-rows` and `libstats-v2.4.1` removed.
 
 ### Rules on every machine
-- Commit or push only when the user asks. Commits are signed (YubiKey);
-  never disable signing; batch a commit and its push.
+Standing rules are in `AGENTS.md` (Testing, Platform-Specific Notes) and
+the global rules; the Zen 4 power-throttling mechanism is in
+WINDOWS-TOOLCHAIN.md §6 in OldCrow/standards. Specific to this runbook:
+
 - Edit only your own status line above; `git pull --rebase` first.
 - Validate at the freeze head `2f506ae` (Status: it moves when a
   defect is fixed; validate at the latest); confirm it with `git log -1`
-  before R1. Library code changes only by the user's decision: see Status.
-- New defects or unexpected oracle rows: stop and report with evidence.
-  Fix nothing in library code without the user's decision.
-- Quiet runs (R3) alone on the machine: no builds, sweeps or other
-  sessions. On K, wait for the load average to fall below 2.0.
-- On Z, a locked screen puts running processes under Windows power
-  throttling (EcoQoS): base clock, 1.5× slower, and it stays with that
-  process after unlock [DERIVED, 2026-10-05]. Opt each measured process
-  out (`SetProcessInformation`, ProcessPowerThrottling, EXECUTION_SPEED
-  in ControlMask, StateMask 0); children do not inherit it, so launch
-  every binary yourself, not through ctest. Helper:
-  `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1`.
-- Performance numbers from Release builds only.
-- On the Macs, run every library binary (tests, tools, sweeps, benches,
-  profiles) outside the Claude Code sandbox: it blocks the
-  `hw.*cachesize` sysctls, so cache sizes read 0 and the cache-derived
-  tuning changes. The sandbox also blocks the SSH agent for `git fetch`.
+  before R1.
 
 ### Cold start (K, M)
 1. `git fetch`; `dev/v2.4.2` must be at the freeze head `2f506ae` or

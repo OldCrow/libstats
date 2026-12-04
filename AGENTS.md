@@ -283,6 +283,17 @@ Test categories, labels, and the coverage breakdown are in
 parallel strategies show less speedup on a loaded machine — a measurement
 problem, not a correctness one.
 
+**A timing run needs the machine to itself**: no builds, sweeps or other
+sessions. Wait for a 1-minute load below 0.30 on the Linux box and below 2.0
+on the Kaby Lake Mac; on the Zen 4 box, see Platform-Specific Notes. On the
+Macs, run every library binary outside the Claude Code sandbox: it hides the
+`hw.*cachesize` sysctls, so cache sizes read 0 and the cache-derived tuning
+changes without any error.
+
+**In a validation run, a failure, a new warning or an unexpected oracle row
+is a finding.** Stop and report it with evidence; a fix to library code
+waits for the user's decision, because the other machines must then rerun.
+
 **A new regression guard must be shown to fail against the unfixed state, on the
 platform it targets, before it is trusted.** Two ways a guard can be
 structurally unable to fail, both seen on #97:
@@ -331,6 +342,15 @@ and `docs/CI_CD_GUIDE.md`.
      anything that only matters for one part of the tree belongs in
      .claude/rules/ with a paths: filter, and any multi-step procedure belongs
      in a skill. -->
+
+## Landing changes
+
+- `PLAN.md` and other documentation-only changes push straight to `main`,
+  not through a PR, and start no CI run (`paths-ignore`). `git pull --rebase`
+  first: every machine edits `PLAN.md`.
+- Code, build and CI changes take a PR. No check is required on `main`, so
+  read the PR's CI run before merging and do not use GitHub auto-merge,
+  which would merge at once.
 
 ## Deferred Items
 
