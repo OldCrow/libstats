@@ -2232,7 +2232,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        re-check runs `guided` against `guidedNC` with `SCHED_WAKE=loop` and
        `batch` in the same process sitting, so the wake is compared on one
        machine and build (VECTORIZED alone has varied up to 10.6% between
-       sittings); I, M and Z run the same cells as controls.
+       sittings); I, M and Z run the same cells as controls (folded into
+       the late-join run, which includes them; "Late-join runbook").
        **Stop and report** on: a ThreadSanitizer warning; a guard that
        passes against the loop; any correctness failure; a probe row with
        `BitIdentical=0`.
@@ -2309,7 +2310,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        **Added from stage 0 [Z, 2026-12-02]**: (1) **K's back-to-back loss
        re-checked on the stage-1 wake first**: `guided` against `guidedNC`
        on Gamma CDF 15,000 and 20,000 at gap 0 on K (and I, Z, M as the
-       control). If the loss is gone, gate (a) is enough and no threshold is
+       control, folded into the late-join run). If the loss is gone, gate (a) is enough and no threshold is
        needed. (2) **Only if it remains, a fine gap sweep** on K, with I as
        the check that nothing is lost there: busy gaps of 0, 50, 100, 250
        and 500 µs and 1 ms, to place (b)'s back-to-back threshold. (3) The
@@ -2356,7 +2357,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
        **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
        or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
        Release library (it now has `submitBatch`; I and M built before
-       `9351aef`) and its correctness suite; build `sched_probe.cpp` after it
+       `9351aef`) and run its correctness suite (`ctest -LE
+       "timing|benchmark"`, 137/137 plus the five `ThreadPoolSubmitBatch`
+       tests inside `test_thread_pool`); build `sched_probe.cpp` after it
        as for E1; smoke test `SMOKE=1` (every row `BitIdentical=1`, the header
        naming the wake). Then detached, screen locked:
        `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T=<logical
@@ -2364,12 +2367,21 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `T=8 MAX_LOAD=0.30 G=0,2000,20000` under `schedutil` (I's 3× is after
        a busy 20 ms); the question is whether `guidedJ` keeps `guided`'s gain
        over `guidedNC` there. **M**: `T=8`, gap 0, M's ambient-CPU gate
-       through a wrapper (E1 runbook). **Z**: 12 threads, gap 0, through its
-       launcher. Four rounds, the wake order alternating; about 25 minutes at
+       through a wrapper (E1 runbook). **Z**: 12 threads, gap 0, through a
+       launcher written from `e2s0.ps1`'s pattern (each process direct,
+       opted out of throttling, display held, the 8% CPU gate, Kernel-Power
+       506/507 logged; `SCHED_WAKE` and `LIBSTATS_THREAD_COUNT` set per
+       process; the rules, rounds and wake order of `e2_join_run.sh`), kept
+       with the evidence as `.txt`. Four rounds, the wake order alternating; about 25 minutes at
        gap 0, about an hour at three gaps. **Report** under
        `docs/bench-evidence/<date>-<machine>-e2-join/` in K's layout: per
        size, gap and wake, `guided` and `guidedJ` ÷ `guidedNC`, and from the
-       trace the first worker start, runners and the caller's share. **Stop
+       trace the first worker start, runners and the caller's share (K's
+       tables were computed inline; no analysis script is shipped). `git
+       pull --rebase` before pushing to the prototype branch; then one line
+       here under K's late-join entry: done, head, evidence path, and for I
+       whether `guidedJ` keeps `guided`'s gain over `guidedNC` after the
+       busy 2 and 20 ms gaps. **Stop
        and report** on `BitIdentical=0`, a hung probe (the caller's wait for
        a helper that never comes) or a gate that never passes.
      **Machine order**: results are independent, so the order does not
@@ -2404,10 +2416,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
    against (b) is left to stage 2. E2 stage 1, the one-operation wake
    (`submitBatch`), is done (Z `9351aef`, CI green on `bbb1e20`, K's
-   macOS ThreadSanitizer 2026-12-03). **Next concrete step: E2 stage 2**,
-   starting with K's back-to-back re-check (`guided` against `guidedNC`
-   under `SCHED_WAKE=loop` and `batch` in one sitting; I, M and Z run the
-   same cells as controls); "What E2 needs built" under E2.
+   macOS ThreadSanitizer 2026-12-03). E2 stage 2 has begun on K: the
+   back-to-back re-check (2026-12-04) found the caller's cost larger under
+   the batch wake, and the late join (`guidedJ`, `c9687ce`) removes it on
+   K. **Next concrete step: the late join on I, M and Z** ("Late-join
+   runbook" under E2's stage 2 items; independent; I first, since I's
+   result decides whether the caller always takes part with the late join
+   and the fine gap sweep is dropped). Then the floor rules of stage 2.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
