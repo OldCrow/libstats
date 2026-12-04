@@ -2322,13 +2322,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
        every machine: M's sleeping floor is an E-cluster floor; I's needs
        the key after 20 ms, not after 2 ms; K's ≈3 ms and ≈30 ms sleeps are
        the gaps macOS gives a locked screen.
-       (4) **Added [Z, 2026-12-04; with the late-join proposal, pending the
-       user's sign-off]**: if the late join is the base, (2) is dropped, and
-       the floor matrix runs `guidedJ` against `guided` and `guidedNC` on the
+       (4) **Decided [user, 2026-12-04], with the late join as the base**:
+       (2) is dropped, and the floor matrix runs `guidedJ` against `guided`
+       and `guidedNC` on the
        cheap rows (Poisson and LogNormal PDF, 4,096 to 25,000) under busy and
        sleeping gaps, and on Gamma CDF 15,000 and 20,000 under the sleeping
        gaps, on all four machines: the late join's unmeasured cells
-       ("Proposed: the late join as the base", risks (2) and (3)). The probe
+       ("Decided: the late join as the base", risks (2) and (3)). The probe
        rule for the bounded wait (a time limit on `guidedJ`'s wait for its
        first worker) is added before that run, so stage 2 measures the rule
        as it would ship.
@@ -2417,8 +2417,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
        measure the wake. With K and I, the four are consistent with the
        caller always taking part through the late join and no back-to-back
        threshold [Z's reading; user decides].
-       **Proposed: the late join as the base [Z, 2026-12-04; for the user's
-       sign-off].** *The case* (Gamma CDF, the costly row): `guidedJ` ÷
+       **Decided: the late join as the base [user, 2026-12-04; proposed by
+       Z the same day].** The caller always takes part through the late join;
+       the wait for the first worker is bounded; a pool thread never waits;
+       the fine gap sweep is dropped; `guidedJ` joins stage 2's floor matrix
+       ((4) under the stage-2 items). *The case* (Gamma CDF, the costly row): `guidedJ` ÷
        `guidedNC` is 0.94–1.07 on K (where `guided` read 1.06–1.46: the only
        measured cost of the caller taking part, gone under either wake);
        0.32–0.41 after a busy 20 ms and 0.86–0.93 after 2 ms on I, level
@@ -2532,12 +2535,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
    keeps I's gain after a busy gap, so on K and I the caller can always take
    part with the late join [user decides]. **M is done (2026-12-04)**, a
    neutral control (every B rule level); **Z is done (2026-12-04)**, a
-   neutral control as M. The late join is complete on all four. **Next:
-   the user's sign-off on "Proposed: the late join as the base"** (under
-   Z's late-join entry: the late join as the base, a bounded wait, a pool
-   thread never waiting, the fine gap sweep dropped, `guidedJ` added to
-   stage 2's floor matrix), **then the bounded-wait probe rule, then stage
-   2's floor rules.**
+   neutral control as M. The late join is complete on all four, and
+   **the late join is the base (decided, user, 2026-12-04**; "Decided: the
+   late join as the base" under Z's late-join entry: a bounded wait, a pool
+   thread never waiting, the fine gap sweep dropped, `guidedJ` in stage 2's
+   floor matrix). **Next concrete step: the bounded-wait probe rule, then
+   stage 2's floor rules.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
