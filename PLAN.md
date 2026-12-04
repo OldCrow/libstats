@@ -305,7 +305,8 @@ design decision (all four machines' L7).
   0 warnings, 137/137. **E2 stage 0 done 2026-12-02** (step 5's E2 entry;
   prototype branch, `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`,
   `236b420`): I's 3× needs a caller that keeps running between calls. Still
-  owed on I: E2 stage 2; the kAvx re-capture (step 7).
+  owed on I: the rest of E2 stage 2 (the late join done 2026-12-04,
+  `e1535dd`; step 5's E2 entry); the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -2354,6 +2355,24 @@ From the four L7 results and Z's `pool_wake_bench` run.
        feeds [OPEN, user after I]**: if I keeps its gain under `guidedJ`,
        the caller always takes part with the late join, and the fine gap
        sweep (2) and its threshold are not needed.
+       **I, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-03-ivybridge-e2-join/`, `e1535dd`, run at
+       `c9687ce`; `schedutil`, load gate 0.04–0.28 at every start; 240 timed
+       and 144 traced rows, all bit-identical). **`guidedJ` keeps `guided`'s
+       gain over `guidedNC` after both busy gaps**: 0.32–0.41 after 20 ms and
+       0.86–0.93 after 2 ms, under either wake (`guidedJ` ÷ `guided`
+       0.94–1.02, and 0.89–0.90 in `guidedJ`'s favour at 15,000 after 20 ms
+       under the batch wake). Back to back under the batch wake every B rule
+       is level (`guidedJ` and `guided` 0.99–1.00 of `guidedNC`); under the
+       loop 1.02–1.06, the probe's submit loop's cost, not the join's. Trace:
+       K's four-runner state does not occur on I (8 runners under every rule
+       and wake but `guidedNC` after 2 ms, 7); after a busy 20 ms `guidedJ`'s
+       caller and workers run pieces at 1,041–1,122 ns per element against
+       `guidedNC`'s 2,638–3,269, the caller's wait for its first helper
+       (15–33 µs under the batch wake) too short to lose the clock it holds.
+       **The condition above holds on I**: the caller can always take part
+       with the late join and the fine gap sweep is not needed [I's reading;
+       user decides, M and Z as controls].
        **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
        or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
        Release library (it now has `submitBatch`; I and M built before
@@ -2422,7 +2441,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    K. **Next concrete step: the late join on I, M and Z** ("Late-join
    runbook" under E2's stage 2 items; independent; I first, since I's
    result decides whether the caller always takes part with the late join
-   and the fine gap sweep is dropped). Then the floor rules of stage 2.
+   and the fine gap sweep is dropped). **I is done (2026-12-04)**: `guidedJ`
+   keeps I's gain after a busy gap, so on K and I the caller can always take
+   part with the late join [user decides]; M and Z remain as controls. Then
+   the floor rules of stage 2.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
