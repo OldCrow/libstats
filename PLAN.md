@@ -2391,6 +2391,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
        5–9 µs wait does not move it to the E cluster. The wake does not move
        the medians (submit 3.3–4.0 µs batch against 4.6–6.1 loop). Adds no
        evidence for a threshold; Z is the last control.
+       **Z, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-04-zen4-e2-join/`, run at `ffbc620`,
+       library with `submitBatch`, 137/137 that afternoon; 12 threads, gap 0,
+       through Z's launcher `e2join.ps1.txt`; gates 2.3–5.9%, no standby; 80
+       timed and 48 traced rows, all bit-identical). **Neutral control, as
+       M**: `guided` ÷ `guidedNC` 0.97–1.03 and `guidedJ` ÷ `guidedNC`
+       0.96–1.01 in every round-cell under either wake; `guidedJ` ÷ `guided`
+       0.97–1.01; the wake does not move the medians. Trace: K's four-runner
+       state does not occur (12 runners under every rule and wake, `guidedNC`
+       once 11); the first worker starts within 5.6 µs (7.0 once) with the
+       caller joining at once, late or not at all; the caller does 9.3–10.4%
+       of the elements. Not traced: on Gamma CDF the trace's submit figure
+       reads 16.6–21.0 µs under both wakes, so on that row it does not
+       measure the wake. With K and I, the four are consistent with the
+       caller always taking part through the late join and no back-to-back
+       threshold [Z's reading; user decides].
        **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
        or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
        Release library (it now has `submitBatch`; I and M built before
@@ -2462,8 +2478,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    and the fine gap sweep is dropped). **I is done (2026-12-04)**: `guidedJ`
    keeps I's gain after a busy gap, so on K and I the caller can always take
    part with the late join [user decides]. **M is done (2026-12-04)**, a
-   neutral control (every B rule level); Z remains, the last control. Then
-   the floor rules of stage 2.
+   neutral control (every B rule level); **Z is done (2026-12-04)**, a
+   neutral control as M. The late join is complete on all four. **Next:
+   the user's decision on the caller** (the late join as the base, and
+   whether the fine gap sweep and its threshold are dropped), **then the
+   floor rules of stage 2.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
