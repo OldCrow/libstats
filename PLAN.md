@@ -2332,6 +2332,39 @@ From the four L7 results and Z's `pool_wake_bench` run.
        rule for the bounded wait (a time limit on `guidedJ`'s wait for its
        first worker) is added before that run, so stage 2 measures the rule
        as it would ship.
+       **The bounded wait, and the machine order [user, 2026-12-04; Z's
+       proposal].** *Build on Z first*, where the rule's mechanism is at
+       risk: Windows cannot wait 50 µs on a condition variable
+       (`std::condition_variable::wait_for` under MSVC waits in whole
+       milliseconds, on top of the timer tick, up to 15.6 ms; stage 0), so a
+       50 µs bound could become 0 (the caller does not wait, and K's
+       four-runner state returns) or 1–15.6 ms (an unbounded wait in
+       practice); Linux and macOS take µs timeouts. Candidates: a timed
+       condition-variable wait (likely too coarse on Windows) and a short
+       loop that yields the CPU until the first worker enters or the bound
+       passes. The probe logs the wait achieved, as it logs achieved gaps;
+       Z checks it natively and in its WSL guest (Linux) before any
+       measurement. The bound is a probe parameter (e.g. `SCHED_JOIN_US`,
+       default 50, from the measured first-worker starts: 5–10 µs usually,
+       15–59 in the slow cases), not a constant, so stage 2 can test its
+       sensitivity where the bound takes effect. *Measure in stage 2 in the
+       order of where the late join can lose* (where first workers start
+       slowly: where the bound takes effect, and where a waiting caller
+       loses most on a short cheap-row call): (1) **K**: the slowest starts
+       with the caller present (34–51 µs under the batch wake; 50–59 after
+       its ≈30 ms sleep, at a 50 µs bound); the test of whether a bounded
+       late join, and the mechanism chosen (yielding rather than blocking),
+       still removes the four-runner state; cheap rows after a sleep are
+       where the late join's idle time costs most. (2) **I**: workers start
+       75–103 µs late after a sleep, so the bound takes effect; the busy
+       caller's 3× must survive it (its wait was 15–33 µs); cheap rows under
+       `schedutil` move the crossover most. (3) **M**: after a sleep the
+       whole batch runs on the E cluster and a ≈3 ms sleep already flips a
+       cheap row's crossover; the late join's cheap rows after a sleep are
+       unmeasured there. (4) **Z**: fast wakes (first worker within about
+       6 µs), neutral throughout; least informative. K and I are
+       independent and may run at the same time; they come first because
+       their results are the ones that could change the design.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -2539,8 +2572,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    **the late join is the base (decided, user, 2026-12-04**; "Decided: the
    late join as the base" under Z's late-join entry: a bounded wait, a pool
    thread never waiting, the fine gap sweep dropped, `guidedJ` in stage 2's
-   floor matrix). **Next concrete step: the bounded-wait probe rule, then
-   stage 2's floor rules.**
+   floor matrix). **Next concrete step: the bounded-wait probe rule, built
+   and checked on Z (the Windows timeout is the risk), then stage 2's floor
+   rules on K, I, M and Z in that order** ("The bounded wait, and the machine
+   order" under the stage-2 items).
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
