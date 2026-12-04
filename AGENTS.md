@@ -194,9 +194,9 @@ run), and reading the test catches neither. Detail: `docs/test_architecture.md`.
 - `PLAN.md` and other documentation-only changes push straight to `main`,
   not through a PR, and start no CI run (`paths-ignore`). `git pull --rebase`
   first: every machine edits `PLAN.md`.
-- Code, build and CI changes take a PR. No check is required on `main`, so
-  read the PR's CI run before merging and do not use GitHub auto-merge,
-  which would merge at once.
+- Code, build and CI changes take a PR. `main` requires verified signatures
+  and no status check, so read the PR's CI run before merging by hand
+  (auto-merge and rebase-merge are disabled).
 
 ## Deferred Items
 
