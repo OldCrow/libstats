@@ -12,227 +12,23 @@ carry (shipped releases, closed milestones, the Resolved log, the
 **Released 2026-11-25**: PR #336 merged as `c744eb3`, signed tag
 `v2.5.1` on that commit, GitHub release published. What is left is step
 6 below (`main` into the v3.0.0 branch) and the pylibstats pin [user].
-The rest of this section is the record of how it was validated.
 
-A patch over v2.5.0 from `main`: no API change, six library commits since
-the tag. **Order [user, 2026-11-23]: every machine validates the code
-below first; the version bump, CHANGELOG and matrix follow in one release
-PR.** Nothing here is the v3.0.0 work, which stays on
-`dev/v3.0.0-corvus-adoption` with its own legs in that branch's `PLAN.md`.
-
-### The code to validate
-
-**`7069adc`** (`main`, 2026-11-23). Later commits on `main` may touch
-documents only; a machine checks out `main`'s tip and confirms the code is
-the same before P1:
-
-```bash
-git fetch origin && git checkout origin/main
-git diff --stat 7069adc HEAD -- src include tests tools cmake CMakeLists.txt CMakePresets.json
-```
-
-The diff must be empty. If it is not, the code moved: stop, read this
-section again at the new tip, and validate that commit instead.
-
-**Where to work** [added 2026-11-23]. This section lives on `main` only; a
-session that starts in the `dev/v3.0.0-corvus-adoption` checkout reads it
-with `git show origin/main:PLAN.md`. Do the legs in a separate worktree of
-`main` (`git worktree add --detach <dir> origin/main`) with its own new
-build directories, so the dev checkout and its builds are left as they
-are. A build directory made from the dev branch is the wrong code and must
-not be reused here. The Windows clang-cl presets exist only on the dev
-branch: on `main`, Z configures its two builds as it did for v2.5.0.
-
-What changed in the library since `v2.5.0` (`git log v2.5.0..7069adc -- src include`):
-
-| Commit | Change | Where it can show on a machine |
-|---|---|---|
-| `7856b3a`, `81574a8` (#289) | `logical_cores` and `physical_cores` take the OS bound | pool sizes; `system_inspector` core counts |
-| `237cb9e` (#288) | Intel_Legacy default grain is no longer its 32,768 maximum | Sandy/Ivy Bridge only (I) |
-| `6ae7c01` (#308) | Gaussian `fit()` counts the between-chunk variance in full | parallel `fit()` results |
-| `7d2e046` (#324) | `ThreadPool::getOptimalThreadCount()` computed once | every PARALLEL batch on glibc, about 10 µs less on I; unmeasured elsewhere |
-| `f0ffe13` (#325, closes #268) | `ExponentialDistribution::setParameters(double)` defined | new symbol |
-| `7069adc` (#326, closes #316) | Cauchy quantile below a tail probability of 1e-9 | results move by at most 2 ulp there; finite where it was ±inf at subnormal p |
-
-New gates, all in binaries CI's correctness run executes:
-`ThreadPoolIntegration.OptimalThreadCountMakesNoSystemCallPerCall` (Linux
-only; absent elsewhere), `ContractGates.Issue268_ExponentialSetParametersIsDefined`,
-`ContractGates.Issue316_CauchyQuantileFiniteAtSubnormalP`.
+Validated on I, K, M and Z at code `7069adc` (legs P1–P4: correctness,
+`simd_verification`, quiet timing, accuracy sweep): the matrix is
+`docs/VALIDATION_HISTORY.md`, "v2.5.1 — validation matrix"; evidence under
+`docs/bench-evidence/2026-11-2{3,4}-*-v2.5.1/`. The leg definitions,
+per-machine status lines and release-PR steps are in
+`git show 121b4dd:PLAN.md`. Nothing here is the v3.0.0 work, which stays
+on `dev/v3.0.0-corvus-adoption` with its own legs in that branch's
+`PLAN.md`.
 
 Not in this release: the pool wake-up and idle-burn work (held for the
 v3.0.0 design), #156 (the M1 throughput regression, gated on corvus), and
 every other open issue in the "Accuracy, contracts & kernel hygiene patch"
 milestone.
 
-### Leg status (edit only your own line)
-
-- **I — Ivy Bridge, AVX, Linux, GCC 13.3 and Clang 18**: **P1–P4 done
-  2026-11-23** at `51e1390` (code identical to `7069adc`), fresh Ninja
-  Release configures. GCC 13.3.0 and Clang 18.1.3: 0 warnings each; tier
-  AVX; 8 logical and 4 physical cores read (16 threads at the 2026-11-16
-  baseline, #289); correctness 132/132 each (131 at the baseline, #288);
-  `simd_verification` 140 pass, 0 fail each; timing 14/14 each, quiet
-  (load 0.29 at each start, `schedutil`). Sweep (GCC): 26,882 rows, 190
-  self-checks, 0 contract violations; the `isa=AVX` block changes in its
-  banner and seven `cauchy` rows only, kept as a diff and not committed.
-  Evidence: `docs/bench-evidence/2026-11-23-ivybridge-v2.5.1/`. Raised:
-  `tools/cpp20_features_inspector` now links under both compilers
-  although #290 is open. Explained [Z, 2026-11-23]: `7d56812` (PR #304,
-  2026-11-17, after the baseline) fixed the link on `main`; #290 stays
-  open for its install-contract remainder, fixed on the v3.0.0 branch.
-- **K — Kaby Lake, AVX2, macOS 13.7.8, AppleClang 15.0.0**: **P1–P4 done
-  2026-11-23** at `3dd8358` (code identical to `7069adc`), fresh Ninja
-  Release configure in a worktree of `main`. 0 warnings; tier AVX2+FMA; 8
-  logical and 4 physical cores read; correctness 132/132 (`-j6`);
-  `simd_verification` 140 pass, 0 fail; timing 14/14, screen locked
-  (load 1.38 at the start). Sweep: 26,882 rows, 190 self-checks, 0
-  contract violations; the `isa=AVX2` block changes in its banner and
-  seven `cauchy` rows only, to I's figures (quantile max rel 2.774e-16
-  here, unchanged), kept as a diff and not committed. Evidence:
-  `docs/bench-evidence/2026-11-23-kabylake-v2.5.1/`.
-- **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: **P1–P4 done
-  2026-11-24** at `53cef69` (code identical to `7069adc`), fresh Ninja
-  Release configure in a worktree of `main`. 0 warnings; tier NEON; 8
-  logical and 8 physical cores read; correctness 132/132;
-  `simd_verification` 140 pass, 0 fail; timing 14/14, screen locked,
-  ambient CPU 4.8% at the start, with fourteen of the user's background
-  processes (media analysis, Spotlight, sync) suspended for the run
-  [user]. Sweep: 26,882 rows, 190 self-checks, 0 contract violations;
-  the `isa=NEON` block changes in its banner and seven `cauchy` rows
-  only, to I's figures for quantile, cdf and logpdf; the pdf step
-  (4.213e-16 to 3.465e-16) is the 99th percentile here, max rel staying
-  4.713e-16 at a point #326 does not touch. Kept as a diff and not
-  committed. Evidence: `docs/bench-evidence/2026-11-24-m1-v2.5.1/`.
-- **Z — Zen 4, AVX-512, Windows 11, MSVC 19.52 and clang-cl 22.1.3**:
-  **P1–P4 done 2026-11-23** at `b5f0311` (code identical to `7069adc`),
-  fresh Release configures in a worktree of `main`. 0 warnings each; tier
-  AVX-512; 12 logical and 6 physical cores read; correctness 132/132
-  each; `simd_verification` 140 pass, 0 fail each; timing 14/14
-  (clang-cl, each binary opted out of power throttling, CPU 6.1% at the
-  start, clock probe 127 ms before and after). Sweep (clang-cl): 26,882
-  rows, 190 self-checks, 0 contract violations; the `isa=AVX-512` block
-  changes in its banner and seven `cauchy` rows only, to I's figures,
-  kept as a diff and not committed. MSVC's sweep: 0 contract violations.
-  MSVC's toolset is 14.52; v2.5.0 was validated with 14.51. Evidence:
-  `docs/bench-evidence/2026-11-23-zen4-v2.5.1/`.
-
-### Rules on every machine
-
-Standing rules — commits and signing, validation findings, quiet timing
-runs, the Mac sandbox — are in `AGENTS.md` (Testing, Landing changes) and
-the global rules, not here. Specific to these legs:
-
-- `git pull --rebase` before editing your status line.
-- Fresh configure (remove the build directory first), so the warning count
-  is the build's and not a cache's.
-- On I, the user runs timing (P3) from a terminal.
-
-### The legs
-
-The scope is v2.5.0's matrix (`docs/VALIDATION_HISTORY.md`, "v2.5.0 —
-validation matrix") less what a patch does not need: no dispatch-table
-re-derivation (R8), no cost bench against the previous release (R3 steps
-1–3), no separate concurrency stress leg (R9; CI's ThreadSanitizer and
-ASan/UBSan legs ran at `7069adc`, green).
-
-**P1 — native correctness, every compiler the machine validated v2.5.0
-with** (I: GCC 13.3 and Clang 18; K: AppleClang 15; M: AppleClang 21; Z:
-MSVC and clang-cl).
-
-1. Fresh Release configure and build, as for v2.5.0's R1 on that machine
-   (`cmake --preset release -G Ninja` on Linux and the Macs; the two
-   Windows builds as in `AGENTS.md`, "Windows Session Setup"). Record the
-   compiler version and the warning count; v2.5.0 was 0 on every machine,
-   and `9452c6d` cleared I's one Clang warning (`kBudgetTight`).
-2. `system_inspector --quick`: the tier must be the machine's own (AVX,
-   AVX2+FMA, NEON, AVX-512). Record the logical and physical core counts
-   it prints; #289 changed how they are read.
-3. `ctest --test-dir <build> -LE "timing|benchmark" -j8` (Z: add
-   `-C Release` under the Visual Studio generator). **Expect 132/132.**
-   The three new gates above are inside `test_thread_pool` and
-   `test_contract_gates`.
-
-**P2 — SIMD verification.** `<build>/tools/simd_verification`: expect 0
-failures (I read 140 pass at the 2026-11-16 baseline). Record the counts.
-
-**P3 — timing tests, quiet.** `ctest --test-dir <build> -j1 -L timing`:
-**expect 14/14** (13 `*_timing` binaries and `test_parallel_batch_gates`).
-#288, #289 and #324 all change how parallel work is sized or started, so
-this leg is in scope for the patch. I has never run it on `main` (the
-2026-11-16 baseline had no quiet machine), and I's pool workers run at the
-lowest clock between spaced batches under `schedutil` (the v3.0.0 branch's
-`PLAN.md`, "Pool wake-up and batch spacing"): a timing failure on I is to
-be reported with its numbers, not assumed to be a regression.
-
-**P4 — accuracy sweep, for the Cauchy change.** The sweep's quantile grid
-includes p = 1e-300, 1e-15 and 1e-10 and their mirrors, all inside the
-region #326 changed.
-One sweep per machine, from the build whose compiler produced that
-machine's block at v2.5.0 (Z: clang-cl; K and M: AppleClang; I: GCC). A
-second compiler's sweep is optional and goes in the evidence only.
-
-1. Clean tree at the validated commit, built in P1.
-   `<build>/tools/accuracy_sweep sweep.csv`, written outside the repo.
-   **Start it from inside the checkout being validated**: the banner's
-   `commit=` is `git rev-parse` of the current directory, not of the tree
-   the binary was built from (I's first sweep, started from a folder inside
-   another checkout, was stamped with that checkout's commit and had to be
-   rerun; the rows were bit-identical). Check the banner names the
-   validated commit before scoring.
-2. `python3 tools/accuracy_vs_mpmath.py sweep.csv` with the Python that
-   holds mpmath (I: `~/.venvs/fleet-oracle/bin/python`, about 25 minutes).
-   It rewrites only the machine's own `isa=` block in
-   `docs/ACCURACY_CHARACTERIZATION.md`.
-3. **Expect 0 contract violations and 26,882 rows.** `git diff` on the doc
-   should change the banner and rows of the `cauchy` section only: the
-   quantile rows, and the cdf, pdf and logpdf rows as well, because the
-   sweep builds their x grid from the quantile and those points move by an
-   ulp or two [corrected from I's run, 2026-11-23]. On I: quantile max abs
-   5.403e+289 to 1.505e+289 with max rel unchanged at 2.543e-16; cdf max
-   rel 2.847e-16 to 2.904e-16; pdf 4.213e-16 to 3.465e-16; logpdf max abs
-   2.336e-13 to 2.333e-13. A row outside `cauchy` moving, or a `cauchy`
-   row moving by more than that scale, is a stop-and-report.
-4. Keep the diff for the release PR; do not commit the regenerated block
-   on your own. **Decided [user, 2026-11-25]: the four blocks are
-   regenerated for v2.5.1.** The release branch applies each machine's
-   kept diff.
-
-### What each machine reports
-
-**One PR per machine against `main`** [user, 2026-11-23], opened when its
-four legs are done and merged without waiting for the others: the status
-line, any correction to this section the run turned up, and the evidence
-directory. These PRs touch documents only, so they do not move the code
-the other machines validate. I's is #328, and
-`docs/bench-evidence/2026-11-23-ivybridge-v2.5.1/` is the model for the
-directory: per-compiler `system_inspector`, `ctest`, `ctest_timing` and
-`simd_verification` output, the oracle log, the block diff as
-`accuracy_block_<ISA>.diff`, and a README with the results table.
-
-One status line above, and for the matrix: machine, OS and compiler
-versions, tier, core counts from `system_inspector`, warning count,
-correctness count per compiler, timing count, `simd_verification` counts,
-the sweep's row count, contract violations and which rows moved. Evidence
-that is more than a line goes under
-`docs/bench-evidence/<date>-<machine>-v2.5.1/`.
-
-### After the legs — the release PR (one machine, after all four report)
-
-**Done [Z, 2026-11-25].** Steps 1–5 on branch `release/v2.5.1` (PR
-#336): version 2.5.1; both Windows builds fresh and warning-free with
-correctness 132/132 each at the bumped version; the 2.5.1 CHANGELOG
-section written by hand (`git-cliff` is not installed on Z); the
-validation matrix; the four accuracy blocks regenerated from the kept
-diffs; the version in `AGENTS.md`, `README.md`, `PROJECT_CONCEPT.md` and
-`docs/test_architecture.md`. The PR also carried a documentation review
-pass [user, 2026-11-25] over 28 documents: stale facts corrected against
-the tree, internal step identifiers and decision tags removed from
-reference documents, wording tightened; `PLAN.md`'s content, the evidence
-READMEs and past changelog entries were out of scope. CI was green on
-the PR (41 checks) and on the merge commit (24), and the Pages deploy
-succeeded.
-
-Found by the review and not acted on [OPEN]:
+Found by the release PR's documentation review [user, 2026-11-25]
+over 28 documents, and not acted on [OPEN]:
 - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
   the like) that `CMakeLists.txt` no longer defines.
 - `tools/copy_move_stress.cpp` and `tools/CMakeLists.txt` say "19
@@ -246,18 +42,8 @@ Found by the review and not acted on [OPEN]:
 - `AGENTS.md`'s maintainer note asks for about 150 lines; the file has
   about 350.
 
-1. `CMakeLists.txt`: `project(libstats VERSION 2.5.1 ...)`; rebuild and
-   rerun P1 step 3 on that machine, since the generated version header
-   changes.
-2. `CHANGELOG.md`: the 2.5.1 section. Try `git-cliff` first; v2.5.0's
-   section was written by hand because `cliff.toml` parsed few of that
-   branch's commits.
-3. `docs/VALIDATION_HISTORY.md`: the v2.5.1 matrix from the four reports.
-4. `AGENTS.md` "Current status", `README.md` and any other place that
-   names the version (`git grep -n "2\.5\.0"`, each hit read, not
-   replaced blindly). State that #156 is not addressed.
-5. PR to `main`, CI green, merge, signed tag `v2.5.1`, GitHub release from
-   the CHANGELOG section.
+Remaining release step:
+
 6. Merge `main` into `dev/v3.0.0-corvus-adoption`. Then the pylibstats pin
    (Cross-Repo Dependencies below) is the user's call.
 
@@ -308,19 +94,11 @@ from the Zen 4 box; the native run below replaces its first two inferences.
 None of this blocks the corvus pin bump.
 
 Measured on the machine [DERIVED] (2026-11-16, `main` `321bb98`, GCC 13.3
-and Clang 18.1.3 Release; matrix row in `docs/VALIDATION_HISTORY.md`,
-evidence in `docs/bench-evidence/2026-11-16-ivybridge-avx-baseline/`):
-- The CPU dispatches the AVX tier at runtime (`system_inspector --quick`).
-- Correctness 131/132 under both compilers; the failure is #288. Trig ULP
-  gate 14/14 with AVX cos/sin at max 1 ULP, the SSE2 figures exactly.
-  `simd_verification` 140/0. The native run is a confirmation:
-  `TrigUlpGates.Avx` ran the same `-mavx` kernels on Kaby Lake and Zen 4
-  at v2.5.0.
-- Accuracy sweep: 26,882 rows, 0 contract violations, new `isa=AVX` block
-  in `docs/ACCURACY_CHARACTERIZATION.md` ("Fourth machine"). GCC and Clang
-  agree bit for bit except the NaN sign on four Beta rows. This block is
-  the same-machine reference for the post-swap sweep here.
-- Not measured: anything timed. The machine was in normal use.
+and Clang 18.1.3): `docs/VALIDATION_HISTORY.md`, "Post-v2.5.0 — Ivy
+Bridge AVX baseline on Linux", and
+`docs/bench-evidence/2026-11-16-ivybridge-avx-baseline/`. Its `isa=AVX`
+block in `docs/ACCURACY_CHARACTERIZATION.md` is the same-machine reference
+for the post-swap sweep here.
 
 Raised by the run, the user's decision [OPEN]:
 - `src/simd_avx.cpp`'s cos/sin comment still reads "UNPROVEN LEG pending
@@ -355,204 +133,21 @@ Still inferred, verify on the Linux machine [OPEN]:
 - The 14 timing tests and the batch speed gates on a quiet machine.
 
 **v2.5.0 released 2026-10-16.** PR #278 (`dev/v2.4.2` → `main`, merge
-commit `dda07d1`, 158 commits) closed the 75 issues of milestone #10,
-which is closed; CI, CodeQL, the AVX-512 workflows and the docs build
-green on `main`; the CHANGELOG date set in `e24d4ab`; signed tag
-`v2.5.0` on `e24d4ab`; GitHub release from the `[2.5.0]` section. Code
-stays frozen until corvus is integrated (v3.0.0). Closed the same day:
-pylibstats 0.8.0 pins v2.5.0 (PR OldCrow/pylibstats#31, tag v0.8.0,
-PyPI 0.8.0, GitHub release; its #20 and #26 renumbered to the v3.0.0
-corvus pin); the corvus branch's `PLAN.md` carries the merge note's
-final state (`72f9195` on `dev/v2.5.0-corvus`: rebase onto `main`,
-fix-9 edges, the re-derived tables, the deferrals); the standards repo's
-WINDOWS-TOOLCHAIN §5/§6 (`731a99f`) cover the `/arch:` rule and the
-throttling opt-out. `dev/v2.4.2` is deleted (GitHub removed the remote
-on merge; the local branch and the Z worktrees `libstats-v2.4.2`,
-`libstats-oldtable`, `libstats-v2.4.1` are gone, as are Z's stale build
-trees). `spike/corvus-bessel` is deleted, archived as the signed tag
-`archive/spike-corvus-bessel` (its tip `d8443b0`). Remaining on origin:
-`dev/v2.5.0-corvus`. Z's stale libstats 2.0.0 install under
-`C:\Program Files\libstats` is removed (2026-10-16); nothing from the
-v2.5.0 cycle is outstanding on Z.
+commit `dda07d1`) closed milestone #10's 75 issues; signed tag `v2.5.0`
+on `e24d4ab`; pylibstats 0.8.0 pins it. The release record (branch and
+worktree cleanup, archive tags) is in `git show 121b4dd:PLAN.md`, Status.
 
-**v2.5.0 was in progress [DONE 2026-10-16]** on `dev/v2.4.2` (cut from `main` at
-`d8d3388`; milestone #10 "v2.5.0 — Correctness & accuracy", #157–#172, which
-the release PR closes). This line ships as **v2.5.0**, not v2.4.2
-[user, 2026-10-04; Decided]; the branch keeps its name, and "v2.4.2" in
-this file names that branch and its code. All milestone code is in, #162 included
-(`8018c5d`). The speed work on the over-budget rows landed on
-2026-10-04 (Known Gaps, "Over-budget slowdowns"; `b5a47df` through
-`5367999`), with `SQRT_PI` corrected (`4ec1950`) and the Beta
-large-shape density fixed (`97c67bf`).
-
-**Freeze policy [user, 2026-10-07].** v2.5.0's code freezes for good at
-its release and stays frozen until corvus is integrated (v3.0.0). Until
-then the freeze head names the code under validation, not a promise that
-it is final: a defect that affects accuracy, a speedup or a contract's
-validity is fixed, the head moves, and every machine repeats R1, R2's
-sweep compare, R8 and R9 there. v2.5.0 releases from the first head that
-passes every machine's gates with no such defect open. **Freeze head:
-`6e188b4`** (2026-10-12: hunt-3 and fix-5 rounds `7d75176`–`6e188b4`
-over `d7e9dbd`; CI green on all 11 jobs, run 38195277171). A final hunt
-on fix-5's new code runs before the AVX2 block and R8 [user, 2026-10-12].
-
-**Fix-9 round [DERIVED, 2026-10-13].** CI at `14249cb` failed on gcc-14
-(`test_contract_gates`) and MSVC (`far` in a Fix8 test, renamed). The
-GCC failure is a GCC 14/16 miscompile: an overflow guard on `c·x`, with
-`c` a compile-time constant, makes GCC treat `x` as ±inf in the fallback
-(#275; AGENTS.md "Overflow-guard rule"). Four guards now test the
-operand. A GCC-vs-AppleClang probe of every other guard (~650k results)
-found no further case. The full suite passes under GCC 16 on K: Homebrew
-gcc-16 and a GCC-built GoogleTest in the scratch worktree
-`libstats-gccrepro`.
-
-The same round:
-- The Bessel log helpers past DBL_MAX/2π, and Tier 1 I₀ at 5e-324
-  (libstdc++ returns NaN there).
-- von Mises kurtosis is now the circular kurtosis (#276).
-- The manual-GTest link fallback (#274).
-- The κ > 1000 von Mises CDF budgets tightened to 4e-15.
-- Dead `detail::` code deleted: `executeWithStrategy`, the generic
-  `validate*Parameter` helpers, `is_delegation_wrapper`.
-
-Filed in #8: #273, TruncatedNormal variance 0 for windows narrower than
-~1e-154σ. Circular kurtosis and #273's deferral ratified [user,
-2026-10-13]. Committed as `8d3c9c7` (fix-9) and the R6a docs commit;
-next: CI, label #274–#276 `fixed-on-branch`, then the AVX2 block and R8
-at the new head.
-
-**K at `d1adc95` [DERIVED, 2026-10-13]:**
-- CI was green 12/12 (run 38397309137), and #274–#276 are labelled.
-- R2: the AVX2 sweep's bits are identical to 14249cb (26,885 rows), with
-  190 self-checks and 0 contract violations. The block is regenerated.
-- R8: the AVX2, AVX and SSE2 bundles are under `2026-10-13T*_sha-d1adc95`,
-  with `cross_tier_assessment.txt` in the AVX2 bundle. 33–35 of 81 rows per
-  tier moved against `6f86996`. The discrete rows and the von Mises and
-  Student-t CDFs went from NEVER to 1–4k (#175/#176 measured before);
-  continuous rows cross sooner (ee11e62).
-- Both are staged, not committed. Commit messages are in the session's
-  `scratchpad/commit-msgs/14-r2-avx2.txt` and `15-r8-k.txt`.
-
-Next: Z and M rerun R1, R2 and R8 at `d1adc95`. Z done 2026-10-14 (its
-status line; #277 filed). Then the table rows under the 2026-10-14 rules
-(R8), then R6b.
-
-**At `d1adc95`, per machine [OPEN, 2026-10-13].** Code head `d1adc95`;
-the branch tip may be later with docs and data only. `git fetch`, a clean
-tree, then the runbook's sections, with these specifics. Run any chain
-longer than 1.5 h detached in a new session, unsandboxed: the
-`os.setsid()` launcher, as `scratchpad/r8/run_r8_k.sh` did on K. Gate
-each quiet step on the 1-min load (K and M below 2.0). Stop and report
-anything unexplained.
-- **M (NEON, AppleClang 21):**
-  1. R1: a fresh `build-release` with tests on. 0 warnings; correctness
-     132/132, stress included.
-  2. R2: sweep (26,885 rows). Diff the result bits against M's last sweep
-     at `5213b42`. Expect changes only in rows that fix-7/8/9 touch
-     (`0ab1b25`, `0d8ba77`, `8d3c9c7`); explain every one. Then
-     `accuracy_vs_mpmath.py` (a Python with mpmath): 0 contract
-     violations, NEON block only.
-  3. Quiet `test_parallel_batch_gates`: every ratio below 0.75.
-  4. R8 NEON: three `--large` runs, bundled like K's `2026-10-13T*`
-     bundles. Compare with kNeon and with M's `2026-10-05T04-36-25Z`
-     bundle.
-  5. R3: costs against v2.4.1, and `ctest -j1 -L timing`.
-  6. R9: the stress test under TSan (M is the only weakly ordered CPU).
-- **Z (Zen 4; clang-cl performance, MSVC correctness):**
-  1. R1: both compilers Release, 0 warnings, correctness 132/132.
-  2. R2: sweep under both. Diff against Z's last sweep (`3339fc1`).
-     Regenerate the AVX-512 block, which is at `c09efd0`, from the
-     clang-cl sweep. If Z has no mpmath, run the oracle on K or M from
-     the CSV.
-  3. The speed gate.
-  4. R8 on clang-cl: AVX-512, AVX2, AVX and SSE2, three runs each. Opt
-     every process out of power throttling, with ~20 s of warm-up load
-     before each run. Compare with kAvx512/kAvx2/kAvx and with K's
-     `2026-10-13T*` bundles.
-  5. R3: costs against v2.4.1 on clang-cl, and the timing tests.
-  6. R9: the stress test (no TSan on Windows).
-- **K (AVX2, AppleClang 15): done at `d1adc95`** [DERIVED, 2026-10-14].
-  - R1: Release 0 warnings, 132/132.
-  - R9: TSan build 0 warnings. The seven concurrency binaries and the whole
-    suite pass with 0 reports; stress 136/136 with no #180 skips.
-  - R3: timing 14/14. 49 NEW AUTO gaps, all the R8 rows that now go
-    PARALLEL from 1e4; costs stable against 2026-10-04, apart from Gamma(20)
-    logpdf +13% and Student-t(1000) cdf +8% (accuracy fixes).
-  - Evidence: `docs/bench-evidence/2026-10-14-kabylake-{r9-tsan,v242-cost}/`.
-  - **Table A/B on kAvx2 and kAvx, 2026-10-15** [DERIVED, K; user's
-    decisions per round; evidence `2026-10-15-kabylake-threshold-rows/`].
-    Three rounds, each old/new/old/new per tier (AVX2, capped AVX, capped
-    SSE2), quiet.
-    - Round 1 (`580b7f7`'s rows against `10a7ff7`): AUTO gaps 158/146/173
-      → 15/9/26.
-    - Round 2 (13 values) and round 3 (3 rows): gaps → 2/2/17. The rest is
-      by design (Uniform PDF 200k on AVX), two marginal unchanged AVX2
-      rows, and the SSE2-only rows left for kSse2 (v3).
-    - Final header: 15 values on 13 rows over `31d3ec3`, reproduced by
-      `derive_threshold_rows.py`. Stale comments rewritten, including the
-      #111 notes (#211's last item).
-    - R1: Release 0 warnings, 132/132, gates 0.270–0.296, timing 14/14.
-    - **Finding for v3:** K's AUTO goes multi-threaded through
-      WORK_STEALING, which beats PARALLEL well below the profiled
-      crossover. The R8 profiles measure PARALLEL, and kAvx2/kAvx serve
-      PARALLEL platforms too, so the rows stay PARALLEL-optimal except
-      where PARALLEL is break-even (Gaussian LogPDF 100k) [user]. A
-      per-strategy threshold is a v3 input.
-- Note on `794f515`'s message: the discrete and CDF rows' NEVER → 1–4k
-  also reflect #191's slice fix (2026-10-07/08). K's captures from that
-  night were never committed, so the comparison base was `6f86996`.
-
-History: `ee11e62` [user, 2026-10-06] moved the head from `5367999`
-by the Windows build fix (`6cab6ed`: `far` is a windows.h macro; a
-rename in `gamma.cpp` and `beta.cpp`), the `log1pmx_series` Horner
-written out (`998d985`, so MSVC vectorizes the Beta and Gamma Stirling
-batches), clang-cl's global flag made cl.exe's `/arch:` (`606607f`), the
-parallel-path fixes (`73ecbfe`: #175, #176; one snapshot per batch,
-sliced batch kernels) and the audit's lock, TOCTOU and parallel-path
-fixes (`ee11e62`; Known Gaps). The first three are bit-identical on
-clang or Windows-only, so K's runs at `5367999` and M's at `2c5230a`
-stand for R1–R3 [user, 2026-10-04/05]. `73ecbfe` and `ee11e62` are
-bit-identical on Z under MSVC and clang-cl (the sweep's result bits);
-every machine reruns R1 with the new gates and re-profiles R8 (R8). Verified on K (AppleClang 15,
-2026-10-05): the AVX2 sweep at the freeze code is bit-identical to
-`4ceafae`'s. CI first ran on this branch at `bb27040` (manual dispatch),
-green on all 10 jobs: GCC 14, Linux clang 17, macOS AppleClang, MSVC,
-sanitizers, strict `-Werror`. No change to `src/`,
-the public headers, `dispatch_thresholds.h` or build flags without the
-user's decision; work outside them (issues, tooling under `tools/` and
-`scripts/`, docs, cross-repo) continues. A defect found in validation
-is stopped and reported; fixing it moves the freeze head and reruns
-every machine. The threshold update (R8) is the planned exception, last,
-followed by one R1 per machine. At the freeze on K: correctness 89/89,
-AVX2 sweep 0 contract violations, warning-clean; a quiet A/B against
-`b1ffc16` (scratch, `ab_bench`) put Student-t, Exponential and Rayleigh
-back at baseline (1.01–1.11×), kept Weibull 0.55×, Pareto 0.89×, Beta
-(2, 1e5) 0.5–0.7×, and measured Beta with both shapes large at logpdf
-2.2×, pdf 1.3× (the accuracy fix's cost).
-
-Every machine now runs R1, R2 and R3 at the freeze head (K's earlier
-records stand as history) and takes its R8 captures there. Then the runbook
-below, docs, and the release. Every fix has a gate shown to fail on the
-code before it.
-
-Fixed on the branch [DERIVED] — detail in the commit messages:
-- Milestone #157–#161, #163–#167, #170–#172; the FORCE_PARALLEL span
-  lambdas that sent NaN out of support.
-- Numerics: `solve_concave` behind `detail::gamma_p_inv` (#160) and
-  `inverse_t_cdf` (#159, BGRAT tails); Stirling-form prefactors and a 3ε
-  stop (#166); stable `lbeta`; Loader-style log-pmfs (#172, no
-  third-party code [user]); small-shape `gamma_q`; subnormal probit;
-  log1p/expm1 tails (quantiles of Exponential, Rayleigh, Weibull, Pareto;
-  the CDFs of Pareto, Weibull, Exponential, Rayleigh); von Mises tail CDF
-  and quantile.
-- Threading: scalar methods branch on one parameter snapshot (Binomial,
-  Poisson, Gamma and Uniform quantiles); noexcept `trySet*` assign under
-  one lock.
-- Special parameters exact: value paths take λ, α, β = 1 only when exactly 1.
-- Build: `run_tests` → `run_tests_correctness` with VERBATIM (VS 2026
-  `.slnx`); the dynamic tests' DLL-copy race.
-- Oracle: references that lost a tiny p or t at dps 50; refuses to
-  rewrite the doc from a partial CSV.
+v2.5.0 validation history [DONE; full text in `git show 121b4dd:PLAN.md`,
+Status, and `docs/VALIDATION_HISTORY.md`, "v2.5.0 — validation matrix"].
+Labels that evidence and code still cite:
+- **Fix-9 round** (2026-10-13, `8d3c9c7`): the GCC 14/16 overflow-guard
+  miscompile (#275; AGENTS.md "Overflow-guard rule"), circular kurtosis
+  (#276), the manual-GTest link fallback (#274).
+- **At `d1adc95`, per machine**: the per-machine R1, R2, R8, R3 and R9
+  checklist at the fix-9 head; every machine completed it before the
+  release.
+- **Fixed on the branch**: the milestone and review fixes; detail in
+  `CHANGELOG.md` [2.5.0] and the commit messages.
 
 Not defects, decided [DERIVED]: discrete quantiles near p = 1 that differ
 from the oracle by 3 to 5e4 counts (the contract is the smallest k whose
@@ -568,464 +163,19 @@ was deleted from origin on 2026-10-26 and archived as the tag
 ## v2.5.0 release runbook (branch `dev/v2.4.2`) [DONE 2026-10-16]
 Historical record of the v2.5.0 cycle; every step ran on every machine
 before the release (Status). Kept for its procedures, which the next
-release reuses.
+release reuses, and because code and evidence cite R8 and R9. The
+per-machine status lines, the branch rules and the cold start are in
+`git show 121b4dd:PLAN.md`.
 
 Machines: **Z** = Zen 4 (Windows 11, MSVC, AVX-512), **K** = Kaby Lake
 (macOS Ventura, AppleClang, AVX2), **M** = Mac Mini M1 (macOS 27,
 AppleClang, NEON).
 
-Status by machine (each machine edits only its own line):
-- **Z:** R0 done (`tools/bench/`, `8cf5550`). At the freeze head
-  (2026-10-04): `5367999` did not build on Windows (fixed, `6cab6ed`).
-  R1 done with MSVC (VS 2026, fresh configure, 0 warnings, 89/89,
-  Release CRT) and clang-cl 22.1.3 (Ninja, 0 warnings after `abd0e86`,
-  89/89), AVX-512 on both. R2 done: AVX-512 block at `c09efd0`, 0
-  contract violations; Beta pdf/logpdf and the Gamma family 2–10⁴×
-  better; Binomial pdf (1.7e-14 → 4.9e-14) and Poisson pdf (5.5e-14 →
-  1.2e-13) worse, digit for digit as on K's AVX2 block at `4ceafae`, so
-  the code's, within the contract. R5 skipped [user]. The MSVC R3/R8
-  overnight of 2026-10-04/05 (`2026-10-04-zen4-v242-cost/`, bundles
-  `2026-10-05T0*_windows-*_sha-2c5230a`) ran under power throttling
-  (base clock; Rules) and is superseded for R8 (manifests say so); its
-  R3 ratios hold. At `998d985`: R1 MSVC and clang-cl 89/89, the sweep
-  bit-identical to `6cab6ed` under both, so the AVX-512 block stands. At
-  `606607f` (clang-cl `/arch:`): clang-cl 0 warnings, 89/89, its sweep
-  0 contract violations through the oracle (to scratch; the block stays
-  MSVC's). **R3 and R8 done on clang-cl** (overnight 2026-10-05/06, every
-  process opted out of throttling, clock at boost throughout;
-  `docs/bench-evidence/2026-10-05-zen4-clangcl-v242-cost/`; v2.4.1 built
-  with `v241_clangcl_compat.patch` there, applied uncommitted in
-  `../libstats-v2.4.1`). R3: timing 21/22, the one failure a single-shot
-  timing that 40 reruns pass (`test_gaussian_enhanced`, #177); von
-  Mises quantile 17–23× and Student-t quantile at ν ≥ 1e3 11.6–13.3×
-  against v2.4.1, the fastest absolute times of the three machines (the
-  ratio is v2.4.1's 18 ns grid lookup); Beta at large shapes 3–4×. R8:
-  bundles `2026-10-06T0*_windows-*_sha-69c7be4`, run-to-run spread 9–13
-  rows > 2×; the cross-tier comparison and the hypothesis tests are in
-  the AVX-512 bundle and under "Trends" below. Those R8 bundles predate
-  `73ecbfe`/`ee11e62` and are superseded for R8 (R8, "Next on every
-  machine"). At `ee11e62` (2026-10-06): MSVC and clang-cl 0 warnings,
-  90/90, sweep bit-identical to `73ecbfe` and `998d985`; speed gate
-  PARALLEL/VECTORIZED 0.17–0.22 at 1M; every concurrency gate failed on
-  `73ecbfe` (the Poisson one by deadlock) and passes. R8 steps 3–4 run
-  overnight 2026-10-06/07 on the clang-cl trees rebuilt at `ee11e62`
-  (0 warnings, tiers confirmed): the speed gate alone, the 23 timing
-  tests, then three `--large` runs per tier (AVX-512, AVX2, AVX, SSE2),
-  every process opted out of throttling. Done, clock at boost throughout
-  (127.2–127.8 ms), speed gate passed, timing 23/23; superseded before
-  use by #184–#191 (#191 rewired both profiled parallel strategies) and
-  kept as Z's pre-#191 R8 reference: bundles
-  `2026-10-07T0*_windows-*_sha-8271f6e`, evidence
-  `docs/bench-evidence/2026-10-06-zen4-clangcl-ee11e62-r8/`; the
-  `69c7be4` bundles marked superseded too. At `3339fc1` (2026-10-07):
-  #190 reads 6 physical, 12 logical (correct; Z is 6C/12T); clang-cl
-  and MSVC 0 warnings once the stress test got `/bigobj` under MSVC
-  (C1128) and both `std::getenv` calls a `_dupenv_s` reader (clang-cl
-  lacks `_CRT_SECURE_NO_WARNINGS`; tests and tools only); sweep
-  bit-identical to `ee11e62`'s under both; correctness 90/91, the stress
-  test failing only its strategy differential (#191's slice tail, R9;
-  K fixes it [user]). R8 and the stress rerun wait for K's head.
-  **At `d1adc95` (branch tip `df78931`), 2026-10-13 evening** [DERIVED, Z]:
-  VS 2026 18.11 (MSVC 14.51, bundled clang-cl 22.1.3), fresh configures
-  of all five trees. R1: MSVC and clang-cl 0 warnings, correctness
-  132/132 each, Release CRT confirmed, tiers confirmed per tree
-  (AVX-512; capped AVX2, AVX, SSE2). R9: stress 109 passed + 27 skipped
-  (`WorkStealingCrossWaiting`, unreachable on Windows) under both, no
-  known-issue skips. R2: both sweeps 26,883 rows (plus the two banner
-  lines); against Z's `3339fc1` sweeps 1,074 (clang-cl) and 1,016 (MSVC)
-  rows changed across 27 distributions, 1,515 removed and 18,188 added
-  (the fix-5 grid and the survival rows); the eight fix rounds since.
-  Oracle (Python 3.14.7, mpmath 1.4.1, on Z) on both: 190 self-checks, 0
-  contract violations, 0 fallbacks. AVX-512 block regenerated from the
-  clang-cl sweep [user, 2026-10-13: clang-cl, header line updated];
-  uncommitted, awaiting the user. **Reported, not fixed:** the
-  TruncatedNormal quantile row reads max_rel 6.3e291 at p = 0.5 on both
-  compilers: `TruncatedNormal(0, 1)` Q(0.5) = −1.41e-16 (bits
-  `0xbca4552040000000`), exact 0 at `3339fc1`, and K's AVX2 block does not
-  show it (its worst p is 0.001, 4.3e-15). Scored against DBL_MIN, so a
-  1.4e-16 absolute miss of an exact 0; within the contract (0 violations).
-  Filed as #277 in milestone #8 [user, 2026-10-14]: deferred, freeze head
-  unmoved; R6b adds the oracle scoring note (R6).
-  **Overnight 2026-10-13/14 done** [DERIVED, Z; 22:17–00:20, detached
-  through WMI, screen locked; evidence
-  `docs/bench-evidence/2026-10-13-zen4-clangcl-d1adc95/`, uncommitted]:
-  clock 127.1–128.2 ms per pass before every phase (boost throughout),
-  phases started at 3.0–6.8% CPU. Speed gate alone: PARALLEL/VECTORIZED
-  0.237–0.265 at 1M, all eight under 0.75. R3 against v2.4.1 on clang-cl:
-  von Mises quantile 15.8–22.8× (18 → 293–416 ns), Student-t quantile at
-  ν ≥ 1e3 10.6–11.5×, Gamma(20) logpdf forced VECTORIZED 4.6–8.2×, Beta
-  large shapes forced SCALAR 5×; 45 NEW and 16 BOTH AUTO-vs-best gaps,
-  nearly all AUTO on VECTORIZED where PARALLEL wins 2–4× at n = 1e4–1e5
-  (Binomial, NegativeBinomial, Student-t, Gamma α ≥ 10, Beta(1000,1000)).
-  Timing 14/14. R8 on clang-cl, three `--large` runs per tier, 7,777 rows
-  each: bundles `2026-10-14T02-41-05Z` (AVX-512), `03-05-23Z` (AVX2),
-  `03-29-48Z` (AVX), `03-54-51Z` (SSE2), `_windows-x86_64_dev-v2.4.2_sha-df78931`;
-  `cross_tier_assessment.{py,txt}` in the AVX-512 bundle. Against the
-  tables, candidates differ by more than one grid step on 61 (kAvx512),
-  59 (kAvx2), 47 (AVX vs kAvx) and 60 (SSE2 vs kAvx) of 81 rows; against
-  Z's `8271f6e` captures (code `ee11e62`) 55/41/39/46 rows moved; against
-  K's `d1adc95` captures 40 (AVX2), 40 (AVX), 44 (SSE2) of 81 differ, Z
-  mostly later. Many Z candidates sit at 6144–8192, Z's fork threshold
-  (8192): PARALLEL wins as soon as it forks, so those rows read "the fork
-  threshold", not a measured crossover. Run-to-run spread > 2× on
-  26/28/24/15 rows per tier (AVX-512/AVX2/AVX/SSE2; K: 25–32). SSE2
-  differs from AVX on 26 rows; 8 rows out of tier order by > 2× (FisherF
-  PDF, Gamma LogPDF, Geometric PDF/LogPDF, InverseGamma CDF, Poisson
-  LogPDF, Uniform PDF/LogPDF). Nothing committed: the AVX-512 block, the
-  four bundles, the evidence directory and this file await the user.
-  Committed and pushed 2026-10-14 (`85e1350`, `4b3cc3d`, `575ab2a`).
-  **Table A/B on kAvx512, 2026-10-15** [DERIVED, Z; uncommitted, awaiting
-  the user's review; `docs/bench-evidence/2026-10-15-zen4-threshold-rows/`]:
-  at `122aa51` (M's rows `580b7f7`/`bb9ac0b`), the procedure under "Table
-  A/B on K and Z", clang-cl, ABAB, five rounds; rounds 1, 2, 4, 5 quiet
-  (2.7–8.8% CPU, boost), round 3 indicative. Round 1 (the `580b7f7`
-  kAvx512 against `10a7ff7`, one pair per tier): AUTO gaps 207 → 103, no
-  table-caused regression (the "slower" rows are single-pass outliers on
-  unchanged rows, trivial-kernel Uniform at 1–4k, InverseGamma where every
-  strategy shifted). The 103 remaining sat on the sixteen `KEEP override`
-  rows and their delegates: the same gap under both tables. Capped tiers
-  for K's direction: kAvx2 196 → 46, AVX-tree kAvx 164 → 31, SSE2-tree
-  kAvx 198 → 64, no regression beyond the forced-strategy shift. Decided
-  [user, 2026-10-15: every change with conclusive evidence]: round 2,
-  fourteen overrides dropped (`DROP_OVERRIDE`, step 4) — Binomial LogPDF,
-  NegBinomial PDF/LogPDF, Student-t CDF, von Mises CDF, Gaussian CDF and
-  the Bernoulli PDF/LogPDF and Geometric PDF mirrors → 8192; Cauchy CDF,
-  Beta LogPDF, Pareto CDF, Rayleigh CDF, Exponential CDF → 25k (gaps 209
-  → 18); round 3/4, three one-step rows taken (`TAKE_CANDIDATE`) —
-  Logistic LogPDF 50k → 25k, Gumbel CDF 50k → 25k, TruncatedNormal LogPDF
-  75k → 50k (gaps 211 → 19); round 5, four fork-zone rows whose profile
-  candidate was only the max of a > 2× spread while every quiet pass
-  shows PARALLEL ahead at 8192 (new `BENCH_CROSSOVER` rule, evidence per
-  row) — Beta PDF/LogPDF, Pareto CDF, Cauchy CDF 25k → 8192: gaps 208 →
-  5, 199 of 810 AUTO rows faster > 1.25×, 2 slower inside the noise band;
-  the five left are 1–2k trivial-kernel rows and two 1.3–1.4× unchanged
-  rows. Kept, bench-supported: Fisher-F PDF 8192, InverseGamma PDF 25k.
-  Header: 21 values on 21 rows (clang-format 20.1.8), other tables
-  untouched; the script's `2026-10-14:` markers extend with the new
-  old → new pairs. R1 at the final header: MSVC and clang-cl 0 warnings,
-  132/132 each, gates 0.235–0.254. The Gamma-at-8192 AUTO observation is
-  closed by `gamma_probe/`: `selectStrategy` returns VECTORIZED there and
-  AUTO times identically to forced VECTORIZED in every order, after a
-  PARALLEL call and after a pause; the bench rows were measurement
-  outliers (none in round 5). No issue. Worktree `../libstats-oldtable`
-  (10a7ff7) kept for reruns.
-  Next on Z: the user reviews, then commits the header, the script and
-  the evidence (one commit for header + script, one for evidence + this
-  file); CI on the push; nothing else on Z.
-- **K:** R1 done (AppleClang 15, macOS 13.7.8, CMake 4.4.3; `a0a913e`
-  fixed the SDK `label` collision and sign-compare warnings in tests;
-  86/86). R2 done: AVX2 block at `a0a913e` (`4f40228`), 0 contract
-  violations. R4 done: #162 reproduced on head and fixed (`8018c5d`);
-  #167 fail-first under UBSan (`d8d3388` aborts at `poisson.cpp:1240`,
-  head clean). Run binaries outside the Claude Code sandbox, which blocks
-  the cache-size sysctls. R3 done (2026-10-03,
-  `docs/bench-evidence/2026-10-03-kabylake-v242-cost/`): timing 22/22;
-  von Mises quantile 52–136× slower; Gamma α ≥ 20 logpdf 10–15× and
-  Student-t 4–9× (scalar fall-backs); discrete quantiles 0.2–0.6×. 20 NEW
-  AUTO-vs-best gaps, all favouring PARALLEL at n = 1e3–1e5 (Z: 22); 13 in
-  both versions. R8 captures done (2026-10-04, `d9384f8`): AVX2, AVX
-  and SSE2 bundles `data/profiles/dispatcher/2026-10-04T*`, three quiet
-  runs each; findings under R8. Superseded by the 2026-10-04 speed work
-  (`b5a47df`–`5367999`). At the freeze head (2026-10-04): R1 done
-  (clean `build-release`, 0 warnings, 89/89); R2 done, AVX2 block at
-  `4ceafae` (`dce2656`), 0 contract violations, no row worse. R3 done
-  (overnight 2026-10-04/05, `docs/bench-evidence/2026-10-04-kabylake-v242-cost/`):
-  timing 22/22; per call or forced VECTORIZED, von Mises quantile
-  5.4–6.8× (was 52–136×), Student-t quantile at ν ≥ 1e3 6.8–8.0×, Gamma
-  α ≥ 20 logpdf 3.5–4.9× (was 10–15×), Beta(25, 25) and (1000, 1000)
-  logpdf 4.1–4.2×, Student-t pdf 4.2× (as before); discrete quantiles
-  0.2–0.6×. 14 NEW AUTO-vs-best gaps, all but one favouring PARALLEL at
-  n = 1e3–1e5; 10 in both versions. R8 done: bundles
-  `2026-10-05T0{1,3,4}-*_darwin-*_sha-6f86996` (AVX2, AVX, SSE2; code
-  `5367999`), run-to-run spread 11–17 rows > 2×. Against `d9384f8`, the
-  speed work moved VonMises CDF to NEVER on every tier and Weibull and
-  Pareto CDF later; the comparison is in the AVX2 bundle. Against the tables:
-  kAvx2 30 rows, kAvx 10 (AVX) and 27 (SSE2). No cross-machine analysis
-  or table change until Z's clang-cl R3/R8 rerun is in [user,
-  2026-10-05]. R4 stands. K's R1–R4 and R8 are complete at the freeze head.
-  At `bb27040` (2026-10-05): incremental build 0 warnings, 89/89; the
-  sweep bit-identical to `4ceafae`'s (10,212 lines), so `998d985`
-  changes nothing on AppleClang 15. At `045acd9` (2026-10-07, after
-  pulling `e9a7410`): Release 0 warnings; correctness 91/91; sweep
-  bit-identical to `bb27040`'s, so `ee11e62`, #184–#191 and the slice
-  fix change no result bits on AppleClang 15; stress test after K's fix
-  in R9. #184–#191 moved to milestone #10 [user]. Next on K: quiet
-  `test_parallel_batch_gates`, R8 (AVX2, AVX, SSE2; the capped trees
-  rebuilt), then R9's stress test under TSan.
-  **2026-10-07/08 review and fix round** [DERIVED, K; committed 2026-10-08
-  as `6a56806` (#201, #137), `a8c125d` (#192–#209, #173), `b0ac2ad` (#183,
-  #227, #210), `6920ece` (oracle tie rule); AVX2 block at `6920ece`]: an architecture review and
-  a defect hunt (reports in the session scratchpad; skill
-  `numerical-defect-hunt`, dotfiles `6c03c2d`); fixes #192–#209, #173,
-  #137, #183 and #227, each with a guard shown failing first (#183's is
-  TSan: 18 setter races → 0); CI tests `test_distribution_identities`
-  and `test_io_fit_fuzz` (#210); `detail::parse_double` so
-  full-precision output (#208) reads back subnormals; the oracle scores
-  discrete ties by the library-CDF rule. Decided [user, 2026-10-08]:
-  keep F15's tie rule (#204); accept F6 (`getSurvival` virtual), F14
-  (Rayleigh/HalfNormal σ ≤ 1e10, as Gaussian), F19 (17 significant
-  digits); fix #183 and #227 now. Next [user, 2026-10-08]: fix #223–#226 and
-  #228 (Beta sampler returns 0.5 at small shapes).
-  Verified on the final tree: Release 0 warnings, correctness 99/99,
-  stress 124 passed + 12 skipped (#180), TSan stress 0 races, sweep
-  bit-identical to the merged tree (Beta, TN, Geometric CDF and
-  Discrete-tie rows changed against `045acd9`), oracle 0 contract
-  violations. Overnight 2026-10-07/08 (code hash `3a00b1e8208bfe3b`,
-  before #183/#227, which touch setters only; sweep unchanged by them):
-  `test_parallel_batch_gates` 0.27–0.33 (all < 0.75); R8 AVX2, AVX,
-  SSE2 three runs each, #191 moved 25–35 rows per tier to PARALLEL
-  sooner (many NEVER → ~4096, the fork threshold), 2–8 later; tables
-  now differ on 50/36/47 rows; R9 TSan: only #183 and the test-side
-  `std::cout` race in `test_work_stealing_pool`. Bundles: superseded by the next
-  round (below); not committed.
-  **2026-10-08 second fix round** [DERIVED, K]: `00d1597` (CI test fixes:
-  CMake script policy, strict-GCC braces, a busy-spin starvation that read
-  as a deadlock on CI's 3-vCPU runner, two budgets; CI green, run
-  37867646381); `6703edc` (#223, #224, #226 and Gamma #214: log-space
-  Gamma residual, Temme expansion for a ≥ 1e4; #225 TN quantile at
-  denorm_min; #228 Beta sampler in log space for shapes < 1, streams
-  unchanged for shapes ≥ 1; #229 Beta CDF at shapes < 1e-3; CI green, run
-  37874653275). `f380bde` (#230: inverse_beta_i at shapes < 1e-3 had three faults —
-  quantiles anywhere in the interval, e.g. Beta(1, 1e-300).Q(3.68e-299)
-  = 0.53; fixed with the #229 machinery, ordinary shapes byte-identical;
-  correctness 99/99, stress 124 + 12 skipped, identity and Beta quantile
-  tests 3/3). Batch CDF at Gamma α 0.5 and 2.5 ~13–16% slower, α 1e6
-  50× faster. The overnight of 2026-10-08/09 (code hash
-  `a7dbdbcd7ad4e71f` = `f380bde`) is void: the Claude app restarted at
-  23:58 (Claude Code update) and its cleanup SIGKILLed the run's children
-  from 00:05 (AVX2 three runs and AVX run 1 completed; SSE2 and TSan
-  none). `nohup … & disown` keeps the process group; detach in a new
-  session next time. Next [user, 2026-10-09]: another review for
-  remaining defects until every one is fixed or assigned a milestone;
-  then the AVX2 block at the freeze head and a full R8 (AVX2, AVX,
-  SSE2), the quiet batch gates and TSan.
-  **2026-10-10 hunt-2 fix round** [DERIVED, K]: `4eb0816` (#212 timing
-  split via `libstats_split_timing_cases`, 283 cases into CI's correctness
-  run; #177 batch-fit gate above `BATCH_FIT_MIN`); `cd9a2ab` (#216,
-  #231–#242; plus a found defect: the beta continued fraction lost
-  0.68·a·ε at its branch point, now an odd contraction with the cancelling
-  term in closed form, and the Stirling prefactor's dropped linear term);
-  `317cf66` (MSVC `small` macro; two guards made FMA-contraction-robust on
-  AArch64); `7806429` (Student-t fit to ν = 1e8 with a Gaussian limit;
-  correctness checks moved out of timing cases in 12 files); `d7e9dbd`
-  (Beta small side computed directly above x_b for b < 1, was up to
-  3.1e4 ε; Student-t fit guard pooled). #241's Beta part (1–3 ulp
-  non-monotone at shapes ≤ 1e-3, needs a correctly rounded I_x) is #247 in
-  #6. Sweep vs `merge3`: 402 rows changed, all explained; oracle 0
-  contract violations; correctness 117/117. The von Mises sampler's
-  streams change in the last bits at ordinary κ [user: keep]. A memory
-  exhaustion (three agents building at once) restarted K mid-round: cap
-  concurrent builds on K.
-  **2026-10-10/11 hunt-3 round** [DERIVED, K]: `7d75176` — targeted hunt
-  on d7e9dbd's changes, then three fix agents plus digamma/trigamma: beta
-  log1p prefactor and beta_i_pair (Binomial, Fisher-F), Fisher-F extremes
-  and small side, beta past the shape-ratio switch (F(50,1e20).Q(0.5)
-  163.84 → 0.9867), von Mises hang at κ ≥ 6.5e15, Student-t fit
-  derivative, Uniform, TN, Gamma/Weibull contract edges, TN entropy and
-  kurtosis. Deferred: #248–#253.
-  **2026-10-11/12 fix-5 round** [DERIVED, K]: from a corvus-pattern audit
-  of the oracles (corvus #54/#61: no shared-formula band; checks that
-  could not fail) and a probe of the bands the sweep never visited.
-  `08d48aa`: oracle scores relative error to DBL_MIN and ULP below (was
-  absolute below 1e-290), its own Cauchy/von Mises/Fisher-F reference
-  defects fixed, 131 self-checks with negative controls, sweep 18,732
-  rows with both sides of every kernel switch; von Mises CDF above
-  κ = 1000 (normal limit from 1e20), TN half-infinite windows and
-  complement-native survival, discrete quantiles for p > ½ decided on
-  the survival side [user: rule accepted; Q(F(k)) = k can fail above ½],
-  Poisson CDF floors non-integer x, Cauchy subnormal pdf, six derived
-  constants 1 ulp off (INV_SQRT_2 et al.) made correctly rounded,
-  InverseGamma β/x and Gamma βx rounding at huge shape. `ac72e9a`: that
-  rate correction counted twice under FMA contraction on AArch64; split
-  statement plus -ffp-contract=off for gamma.cpp and inverse_gamma.cpp,
-  and a new `fma-contraction` CI leg (clang-17, -mfma). `47bea80`:
-  complement-native getSurvival for Gamma, ChiSquared, Erlang.
-  `e352c62`: the survival guard's step scaled to log-rounding (MSVC).
-  `f3c8f2a`: inline-definition allowlist emptied. `e73f39f`: clang-format
-  20.1.8 over the repo (673 violations; neutral: sweep byte-identical),
-  listed in `.git-blame-ignore-revs` (`6e188b4`). Deferred: #8 holds
-  #248–#251, #253 and #257–#265; #6 (corvus) holds #247 and #252.
-  Process notes: K's sandbox broke after an OOM restart (intern.c
-  assertion), so builds run unsandboxed; cap agents' compile jobs at 6
-  total; agents must never write outside their worktree (one appended a
-  test to main) and never pkill by pattern (one killed others' builds).
-- **M:** macOS 27.0.1, AppleClang 21.0.0 (clang-2100.3.34.2), CMake
-  4.4.3, Ninja 1.13.2. At `2c5230a` (freeze head plus tests/docs,
-  2026-10-04): R1 done (clean `build-release`, 0 warnings, NEON, 89/89).
-  R2 done: NEON block at `2c5230a`, 0 contract violations (v2.4.1: 32);
-  no row worse than the AVX-512 block. Fifteen rows are worse than the
-  v2.4.1 NEON block (Cauchy cdf 2.9e-16 → 2.1e-12; Gaussian, LogNormal
-  pdf/cdf 7–20×; Pareto quantile, Rayleigh pdf), each by the same
-  factor in both x86 blocks, so the branch's, within the contract;
-  oracle run with the `libstats-log-cleanroom` venv (mpmath 1.3.0). R4
-  skipped (done on K). R8 and R3 ran overnight 2026-10-04/05 at
-  `2c5230a` from a detached script, gated on ambient CPU < 15% over two
-  10 s windows (relaxing to 20% after 3 h), not on load: the M1's 1-min
-  load sits at 4–10 idle. The gate opened in lulls; `mediaanalysisd`
-  and Backblaze returned during the R8 runs (noise logged per minute).
-  R8 done: NEON bundle `2026-10-05T04-36-25Z_*_sha-2c5230a`, run-to-run
-  spread 9 rows > 2× (K: 12–19). 22 of 81 rows differ from kNeon, 20 of
-  them as in 2026-09-04 (deliberate overrides); the v2.4.2 movers are
-  FisherF PDF 8192 → 2048 and LogPDF 10k → 4096, as on K's kAvx2; 8
-  more rows moved since September onto values kNeon already holds. R3
-  done (`docs/bench-evidence/2026-10-05-m1-v242-cost/`): timing 22/22
-  (ambient 6.1%); von Mises quantile 5.8–8.7×, Student-t quantile at ν ≥
-  1e3 7–9×, Gamma(20) logpdf 4.3× forced VECTORIZED; discrete quantiles
-  0.23–0.71×. 14 NEW AUTO-vs-best gaps, all favouring PARALLEL at
-  n = 1e4–1e5 (Beta 25 and 1000 shapes, Gamma α ≥ 19.9, Binomial and
-  NegativeBinomial CDF at large counts); 9 in both versions. At
-  `1f999e3` (2026-10-05): incremental build 0 warnings, 89/89; the
-  sweep bit-identical to `2c5230a`'s (10,210 rows), so `998d985`
-  changes nothing on AppleClang 21 / NEON either. M's R1–R3 and R8 are
-  complete at the freeze code. At `ee11e62` (2026-10-06, a Claude session
-  whose sandbox bypass was refused, so every binary ran inside the
-  sandbox): Release 0 warnings, correctness 90/90. Next-steps 2–4 (sweep
-  compare, `test_parallel_batch_gates`, R8) not run: they need the
-  bypass (cache sizes read 0 inside) and a quiet machine (Spotlight and
-  `backupd` at ~180% CPU each). R9 steps 1–4 done on M:
-  `tests/test_concurrency_stress.cpp` and
-  `docs/bench-evidence/2026-10-06-m1-concurrency/`, both uncommitted;
-  results under R9.
-  **2026-10-12 review and seam hunt** [DERIVED, M; uncommitted, awaiting
-  the user; `docs/bench-evidence/2026-10-12-m1-seam-hunt/summary.txt`]:
-  at `a033bbb`, inside the sandbox (correctness and sweeps only): Release
-  0 warnings, 118/118; the first NEON run of fix-5's 18,732-row sweep and
-  the first oracle run of a contracted build, 0 contract violations with
-  contraction on and off. A constructed-parameter probe at every method
-  switch found four defects, fixed with guards that fail on `HEAD`'s
-  library: discrete quantiles non-monotone across p = ½ (Binomial,
-  NegativeBinomial); von Mises pdf/logpdf from κ ~ 1e10 (exactly 1 from
-  1e20); Student-t CDF beyond |t| = √ν; Fisher-F logpdf at large df.
-  After: 131/131, stress 109 + 27 skipped, oracle 0. Open for the user:
-  the −π fold (#51's convention), the shape-20 Stirling switch (10–988
-  ulp below 20), a #214-mechanism case at shape 0.004, H5's luck-based
-  bit equality. Test hardening: adaptive cross-wait budget (K verifies),
-  stronger inline check, per-name timing-split check. These move the
-  freeze head; K's final hunt runs on code without them.
-  **2026-10-12/13 follow-up** [DERIVED, M; decided by the user
-  2026-10-12; committed `8be51a3`..`5213b42`]: committed and pushed
-  the four fixes above (`35cb02f`..`5b20fc2`). Then: #180 fixed (16
-  global `waitForAll()` calls removed; the cross-wait check lists no
-  known rows, so K's stress run is its verification); H5's batch-vs-scalar
-  check relaxed to 2 ulp; the von Mises domain documented in doubles
-  (#51, comment posted); the shape-20 comment corrected and the switch
-  filed as #266 (milestone v3.0.0); #214 extended by comment. The sweep
-  and oracle now cover `getSurvival` (8,153 rows, 59 new two-sided
-  self-checks). Their first run found the 11 distributions on 1 − F
-  returning exact 0 in the upper tail, and the rate-product correction
-  skipped at a subnormal P or Q in Gamma and InverseGamma (1.9e-7). Both
-  fixed with guards that fail first (`test_survival_tails`,
-  `M1_GammaRateCorrectionAtSubnormalResult`). A ThreadSanitizer CI leg
-  (Linux, clang-17) was added after removing a test-side `std::cout`
-  race; rehearsed on M: 131/131 clean. Final on M: Release 0 warnings,
-  correctness 132/132, stress 109 + 27 skipped, sweep 26,885 rows,
-  oracle 190 self-checks, 0 contract violations, 0 zero collapses.
-  Left as noted: Weibull survival at k = 100 (1.2e-10, the input's
-  conditioning), the deepest-subnormal erfc floor in Gaussian,
-  HalfNormal and `normal_cdf` (no sweep row reaches it). First CI run
-  with the TSan leg failed three jobs, fixed in `ce03863` and `2f506ae`
-  (tests and CI only, no library code): GCC `-Wrange-loop-construct` in
-  the Student-t guard (Strict); the guard's monotone check on the UCRT,
-  whose `log` jitters one ulp (277 ulp at ν = 1000), now bounded there
-  by ν·ulp(log x)/ε (MSVC); and libstdc++'s `std::cyl_bessel_i` writing
-  `signgam` from von Mises' `log_bessel_i0`, suppressed in
-  `tests/tsan.supp` and filed as #267 (v3.0.0 removes it). CI at
-  `2f506ae`: 12/12 green, TSan 132/132 with no reports. Freeze head
-  `2f506ae`: every machine repeats R1, R2's sweep compare (with survival
-  rows now) and R8; K runs R9 under TSan and the cross-wait test for
-  #180. Runs started at `5213b42` stand: the library code is the same.
-  **At `d1adc95`, 2026-10-13** [DERIVED, M; CMake now 4.4.4]: R1 done
-  (fresh `build-release`, 0 warnings; correctness 132/132 outside the
-  sandbox, 82 s). Inside and outside the sandbox `hw.l2cachesize` read
-  4 MB on macOS 27, so the cache-size concern did not reproduce here. R2
-  done: sweep 26,882 rows, 313 changed against the 5213b42 sweep, all in
-  Gamma/Erlang/InverseGamma (1 ulp CDF and survival at large shape,
-  0ab1b25) and von Mises κ ≥ 100 (1–2 ulp logpdf from the log I₀
-  rewrite, 8d3c9c7); oracle 190 self-checks, 0 contract violations;
-  against K's AVX2 block 11 cells worse on NEON, the largest 2.6x.
-  Committed `ea3e4f3`. Steps 3–6 ran overnight 2026-10-13/14 from one
-  detached script under `caffeinate -is` (M's AC sleep is 1 min;
-  `docs/bench-evidence/2026-10-13-m1-v242-cost/overnight_m_20261013.sh`,
-  the 2026-10-05 ambient gate, Backblaze paused by the user). Gates
-  (23:33, quiet): all 8 PARALLEL/VECTORIZED ratios 0.21–0.26. R8 done:
-  NEON bundle `2026-10-14T04-39-37Z_darwin-arm64_dev-v2.4.2_sha-d1adc95`
-  (three `--large` runs at 00:39, 00:46, 01:51; 7 min each, was 16;
-  `mediaanalysisd` during runs 2–3, so run-to-run spread 28 rows > 2×,
-  was 9). Against kNeon 48 of 81 rows would change, 33 moved since the
-  2026-10-05 bundle: the discrete rows and the von Mises and Student-t
-  CDFs NEVER → 1–6k, the continuous CDFs (Exponential, Rayleigh,
-  Weibull, Pareto, Cauchy, Laplace, TruncatedNormal) 25–50k → 4–8k,
-  Beta PDF/LogPDF NEVER → 8192/10k, as on K's tiers. R3 done
-  (`2026-10-13-m1-v242-cost/`): bench pair at 05:26 after the gate
-  relaxed to 20% at the 3 h mark; per call von Mises quantile 6.4–9.5×,
-  Student-t quantile at ν = 1e6 7×, Gamma(20) logpdf 5.7× forced
-  VECTORIZED, Beta large-shape logpdf scalar 3.3–3.5×; parallel
-  discrete and von Mises CDF batches 0.03–0.06×; 46 NEW AUTO-vs-best
-  gaps, all favouring PARALLEL at n = 1e4–1e5, 10 in both versions (R8
-  input). Timing suite 14/14 at 05:45. R9 done
-  (`2026-10-14-m1-concurrency/summary.txt`): fresh `build-tsan`, stress
-  at scale 1 109 passed + 27 `WorkStealingCrossWaiting` skips (K only),
-  the six targeted tests and the whole correctness ctest `-j2` 132/132,
-  **zero ThreadSanitizer reports**; the report path verified with a
-  two-line race under the same `TSAN_OPTIONS`; #183's positive control
-  no longer exists (fixed in `b0ac2ad`). M's steps 1–6 at `d1adc95` are
-  complete; bundle and evidence staged uncommitted, awaiting the user.
-  **Table rows, 2026-10-14 evening** [DERIVED, M; uncommitted, awaiting
-  the user]: `scripts/derive_threshold_rows.py` (new) derives every
-  table from its bundle under the 2026-10-14 rules, one script for
-  kAvx512 (Z's bundle, fork 8192), kAvx2 and kAvx (K's, fork 4096, Z's
-  capped tiers as a direction check) and kNeon (M's, fork 2048: M's
-  threshold is 1536 and the grid has no 1536 point). Two rules added
-  from M's A/B evidence: a table value below the fork value is never an
-  override (it was never a measured crossover), and `DROP_OVERRIDE` /
-  `KEEP_ROW` lists carry per-row user decisions with their evidence
-  (kNeon: von Mises PDF/LogPDF, Gaussian CDF, Discrete CDF, Exponential
-  PDF, Gumbel PDF, FisherF PDF dropped; Exponential CDF and Rayleigh CDF
-  kept at 25k, PARALLEL at 8192 losing 1.6–2× under load). Result: 162
-  values on 85 rows (kAvx512 45, kAvx2 41, kAvx 31, kNeon 45); each
-  changed row carries a `2026-10-14:` marker with its old and new
-  values, the earlier prose kept after it. Measured on M with
-  `tools/bench/table_ab_bench.cpp` (new: AUTO against forced
-  VECTORIZED/PARALLEL, 27 distributions × 10 sizes, ABAB, indicative
-  load): AUTO rows more than 1.25× behind their best forced strategy
-  202 → 24, 191 of 810 AUTO rows faster than 1.25×, none slower once
-  load is accounted for; the R3 cost bench agrees (54 → 7). The header
-  is **applied in this worktree** (clang-format run): R1 on M against it
-  0 warnings, 132/132, gates 0.20–0.23. Evidence and the four per-table
-  row files: `docs/bench-evidence/2026-10-14-m1-threshold-rows/`
-  (PROPOSAL.md, AB_RESULTS.md). Scratch tree `../libstats-rows` holds
-  the proposed header for reruns. Committed as `580b7f7` (header, script, bench) and `724c203`
-  (evidence, this line). Next: K and Z run the table A/B (R8, "Table A/B
-  on K and Z"), one R1 each; CI on the push.
-  **Eight one-step rows taken** [user, 2026-10-14 evening]: the residual
-  kNeon gaps where the quiet candidate and the loaded A/B agree
-  (`TAKE_CANDIDATE` in the script, evidence per row): Gamma and Beta CDF
-  4096 → 2048 (ChiSquared and Erlang CDF follow Gamma's row), Weibull
-  LogPDF, Logistic PDF/LogPDF, LogNormal PDF 50k → 25k, Pareto PDF 75k →
-  50k, Gaussian PDF 50k → 75k; committed `bb9ac0b`, evidence
-  `3577c94`. Round 4 against `580b7f7`: all eight at
-  the best strategy's speed, AUTO gaps 13 → 9 (outliers and 1.25–1.27×
-  cases); R1 0 warnings, 132/132, gates 0.21–0.22. Residual on kNeon:
-  Student-t PDF at 25k (quiet runs 10k/50k/25k, left alone). Scratch
-  worktrees `libstats-rows` and `libstats-v2.4.1` removed.
-
-### Rules on every machine
-Standing rules are in `AGENTS.md` (Testing, Platform-Specific Notes) and
-the global rules; the Zen 4 power-throttling mechanism is in
-WINDOWS-TOOLCHAIN.md §6 in OldCrow/standards. Specific to this runbook:
-
-- Edit only your own status line above; `git pull --rebase` first.
-- Validate at the freeze head `2f506ae` (Status: it moves when a
-  defect is fixed; validate at the latest); confirm it with `git log -1`
-  before R1.
-
-### Cold start (K, M)
-1. `git fetch`; `dev/v2.4.2` must be at the freeze head `2f506ae` or
-   later. Work in a
-   worktree beside the main checkout: `git worktree add
-   ../libstats-v2.4.2 dev/v2.4.2`, or `git pull` in it if it exists.
-2. Read `AGENTS.md` and this file. Record the OS, AppleClang and CMake
-   versions for R6.
+Process notes from K's runs [2026-10-11/12]: K's sandbox broke after an
+OOM restart (intern.c assertion), so builds run unsandboxed; cap agents'
+compile jobs at 6 total; agents must never write outside their worktree
+(one appended a test to main) and never pkill by pattern (one killed
+others' builds).
 
 ### R1 — native correctness (K, M)
 1. `rm -rf build-release`, then `cmake --preset release -G Ninja`, then
@@ -1065,31 +215,11 @@ WINDOWS-TOOLCHAIN.md §6 in OldCrow/standards. Specific to this runbook:
    at <sha> — 32 → N`, then push.
 
 ### R4 — Mac-only gates (done on K, 2026-10-03; M skips R4)
-- **#162** (`gh issue view 162`): the POST_BUILD ad-hoc `codesign`
-  fails "is already signed" when a reconfigure re-runs the dylib's
-  symlink step without relinking. Reproduce first on head, then fix
-  `CMakeLists.txt`. Accept: the reproduction builds clean, and R1 passes
-  again. Write and verify it in one Mac pass [user].
-- **#167 fail-first under UBSan.** x86 MSVC cannot show it. The gate is
-  `SupportBoundary.CountsBeyondIntRange` in
-  `tests/test_support_boundary_gates.cpp`. That file does not exist at
-  `d8d3388`, so:
-  1. Make a detached worktree at `d8d3388`.
-  2. Copy the file in from head, and append
-     `create_libstats_gtest(test_support_boundary_gates
-     test_support_boundary_gates.cpp)` to its `tests/CMakeLists.txt`.
-  3. In both trees, configure a fresh `build-ubsan` with `-G Ninja
-     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIBSTATS_BUILD_TOOLS=OFF`. Pass
-     `-fsanitize=undefined,float-cast-overflow -fno-sanitize-recover=all`
-     in `CMAKE_CXX_FLAGS`, `CMAKE_EXE_LINKER_FLAGS` and
-     `CMAKE_SHARED_LINKER_FLAGS`.
-  4. Build that target in each, and run it with
-     `--gtest_filter=SupportBoundary.CountsBeyondIntRange`.
-  5. Pass if the `d8d3388` run aborts with a float-cast-overflow runtime
-     error and head runs clean. Record both outputs for R6.
-
-  The other tests in that file gate other issues and fail at `d8d3388`
-  by design.
+Done: #162 (POST_BUILD `codesign` on reconfigure) reproduced and fixed in
+`8018c5d`; #167's gate `SupportBoundary.CountsBeyondIntRange` shown to
+fail first under UBSan (`d8d3388` aborts at `poisson.cpp:1240`, head
+clean). The step-by-step UBSan fail-first recipe is in
+`git show 121b4dd:PLAN.md`.
 
 ### R3 — quiet-machine costs and timing (Z, K, M; last on each)
 1. A `v2.4.1` build to compare against.
@@ -1213,42 +343,9 @@ machine whose table changed. Inputs: "Trends from the v2.5.0 captures".
   override comments stay unless the comment itself is stale; one R1 per
   machine whose table changed, after.
 
-Captures complete on K, M and Z at the freeze code (2026-10-06). Decided
-[user, 2026-10-06]: change only the rows that moved for a code reason,
-not a full re-derivation. But the rows under the two parallel-path
-defects found in Z's analysis (Trends; #175, #176) measure
-the defects, not the operations: Bernoulli, Binomial, Geometric,
-NegativeBinomial and the von Mises CDF (per-element lock), the Student-t
-CDF (serial PARALLEL lambda). Their rows are unknown until the fix and a
-re-profile, so the table update waits for both. Fixed at `73ecbfe`
-(2026-10-06; Z: both gates failed on the previous head and pass,
-PARALLEL/VECTORIZED 0.17–0.22 at 1M for all eight operations under
-MSVC and clang-cl; sweep bit-identical). The Macs' 1.5–8.9× slower
-PARALLEL was measured on the unfixed code; the fix is unrun there.
-
-The audit that followed (2026-10-06, `ee11e62`) also changed what R8
-measures: below ParallelUtils' fork threshold, PARALLEL now takes the
-batch path instead of a serial per-element scalar loop, so no capture
-before `ee11e62` measured PARALLEL under 1024–8192 elements as AUTO runs
-it now.
-
-Next on every machine, at the freeze head (Status):
-1. Build (R1's commands); correctness ctest, 90 tests (91 with
-   `test_parallel_batch_gates`, which is timing-labelled).
-   `test_snapshot_consistency` and `test_concurrency_gates` carry the
-   new correctness gates; a hang in the latter is the Poisson deadlock
-   (its watchdog ends the process after 60 s).
-2. The accuracy sweep, compared with your last sweep's result bits
-   (`diff` past the two banner lines): expect identical. Any difference
-   is a stop-and-report.
-3. Quiet: `test_parallel_batch_gates` alone; expect every
-   PARALLEL/VECTORIZED ratio below 0.75 (it prints them). Record them.
-4. R8 again, every tier (K: AVX2, AVX, SSE2; M: NEON; Z: clang-cl
-   AVX-512, AVX2, AVX, SSE2), as before; the new bundles supersede all
-   previous v2.5.0 captures.
-5. R9 (stress test and ThreadSanitizer): written on M; then run on
-   every machine, after that machine's quiet runs.
-Then decide the rows.
+The 2026-10-06/07 capture rounds, superseded by the parallel-path fixes
+(#175, #176 at `73ecbfe`; the audit at `ee11e62`; #191) and the
+`d1adc95` captures above, are in `git show 121b4dd:PLAN.md`, R8.
 
 **Table A/B on K and Z** [M, 2026-10-14; the rows landed in `580b7f7`
 (all four tables, derived from each machine's own bundle) and `bb9ac0b`
@@ -1414,216 +511,38 @@ Run every Mac binary outside the Claude Code sandbox (Rules).
    the test and the evidence (`docs/bench-evidence/<date>-<machine>-concurrency/`)
    with the user's approval.
 
-**R9 on M** [DERIVED, 2026-10-06; evidence
-`docs/bench-evidence/2026-10-06-m1-concurrency/summary.txt`; test and
-evidence uncommitted, awaiting the user]. Run inside the sandbox (the
-bypass was refused); correctness only, which the cache sizes do not
-affect.
-- Step 1c settled: every strategy returns exactly the batch kernel's or
-  the scalar method's bits, never a mix; above the fork threshold
-  PARALLEL runs the scalar formula in 33 of 81 (distribution, op) pairs
-  (F8), up to 88 ULP from VECTORIZED. The gate is "one known kernel", and
-  PARALLEL below the threshold must be the batch kernel.
-- Step 2 at `6987317`: caught every listed defect but InverseGamma's
-  delegate (unseen on Z too); Poisson's recursive lock deadlocked on
-  macOS; Bernoulli and Geometric delegates only at 20× rounds (1–52 of
-  60,000), so the same-setter pairs run 20×.
-- Step 3 at head: #182 fired (1 hit); new F1–F4 below; nothing else.
-  Run time 65 s (budget ~60 s).
-- Step 4 TSan: at head F1 and #183 (positive control) only, beyond a
-  test-side `std::cout` race in `test_work_stealing_pool`; the whole
-  correctness ctest otherwise clean. At `73ecbfe`: Uniform's
-  copy-assignment and the pool's construction both reported.
-- Decided [user, 2026-10-07]: F1–F8 filed (#184–#191); the stress test
-  lands with known-issue skips. A result explained by an open issue
-  prints `[ known ] #N` and does not fail; a test whose only failures are
-  known is skipped naming them; each issue's fix removes its entry
-  (`knownReaderIssue`, `knownProgramIssue`, `knownPairIssue`). At head:
-  exit 0, 25 tests skipped (#182, #184–#187), 68 s; at `6987317` the
-  same file still fails every listed defect.
-- Decided [user, 2026-10-07]: fix #184–#191 before the freeze (it moves
-  the freeze head; every machine then repeats R1, R2's sweep compare and
-  R8 at the new head); the 68 s run time is accepted; M's pending runs
-  go overnight, outside the sandbox, after the fixes. Q1 decided
-  [user, 2026-10-07]: B, document per-element SCALAR semantics now;
-  one-state batches under every strategy is a v3 design input.
-- Fixes, steps 1–3 [DERIVED, M, 2026-10-07; uncommitted, awaiting the
-  user]: #189 (Poisson `validateCurrentParameters` exported), #187
-  (stream tag length), #188 (no thread_local spare; new per-row
-  `SeededSample` test), #184 (move-assignment locks both objects in
-  `std::lock` order, as copy-assignment does [user, 2026-10-07: parity];
-  `noexcept` kept; base-class contract doc updated), #185 (TruncatedNormal `fit` commits
-  only if the bounds are unchanged, else recomputes), #186 (vector
-  `sample` draws from a delegate copy taken under the owner's lock).
-  Each shown failing first by removing its skip. After: stress 107
-  passed, 1 skipped (#182); correctness 91/91; timing 23/23 (loaded
-  machine); TSan: only #183's setter reads. Commits staged as: format
-  drift (4 files), then #189, #187, #188, #184, #185, #186, then docs
-  (AGENTS.md's SCALAR note for Q1, this file); each intermediate state
-  built and tested; pushed 2026-10-07 (`5765d68`..`7d9cb0b`).
-- #190 and #191 [DERIVED, M, 2026-10-07; uncommitted, awaiting the
-  user's YubiKey]. #190: `SystemCapabilities` reads the detector's
-  physical count (sysctl on macOS), and the x86 CPUID leaf-0xB path
-  divides the core-level logical count by threads per core (unverified
-  natively: Z's `system_inspector --quick` must read 6 physical, 12
-  logical; Z is 6C/12T, and read 6 and 12 at `3339fc1` under both
-  compilers, 2026-10-07). Guard `ConcurrencyStressMachine.CoreTopology` (in the stress
-  test; `test_system_capabilities` is timing-labelled, so CI never ran
-  it), two-sided against sysctl; failed first (physical 4 vs 8). M now
-  resolves MAXIMIZE_THROUGHPUT to PARALLEL. #191: every PARALLEL and
-  WORK_STEALING lambda runs its VECTORIZED kernel over 1024-element
-  slices (19 files, by a subagent, reviewed; Gamma and Beta CDF and
-  Discrete were also scalar; Cauchy CDF's inline loop moved to a helper;
-  new code drops the redundant `waitForAll`, existing ones stay for
-  #180). The differential now requires PARALLEL and MAXIMIZE_THROUGHPUT
-  to equal VECTORIZED's bits at every size; failed first in 14 tests,
-  passes 27/27 (43 "batch", 38 "="). Stress 109/109, correctness 91/91,
-  TSan only #183. The WORK_STEALING half runs only on K: K's stress
-  test and TSan verify it. No #191 timing gate: the old path also beat
-  VECTORIZED at 1M, so it could not fail first; R8 shows the gain.
-  `test_parallel_batch_gates` on M (first Mac run of the #175/#176 fix,
-  load ~14): 0.19–0.23, all 8 under 0.75.
-- Next: commit #190, #191 and this file; that head is the new freeze
-  head. Then every machine: R1, R2's sweep compare, R8 (M's runs
-  overnight, outside the sandbox), the stress test (K under TSan).
-- Next on K and Z: pull, build, run the stress test (K also under TSan),
-  compare with M's lists; no new harness work needed for that.
-- **#191's slice tail breaks the differential on Z** [DERIVED, Z,
-  2026-10-07, at `3339fc1`]. clang-cl: six `StrategyDifferential` tests
-  fail, 13 (distribution, op) pairs: Beta, StudentT, LogNormal, Rayleigh
-  pdf/logpdf; Weibull pdf/logpdf/cdf; Pareto cdf. MSVC: three tests, 5
-  pairs (Beta pdf/logpdf, Weibull pdf/logpdf, Pareto cdf); MSVC does not
-  contract to FMA, so more scalar fallbacks round as the kernel does. `parallelForSlices(count, 1024, …)` leaves a last slice of
-  `count % 1024` elements; when that is 1 to simdMin − 1
-  (`SIMDPolicy::computeOptimalThreshold`: 8 on AVX-512, AVX2, AVX; 4 on
-  SSE2, NEON), the batch impl's `shouldUseSIMD` is false and the slice
-  runs its scalar fallback (e.g. `weibull.cpp:860`), so one call mixes
-  kernels. Z's fork threshold is 8192, so the sizes 8193 and 24583 end
-  in slices of 1 and 7; M's 1536 gave 513 and 519, which is why M
-  passed (`docs/bench-evidence/2026-10-07-zen4-concurrency/`). Values stay accurate; #191's contract (VECTORIZED's bits at
-  every size) fails, on any machine at such sizes.
-- Decided [user, 2026-10-07]: **K fixes it with its work-stealing
-  work.** Fold a short final slice into the previous one in both
-  helpers, `ParallelUtils::parallelForSlices` (`thread_pool.h:275`,
-  also under `parallelTransform`) and `WorkStealingPool::parallelForSlices`
-  (`work_stealing_pool.h:267`), so every kernel's tail lands on the same
-  elements as VECTORIZED's. Add sizes 1024·k + 1 and 1024·k + simdMin − 1
-  above the fork threshold to the differential, so it fires on every
-  machine; show it failing on K before the fix. Moves the freeze head;
-  Z then reruns R1, the sweep compare, the stress test and R8.
-- **Done on K** [DERIVED, 2026-10-07, `045acd9`]. Both helpers fold a
-  partial final slice into the previous one (any remainder [user]), so
-  slices start at multiples of 1024 and the last holds 1024–2047
-  elements. The differential gains 1024·k + 1 and 1024·k + simdMin − 1
-  above the fork threshold (K: 6145, 6151); before the fix it failed 14
-  distributions on K under PARALLEL and MAX_THROUGHPUT (WORK_STEALING
-  on K), after it all 81 pairs run the batch kernel. **C7 probe written**
-  [user]: `WorkStealingCrossWaiting` runs a MAXIMIZE_THROUGHPUT batch
-  beside a pool task that blocks until released; the batch must return
-  within 1 s. It fires on K for every lambda still calling
-  `pool.waitForAll()` (Beta, Binomial, FisherF, NegativeBinomial, Gamma,
-  LogNormal, InverseGamma, VonMises) and their delegates (ChiSquared,
-  Erlang, Bernoulli, Geometric): 28 operations, known #180 skips until
-  #180's fix; it skips where WORK_STEALING is unreachable (M, Z). K's
-  stress run: 124 passed, 12 skipped (#180), 128 s (M: 68 s; the #180
-  waits are 28 s of it).
+**R9 outcome** [DERIVED; per-machine log in `git show 121b4dd:PLAN.md`,
+R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
+`2026-10-07-zen4-concurrency/`, `2026-10-14-m1-concurrency/`,
+`2026-10-14-kabylake-r9-tsan/`]:
+- Step 2 at `6987317` caught every listed defect but InverseGamma's
+  delegate; the run found F1–F8, filed as #184–#191 (Known Gaps) and
+  fixed before the release (`5765d68`..`7d9cb0b`, #190/#191, `045acd9`).
+- Decided [user, 2026-10-07]: a result explained by an open issue prints
+  `[ known ] #N` and does not fail; each issue's fix removes its entry
+  (`knownReaderIssue`, `knownProgramIssue`, `knownPairIssue`). Q1: B,
+  per-element SCALAR semantics documented; one state under every
+  strategy is a v3 design input (AGENTS.md, "Batch API contracts").
+- Decided [user, 2026-10-07]: both `parallelForSlices` helpers fold a
+  partial final slice into the previous one, so PARALLEL and
+  MAXIMIZE_THROUGHPUT return VECTORIZED's bits at every size; the
+  differential includes sizes 1024·k + 1 and 1024·k + simdMin − 1 above
+  the fork threshold (`045acd9`).
+- C7's `WorkStealingCrossWaiting` probe runs only where WORK_STEALING is
+  reachable (K); #180's fix removed its known skips.
 
 ### R6 — release docs (after R1–R4 everywhere, R3 everywhere and R8)
-**Split [user, 2026-10-12]:** R6a (version, #211, docs sweep, contracts,
-MIGRATION) now; R6b (generated blocks, VALIDATION_HISTORY matrix and R8
-table, CHANGELOG) after R8. R6a committed 2026-10-13 [DERIVED]. Prose that needs R8 or sweep numbers carries
-`<!-- R6b: confirm -->`; R6b clears every marker.
-**R6b applied on Z, 2026-10-15** [DERIVED; uncommitted, awaiting the user]:
-the docs sweep from a read-only inventory (every scoped doc read in full),
-the five markers cleared, the CHANGELOG 2.5.0 section written by hand
-(git-cliff parses only 14 of the 156 branch commits with `cliff.toml`),
-VALIDATION_HISTORY's v2.5.0 matrix, costs and R8 summary, and the
-CI_CD_GUIDE notes below. Touched: README, AGENTS, MIGRATION_GUIDE,
-PROJECT_CONCEPT, CHANGELOG, tools/ and scripts/ READMEs, the dispatcher
-profiles README, docs/{ACCURACY_CHARACTERIZATION, ACADEMIC_REFERENCES,
-AVX512_TESTING_GUIDE, BUILD_SYSTEM_GUIDE, CI_CD_GUIDE,
-HEADER_ARCHITECTURE_GUIDE, SIMD_BENCHMARK_RESULTS,
-SIMD_OPTIMIZATION_REFERENCE, VALIDATION_HISTORY}, and comments only in
-`dispatch_thresholds.h`, `gen_vonmises_cdf_vectors.py` and
-`v242_cost_bench.cpp`. K's kAvx2/kAvx result (`4c3a133`) and the per-band cost
-table folded in 2026-10-16 after the rebase. Left for the tag: the
-CHANGELOG date, README's "released" wording, and the cross-repo
-WINDOWS-TOOLCHAIN note.
-Version 2.4.1 → 2.5.0: `CMakeLists.txt:83`, README (status lines and the
-stale test counts), AGENTS "Current status", PROJECT_CONCEPT. CHANGELOG
-via git-cliff. VALIDATION_HISTORY: the three-machine matrix, the costs,
-the R4 records and the R8 table update. ACCURACY_CHARACTERIZATION: the three generated blocks
-only. This file.
-
-Docs sweep [user, 2026-10-05; OPEN]: this cycle changed more than the
-version. clang-cl is the Windows performance build with cl.exe's
-`/arch:` flags; Windows timing needs the power-throttling opt-out;
-MSVC's vectorization limits; v2.5.0/v3.0.0 numbering. Candidates:
-README, PROJECT_CONCEPT, MIGRATION_GUIDE, AGENTS, `tools/` README,
-`docs/` (BUILD_SYSTEM_GUIDE, CI_CD_GUIDE, SIMD_OPTIMIZATION_REFERENCE,
-VALIDATION_HISTORY, whose "Zen 4 frequency scaling" needs re-reading
-against the throttling finding). Start from an inventory of stale
-statements (read-only search agent), not from memory. Cross-repo:
-standards WINDOWS-TOOLCHAIN gains the `/arch:` equivalence and the
-throttling opt-out.
-
-CI_CD_GUIDE [user, 2026-10-10; OPEN]: note that `test_concurrency_stress`
-on the macos-15 runner varies 97–372 s on unchanged code (six runs,
-`00d1597`–`d7e9dbd`) while Linux and Windows hold 68–102 s; shared ARM
-VMs and the spin-then-yield barriers, not a regression. Headroom: ctest's
-1,500 s default and the 120 s per-race watchdog. If macOS nears half the
-limit, lower `LIBSTATS_STRESS_SCALE` for that job. Also list the
-`fma-contraction` leg (clang-17, `-mfma -ffp-contract=on`) and why.
-
-ACCURACY_CHARACTERIZATION [2026-10-12; OPEN]: "Reading the tables" needs
-a line on the new scoring (relative to DBL_MIN, ULP distance for
-subnormal references); many max_rel/p99 values move when the blocks are
-regenerated (e.g. Cauchy cdf 2.1e-12 → 2.8e-16 was the oracle's own
-cancellation; Cauchy pdf shows subnormal ULPs), and the sweep now has
-18,732 rows. Also [user, 2026-10-14, #277]: a quantile whose reference
-is exactly 0 inside a scale-1 window joins the decided near-zero-crossing
-class and is scored on max_abs against the window width, so the AVX-512
-block's TruncatedNormal quantile row stops reading 6.3e291.
-
-Speed/accuracy tradeoffs by band, for VALIDATION_HISTORY's cost section
-and the release notes [DERIVED, K's R3 at `d1adc95`,
-`docs/bench-evidence/2026-10-14-kabylake-v242-cost/`; user, 2026-10-16:
-state them per band, never as "distribution X is slower"]. The cost moves
-in steps at algorithm switch points in the parameters, as corvus's does.
-Kernel cost v2.5.0 / v2.4.1: the median over sizes of the per-call and
-forced-VECTORIZED times; above 1 is slower. Z's ratios run larger (von
-Mises quantile 16–23×, Student-t quantile ~11×) against v2.4.1's very
-cheap lookups there.
-
-| Family | Low band | High band | Inflection |
-|---|---|---|---|
-| Gamma density | shape 2.5–19.9: 1.0 | shape 20: 3.3 (logpdf); 1000: 2.6 | step at shape 20, the Stirling prefactor (`STIRLING_PREFACTOR_SHAPE`; #266, v3) |
-| Gamma CDF | shape 0.01: 2.1; 2.5: 1.5 | shape 10–20: 1.1–1.2; 1000: 1.5 | small-shape `gamma_q` and the rate-product correction |
-| Gamma quantile | shape 0.01: 0.15 | 0.6–0.7 elsewhere | faster everywhere (`solve_concave`) |
-| Beta density | (2,2): 1.0 | (25,25): 3.4; (1000,1000): 3.0 | large shapes take the Stirling/`lbeta` form; CDF 1.1–1.3 throughout |
-| Student-t | ν 7–30: CDF 1.05–1.1, quantile 1.5 | ν ≥ 1e3: CDF 4.4–5.2, quantile 6.5–6.8, pdf 1.9 | large-ν tail paths (BGRAT; log(ν/t²) beyond √ν) |
-| von Mises CDF | κ = 1: 2.1 | κ = 30: 0.81; κ = 300: 0.19 | inverted: fixed-cost quadrature replaced a Bessel series whose cost grew with κ |
-| von Mises quantile | 5.3–6.9, flat in κ | — | fixed cost (Newton on the exact CDF, ~300–400 ns) against v2.4.1's grid lookup |
-| Poisson CDF | λ 12–1000: 1.3–1.6 | λ = 1e5: 0.21 | large λ 5× faster |
-| Discrete densities (Binomial, NegBinomial, Poisson) | 1.3–1.8 | 1.3–1.5 | roughly uniform: the Loader-style log-pmf (#172); slightly dearer at small n or r |
-| Discrete quantiles | 0.04–0.74 | — | faster everywhere |
-
-Not covered: the cost bench sweeps parameter bands at a fixed input range,
-so it does not resolve x-regions (deep tails, near-boundary bands,
-log-space branches). Timing the accuracy grid per x-region is a v3 input.
+Done (R6a `d1adc95`, R6b 2026-10-15/16). The docs sweep, the CI_CD_GUIDE
+notes (macOS stress-test variance, the `fma-contraction` leg), the
+ACCURACY_CHARACTERIZATION scoring notes (#277's exact-zero reference) and
+the per-band speed/accuracy table all landed: `docs/CI_CD_GUIDE.md`,
+`docs/ACCURACY_CHARACTERIZATION.md` ("Reading the tables"),
+`docs/VALIDATION_HISTORY.md` (v2.5.0 costs by band; x-region timing is a
+v3 input there). Full text in `git show 121b4dd:PLAN.md`, R6.
 
 ### R7 — release
-PR
-`dev/v2.4.2` → `main` closing every issue labelled `fixed-on-branch` (the
-record of truth: `gh issue list --label fixed-on-branch --state open`; 75 at
-`4c3a133` (#211 labelled 2026-10-16), each with a comment naming its fix commit; #173's residual,
-`std::cyl_bessel_i`'s signgam write, is #267 in v3.0.0). #211 (docs) is
-labelled with them (R6a `d1adc95`, the tools' lists `7da6944`, the #111
-comments `4c3a133`); R6b adds nothing it needs. The PR body lists them as `Closes #N`; CI
-green, including the sanitizer legs; merge; signed tag `v2.5.0`; GitHub
-release from the CHANGELOG section; close milestone #10. Then coordinate
-the pylibstats pin bump (Cross-Repo below), and tell the corvus session
-about the merge note.
+Done 2026-10-16: PR #278, signed tag `v2.5.0`, milestone #10 closed
+(Status).
 
 Corvus merge note [DERIVED]: `math_utils.{h,cpp}`, `student_t.cpp`,
 `gamma.cpp`, `poisson.cpp`, `binomial.cpp`, `negative_binomial.cpp`,
@@ -1946,65 +865,23 @@ For corvus adoption (v3.0.0) and later:
     libstdc++ 14 and 15. It depends on timing (it fired on main in CI run
     419 on ubuntu-24.04, after many clean runs), so a pass proves little;
     re-read the report's frames if it fires again after an image move.
-- **R9 findings on M** [DERIVED, 2026-10-06; filed 2026-10-07 as
-  #184–#191 (F1–F8 in order), milestone "Accuracy, contracts & kernel
-  hygiene patch"; detail in
-  `docs/bench-evidence/2026-10-06-m1-concurrency/summary.txt`]:
-  - F1 (C1) #184: move-assignment takes no lock in all 27 distributions
-    (TSan; the stress test sees wrong values in 26). Same class as
-    Uniform's copy-assignment, fixed in `ee11e62`.
-  - F2 (C2) #185: TruncatedNormal `fit` reads the bounds, computes, then
-    writes μ and σ under a later lock (`truncated_normal.cpp:661`);
-    racing a bound setter, 741–2998 of 3000 rounds end in neither serial
-    order.
-  - F3 (C4) #186: InverseGamma and FisherF `sample(rng, n)` loop the locking
-    scalar `sample`, so one call mixes states; others snapshot once.
-  - F4 #187: Poisson `operator>>` cannot read `operator<<`'s output (`"λ="`
-    + 2 bytes lands on `=`; `poisson.cpp:1020`).
-  - F5 #188: Gaussian `sample`'s `static thread_local` Box–Muller spare
-    (`gaussian.cpp:330`) makes a draw depend on the thread's earlier
-    draws; identically seeded generators disagree.
-  - F6 #189: Poisson `validateCurrentParameters` is defined `inline` in
-    `poisson.cpp:246`; callers fail to link.
-  - F7 #190: `SystemCapabilities` hardcodes physical = logical / 2
-    (`system_capabilities.cpp:28`); the macOS PARALLEL/WORK_STEALING
-    choice reads it, so the M1 is treated as SMT.
-  - F8 (perf) #191: PARALLEL above the fork threshold runs the scalar formula,
-    not the batch kernel, in 33 of 81 (distribution, op) pairs.
-  - Q1 (decided B, 2026-10-07): FORCE_SCALAR batches lock per element
-    (`executeStrategy`'s SCALAR case) and can mix states; documented as
-    per-element, one state under every strategy deferred to v3.
-- **Lock and parallel-path audit** [DERIVED, 2026-10-06; read-only agent,
-  findings verified]. Fixed at `ee11e62`, each gate failing first on
-  `73ecbfe` except where noted: Poisson `getMedian`'s recursive shared
-  lock (deadlocked on Windows); Uniform/Discrete bound-setter TOCTOU;
-  Uniform's unlocked copy-assignment (no deterministic gate; TSan, R8
-  step 5); delegate setters (Bernoulli, Geometric, ChiSquared, Erlang,
-  InverseGamma) updating the delegate outside their lock;
-  `parallelTransform`'s repeated chunks; PARALLEL below the fork
-  threshold running a serial scalar loop; Beta's boundary values from
-  the locking scalar methods; `d == d` locking twice (14 distributions;
-  cannot fail first); the work-stealing pool's construction race (TSan).
-  Filed, not fixed for v2.5.0 [user]: #178–#183. The 48 PARALLEL lambdas'
+- **R9 findings on M** [DERIVED, 2026-10-06]: F1–F8, filed as #184–#191,
+  all fixed before v2.5.0 (R9 outcome; detail in
+  `docs/bench-evidence/2026-10-06-m1-concurrency/summary.txt`). Q1
+  (decided B, 2026-10-07): FORCE_SCALAR batches lock per element and can
+  mix states; one state under every strategy deferred to v3.
+- **Lock and parallel-path audit** [DERIVED, 2026-10-06]: fixed at
+  `ee11e62` (detail in its message); filed, not fixed for v2.5.0 [user]:
+  #178–#183 (#178, #181, #182 still open in #8). The 48 PARALLEL lambdas'
   own `should_use_parallel` gates are now dead (the dispatcher routes
   below a higher threshold); left in place.
 - **Over-budget slowdowns** (budget: Decided, "Accuracy-for-speed
-  budget"). Resolved 2026-10-04 [DERIVED, K, indicative, against
-  v2.4.1]:
-  - von Mises quantile 52–136× → 5–7×; CDF tail 0.1–1.1×, bulk
-    0.14–0.75×, batch 0.27–3.5× (`717564f` levers 1–2, `96b157f` the
-    fixed-cost quadrature rewrite; the Bessel series is gone).
-  - Gamma α ≥ 20 pdf/logpdf 8–15× → about 2–5× (`b5a47df` log1pmx and
-    hoisted constants, `b1ffc16` vectorized Stirling batch).
-  - Beta: the batch is SIMD at every shape (`97c67bf`); with one shape
-    large 0.5–0.7× `b1ffc16`, with both large (now Stirling form, for
-    accuracy) logpdf 2.2× and pdf 1.3× `b1ffc16`, about 3× v2.4.1.
-  - Student-t, Exponential, Rayleigh: the generic `vector_log1p` and
-    `vector_expm1` lost to their earlier paths, which were kept
-    (`9ca52db`; A/B in Status).
-  - Within budget, left: Student-t CDF/quantile at large ν (5–8×, the
-    incomplete-beta continued fraction; corvus #44's research question),
-    discrete log-pmfs (0.9–2×), FisherF (2–3×).
+  budget"). Resolved 2026-10-04 (`717564f`, `96b157f`, `b5a47df`,
+  `b1ffc16`, `97c67bf`, `9ca52db`; per-family figures in
+  `git show 121b4dd:PLAN.md`, Known Gaps). Within budget, left:
+  Student-t CDF/quantile at large ν (5–8×, the incomplete-beta continued
+  fraction; corvus #44's research question), discrete log-pmfs (0.9–2×),
+  FisherF (2–3×).
 - **MSVC codegen behind clang-cl** [DERIVED, Z, 2026-10-05]. Windows
   performance numbers come from clang-cl [user, 2026-10-05; standards
   WINDOWS-TOOLCHAIN §5]; MSVC is the correctness build. The Beta and
@@ -2018,10 +895,8 @@ For corvus adoption (v3.0.0) and later:
   which the Pareto and Weibull batch CDFs use. Evidence:
   `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/`.
 - **Beta pdf/logpdf at large shapes**: resolved in `97c67bf` (Stirling
-  form from both shapes 20; logpdf 3.6e-10 → 2.8e-14, pdf 1.8e-11 →
-  1.0e-13), with the far-from-mode log1p fix it exposed in Gamma and
-  Beta (x ≪ mode; Gamma(1000) logpdf at 1e-15 was −inf). Its cost: Known
-  Gaps above. corvus #45's span `log1pmx` would carry the series.
+  form from both shapes 20). corvus #45's span `log1pmx` would carry the
+  series.
 - The `exp_max` clamp sits ~30 ULP below the true overflow threshold, so
   in that one-double window the kernels return `exp(exp_max)` where
   `std::exp` is still finite. A deliberate margin; left as is.

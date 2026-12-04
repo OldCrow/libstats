@@ -198,10 +198,6 @@ run), and reading the test catches neither. Detail: `docs/test_architecture.md`.
   and no status check, so read the PR's CI run before merging by hand
   (auto-merge and rebase-merge are disabled).
 
-## Deferred Items
-
-`docs/SIMD_OPTIMIZATION_REFERENCE.md`, "Deferred work".
-
 ## Open Items
 
 See `PLAN.md` for current status, in-progress work, and open questions.
