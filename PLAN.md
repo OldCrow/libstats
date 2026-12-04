@@ -2322,6 +2322,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
        every machine: M's sleeping floor is an E-cluster floor; I's needs
        the key after 20 ms, not after 2 ms; K's ≈3 ms and ≈30 ms sleeps are
        the gaps macOS gives a locked screen.
+       (4) **Added [Z, 2026-12-04; with the late-join proposal, pending the
+       user's sign-off]**: if the late join is the base, (2) is dropped, and
+       the floor matrix runs `guidedJ` against `guided` and `guidedNC` on the
+       cheap rows (Poisson and LogNormal PDF, 4,096 to 25,000) under busy and
+       sleeping gaps, and on Gamma CDF 15,000 and 20,000 under the sleeping
+       gaps, on all four machines: the late join's unmeasured cells
+       ("Proposed: the late join as the base", risks (2) and (3)). The probe
+       rule for the bounded wait (a time limit on `guidedJ`'s wait for its
+       first worker) is added before that run, so stage 2 measures the rule
+       as it would ship.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -2407,6 +2417,49 @@ From the four L7 results and Z's `pool_wake_bench` run.
        measure the wake. With K and I, the four are consistent with the
        caller always taking part through the late join and no back-to-back
        threshold [Z's reading; user decides].
+       **Proposed: the late join as the base [Z, 2026-12-04; for the user's
+       sign-off].** *The case* (Gamma CDF, the costly row): `guidedJ` ÷
+       `guidedNC` is 0.94–1.07 on K (where `guided` read 1.06–1.46: the only
+       measured cost of the caller taking part, gone under either wake);
+       0.32–0.41 after a busy 20 ms and 0.86–0.93 after 2 ms on I, level
+       back to back under the batch wake (`guidedJ` ÷ `guided` 0.94–1.02:
+       the busy caller's gain kept); 0.99–1.04 on M (its 5–9 µs wait does not
+       move it to the E cluster); 0.96–1.01 on Z. So one rule replaces gate
+       (b): the caller always takes part, through the late join; no second
+       key and no back-to-back threshold for the caller (the floor still
+       keys on the time since the previous call, for M), one scheduling path
+       fewer for E4, and the cause of K's four-runner state removed (the
+       workers start before the caller takes a CPU).
+       *Dropping the fine gap sweep*: low risk. It existed only to place
+       gate (b)'s threshold. Unmeasured under `guidedJ` are K's busy gaps
+       between 0 and 2 ms; both ends are fine (level at 0; the caller
+       already helped at 2 ms in E1); a dip between, where idle states
+       change, is possible but nothing points to one.
+       *Residual risks, and how each is met*: (1) **Liveness of the wait
+       (the largest)**: the probe's caller waits on a condition variable
+       until a worker enters, unbounded. A batch called from a pool thread
+       with every worker busy (each perhaps waiting the same way) would
+       deadlock, and a pool saturated by other callers' batches would stall
+       the caller instead of letting it work. **Design rules**: the wait is
+       bounded (the first worker or a time limit, whichever comes first;
+       measured first starts are 5–10 µs, and 15–59 µs in the slow cases:
+       K's batch wake 34–51 under `guided`, I after a busy 20 ms 15–33, K
+       after a sleep 50–59; about 50 µs is the indicated order), and **a
+       pool thread never waits** (it joins at once: "a pool thread always
+       joins", the WORK_STEALING item). A design requirement, not a
+       measurement: E4's nested-call and concurrent-batch tests must show
+       both. (2) **Cheap and middle rows are unmeasured under `guidedJ`**
+       (only Gamma CDF 15,000 and 20,000 were run). There the caller taking
+       part at once helped most (Z LogNormal, `guided` 0.52–0.80 of `even`
+       at 6 threads), because the work ended before the helpers woke; under
+       the late join the caller idles for the first worker's 1–10 µs on a
+       call of 10–20 µs. The floor sends the smallest calls to VECTORIZED;
+       the rows between the floor and the costly row are the gap. (3)
+       **Sleeping gaps are unmeasured under `guidedJ`** (stage 0 ran
+       `guided` and `guidedNC`; I's late join used busy gaps). After a sleep
+       every rule was level and the bounded wait caps any loss: low risk.
+       *Both (2) and (3) are measured in stage 2* (the addition under the
+       floor rules), which replaces the fine gap sweep as the check.
        **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
        or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
        Release library (it now has `submitBatch`; I and M built before
@@ -2480,9 +2533,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    part with the late join [user decides]. **M is done (2026-12-04)**, a
    neutral control (every B rule level); **Z is done (2026-12-04)**, a
    neutral control as M. The late join is complete on all four. **Next:
-   the user's decision on the caller** (the late join as the base, and
-   whether the fine gap sweep and its threshold are dropped), **then the
-   floor rules of stage 2.**
+   the user's sign-off on "Proposed: the late join as the base"** (under
+   Z's late-join entry: the late join as the base, a bounded wait, a pool
+   thread never waiting, the fine gap sweep dropped, `guidedJ` added to
+   stage 2's floor matrix), **then the bounded-wait probe rule, then stage
+   2's floor rules.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
