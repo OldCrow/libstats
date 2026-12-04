@@ -446,7 +446,10 @@ design decision (all four machines' L7).
   (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). **E2
   stage 0 done 2026-12-02** (not owed; step 5's E2 entry): a sleeping
   caller moves the whole batch to the E cluster; QoS and parallel
-  workgroups do not change that (same entry). Open on M: E2 stage 2.
+  workgroups do not change that (same entry). **E2 stage 2 late-join
+  control done 2026-12-04** (same entry; evidence on the prototype branch,
+  `docs/bench-evidence/2026-12-04-m1-e2-join/`): neutral, every B rule
+  level. Open on M: nothing until the user's late-join decision.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -2373,6 +2376,21 @@ From the four L7 results and Z's `pool_wake_bench` run.
        **The condition above holds on I**: the caller can always take part
        with the late join and the fine gap sweep is not needed [I's reading;
        user decides, M and Z as controls].
+       **M, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-04-m1-e2-join/`, `ffbc620`, run at
+       `e1535dd`; M's ambient
+       gate passed at 5.0–7.9% for all 16 items, one retry under a Time
+       Machine backup; 160 timed and 48 traced rows, all bit-identical).
+       **Neutral control**: every B rule level under either wake, `guided` ÷
+       `guidedNC` 0.99–1.03 and `guidedJ` ÷ `guidedNC` 0.99–1.04 (0.99–1.02
+       outside the one cell beside the backup); K's four-runner state does
+       not occur (8 runners under every rule), the first worker starts at
+       5–6 µs under `guidedJ` and the batch wake against `guided`'s 13; the
+       caller's 18% share is a swap of which thread holds a P core (caller
+       pieces 313–319 ns, workers 464 → 495–501 when it takes part), and its
+       5–9 µs wait does not move it to the E cluster. The wake does not move
+       the medians (submit 3.3–4.0 µs batch against 4.6–6.1 loop). Adds no
+       evidence for a threshold; Z is the last control.
        **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
        or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
        Release library (it now has `submitBatch`; I and M built before
