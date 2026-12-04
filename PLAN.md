@@ -2461,7 +2461,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    result decides whether the caller always takes part with the late join
    and the fine gap sweep is dropped). **I is done (2026-12-04)**: `guidedJ`
    keeps I's gain after a busy gap, so on K and I the caller can always take
-   part with the late join [user decides]; M and Z remain as controls. Then
+   part with the late join [user decides]. **M is done (2026-12-04)**, a
+   neutral control (every B rule level); Z remains, the last control. Then
    the floor rules of stage 2.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
