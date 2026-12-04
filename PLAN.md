@@ -2266,8 +2266,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
        lost the executable bit on Windows, `976088c`), not on stage 1.
        Fixed in `bbb1e20` (mode only, as K's original). **CI on `bbb1e20`**
        (run 47046866346): every leg green, pre-commit included, but the
-       corvus canary (by design until step 5's merge). **Owed**: K's macOS
-       ThreadSanitizer (K's validation above).
+       corvus canary (by design until step 5's merge).
+       **K, done 2026-12-03** [DERIVED] (prototype `bbb1e20`, `build-tsan/`,
+       AppleClang 15, RelWithDebInfo, `-fsanitize=thread`, GCD): the
+       runbook's five tests pass, **no ThreadSanitizer warning**.
+       `test_thread_pool`, its count override, `test_work_stealing_pool` and
+       `test_pool_idle_wake_guards` passed first time. In that first run
+       `test_concurrency_stress` failed once on its own watchdog ("Gumbel
+       writers single setter 0 A/B: no progress in 120 s (deadlock)") after
+       665 s, with Gumbel's Readers at 23.6 s against about 6 s elsewhere,
+       while a Homebrew source build was compiling in the background (load
+       28 at the end). With the build stopped, Gumbel's five tests passed
+       3/3 (Readers 7.0–7.4 s, Writers 6.1–6.7 s) and the whole binary
+       passed in 407 s (109 passed, 27 skipped as on Z, Gumbel Writers 4.7
+       s, no warning). Read as the watchdog's 120 s budget exceeded under
+       TSan with the CPU shared, not a deadlock; not shown, since the
+       stalled process's stacks were not captured. Stage 1 is done.
      - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
        N × cost per element ÷ F helpers, and none (the caller runs the
        batch alone, as VECTORIZED) when that is zero. Since E2 decides
@@ -2333,12 +2347,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
-   against (b) is left to stage 2. **Next concrete step: E2 stage 1**, the
-   one-operation wake in the prototype's pool (a library change: the
-   user's approval first), then stage 2 with K's back-to-back re-check
-   first ("What E2 needs built" under E2).
-   **Stage 0 is done on all four (2026-12-02)**; the caller's gate among
-   (a), (b) and (c) is the user's to decide, then stage 1.
+   against (b) is left to stage 2. E2 stage 1, the one-operation wake
+   (`submitBatch`), is done (Z `9351aef`, CI green on `bbb1e20`, K's
+   macOS ThreadSanitizer 2026-12-03). **Next concrete step: E2 stage 2**,
+   starting with K's back-to-back re-check (`guided` against `guidedNC`
+   under `SCHED_WAKE=loop` and `batch` in one sitting; I, M and Z run the
+   same cells as controls); "What E2 needs built" under E2.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
