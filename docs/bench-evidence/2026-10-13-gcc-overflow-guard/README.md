@@ -43,5 +43,14 @@ a compile-time constant showed it.
 ## Workaround used in libstats
 
 Test the operand with a strict comparison:
-`x < DBL_MAX / c ? log(c * x) : log(c) + log(x)`. A guard whose fallback does not
+`x < DBL_MAX / c ? log(c * x) : log(c) + log(x)`. The comparison is strict
+because `fl(DBL_MAX / c)` may round up. A guard whose fallback does not
 reuse the operand (it returns a constant) is unaffected.
+
+## Scope
+
+GCC 14 and 16 fold at -O1 and up, with no fast-math. In libstats the fold
+made von Mises at κ > 2.9e307 and InverseGamma past the reciprocal range read
+`+inf`, on CI's gcc-14 leg only. A GCC-against-AppleClang probe of every
+other product, quotient and sum guard (about 650k results) found no other
+case.

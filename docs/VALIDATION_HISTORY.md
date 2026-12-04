@@ -275,7 +275,7 @@ Asus TUF A16 (Windows, AVX-512 — first AVX-512 validation):
 - `simd_verification`: 54/54 PASS, overall 1.64x
 - AVX-512 arithmetic/log-space paths: Gaussian LogPDF 21.9x, Exponential LogPDF 11.8x,
   Uniform LogPDF 7.5x — strong where transcendentals are not involved
-- Overall speedup limited by transcendental delegation to AVX (see Deferred Items in AGENTS.md)
+- Overall speedup limited by transcendental delegation to AVX (see "Deferred work" in `docs/SIMD_OPTIMIZATION_REFERENCE.md`)
 
 Kaby Lake AVX2 (2017 MBP):
 - correctness suite: 33/33 PASS

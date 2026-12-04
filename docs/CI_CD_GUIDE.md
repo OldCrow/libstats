@@ -143,6 +143,14 @@ cmake --build build-strict --parallel
 
 ### Pre-commit hooks
 
+`.pre-commit-config.yaml` runs clang-format (`.clang-format`; it owns include
+order), gersemi (`.gersemirc`), whitespace and LF line-ending fixers
+(text is LF, `.gitattributes`), shellcheck, detect-secrets, and two project
+checks that both fail a commit: `scripts/check_pragma_once.py` and
+`scripts/check_no_debug.py` (leftover debug markers, and `std::cout` in
+library code outside a DEBUG-gated block). The `precommit` CI job runs the
+same config on all files and is the gate.
+
 ```bash
 python -m pip install pre-commit==4.7.0
 python -m pre_commit install          # run the hooks on every commit
@@ -178,15 +186,28 @@ timing and threshold capture; both take the same `/arch:` flag
 outside CI needs every measured process opted out of power throttling
 (`docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling").
 
-The Visual Studio generator writes Release test executables to
+Toolchain activation, one-time setup, and the Smart App Control and Defender
+notes are in the fleet's
+[Windows Toolchain](https://github.com/OldCrow/standards/blob/main/WINDOWS-TOOLCHAIN.md).
+After activating the toolchain, run the correctness suite with the
+configuration named:
+
+```powershell
+ctest --test-dir build -C Release -LE "timing|benchmark" --output-on-failure
+```
+
+Tools link `libstats_static`. The Visual Studio generator writes Release test executables to
 `build\tests\Release\` (per-config output directories,
 `tests/CMakeLists.txt`); single-config Ninja writes them to `build\tests\`.
 Windows dynamic tests require `stats.dll` beside the test executable. The CMake test helper copies the DLL after building dynamic test targets.
 
-If a dynamic test crashes after a clean rebuild, verify the executable is not a stale Debug build linked against the Release DLL:
+After any clean rebuild, or if a dynamic test crashes, verify that
+`test_gaussian_basic_dynamic.exe` and `test_exponential_basic_dynamic.exe`
+are not stale Debug builds linked against the Release DLL:
 
 ```powershell
 dumpbin /imports build\tests\Release\test_gaussian_basic_dynamic.exe | Select-String vcruntime
+dumpbin /imports build\tests\Release\test_exponential_basic_dynamic.exe | Select-String vcruntime
 ```
 
 Expected Release result:
@@ -262,11 +283,14 @@ which codesign
 
 ## Release validation practice
 
-The current project validation set covers:
+The current project validation set:
 
-- Intel AVX2+FMA
-- Apple Silicon NEON
-- AMD Zen 4 AVX-512
+| Machine | OS | CPU | SIMD | Role |
+|---|---|---|---|---|
+| MacBook Pro 14,1 (2017) | macOS Ventura | Intel Kaby Lake | SSE2+AVX+AVX2+FMA | AVX2/FMA validation |
+| Mac Mini M1 | macOS 27 Golden Gate | Apple Silicon M1 | NEON only | ARM/NEON path validation |
+| Asus TUF A16 (2025) | Windows 11 Pro | Ryzen 7 7445 (Zen 4) | +AVX-512 | Windows (clang-cl performance, MSVC correctness); the only AVX-512 machine |
+| MacBook Pro 9,1 (2012) | Linux Mint 22.3 | Intel Ivy Bridge (i7-3820QM) | SSE2+AVX, no AVX2, no FMA | Linux (GCC, Clang, glibc); the only machine that selects the AVX tier natively. In the fleet under macOS Catalina through v1.5.x; back under Linux since 2026-11 |
 
 Contributors do not need this exact setup to use or contribute to libstats. CI remains the required correctness gate for normal pull requests. The maintainer records real-hardware validation results in release notes and project guidance when preparing a release.
 
