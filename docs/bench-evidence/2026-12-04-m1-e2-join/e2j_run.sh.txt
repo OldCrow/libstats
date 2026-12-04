@@ -1,0 +1,120 @@
+#!/bin/bash
+# Step 5 E2 stage 2 on M (dev's PLAN.md, "Late-join runbook (I, M, Z)"): the matrix of
+# tools/bench/e2_join_run.sh with this machine's gate in place of the 1-minute load, which
+# idles at 2-10 on the M1. Gate before every binary: ambient CPU = 100 - top's idle %, two
+# consecutive 10 s windows below 8%, with the user's noise processes (SUSPEND; approved per
+# sitting) stopped before each sample and resumed after each item (the E1 and stage-0
+# launchers' method, docs/bench-evidence/2026-12-01-m1-e1-sched/e1_run.sh.txt and
+# ../2026-12-02-m1-e2-stage0/e2s0_run.sh.txt).
+# M is a control at gap 0: 8 threads, Gamma CDF 15,000 and 20,000, rules vec, even, guided,
+# guidedNC, guidedJ, under SCHED_WAKE=loop and batch; four rounds, the wake order alternating
+# per round; each wake followed by a traced pass of guided, guidedNC and guidedJ.
+# Launch detached, outside the Claude Code sandbox, screen locked, under caffeinate. Nothing is
+# committed or pushed. SMOKE=1: one round at 15,000, no gate, sandbox allowed.
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-12-04
+P=$M/bin/sched_probe
+SMOKE="${SMOKE:-0}"
+MAXAMB=8; WIN=10
+SUSPEND='mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper'
+DEADLINE=$(( $(date +%s) + 8*3600 ))
+T=8
+G=0
+SIZES=15000,20000
+ROUNDS=4
+S=vec,even,guided,guidedNC,guidedJ
+ST=guided,guidedNC,guidedJ
+[ "$SMOKE" = 1 ] && { ROUNDS=1; SIZES=15000; }
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include cmake CMakeLists.txt tools/bench/sched_probe.cpp)" ] || { echo "library or probe sources are dirty" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/e2j-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && O="$M/smoke-e2j-${stamp}_sha-${sha}"
+mkdir -p "$O"
+LOG=$O/run.txt
+caffeinate -is -w $$ &
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+ambient() { /usr/bin/top -l 2 -s $WIN -n 0 2>/dev/null | grep 'CPU usage' | tail -1 \
+              | sed -E 's/.* ([0-9.]+)% idle.*/\1/' | awk '{printf "%.2f", 100-$1}'; }
+top3() { /bin/ps -Ao pcpu,comm -r | sed -n '2,4p' | awk '{n=$2; sub(/.*\//,"",n); printf "%s%%%s ", $1, n}'; }
+log() { echo "$(date -u '+%FT%TZ') load=$(load1) $*" | tee -a "$LOG"; }
+hold() { local IFS='|'; for d in $SUSPEND; do pkill "-$1" -u "$(id -u)" -x "$d"; done; }
+trap 'hold CONT' EXIT
+trap 'exit 1' INT TERM
+gate() {  # processes suspended on return 0
+  local q a t0
+  [ "$SMOKE" = 1 ] && { log "$1: smoke, no gate"; return 0; }
+  while :; do
+    [ "$(date +%s)" -gt "$DEADLINE" ] && { log "$1: DEADLINE passed, SKIPPED"; return 1; }
+    hold STOP; q=0; t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 300 ]; do
+      hold STOP; a=$(ambient)   # again before each sample: mds spawns fresh mdworker_shared within a window
+      if awk -v a="$a" -v m="$MAXAMB" 'BEGIN{exit !(a<m)}'; then
+        q=$((q+1)); [ $q -ge 2 ] && { log "$1: gate passed (<${MAXAMB}%) ambient=${a}% top: $(top3)"; return 0; }
+      else
+        q=0; echo "$(date -u '+%FT%TZ') $1 ambient=${a}% top: $(top3)" >> "$O/gate_samples.txt"
+      fi
+    done
+    hold CONT; log "$1: no window in 5 min with the processes suspended; resumed, retry in 2 min"; sleep 120
+  done
+}
+one() {  # wake file
+  log "start wake=$1 $(basename "$2")"
+  SCHED_WAKE=$1 LIBSTATS_THREAD_COUNT=$T "$P" GammaCDF "$SIZES" "$G" "$S" >>"$2" 2>&1
+  log "end exit=$? top: $(top3)"
+}
+trace() {  # wake file
+  log "start trace wake=$1 $(basename "$2")"
+  SCHED_WAKE=$1 SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$T "$P" GammaCDF "$SIZES" "$G" "$ST" >>"$2" 2>&1
+  log "end exit=$? top: $(top3)"
+}
+rest() { hold CONT; [ "$SMOKE" = 1 ] || sleep 20; }
+
+[ -x "$P" ] || { log "missing $P"; exit 1; }
+[ "$P" -nt "$WB/libstats.a" ] || { log "probe older than its library"; exit 1; }
+[ "$P" -nt "$W/tools/bench/sched_probe.cpp" ] || { log "probe older than its source"; exit 1; }
+
+{
+  echo "date_utc:    $stamp"
+  echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+  echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+  echo "kernel:      $(uname -srm)"
+  echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+  echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+  echo "compiler:    $(c++ --version | head -1)"
+  echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+  echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+  echo "uptime:      $(uptime)"
+  echo "matrix:      t=$T gaps=$G sizes=$SIZES rounds=$ROUNDS rules=$S trace_rules=$ST wakes=loop,batch (order alternating per round)"
+  echo "uncommitted: $(git diff --stat -- tools | tail -1)"
+  echo "suspended during the runs: $SUSPEND"
+  echo "binaries:"
+  shasum -a 256 "$P" "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$W/tools/bench/sched_probe.cpp"
+  echo
+  echo "clock policy (pmset -g):"
+  pmset -g
+  echo
+  "$WB/tools/system_inspector" --quick
+} > "$O/environment.txt" 2>&1
+log "e2 join start sha=$sha smoke=$SMOKE t=$T gaps=$G sizes=$SIZES rounds=$ROUNDS"
+[ "$SMOKE" = 1 ] || grep -Eq '^L2 +[1-9]' "$O/environment.txt" || { log "cache sizes not visible: sandbox? ABORT"; exit 1; }
+
+for r in $(seq 1 "$ROUNDS"); do
+  if [ $((r % 2)) = 1 ]; then order="loop batch"; else order="batch loop"; fi
+  for w in $order; do
+    gate "r$r $w" || continue
+    one "$w" "$O/r${r}_${w}.csv"
+    rest
+    gate "r$r trace $w" || continue
+    trace "$w" "$O/trace_r${r}_${w}.txt"
+    rest
+  done
+done
+hold CONT
+log "e2 join DONE"

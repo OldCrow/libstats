@@ -1,0 +1,51 @@
+2026-12-04T05:22:46Z load=27.19 e2 join start sha=e1535dd smoke=0 t=8 gaps=0 sizes=15000,20000 rounds=4
+2026-12-04T05:26:09Z load=3.88 r1 loop: gate passed (<8%) ambient=6.80% top: 7.6%bzfilelist 6.2%com.apple.DriverKit-AppleBCMWLAN 2.6%python3 
+2026-12-04T05:26:09Z load=3.88 start wake=loop r1_loop.csv
+2026-12-04T05:26:23Z load=4.39 end exit=0 top: 28.5%spotlightknowledged.updater 3.9%diskimagesiod 3.4%python3 
+2026-12-04T05:28:41Z load=1.95 r1 trace loop: gate passed (<8%) ambient=5.78% top: 5.2%bzfilelist 5.0%dasd 4.9%runningboardd 
+2026-12-04T05:28:41Z load=1.95 start trace wake=loop trace_r1_loop.txt
+2026-12-04T05:28:50Z load=2.41 end exit=0 top: 4.6%locationd 3.3%com.apple.DriverKit-AppleBCMWLAN 3.0%iPulse 
+2026-12-04T05:34:20Z load=2.07 r1 batch: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-12-04T05:40:36Z load=1.74 r1 batch: gate passed (<8%) ambient=7.38% top: 13.6%locationd 12.9%backupd 6.5%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:40:36Z load=1.74 start wake=batch r1_batch.csv
+2026-12-04T05:40:50Z load=2.85 end exit=0 top: 9.1%Carbon 6.6%locationd 3.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:43:30Z load=2.78 r1 trace batch: gate passed (<8%) ambient=6.43% top: 9.9%bzfilelist 3.6%com.apple.DriverKit-AppleBCMWLAN 1.5%diskimagesiod 
+2026-12-04T05:43:30Z load=2.78 start trace wake=batch trace_r1_batch.txt
+2026-12-04T05:43:38Z load=3.82 end exit=0 top: 5.8%bzfilelist 4.1%python3 2.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:44:20Z load=3.75 r2 batch: gate passed (<8%) ambient=6.46% top: 15.6%bzfilelist 3.3%python3 3.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:44:20Z load=3.75 start wake=batch r2_batch.csv
+2026-12-04T05:44:34Z load=4.20 end exit=0 top: 9.4%Application 5.7%bzfilelist 1.0%locationd 
+2026-12-04T05:45:16Z load=3.47 r2 trace batch: gate passed (<8%) ambient=6.26% top: 48.7%backupd 3.8%SystemUIServer 3.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:45:16Z load=3.47 start trace wake=batch trace_r2_batch.txt
+2026-12-04T05:45:25Z load=4.39 end exit=0 top: 7.9%locationd 4.5%sandboxd 3.4%airportd 
+2026-12-04T05:46:06Z load=5.10 r2 loop: gate passed (<8%) ambient=7.84% top: 6.1%locationd 5.1%com.apple.DriverKit-AppleBCMWLAN 3.3%python3 
+2026-12-04T05:46:06Z load=5.10 start wake=loop r2_loop.csv
+2026-12-04T05:46:21Z load=5.26 end exit=0 top: 15.0%backupd 8.6%sandboxd 5.9%locationd 
+2026-12-04T05:47:02Z load=3.77 r2 trace loop: gate passed (<8%) ambient=7.85% top: 9.8%locationd 4.6%python3 4.5%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-04T05:47:02Z load=3.77 start trace wake=loop trace_r2_loop.txt
+2026-12-04T05:47:11Z load=4.50 end exit=0 top: 8.0%backupd 4.8%locationd 3.6%diskimagesiod 
+2026-12-04T05:47:53Z load=4.22 r3 loop: gate passed (<8%) ambient=5.41% top: 7.8%locationd 5.4%com.apple.DriverKit-AppleBCMWLAN 3.6%diskimagesiod 
+2026-12-04T05:47:53Z load=4.22 start wake=loop r3_loop.csv
+2026-12-04T05:48:07Z load=4.51 end exit=0 top: 5.3%backupd 4.2%com.apple.DriverKit-AppleBCMWLAN 3.5%locationd 
+2026-12-04T05:48:49Z load=4.15 r3 trace loop: gate passed (<8%) ambient=5.30% top: 20.0%backupd 5.0%com.apple.DriverKit-AppleBCMWLAN 4.0%locationd 
+2026-12-04T05:48:49Z load=4.15 start trace wake=loop trace_r3_loop.txt
+2026-12-04T05:48:57Z load=4.69 end exit=0 top: 3.4%com.apple.DriverKit-AppleBCMWLAN 3.1%python3 0.7%Application 
+2026-12-04T05:49:39Z load=4.80 r3 batch: gate passed (<8%) ambient=5.51% top: 21.7%backupd 5.4%com.apple.DriverKit-AppleBCMWLAN 3.8%diskimagesiod 
+2026-12-04T05:49:39Z load=4.80 start wake=batch r3_batch.csv
+2026-12-04T05:49:53Z load=5.22 end exit=0 top: 1.7%com.apple.DriverKit-AppleBCMWLAN 1.6%runningboardd 0.7%thermalmonitord 
+2026-12-04T05:50:35Z load=4.97 r3 trace batch: gate passed (<8%) ambient=7.35% top: 13.3%backupd 5.4%com.apple.DriverKit-AppleBCMWLAN 4.0%diskimagesiod 
+2026-12-04T05:50:35Z load=4.97 start trace wake=batch trace_r3_batch.txt
+2026-12-04T05:50:44Z load=5.29 end exit=0 top: 12.8%backupd 4.3%locationd 3.8%iPulse 
+2026-12-04T05:51:26Z load=3.53 r4 batch: gate passed (<8%) ambient=6.49% top: 6.6%locationd 5.1%com.apple.DriverKit-AppleBCMWLAN 4.3%iPulse 
+2026-12-04T05:51:26Z load=3.53 start wake=batch r4_batch.csv
+2026-12-04T05:51:40Z load=4.11 end exit=0 top: 6.1%backupd 3.4%com.apple.DriverKit-AppleBCMWLAN 2.9%iPulse 
+2026-12-04T05:52:22Z load=2.80 r4 trace batch: gate passed (<8%) ambient=5.04% top: 6.3%locationd 3.3%iPulse 2.4%backupd 
+2026-12-04T05:52:22Z load=2.80 start trace wake=batch trace_r4_batch.txt
+2026-12-04T05:52:30Z load=3.45 end exit=0 top: 10.0%locationd 5.9%com.apple.DriverKit-AppleBCMWLAN 4.8%backupd 
+2026-12-04T05:53:23Z load=3.14 r4 loop: gate passed (<8%) ambient=7.36% top: 4.8%locationd 3.9%com.apple.DriverKit-AppleBCMWLAN 3.6%it.murus.VallumES.VES 
+2026-12-04T05:53:23Z load=3.14 start wake=loop r4_loop.csv
+2026-12-04T05:53:37Z load=3.55 end exit=0 top: 8.7%backupd 4.8%com.apple.DriverKit-AppleBCMWLAN 3.5%locationd 
+2026-12-04T05:54:30Z load=4.58 r4 trace loop: gate passed (<8%) ambient=7.37% top: 13.7%python3 3.7%Application 3.7%Claude 
+2026-12-04T05:54:30Z load=4.58 start trace wake=loop trace_r4_loop.txt
+2026-12-04T05:54:38Z load=5.17 end exit=0 top: 2.0%com.apple.DriverKit-AppleBCMWLAN 1.8%iPulse 1.6%locationd 
+2026-12-04T05:54:59Z load=5.39 e2 join DONE
