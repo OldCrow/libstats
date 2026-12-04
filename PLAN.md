@@ -2317,6 +2317,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
        every machine: M's sleeping floor is an E-cluster floor; I's needs
        the key after 20 ms, not after 2 ms; K's ≈3 ms and ≈30 ms sleeps are
        the gaps macOS gives a locked screen.
+       **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
+       library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
+       `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
+       alternating; 96 rows, all bit-identical). **The loss remains, and the
+       batch wake makes it larger**: `guided` ÷ `guidedNC` at gap 0 is
+       1.01–1.33 under the loop (means 1.10, 1.19) and 1.33–1.47 under the
+       batch in three of four rounds (the fourth a slow process throughout).
+       In that state `guided` reads 85.6–87.5 ns every time and `guidedNC`
+       59.2–64.7. Trace: with the batch wake and the caller working, **only
+       four threads run** (the caller and three workers, 323–333 ns per
+       element, one per core; the caller does 24.6–24.7%), the first worker
+       starts at 45–48 µs and the other four only as the work runs out;
+       without the caller all eight start within 7–8 µs. The loop spreads
+       the wakes (7.6–25.9 µs) and 5–8 threads run. Reading, not traced:
+       after one `notify_all` from a running caller, macOS fills the idle
+       physical cores and leaves the hyperthread siblings idle. So **gate
+       (a) is not enough on K**, and (2) applies, under the batch wake.
+       Before (2), an implementation choice may remove the cause [OPEN,
+       user]: the caller wakes the batch and blocks until the first worker
+       claims a piece, or joins only once its helpers have started.
      **Machine order**: results are independent, so the order does not
      change them. It matters twice: I's sleeping-gap run answers the gate
      question (I's 3× is all that keeps (c) out), and the first machine to
