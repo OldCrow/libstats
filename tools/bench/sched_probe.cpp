@@ -10,6 +10,9 @@
 //            elements, rounded down to 64, the remainder folded into a claim that would leave
 //            less than 64; `guided` is guided2
 //   ...NC    suffix on a B rule: no caller; up to T workers claim and the caller waits
+//   ...J     suffix on a B rule (E2 stage 2): the caller wakes its T-1 helpers, blocks until the
+//            first of them enters the job, then claims with them (a caller that keeps its CPU
+//            delays the woken workers on macOS; K's 2026-12-04 re-check)
 //
 // Every piece is handed to the kernel in calls of 1,024 elements, the remainder folded into the
 // last (detail::forEachSliceOfRange), as the library does; a guided piece below 1,024 is one
@@ -301,6 +304,7 @@ struct Job {
     Trace* trace = nullptr;
     std::atomic<std::size_t> next{0};       // fixed: next piece; guided: next element
     std::atomic<std::size_t> doneElems{0};  // the call is complete when this reaches n
+    std::atomic<bool> workerIn{false};      // J: a worker has entered the job
     std::mutex m;
     std::condition_variable cv;
 
@@ -333,6 +337,10 @@ struct Job {
     }
 
     void work(int runner) {
+        if (runner != 0 && !workerIn.exchange(true, std::memory_order_acq_rel)) {
+            std::lock_guard<std::mutex> lk(m);
+            cv.notify_all();
+        }
         std::size_t b, e;
         while (claim(b, e)) {
             const int c0 = trace ? cpuNow() : -1;
@@ -350,6 +358,12 @@ struct Job {
         }
     }
 
+    // J: block (not spin, so the caller gives up its CPU) until a worker has entered the job.
+    void waitFirstWorker() {
+        std::unique_lock<std::mutex> lk(m);
+        cv.wait(lk, [this] { return workerIn.load(std::memory_order_acquire); });
+    }
+
     void waitAll() {
         std::unique_lock<std::mutex> lk(m);
         cv.wait(lk, [this] { return doneElems.load(std::memory_order_acquire) == n; });
@@ -357,7 +371,7 @@ struct Job {
 };
 
 void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::size_t guideDiv,
-              bool callerJoins, const Kernel& k, Trace* trace) {
+              bool callerJoins, bool joinLate, const Kernel& k, Trace* trace) {
     auto job = std::make_shared<Job>();
     job->guideDiv = guideDiv;
     job->trace = trace;
@@ -383,8 +397,11 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     }
     if (trace)
         trace->submit_ns = nsSince(trace->t0);
-    if (callerJoins)
+    if (callerJoins) {
+        if (joinLate && helpers > 0)
+            job->waitFirstWorker();
         job->work(0);
+    }
     job->waitAll();
     // Kernel lifetime: a late worker touches only `next`, never the kernel, once claims are gone.
 }
@@ -555,6 +572,7 @@ int main(int argc, char** argv) {
                         call = [&, r] { runRanges(n, r, kernel); };
                     } else if (s.rfind("claim", 0) == 0 || s.rfind("guided", 0) == 0) {
                         const bool joins = !(s.size() > 2 && s.compare(s.size() - 2, 2, "NC") == 0);
+                        const bool late = s.back() == 'J';
                         const bool guided = s.rfind("guided", 0) == 0;
                         const std::size_t k =
                             std::strtoul(s.c_str() + (guided ? 6 : 5), nullptr, 10);
@@ -565,8 +583,8 @@ int main(int argc, char** argv) {
                         const std::size_t p = guided ? 0 : std::min(k * T, blocks);
                         const std::size_t div = guided && k ? k : 2;
                         isB = true;
-                        call = [&, p, div, joins] {
-                            runClaim(n, T, p, div, joins, kernel, tracing ? &trace : nullptr);
+                        call = [&, p, div, joins, late] {
+                            runClaim(n, T, p, div, joins, late, kernel, tracing ? &trace : nullptr);
                         };
                     } else {
                         std::fprintf(stderr, "unknown schedule %s\n", s.c_str());

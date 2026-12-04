@@ -78,6 +78,11 @@ label the run INDICATIVE otherwise.
   median `GapAchievedUs`. `e2_stage0_run.sh` runs stage 0 on Linux or macOS:
   Gamma CDF, `vec`, `even`, `guided` and `guidedNC`, busy against sleeping gaps,
   with a traced pass; Z runs the same matrix through its PowerShell launcher.
+  `SCHED_WAKE=batch` (E2 stage 1) wakes a B rule's helpers with one
+  `submitBatch`. The suffix `J` on a B rule (E2 stage 2) makes the caller block
+  until its first helper enters the job, then claim. `e2_join_run.sh` runs
+  `guided`, `guidedNC` and `guidedJ` under both wakes on Linux or macOS; K's
+  record: `docs/bench-evidence/2026-12-04-kabylake-e2-join/`.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least

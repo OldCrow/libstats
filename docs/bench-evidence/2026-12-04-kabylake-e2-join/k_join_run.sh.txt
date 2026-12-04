@@ -1,0 +1,80 @@
+#!/bin/bash
+# Step 5, E2 stage 2 (dev's PLAN.md): the caller joining late (guidedJ) against K's back-to-back
+# loss of the caller taking part. Built from the 2026-12-04 re-check script; adds guidedJ.
+# 15,000 and 20,000, gap 0, rules vec, even, guided, guidedNC and guidedJ, under SCHED_WAKE=loop and batch
+# in one sitting; four rounds, the wake order alternating per round; each wake followed by a
+# traced pass of guided and guidedNC. Quiet gate: 1-minute load below MAX_LOAD before each process.
+#
+# usage: PROBE=<sched_probe> LIB=<build>/libstats.a OUT=<dir> k_recheck_run.sh
+# DELAY (default 180 s) passes before the first gate; SMOKE=1 runs one short round, no gate.
+set -u
+: "${PROBE:?}" "${LIB:?}" "${OUT:?}"
+T="${T:-8}"
+MAX_LOAD="${MAX_LOAD:-2.0}"
+WAIT_MIN="${WAIT_MIN:-90}"
+DELAY="${DELAY:-180}"
+SMOKE="${SMOKE:-0}"
+ROUNDS="${ROUNDS:-4}"
+mkdir -p "$OUT"
+RUNLOG="$OUT/run.txt"
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+caffeinate -i -m -s -w $$ &
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*" | tee -a "$RUNLOG"; }
+
+[ "$PROBE" -nt "$LIB" ] || {
+    mark "probe older than its library"
+    exit 1
+}
+{
+    echo "head: $(git rev-parse HEAD)"
+    shasum -a 256 "$PROBE" "$LIB"
+    pmset -g
+    uptime
+} >"$OUT/environment.txt" 2>&1
+mark "recheck start t=$T rounds=$ROUNDS smoke=$SMOKE"
+
+wait_quiet() {
+    [ "$SMOKE" = 1 ] && return 0
+    local _
+    for _ in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0
+        sleep 15
+    done
+    mark "load did not settle in $WAIT_MIN min"
+    mark "ABORT: an unquiet run is not a record"
+    exit 2
+}
+
+S="${S:-vec,even,guided,guidedNC,guidedJ}"
+ST="${ST:-guided,guidedNC,guidedJ}"
+SIZES=15000,20000
+[ "$SMOKE" = 1 ] && {
+    ROUNDS=1
+    SIZES=15000
+}
+one() { # wake, file
+    wait_quiet
+    mark "start wake=$1 $(basename "$2")"
+    SCHED_WAKE=$1 LIBSTATS_THREAD_COUNT=$T "$PROBE" GammaCDF "$SIZES" 0 "$S" >>"$2" 2>&1
+    mark "end exit=$?"
+}
+trace() { # wake, file
+    wait_quiet
+    mark "start trace wake=$1"
+    SCHED_WAKE=$1 SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$T "$PROBE" GammaCDF "$SIZES" 0 "$ST" \
+        >>"$2" 2>&1
+    mark "end exit=$?"
+}
+
+[ "$SMOKE" = 1 ] || {
+    mark "waiting ${DELAY}s"
+    sleep "$DELAY"
+}
+for r in $(seq 1 "$ROUNDS"); do
+    if [ $((r % 2)) = 1 ]; then order="loop batch"; else order="batch loop"; fi
+    for w in $order; do
+        one "$w" "$OUT/r${r}_${w}.csv"
+        trace "$w" "$OUT/trace_r${r}_${w}.txt"
+    done
+done
+mark "recheck DONE"
