@@ -1,0 +1,35 @@
+2026-12-04T03:30:13Z load=0.43 e2 join start t=8 gaps=0,2000,20000 sizes=15000,20000 rounds=4 smoke=0
+2026-12-04T03:30:13Z load=0.43 waiting 180s
+2026-12-04T03:33:13Z load=0.04 start wake=loop r1_loop.csv
+2026-12-04T03:33:56Z load=2.25 end exit=0
+2026-12-04T03:36:11Z load=0.28 start trace wake=loop
+2026-12-04T03:36:36Z load=1.84 end exit=0
+2026-12-04T03:38:36Z load=0.25 start wake=batch r1_batch.csv
+2026-12-04T03:39:19Z load=2.53 end exit=0
+2026-12-04T03:41:49Z load=0.28 start trace wake=batch
+2026-12-04T03:42:14Z load=1.07 end exit=0
+2026-12-04T03:43:44Z load=0.24 start wake=batch r2_batch.csv
+2026-12-04T03:44:27Z load=2.13 end exit=0
+2026-12-04T03:46:27Z load=0.28 start trace wake=batch
+2026-12-04T03:46:52Z load=2.54 end exit=0
+2026-12-04T03:49:52Z load=0.25 start wake=loop r2_loop.csv
+2026-12-04T03:50:35Z load=2.04 end exit=0
+2026-12-04T03:52:35Z load=0.27 start trace wake=loop
+2026-12-04T03:53:00Z load=1.40 end exit=0
+2026-12-04T03:54:45Z load=0.24 start wake=loop r3_loop.csv
+2026-12-04T03:55:28Z load=2.21 end exit=0
+2026-12-04T03:57:43Z load=0.28 start trace wake=loop
+2026-12-04T03:58:08Z load=1.88 end exit=0
+2026-12-04T04:00:08Z load=0.25 start wake=batch r3_batch.csv
+2026-12-04T04:00:51Z load=1.91 end exit=0
+2026-12-04T04:02:51Z load=0.25 start trace wake=batch
+2026-12-04T04:03:16Z load=2.66 end exit=0
+2026-12-04T04:08:01Z load=0.24 start wake=batch r4_batch.csv
+2026-12-04T04:08:44Z load=1.90 end exit=0
+2026-12-04T04:10:44Z load=0.25 start trace wake=batch
+2026-12-04T04:11:09Z load=2.56 end exit=0
+2026-12-04T04:13:24Z load=0.27 start wake=loop r4_loop.csv
+2026-12-04T04:14:07Z load=1.80 end exit=0
+2026-12-04T04:16:07Z load=0.24 start trace wake=loop
+2026-12-04T04:16:32Z load=1.95 end exit=0
+2026-12-04T04:16:32Z load=1.95 e2 join DONE
