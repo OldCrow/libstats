@@ -2337,6 +2337,41 @@ From the four L7 results and Z's `pool_wake_bench` run.
        Before (2), an implementation choice may remove the cause [OPEN,
        user]: the caller wakes the batch and blocks until the first worker
        claims a piece, or joins only once its helpers have started.
+       **The late join on K, done 2026-12-04** [DERIVED] (prototype,
+       `docs/bench-evidence/2026-12-04-kabylake-e2-join/`, `c9687ce`; probe
+       rule `guidedJ`: the caller wakes its helpers, blocks on the job's
+       condition variable until the first enters, then claims; quiet, loads
+       1.78–1.99; four rounds, both wakes; 128 rows, all bit-identical).
+       **`guidedJ` removes K's back-to-back cost**: ÷ `guidedNC` 0.94–1.07
+       in every round-cell under either wake, against `guided`'s 1.06–1.18
+       (loop) and 1.17–1.46 (batch; 1.34–1.46 in 7 of 8). Trace: the first
+       worker starts at 8.3–10.1 µs under the batch wake (`guidedNC`
+       8.4–10.9, `guided` 34–51), 7–8 runners, the caller 12.2–13.0% of the
+       elements at the workers' speed. On K the caller's share buys nothing,
+       so `guidedJ` matches `guidedNC` rather than beating it; where a busy
+       caller has a head start (I) it keeps that share. **The decision this
+       feeds [OPEN, user after I]**: if I keeps its gain under `guidedJ`,
+       the caller always takes part with the late join, and the fine gap
+       sweep (2) and its threshold are not needed.
+       **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
+       or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
+       Release library (it now has `submitBatch`; I and M built before
+       `9351aef`) and its correctness suite; build `sched_probe.cpp` after it
+       as for E1; smoke test `SMOKE=1` (every row `BitIdentical=1`, the header
+       naming the wake). Then detached, screen locked:
+       `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T=<logical
+       CPUs> MAX_LOAD=<gate> G=<gaps> tools/bench/e2_join_run.sh`. **I**:
+       `T=8 MAX_LOAD=0.30 G=0,2000,20000` under `schedutil` (I's 3× is after
+       a busy 20 ms); the question is whether `guidedJ` keeps `guided`'s gain
+       over `guidedNC` there. **M**: `T=8`, gap 0, M's ambient-CPU gate
+       through a wrapper (E1 runbook). **Z**: 12 threads, gap 0, through its
+       launcher. Four rounds, the wake order alternating; about 25 minutes at
+       gap 0, about an hour at three gaps. **Report** under
+       `docs/bench-evidence/<date>-<machine>-e2-join/` in K's layout: per
+       size, gap and wake, `guided` and `guidedJ` ÷ `guidedNC`, and from the
+       trace the first worker start, runners and the caller's share. **Stop
+       and report** on `BitIdentical=0`, a hung probe (the caller's wait for
+       a helper that never comes) or a gate that never passes.
      **Machine order**: results are independent, so the order does not
      change them. It matters twice: I's sleeping-gap run answers the gate
      question (I's 3× is all that keeps (c) out), and the first machine to
