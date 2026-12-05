@@ -47,47 +47,28 @@ over 28 documents, and not acted on [OPEN]:
 changes and what the bump carried: that branch's `PLAN.md`; the note
 that stood here is in `git show e956ca0:PLAN.md`, Status.
 
-**Fourth fleet machine: Ivy Bridge on Linux — baseline run 2026-11-16.**
-MacBook Pro 9,1 (i7-3820QM: AVX, no AVX2, no FMA), Linux Mint 22.3, glibc
-2.39, GCC 13.3 and clang 17/18. Source: corvus #101 and corvus `PLAN.md`.
-Now in AGENTS.md's fleet table. The 2026-11-11 note here was a source read
-from the Zen 4 box; the native run below replaces its first two inferences.
-None of this blocks the corvus pin bump.
+**Fourth fleet machine: Ivy Bridge on Linux, since 2026-11-16.** MacBook
+Pro 9,1 (i7-3820QM: AVX, no AVX2, no FMA), Linux Mint 22.3, glibc 2.39,
+GCC 13.3 and clang 17/18; in AGENTS.md's fleet table. The machine left
+the fleet as a macOS box at v2.0.0, and v2.5.0 had no leg on it. Its
+first native run was the baseline at `main` `321bb98`
+(`docs/VALIDATION_HISTORY.md`, "Post-v2.5.0 — Ivy Bridge AVX baseline on
+Linux"; `docs/bench-evidence/2026-11-16-ivybridge-avx-baseline/`), and
+**v2.5.1 is the first release validated on it** (2026-11-23: 132/132
+under GCC and Clang, timing 14/14 each, quiet; the v2.5.1 matrix). Its
+`isa=AVX` block in `docs/ACCURACY_CHARACTERIZATION.md` is the
+same-machine reference for the v3.0.0 sweep.
 
-Measured on the machine [DERIVED] (2026-11-16, `main` `321bb98`, GCC 13.3
-and Clang 18.1.3): `docs/VALIDATION_HISTORY.md`, "Post-v2.5.0 — Ivy
-Bridge AVX baseline on Linux", and
-`docs/bench-evidence/2026-11-16-ivybridge-avx-baseline/`. Its `isa=AVX`
-block in `docs/ACCURACY_CHARACTERIZATION.md` is the same-machine reference
-for the post-swap sweep here.
-
-Raised by the run, the user's decision [OPEN]:
-- Scalar Beta `pdf`/`logpdf` at x = NaN returns NaN with a
-  compiler-dependent sign bit. Inside the contract (NaN in, NaN out);
-  recorded, not filed.
-- #290 reproduces at `321bb98` under both compilers and is open. (#288
-  and #289 were fixed in v2.5.1; the AVX trig comment and the unused
-  `kBudgetTight` warning in `9452c6d`.)
-
-Still inferred, verify on the Linux machine [OPEN]:
-- That the corvus swap reads worst here: 4-lane AVX loops hand off to
-  2-lane corvus kernels (corvus dispatches its 128-bit `SSE4` target on
-  this CPU; Highway has no AVX1 target) that also pay the Dekker
-  `TwoProd` cost. corvus #101 measured corvus `log` 0.56×, `log1p` 0.39×,
-  `expm1` 0.50× of glibc and `erf` 3.56× (GCC, one pass, indicative). No
-  libstats kernel has been timed on this machine. Bench
-  `dev/v3.0.0-corvus-adoption` against `main` here, quiet, and state the
-  result on #156; it is a number to report, not a regression to fix,
-  under corvus's accuracy contract.
-- That mixing libstats' VEX AVX code with corvus's non-VEX SSE4 code
-  costs nothing. Sandy/Ivy Bridge charge a state-transition penalty when
-  legacy SSE runs with dirty upper YMM halves. GCC and clang emit
-  `vzeroupper` at function exit by default, so a clean result is
-  expected, not shown. Check the disassembly at a corvus call site or
-  count `other_assists.avx_to_sse` with `perf stat`.
-- That the dispatch thresholds in `performance_dispatcher.h` suit a
-  4-core non-FMA part. Untested; look only if the bench reads oddly.
-- The 14 timing tests and the batch speed gates on a quiet machine.
+- **Decided [user, 2026-12-04]:** scalar Beta `pdf`/`logpdf` at x = NaN
+  returns NaN with a compiler-dependent sign bit. Inside the contract
+  (NaN in, NaN out); recorded, not filed.
+- #290 is open and fixed on the v3.0.0 branch (`fixed-on-branch`).
+- **Unverified [OPEN]:** that mixing libstats' VEX AVX code with
+  corvus's non-VEX SSE4 kernels costs nothing on this CPU. Carried in
+  the v3.0.0 branch's `PLAN.md`, "Machine-specific items", with the
+  check to run.
+- The v3.0.0 bench against `main`, the kAvx thresholds (#291) and the
+  rest of this machine's v3.0.0 work: that branch's `PLAN.md`.
 
 **v2.5.0 released 2026-10-16.** PR #278 (`dev/v2.4.2` → `main`, merge
 commit `dda07d1`) closed milestone #10's 75 issues; signed tag `v2.5.0`
