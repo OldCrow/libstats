@@ -66,7 +66,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   asks of this repo is under "Cross-Repo Dependencies".
 - **#156 is decided [user, 2026-11-25]: the cost is accepted** ("#156 —
   decided" below). No decision is owed before the pool design.
-- **Then the release documents** ("After the legs", step 4):
+- **Then the performance-measurement audit** ("After the legs", step 4),
+  **and after it the release documents** (step 5):
   `MIGRATION_GUIDE.md` is still the v1 → v2 guide, `README.md` still
   says "Zero Dependencies", the per-family quantile accuracy notes #104
   asked for are not written, and #156's decision asks for the cost of
@@ -97,7 +98,7 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
     already owed on every machine. A threading fix does not by itself
     ask for L2 (the leg rule asks only when results change), so this is
     not covered unless it is written here. If the pool fix slips past
-    the release documents, do it before step 4 of "After the legs".
+    the release documents, do it before step 5 of "After the legs".
   - **Expect**: 26,882 rows, 0 contract violations, and only the banner
     and the seven `cauchy` rows moving, to the figures in the accuracy
     document's "v2.5.1" section for that ISA (the Cauchy code is
@@ -949,10 +950,18 @@ one-element call).
    ThreadSanitizer, one measurement sitting per machine, then the table
    capture, L1 on every machine, and L2 again on I, K and M, which they
    owe for #326 ("where it stands", "Three accuracy blocks").
-4. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
+4. Performance-measurement audit [OPEN, 2026-12-04]: check the benchmarks
+   and timing tools against each rule of
+   [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md),
+   record here where libstats stands, then name the standard in the
+   AGENTS.md reading map; from then it binds this repo. It comes before
+   step 3's table capture and before step 5 states any timing: the
+   sittings already in go into the release docs only where they meet
+   the rules, and are taken again where they do not.
+5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines.
-5. Release: PR to `main` closing every issue labelled
+6. Release: PR to `main` closing every issue labelled
    `fixed-on-branch`; CI green; signed tag; GitHub release; close the
    milestone. Then pylibstats and libhmm (Cross-Repo).
 
@@ -3243,10 +3252,8 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
 
 ## Known Gaps [OPEN]
 - **Audit against the fleet performance-measurement standard** [OPEN,
-  2026-12-04]: [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md)
-  binds corvus only. Check libstats's benchmarks and timing tools against
-  each rule, record where it stands here, then name the standard in the
-  AGENTS.md reading map. Until then it does not bind this repo.
+  2026-12-04]: a step of the release path ("After the legs", step 4),
+  not a gap to carry past v3.0.0.
 - Found by the release PR's documentation review [user, 2026-11-25]
   over 28 documents, and not acted on [OPEN]:
   - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
