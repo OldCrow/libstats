@@ -10,8 +10,9 @@ carry (shipped releases, closed milestones, the Resolved log, the
 ## v2.5.1 patch release — fleet legs [DONE 2026-11-25]
 
 **Released 2026-11-25**: PR #336 merged as `c744eb3`, signed tag
-`v2.5.1` on that commit, GitHub release published. What is left is step
-6 below (`main` into the v3.0.0 branch) and the pylibstats pin [user].
+`v2.5.1` on that commit, GitHub release published. Both follow-ups
+are done: pylibstats 0.8.1 pins v2.5.1 (pylibstats PR #49), and `main` was
+merged into the v3.0.0 branch on 2026-12-04 (`7230ed7`).
 
 Validated on I, K, M and Z at code `7069adc` (legs P1–P4: correctness,
 `simd_verification`, quiet timing, accuracy sweep): the matrix is
@@ -39,20 +40,12 @@ over 28 documents, and not acted on [OPEN]:
   in the mathematics, and two measured figures for scalar `std::log`
   that differ slightly (2.72 and 2.75 ns). Not changed: it is a
   provenance record.
-- `AGENTS.md`'s maintainer note asks for about 150 lines; the file has
-  about 350.
-
-Remaining release step:
-
-6. Merge `main` into `dev/v3.0.0-corvus-adoption`. Then the pylibstats pin
-   (Cross-Repo Dependencies below) is the user's call.
 
 ## Status [DERIVED] — 2026-11-02
-**corvus v1.2.1 released 2026-11-27 — bump owed [OPEN].** Signed tag
+**corvus v1.2.1 released 2026-11-27; the v3.0.0 branch pins it**
+(`ba1463f` on `dev/v3.0.0-corvus-adoption`) [DECIDED, user]. Signed tag
 `v1.2.1` on corvus `77bd92b`; release notes on corvus's GitHub release.
-v3.0.0 pins v1.2.1 [DECIDED, user], not v1.2.0 (released 2026-11-02),
-so the next libstats session moves `dev/v3.0.0-corvus-adoption`'s corvus
-pin to `v1.2.1` (standards workplan task 2). What v1.2.1 adds to v1.2.0
+What v1.2.1 adds to v1.2.0
 [source: corvus `PLAN.md` and its release notes; nothing measured here]:
 - **No result changes, no bound moves, no API change.** A sweep with no
   row moved against the v1.2.0 pin is the per-tier proof.
@@ -101,16 +94,12 @@ block in `docs/ACCURACY_CHARACTERIZATION.md` is the same-machine reference
 for the post-swap sweep here.
 
 Raised by the run, the user's decision [OPEN]:
-- `src/simd_avx.cpp`'s cos/sin comment still reads "UNPROVEN LEG pending
-  the ULP gate" and expects about 1.5 ULP. The gate reads 1 ULP here. Retiring the comment is a `src/` edit, so it waits
-  for the freeze to lift.
-- Clang without an FMA tier warns that `kBudgetTight` is unused
-  (`tests/test_trig_ulp_gates.cpp:151`; `kBudgetLoose` beside it already
-  carries `[[maybe_unused]]`). Not filed.
 - Scalar Beta `pdf`/`logpdf` at x = NaN returns NaN with a
   compiler-dependent sign bit. Inside the contract (NaN in, NaN out);
   recorded, not filed.
-- #288, #289 and #290 all reproduce at `321bb98` under both compilers.
+- #290 reproduces at `321bb98` under both compilers and is open. (#288
+  and #289 were fixed in v2.5.1; the AVX trig comment and the unused
+  `kBudgetTight` warning in `9452c6d`.)
 
 Still inferred, verify on the Linux machine [OPEN]:
 - That the corvus swap reads worst here: 4-lane AVX loops hand off to
@@ -154,7 +143,7 @@ from the oracle by 3 to 5e4 counts (the contract is the smallest k whose
 library CDF reaches p; #116, #170); logpdf near its zero crossing (a
 relative metric on a near-zero value).
 
-Last release: v2.5.0 (2026-10-16); v2.4.1 (2026-09-19) before it. v3.0.0 (corvus adoption) is in
+Last release: v2.5.1 (2026-11-25); v2.5.0 (2026-10-16) before it. v3.0.0 (corvus adoption) is in
 progress on `dev/v3.0.0-corvus-adoption`, rebuilt on v2.5.0; that
 branch's PLAN.md is authoritative for v3.0.0 state. `dev/v2.5.0-corvus`
 was deleted from origin on 2026-10-26 and archived as the tag
@@ -361,7 +350,8 @@ verified kNeon, then one R1:
 2. Build `tools/bench/table_ab_bench.cpp` from the head tree against each
    (the build line is in its header comment; Z: cl or clang-cl). Run
    old, new, old, new back to back under the same load; Z opts each
-   process out of power throttling and warms up first (Rules).
+   process out of power throttling and warms up first (`AGENTS.md`,
+   Platform-Specific Notes).
 3. `docs/bench-evidence/2026-10-14-m1-threshold-rows/table_ab_analyze.py`
    expects `tab_old_{1,2}.csv` and `tab_new_{1,2}.csv` in its `R`
    directory (edit the path or copy the files). Read: the forced-strategy
@@ -429,7 +419,7 @@ read off the log, not assumed:
 - No machine has Linux; a Linux TSan CI leg is the only check that would
   stay in place (user's decision, CI-HOUSE-STYLE runner budget).
 
-Run every Mac binary outside the Claude Code sandbox (Rules).
+Run every Mac binary outside the Claude Code sandbox (`AGENTS.md`, Testing).
 
 1. **Write `tests/test_concurrency_stress.cpp`** (on M), a correctness
    test (no `timing` label, so CI runs it). Default run under ~60 s;
@@ -735,7 +725,7 @@ only.
   NR-shaped beta continued fraction and per-tier coefficient copies),
   both from the 2026-10-07 architecture review; #247, #270 (beta), #252
   (von Mises entropy via Bessel), #266 (prefactor and density forms below
-  shape 20). Corvus is pinned at v1.0.1. State and design: that branch's
+  shape 20). Corvus is pinned at v1.2.1. State and design: that branch's
   PLAN.md.
   Moved from #8 on 2026-10-26 [user; Decided, "Freeze and the accuracy
   patch"], 17 issues, each with a reason comment:
@@ -924,8 +914,8 @@ For corvus adoption (v3.0.0) and later:
   FetchContent `GIT_TAG` in `pylibstats/CMakeLists.txt`, which is the
   only source of the version; its pin-currency canary fails when it falls
   behind. Before a release or an API break, check that pin and coordinate
-  the bump. It is at v2.4.1 (pylibstats 0.7.1, PR #22); v2.5.0 is owed
-  after R7, and v3.0.0 (corvus) needs a major-version floor change.
+  the bump. It is at v2.5.1 (pylibstats 0.8.1, PR #49); v3.0.0 (corvus) needs a
+  major-version floor change.
 - **corvus issues from v2.5.0** [2026-10-04]: #44 (promote the von Mises
   quadrature machinery; fixed-cost incomplete gamma/beta as research),
   #45 (span `expm1`, `log1pmx`). No milestone. The corvus branch's von
@@ -933,7 +923,7 @@ For corvus adoption (v3.0.0) and later:
 - **corvus dependency cost to the wheels** [priced 2026-09-17; full
   record: `git show f508b12:PLAN.md`, Cross-Repo]. Open, for the v2.5.0
   swap PR:
-  - libstats find-or-fetches corvus pinned at v1.0.1;
+  - libstats find-or-fetches a pinned corvus (v1.2.1 on the v3.0.0 branch);
   - install is supported only with a system corvus;
   - corvus stays out of installed headers (move the `bessel.h`
     wrappers into a TU);
