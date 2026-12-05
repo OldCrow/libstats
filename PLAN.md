@@ -41,43 +41,11 @@ over 28 documents, and not acted on [OPEN]:
   that differ slightly (2.72 and 2.75 ns). Not changed: it is a
   provenance record.
 
-## Status [DERIVED] — 2026-11-02
-**corvus v1.2.1 released 2026-11-27; the v3.0.0 branch pins it**
-(`ba1463f` on `dev/v3.0.0-corvus-adoption`) [DECIDED, user]. Signed tag
-`v1.2.1` on corvus `77bd92b`; release notes on corvus's GitHub release.
-What v1.2.1 adds to v1.2.0
-[source: corvus `PLAN.md` and its release notes; nothing measured here]:
-- **No result changes, no bound moves, no API change.** A sweep with no
-  row moved against the v1.2.0 pin is the per-tier proof.
-- **One value through a span is cheaper.** In v1.2.0 a one-value call
-  waited for the call before it. On Zen 4 under Windows corvus reads
-  `erfinv` 64.7 -> 29.3 ns, `erf` 32.9 -> 15.7, `exp` 35.8 -> 14.4 per
-  call, and `erfcinv` 132.0 -> 29.4. Off Windows the gain is small: Kaby
-  Lake AVX2 0.84x to 1.01x, Ivy Bridge SSE4 0.89x to 0.98x, the M1 4 to
-  10% less per call.
-- **For #156:** the scalar Gaussian and LogNormal quantiles are one
-  `erfcinv` call each (72 -> 106 ns on Z at adoption). What v1.2.1 does
-  to them is not measured in libstats; measure it after the bump.
-- **Known in corvus, left for its v1.3.0:** short spans above the lane
-  count (corvus #121), and on Kaby Lake a table kernel's one-value cost
-  can differ by 10 to 30 ns between two links of the same code (corvus
-  #120), which matters when comparing two libstats builds there.
-
-What the bump from the current pin carries besides, from v1.2.0:
-- **Wrapper change:** since corvus v1.1.0, `gamma_p`, `gamma_q`, `beta_p`,
-  `beta_q` and their four inverses have scalar overloads, so each name is
-  an overload set and the deducing `corvus_scalar` wrapper no longer
-  compiles. Call the scalar overloads directly.
-- **New exports:** span `expm1` and `log1pmx` (corvus #45, from this
-  repo's v2.5.0 work), both correctly rounded.
-- **Throughput:** corvus #42 lever 1 (beta and its inverses up to 1.9×
-  faster) and #31 (lgamma table band, single reflection log).
-- **Gates, libstats' decision (#156):** #42's NEON targets (`gamma_p` ≤ 40,
-  `beta_p` ≤ 30 ns/el) are out of reach under corvus's accuracy contract;
-  the M1 reads 272 and 823 ns/el. The log speedup gate needs exempting or
-  re-baselining: corvus `log` runs 0.44–0.66× of Apple's libm (1.5× UCRT).
-- **Same release in libhmm** (fleet coherence rule, libhmm #106).
-- **On the swap:** #107 and #108 close, citing corvus #32.
+## Status [DERIVED] — entries dated individually
+**corvus v1.2.1 (released 2026-11-27) is the v3.0.0 branch's pin**
+(`ba1463f` on `dev/v3.0.0-corvus-adoption`) [DECIDED, user]. What it
+changes and what the bump carried: that branch's `PLAN.md`; the note
+that stood here is in `git show e956ca0:PLAN.md`, Status.
 
 **Fourth fleet machine: Ivy Bridge on Linux — baseline run 2026-11-16.**
 MacBook Pro 9,1 (i7-3820QM: AVX, no AVX2, no FMA), Linux Mint 22.3, glibc
@@ -150,157 +118,23 @@ was deleted from origin on 2026-10-26 and archived as the tag
 `archive/dev-v2.5.0-corvus`.
 
 ## v2.5.0 release runbook (branch `dev/v2.4.2`) [DONE 2026-10-16]
-Historical record of the v2.5.0 cycle; every step ran on every machine
-before the release (Status). Kept for its procedures, which the next
-release reuses, and because code and evidence cite R8 and R9. The
-per-machine status lines, the branch rules and the cold start are in
-`git show 121b4dd:PLAN.md`.
+Every step ran on every machine before the release (Status). The
+procedures, the Mac-only gates, the concurrency-check design, the
+per-machine notes and the corvus merge notes are in
+`git show e956ca0:PLAN.md`; v3.0.0 runs its own legs (that branch's
+`PLAN.md`). What stays here is what code, evidence and later sections
+cite by label:
 
-Machines: **Z** = Zen 4 (Windows 11, MSVC, AVX-512), **K** = Kaby Lake
-(macOS Ventura, AppleClang, AVX2), **M** = Mac Mini M1 (macOS 27,
-AppleClang, NEON).
+- **R1** native correctness; **R2** accuracy sweep and `isa=` block;
+  **R3** quiet-machine costs and timing; **R4** Mac-only gates; **R5**
+  optional capped-tier leg; **R6** release docs; **R7** release; **R8**
+  dispatch-threshold captures; **R9** mechanical concurrency checks.
 
-Process notes from K's runs [2026-10-11/12]: K's sandbox broke after an
-OOM restart (intern.c assertion), so builds run unsandboxed; cap agents'
-compile jobs at 6 total; agents must never write outside their worktree
-(one appended a test to main) and never pkill by pattern (one killed
-others' builds).
-
-### R1 — native correctness (K, M)
-1. `rm -rf build-release`, then `cmake --preset release -G Ninja`, then
-   `cmake --build build-release`. Expect a warning-clean build. This is
-   the first clang build of the v2.4.2 code: watch `[[maybe_unused]]`,
-   the double-double helpers under FP contraction, and
-   `lgamma1p_small`'s table.
-2. `./build-release/tools/system_inspector --quick`: AVX2+FMA on K,
-   NEON on M.
-3. `ctest --test-dir build-release -LE "timing|benchmark" -j8`: expect
-   89/89. The target `run_tests_correctness` runs a 79-test subset.
-
-### R2 — accuracy sweep and block (K, M)
-1. The tree must be clean, at a pushed commit, and built in R1. The sweep
-   stamps `git rev-parse` at run time, so the banner then names the code
-   it measured.
-2. `cmake --build build-release --target accuracy_sweep`, then
-   `./build-release/tools/accuracy_sweep sweep.csv`. Write the CSV
-   outside the repo.
-3. `python3 tools/accuracy_vs_mpmath.py sweep.csv`, using the Python that
-   ran the 2026-09-28 regenerations. If `import mpmath` fails, ask the
-   user before installing anything. Only a full sweep rewrites the doc,
-   and only its own `isa=` block (AVX2 on K, NEON on M); check with
-   `git diff` that nothing outside that block changed.
-4. Expected: 0 contract violations (v2.4.1: 32 on each). Large rows that
-   are known or decided:
-   - the Beta quantile, max_rel ~1e259 at p = 0.001 (#137, v2.5.0);
-   - logpdf rows with max_rel ≫ 1 but max_abs ≲ 1e-14 (Laplace,
-     Exponential, Logistic, Gumbel, Beta near a zero crossing);
-   - discrete quantiles near p = 1 (Geometric, NegativeBinomial,
-     Poisson, Binomial);
-   - quantile rows with a huge max_abs and a small max_rel.
-
-   Anything else — a contract violation, or a row far worse than the
-   same row in the AVX-512 block — is a stop-and-report.
-5. Commit (user's approval) as `docs(accuracy): regenerate <ISA> block
-   at <sha> — 32 → N`, then push.
-
-### R4 — Mac-only gates (done on K, 2026-10-03; M skips R4)
-Done: #162 (POST_BUILD `codesign` on reconfigure) reproduced and fixed in
-`8018c5d`; #167's gate `SupportBoundary.CountsBeyondIntRange` shown to
-fail first under UBSan (`d8d3388` aborts at `poisson.cpp:1240`, head
-clean). The step-by-step UBSan fail-first recipe is in
-`git show 121b4dd:PLAN.md`.
-
-### R3 — quiet-machine costs and timing (Z, K, M; last on each)
-1. A `v2.4.1` build to compare against.
-   - K, M: `git worktree add ../libstats-v2.4.1 v2.4.1` (detached), then
-     in it `cmake --preset release -G Ninja -DLIBSTATS_BUILD_TESTS=OFF
-     -DLIBSTATS_BUILD_TOOLS=OFF` and `cmake --build build-release
-     --target libstats_static`.
-   - Z: `../libstats-v2.4.1/build-v242cmp` exists.
-2. Build `tools/bench/v242_cost_bench.cpp` against each tree. The
-   commands are in its header: clang++ on K and M, cl from vcvars64 on Z.
-3. Quiet: `./bench_v241 > v241.csv`, then `./bench_v242 > v242.csv`, back
-   to back (about 2 min each on Z). On Z, set
-   `LIBSTATS_BENCH_WARMUP_SECONDS=20` first. Then
-   `python3 tools/bench/v242_compare.py v241.csv v242.csv > compare.txt`.
-4. Quiet: `ctest --test-dir build-release -j1 -L timing` (Z:
-   `ctest --test-dir build -C Release -j1 -L timing`). On K and M this is
-   the first native run of the steady-state speedup gates from #169 (in
-   `d8d3388`), unverified there so far.
-5. Keep the two CSVs and `compare.txt` for R6 under
-   `docs/bench-evidence/<date>-<machine>-v242-cost/`; commit with the
-   user's approval.
-6. Report section 3 of `compare.txt` (AUTO-vs-best gaps marked NEW). The
-   gaps feed R8; do not re-derive thresholds here. INDICATIVE
-   smoke run on a busy Z: von Mises quantile 140–320× slower (3–6 µs
-   Newton on the quadrature CDF, was a grid); forced VECTORIZED 8–13×
-   slower for Gamma α ≥ 20 and Student-t ν ≥ 1e3 (scalar fall-backs); 22
-   NEW gaps, all favouring PARALLEL at n = 1e4–1e5.
-
-### R5 — optional capped-tier leg (Z)
-v2.4.0 precedent: a `LIBSTATS_MAX_SIMD_TIER` build, correctness and
-sweep. R8 builds the same capped trees on Z; run R5's correctness and
-sweep on them before their profiles if wanted.
-
-### R8 — dispatch-threshold captures (Z, M) [DONE 2026-10-15]
+### R8 — dispatch-threshold captures [DONE 2026-10-15]
 Outcome: all four tables re-derived by script (`580b7f7`), then settled
 by per-machine table A/B: kNeon `bb9ac0b`, kAvx512 `6c149f1`/`31d3ec3`,
 kAvx2 and kAvx `4c3a133`/`af7a088`; shipped in v2.5.0. It closed #144
 (2026-10-26). No kSse2 table yet: the SSE2-vs-AVX rows are a v3 input.
-
-Decided [user, 2026-10-03/04]: capture `strategy_profile` for every tier
-natively, compare across machines, and only then update
-`dispatch_thresholds.h`. No table edits yet. Z: AVX-512, AVX2, AVX,
-SSE2. M: NEON. K captured at `d9384f8`. Timing: the speed work landed
-2026-10-04 and moved many rows beyond von Mises and Gamma (Student-t
-and Beta densities now SIMD at every shape; the Exponential, Rayleigh,
-Weibull and Pareto CDFs on `vector_expm1`; the discrete log-pmfs and
-every incomplete gamma/beta through the new `log1pmx`; the von Mises
-CDF now compute-bound, scalar per element). Capture once, at the final
-head, on every machine; K's `d9384f8` bundles are the before-picture.
-
-Why [DERIVED, K bundles `2026-10-04T*`]: the v2.4.2 accuracy fixes
-shrank the VECTORIZED advantage over SCALAR, so PARALLEL now wins sooner
-on these rows. On AVX2 the V/S time ratio went from 0.07–0.12 to
-0.24–0.43 for Student-t pdf/logpdf, Cauchy (which delegates to
-StudentT(1)) and the Exponential/Pareto/Weibull/Rayleigh CDFs, and from
-0.25 to 0.79 for the von Mises CDF. 12 of 81 kAvx2 crossovers moved since
-2026-09-04 (also FisherF ×3 and Poisson logpdf), and 7 of 81 kAvx. A
-mechanical re-derive would change 35 kAvx2 rows, but 23 of those measure
-the same as in September: they are deliberate overrides with per-row
-comments, so keep them unless the comments show them stale. SSE2 differs
-from AVX on 18 rows, nearly all crossing sooner, which argues against
-`sse2_parallel_threshold()` delegating to kAvx. Noise to handle when
-deriving: 12–19 rows per tier spread more than 2× across three runs, and
-crossovers at n = 64 are thin-margin resolution artifacts (the bundle
-README's clamping rule).
-
-Procedure (each tier):
-1. Build Release with tests off; for a capped tier add
-   `-DLIBSTATS_MAX_SIMD_TIER=<AVX2|AVX|SSE2>`. Z: one build directory per
-   tier beside `build/`, `stats.dll` copied beside the tools. Confirm the
-   tier from the configure line ("capped at <tier> ... disabled: ...")
-   and `system_inspector --quick`, and record both.
-2. Three quiet `strategy_profile --large -o strategy_profile_run<i>.csv`
-   runs. Start each only once the machine is quiet (K: 1-min load < 2.0)
-   and log the start load. A run takes ~27 min on K. Z: `strategy_profile`
-   has no warm-up option, so precede each run with ~20 s of load (a
-   discarded short pass) to get past the boost drop (VALIDATION_HISTORY,
-   "Zen 4 frequency scaling"), and record that.
-3. Bundle as K's `2026-10-04T*` bundles do:
-   `data/profiles/dispatcher/<UTC run-1 start>_<platform>_dev-v2.4.2_sha-<sha>/`
-   with `metadata.json`, `manifest.txt` (capture notes), the three CSVs,
-   `analyze_crossovers.py` (copy from a K bundle; paths are relative),
-   `sustained_crossovers.txt` and `logs/*.txt` (`.gitignore` drops
-   `*.log`).
-4. Compare with `cross_tier_assessment.py` from K's AVX2 bundle: copy
-   it, point `NEWD` at your bundles, and for AVX-512 compare against
-   kAvx512. Report rows moved against the table and against K's same
-   tier, and stop there; commit the bundles with the user's approval.
-
-After Z and M [user's decision]: update only the rows v2.4.2 moved in
-each table, decide on a kSse2 table of its own, then R1 again on every
-machine whose table changed. Inputs: "Trends from the v2.5.0 captures".
 
 **Decided [user, 2026-10-14], from Z's `d1adc95` assessment
 (`2026-10-14T02-41-05Z` bundle, `cross_tier_assessment.txt`):**
@@ -332,175 +166,7 @@ machine whose table changed. Inputs: "Trends from the v2.5.0 captures".
   override comments stay unless the comment itself is stale; one R1 per
   machine whose table changed, after.
 
-The 2026-10-06/07 capture rounds, superseded by the parallel-path fixes
-(#175, #176 at `73ecbfe`; the audit at `ee11e62`; #191) and the
-`d1adc95` captures above, are in `git show 121b4dd:PLAN.md`, R8.
-
-**Table A/B on K and Z** [M, 2026-10-14; the rows landed in `580b7f7`
-(all four tables, derived from each machine's own bundle) and `bb9ac0b`
-(eight kNeon rows from M's A/B); the header to test is the current head]. Verify your table the way M
-verified kNeon, then one R1:
-1. Two trees: the header before the rows, `10a7ff7` (`git worktree add
-   --detach ../libstats-oldtable 10a7ff7`), and the current head
-   (`bb9ac0b` or later). Build
-   Release in both with tests and tools off (`cmake --preset release -G
-   Ninja -DLIBSTATS_BUILD_TESTS=OFF -DLIBSTATS_BUILD_TOOLS=OFF`, target
-   `libstats_static`). Z: clang-cl, one pair per tier
-   (`-DLIBSTATS_MAX_SIMD_TIER=` AVX2, AVX, SSE2 for the capped tiers).
-2. Build `tools/bench/table_ab_bench.cpp` from the head tree against each
-   (the build line is in its header comment; Z: cl or clang-cl). Run
-   old, new, old, new back to back under the same load; Z opts each
-   process out of power throttling and warms up first (`AGENTS.md`,
-   Platform-Specific Notes).
-3. `docs/bench-evidence/2026-10-14-m1-threshold-rows/table_ab_analyze.py`
-   expects `tab_old_{1,2}.csv` and `tab_new_{1,2}.csv` in its `R`
-   directory (edit the path or copy the files). Read: the forced-strategy
-   noise floor first; then "REGRESSIONS" (new AUTO slower than old by
-   more than 1.25×, where the forced strategies did not slow by the same
-   factor), then "remaining gaps" (AUTO more than 1.25× behind its best
-   forced strategy, same under both tables = a row the rules kept).
-4. Decide per row as M did: a regression caused by the table goes in
-   `KEEP_ROW` in `scripts/derive_threshold_rows.py` with the evidence;
-   an override the bench shows wrong under both tables goes in
-   `DROP_OVERRIDE`; rerun the script (`--out <dir>`), copy
-   `dispatch_thresholds.h.proposed` over the header, clang-format, rebuild,
-   rerun the bench pair. Keyed by table, so K's and Z's rows live beside
-   M's in the same file.
-5. R1 (Release, 0 warnings, correctness 132/132) and the gates. Evidence
-   under `docs/bench-evidence/2026-10-14-<machine>-threshold-rows/`;
-   commit the header, the script and the evidence with the user.
-M's A/B on kNeon: `2026-10-14-m1-threshold-rows/AB_RESULTS.md`.
-
-### R9 — mechanical concurrency checks (M writes; M, K, Z run) [DONE 2026-10-16]
-Goal [user, 2026-10-06]: catch mechanically, before the v3 refactor
-redesigns locking, the defect classes that so far only code review has
-found, so later fixes stop triggering unplanned bugfix rounds. Review
-finds instances of the classes it looks for; it cannot show absence.
-Three 2026-10-06 rounds still found TOCTOUs and lock errors (Known
-Gaps); CI has no TSan leg. R9 succeeds when every class below has a
-detector shown to fire, or is recorded as a v3 input with no detector.
-
-**Classes and detectors** [DERIVED from `ee11e62`'s message and
-#178–#183; the M/K/Z split: "Per-machine"]:
-
-| Class | Instances so far | Detector | Where it can fire |
-|---|---|---|---|
-| C1 unlocked shared read/write | Uniform copy-assign; pool construction; #183 | TSan | M, K |
-| C2 check-then-act across a lock release | Uniform/Discrete bound setters; 5 delegate setters | stress invariant oracle, aligned rounds | M, K, Z |
-| C3 recursive or double lock | Poisson `getMedian`; `d == d` | stress watchdog (deadlock) | M (deadlocked at `6987317`), Z; K untested; `d == d` none |
-| C4 one call mixing two parameter states | Binomial, NegBinomial, von Mises batches; Beta boundary; #182 | stress one-state oracle | M, K, Z |
-| C5 strategy runs the wrong kernel | PARALLEL below the fork threshold | strategy differential (step 1c) | M, K, Z |
-| C6 parallel helper semantics | `parallelTransform` repeated chunks; #181 | call-count gates; #181 needs fault injection | gates all; #181 none |
-| C7 work-stealing cross-waiting | #180 | `WorkStealingCrossWaiting`: a WORK_STEALING batch beside a blocked pool task | K only after #190; fires on K (12 rows, 28 ops; known #180) |
-
-No detector, so v3 inputs unless one is found: `d == d` (undefined, no
-platform shows it), recursive shared locks off Windows, #181's
-submit-failure path.
-
-**Per-machine** [user, 2026-10-06: decided, with the strategy
-differential (step 1c) kept]. One test source, not three: the defect
-classes belong to the code, and machines differ only in which classes
-can show. The test prints what it reached
-(strategy per batch reader, core counts, lock backend) so coverage is
-read off the log, not assumed:
-- **M** (M1, 4P+4E, no SMT): the only weakly ordered CPU, so missing
-  acquire/release on atomics can show only here; TSan. Until #190's fix
-  `SystemCapabilities` read physical = logical / 2, so M took
-  WORK_STEALING; with it, MAXIMIZE_THROUGHPUT and AUTO resolve to
-  PARALLEL on M, and no public API reaches WORK_STEALING there. The
-  recursive shared lock deadlocked here too (C3).
-- **K** (Kaby Lake 4C/8T, SMT): the only WORK_STEALING machine after
-  #190, so K verifies every WORK_STEALING lambda (#191's rewiring
-  included) and runs TSan on them. Runs after K's R8 quiet runs.
-- **Z** (Zen 4 6C/12T, Windows): SRWLOCK; Windows resolves
-  MAXIMIZE_THROUGHPUT to PARALLEL, so no WORK_STEALING. No TSan (MSVC and
-  clang-cl do not support it on Windows). Run the stress test under both
-  MSVC and clang-cl. Runs after Z's R8 overnight.
-- No machine has Linux; a Linux TSan CI leg is the only check that would
-  stay in place (user's decision, CI-HOUSE-STYLE runner budget).
-
-Run every Mac binary outside the Claude Code sandbox (`AGENTS.md`, Testing).
-
-1. **Write `tests/test_concurrency_stress.cpp`** (on M), a correctness
-   test (no `timing` label, so CI runs it). Default run under ~60 s;
-   `LIBSTATS_STRESS_SCALE` (rounds multiplier, default 1) lets the TSan
-   runs shrink it and machine runs grow it. Self-contained: copy
-   `runWithWatchdog` and `racedRounds` from
-   `tests/test_concurrency_gates.cpp`, which does not exist before
-   `ee11e62`. Table-driven, one row per distribution (all 27):
-   a. **States.** Two valid parameter states A and B, distinct at every
-      probe. A writer flips between them through `setParameters` (one
-      lock, so A and B are the only states); a second variant flips
-      each single-parameter setter, ordered so every intermediate is
-      valid, and adds the intermediates to the allowed set.
-   b. **Readers.** Scalar pdf, logpdf, CDF at fixed probes;
-      `getQuantile`; `getMean`, `getVariance`, `getSkewness`,
-      `getKurtosis`, `getMedian`, `getMode`, `getEntropy` (all 27 have
-      them); batch pdf/logpdf/CDF under `FORCE_SCALAR`,
-      `FORCE_VECTORIZED`, `FORCE_PARALLEL`, `MAXIMIZE_THROUGHPUT` and
-      AUTO, at a size above `arch::get_min_elements_for_parallel()`;
-      `sample` with a fresh fixed-seed generator per call; copy
-      construction, copy assignment, move; `operator==` against fixed
-      A and B. Separately, `fit` and stream `operator>>` as writers
-      racing the readers: each produces a state C, computed from a fixed
-      instance fitted to the same data or reading the same stream, and C
-      joins the allowed set.
-   c. **Strategy differential** (C5, no race): for each distribution and
-      batch operation, every strategy against `FORCE_VECTORIZED` at
-      sizes straddling the fork threshold and the SIMD minimum. Open:
-      whether sliced PARALLEL is bit-identical to VECTORIZED above the
-      threshold (slice edges move SIMD tails); establish it on M first,
-      then gate bitwise or record the tolerance.
-   d. **Oracle.** Every racing result equals an allowed state's value
-      bit for bit, computed from fixed instances by the same call; every
-      batch comes entirely from one state.
-   e. **Driving.** Both free-running loops and aligned rounds
-      (`racedRounds`): loops missed every one-shot race the aligned
-      rounds caught (`ee11e62`'s message). Every reader under a
-      watchdog, so a deadlock fails instead of hanging.
-   f. **Reach.** Print which strategy each batch reader resolved to,
-      `logical_cores`/`physical_cores`, and the scale.
-2. **Show it fires before trusting it.** Build it in a detached
-   worktree at `6987317` (before #175, #176 and the audit fixes),
-   registered in that tree's `tests/CMakeLists.txt`. It must fail on the
-   Binomial, NegativeBinomial and von Mises batches, the Beta boundary
-   batch, the Uniform and Discrete bound setters, and the Bernoulli,
-   Geometric, ChiSquared, Erlang and InverseGamma delegates on every
-   machine; on Poisson's `getMedian` (deadlock) on Z. `getMedian` not
-   deadlocking on M or K is the lock backend, not a harness gap; record
-   it either way. Any other miss means the harness needs work. Record
-   per machine which it catches; `test_concurrency_gates.cpp`'s header
-   says what each defect looked like.
-3. **At `ee11e62`, expect it to fail on #182 (FisherF `sample`) and
-   nothing else.** #182 is a defect open at the freeze head, so catching
-   it there shows the harness fires on current code. Mark #182's row an
-   expected failure (GTest skip naming the issue) only after it is seen
-   to fail. Any other failure is a new defect: stop and report with the
-   evidence (it moves the freeze head).
-4. **ThreadSanitizer (M, then K).** A fresh `build-tsan` (Ninja,
-   `RelWithDebInfo`, `-DLIBSTATS_BUILD_TOOLS=OFF`, `-fsanitize=thread`
-   in `CMAKE_CXX_FLAGS`, `CMAKE_EXE_LINKER_FLAGS` and
-   `CMAKE_SHARED_LINKER_FLAGS`, as R4's UBSan build; a fetched corvus
-   and Highway take the same flags). Run with a reduced
-   `LIBSTATS_STRESS_SCALE`: `test_concurrency_stress`,
-   `test_concurrency_gates`, `test_snapshot_consistency`,
-   `test_thread_pool`, `test_work_stealing_pool`,
-   `test_parallel_execution_integration`,
-   `test_parallel_exception_propagation`, then the whole correctness
-   ctest (`-LE "timing|benchmark"`, `-j2`). Expect #183's unlocked reads
-   in `validateParameters` (the TSan positive control at head). Every
-   other report is a finding (file:line, both stacks); triage benign
-   ones explicitly, never suppress silently. Fail-first for the two
-   `ee11e62` fixes with no deterministic gate, at `73ecbfe`: the stress
-   test (copy assignment under a writer) should report Uniform's
-   copy-assignment, and `test_work_stealing_pool` the pool's
-   construction.
-5. **Report** to the user, per machine: what the stress test caught at
-   `6987317`, its result at `ee11e62`, the TSan findings, and the class
-   table updated with "shown to fire" evidence or "no detector". Commit
-   the test and the evidence (`docs/bench-evidence/<date>-<machine>-concurrency/`)
-   with the user's approval.
-
+### R9 — mechanical concurrency checks [DONE 2026-10-16]
 **R9 outcome** [DERIVED; per-machine log in `git show 121b4dd:PLAN.md`,
 R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
 `2026-10-07-zen4-concurrency/`, `2026-10-14-m1-concurrency/`,
@@ -520,43 +186,6 @@ R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
   the fork threshold (`045acd9`).
 - C7's `WorkStealingCrossWaiting` probe runs only where WORK_STEALING is
   reachable (K); #180's fix removed its known skips.
-
-### R6 — release docs (after R1–R4 everywhere, R3 everywhere and R8)
-Done (R6a `d1adc95`, R6b 2026-10-15/16). The docs sweep, the CI_CD_GUIDE
-notes (macOS stress-test variance, the `fma-contraction` leg), the
-ACCURACY_CHARACTERIZATION scoring notes (#277's exact-zero reference) and
-the per-band speed/accuracy table all landed: `docs/CI_CD_GUIDE.md`,
-`docs/ACCURACY_CHARACTERIZATION.md` ("Reading the tables"),
-`docs/VALIDATION_HISTORY.md` (v2.5.0 costs by band; x-region timing is a
-v3 input there). Full text in `git show 121b4dd:PLAN.md`, R6.
-
-### R7 — release
-Done 2026-10-16: PR #278, signed tag `v2.5.0`, milestone #10 closed
-(Status).
-
-Corvus merge note [DERIVED]: `math_utils.{h,cpp}`, `student_t.cpp`,
-`gamma.cpp`, `poisson.cpp`, `binomial.cpp`, `negative_binomial.cpp`,
-`von_mises.cpp`, `exponential.cpp`, `weibull.cpp`, `rayleigh.cpp`,
-`tests/CMakeLists.txt` and this file will conflict. Keep this branch's
-fixes; corvus's definitions replace `gamma_p_inv` and the incomplete
-gamma/beta where the corvus release swaps them in. `von_mises.{h,cpp}`:
-take this branch's whole (`96b157f`, fixed-cost quadrature; no Bessel
-series left to swap). `beta.cpp`, `simd_dispatch.cpp`, `pareto.cpp`
-also changed here since this note was first written. `vector_log1p` and
-`vector_expm1` point at corvus once corvus #45 lands.
-
-Fix-9 (`8d3c9c7`) [DERIVED, 2026-10-14] also changes:
-- `bessel.h`: the Tier 1 I₀ guard below 1e-8 and the log(2πx) split. If
-  corvus replaces the Bessel helpers, its versions need both edges.
-- `laplace.cpp` and `inverse_gamma.cpp`: operand-tested overflow guards
-  (AGENTS.md, "Overflow-guard rule"). Keep the operand form in any merged
-  guard.
-- Deleted code: `dispatch_utils.h` (`executeWithStrategy`),
-  `distribution_common.h` (the generic `validate*Parameter` helpers) and
-  `distribution_meta.h` (`is_delegation_wrapper`). The corvus branch still
-  defines all three, but nothing calls them there or in pylibstats,
-  libhmm or corvus (checked 2026-10-14). The merge takes the deletions,
-  along with the `using` lines in each `src/*.cpp`.
 
 ## Decided [DERIVED]
 - **Freeze and the accuracy patch [user, 2026-10-26]** (replaces the
@@ -691,15 +320,14 @@ Fix-9 (`8d3c9c7`) [DERIVED, 2026-10-14] also changes:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-10-26 (milestones and
-open issues below; no open issue without a milestone; no open PRs).
-- GitHub is the collaborator-facing source for issues and milestones;
-  this file is the agent-facing state. Keep both in sync: when creating,
-  closing, retitling or moving an issue or milestone, update this section
-  in the same change set.
-- Re-check when the task reads the backlog or changes it, or when more
-  than 7 days have passed since the date above.
-- Open milestones are itemized here; closed ones are counts only.
+Last reconciled against live GitHub state: 2026-12-04 (counts below; no
+open issue without a milestone; no open PRs).
+- GitHub is the source for issues and milestones. The itemized lists
+  live in one place, the v3.0.0 branch's `PLAN.md` ("State of the v3.0.0
+  issues", "GitHub Milestones"), because that is where issues are filed,
+  moved and closed until v3.0.0 ships; two itemized copies drifted apart
+  within six weeks. This file carries the release order and the counts.
+- Re-check the counts when a task reads the backlog or changes it.
 
 ## GitHub Milestones [DERIVED]
 Closed: #1 v2.2.0 (5), #5 v2.3.0 (5), #7 v2.3.1 (13), #2 v2.4.0 (6), #9
@@ -707,140 +335,22 @@ v2.4.1 (3), #10 v2.5.0 (75, released 2026-10-16). Milestone numbers do
 not sort in version order (two title renumberings, 2026-07-21 and
 2026-08-16).
 
-Release order [user, 2026-10-04]: v3.0.0 corvus (#6) → v3.1.0 New
-Distributions (#3) → Architecture Refactor (#4, post-v3). The accuracy
-patch (#8) ships after v3.0.0 (re-scoped 2026-10-26; Decided). Retitled 2026-10-04 [user], each
-description carrying a dated renumbering note: #10 "v2.5.0 — Correctness
-& accuracy", #6 "v3.0.0 — corvus adoption", #3 "v3.1.0 — New
-Distributions (Extended)", #4 "Post-v3 — Architecture Refactor"; #8 note
-only.
+Release order [user, 2026-10-04]: v3.0.0 corvus (#6) → the accuracy
+patch (#8) as v3.0.1 (re-scoped 2026-10-26; Decided) → v3.1.0 New
+Distributions (#3) → Architecture Refactor (#4, post-v3).
 
-- **#6 v3.0.0 — corvus adoption** (open, 18): #47, #52, #107, #108, #110,
-  #113, #126, #136, #138, #141, #156, #220, #221, #247, #252, #266, #267,
-  #270. Full swap [user, 2026-09-17]: every `detail::` special function
-  corvus covers. #126 and #141 are absorbed, measured against corvus
-  v1.0.0. #137 and #173 closed with v2.5.0; #267 is #173's residual.
-  #156 gates the release on corvus v1.2.0 throughput. Added since
-  2026-10-06: #220 public-contracts design and #221 (retire the
-  NR-shaped beta continued fraction and per-tier coefficient copies),
-  both from the 2026-10-07 architecture review; #247, #270 (beta), #252
-  (von Mises entropy via Bessel), #266 (prefactor and density forms below
-  shape 20). Corvus is pinned at v1.2.1. State and design: that branch's
-  PLAN.md.
-  Moved from #8 on 2026-10-26 [user; Decided, "Freeze and the accuracy
-  patch"], 17 issues, each with a reason comment:
-  - Same files as the branch: #152, #179, #214, #217, #218, #219, #248,
-    #249, #251, #272.
-  - Superseded by the swap: #262 and #271. Re-measure them, then close
-    as overtaken.
-  - Post-swap sweep: #103 (enforced in v2.5.0; re-run its guards), #104
-    (v2.5.0's #159 and #160; confirm), #114 (one pass after the swap).
-  - Verification support: #213 (off-grid and adversarial sweep), #258
-    (per-row budgets, and a row diff against v2.5.0).
-  Open now: 35.
-- **#8 Accuracy, contracts & kernel hygiene patch** (open, 20; 8 closed):
-  a patch after v3.0.0, independent of the adoption. Closed since
-  2026-10-06: #180 and #183 (with v2.5.0), #257 and #265 (2026-10-12),
-  #144 (2026-10-26; R8 corrected its kAvx512 cell for v2.5.0). #146 and
-  #111 closed 2026-10-05.
-  - Accuracy: #215, #243, #244, #245, #246, #250, #263, #273, #277.
-    #245 may already be fixed (`cd9a2ab`); check it before working it.
-    #244's "exact path" premise looks wrong (a Stirling path above
-    λ = 20).
-  - Oracle and test tooling: #259, #260, #261.
-  - Concurrency: #181, #182.
-  - API defects and docs: #253 (document), #268, #269.
-  - Speed: #178 (InverseGamma's serial passes).
-  - Parallel layer, from the 2026-10-26 fleet-structure survey: #283
-    (Gaussian `fit()` partition follows the platform grain, so bits
-    differ across machines); #284 (deprecate the unused
-    thread-count-dependent reduction helpers; remove at the next major).
-- **#3 v3.1.0 — New Distributions (Extended)** (open, 5): #58 GEV, #59
-  LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
-  BetaBinomial + Zipf. Settle #62's Zipf CDF design (summation or the
-  Hurwitz-zeta closed form) before planning; it scopes corvus work.
-- **#4 Post-v3 — Architecture Refactor** (open, 8): #40, #41, #42, #43,
-  #128, #222, #282, #285. #222 (layering: GoF statistics out of L1
-  `math_utils`) came from the 2026-10-07 architecture review. #282 (one slice callable per batch site behind
-  one internal scheduling seam) is the first step of #43 and is wanted
-  whatever the threading direction [user, 2026-10-26]. #285 (caller-supplied
-  executor) is gated on a fleet executor concept. #42 is on hold: the
-  direction [OPEN] under discussion moves the pools to an optional fleet
-  library and deletes the `safe_*` backends.
+Open, 2026-12-04:
+- **#6 v3.0.0 — corvus adoption**: 33 open, 3 closed.
+- **#8 Accuracy, contracts & kernel hygiene patch**: 33 open, 10 closed.
+- **#3 v3.1.0 — New Distributions (Extended)**: 8 open.
+- **#4 Post-v3 — Architecture Refactor**: 8 open.
 
-## Trends from the v2.5.0 captures [OPEN, 2026-10-05; tested 2026-10-06]
-First extracted from K's three tiers, M's NEON and Z's throttled
-overnight as markers for analysis [user]; tested on 2026-10-06 against
-the three freeze-code datasets (K's AVX2/AVX/SSE2 at `6f86996`, M's NEON
-at `2c5230a`, Z's clang-cl AVX-512/AVX2/AVX/SSE2 at `69c7be4`), per
-machine and together [DERIVED]. A difference counts only beyond that
-row's own three-run spread (grid steps). Three runs in one night are a
-lower bound on noise.
-
-For v2.5.0:
-- **"Table noise exceeds table precision": rejected as stated.** Run
-  noise is a median 0–1 grid step; only 3–11 of 81 rows per set spread
-  > 2 steps. Rows differing from their table beyond that noise: K 24
-  (AVX2), 9 (AVX), 27 (SSE2); M 22; Z 41, 42, 28, 38. The tables are
-  off because crossovers are per machine (below) while a table serves an
-  architecture.
-- **"AUTO is too reluctant": true only at costly parameters.** On the
-  profile's default parameters the tables cross too early as often as
-  too late (the cheapest third: early 8–11, late ~2 on most sets). R3's
-  AUTO-vs-best gaps favour PARALLEL (K 23/24, M 23/23, Z 28/33), mostly
-  at costly parameters (Beta 25 and 1000 shapes, Gamma α ≥ 20, Student-t
-  ν ≥ 1e3, large counts: 18/24, 17/23, 19/33). Per-element cost varies
-  up to 10× with the parameters, so one threshold per (distribution,
-  operation) cannot serve both.
-- **Two parallel-path defects** (#175, #176, v2.5.0; predate v2.5.0,
-  v2.4.1 has both). (1) The PARALLEL lambdas of `binomial.cpp`,
-  `negative_binomial.cpp` and `von_mises.cpp` call the scalar method per
-  element, and each call takes `withCacheSnapshot`'s `shared_lock` on
-  the object's one mutex: PARALLEL/VECTORIZED at 2M elements 1.5–12×
-  slower, worst on the Macs (GCD) and through Bernoulli and Geometric,
-  which delegate. (2) The Student-t CDF's PARALLEL lambda is a serial
-  loop: exactly 1.00× on every machine. These are the NEVER rows that
-  look costly; their table rows wait for the fix (R8). Fixed at
-  `73ecbfe`; the audit it prompted found more, fixed at `ee11e62` or
-  filed (Known Gaps, GitHub Milestones).
-- **kSse2: confirmed, SSE2 crosses sooner.** K 21 sooner / 0 later, Z 15 /
-  1, the rest within noise, following SSE2's cost over AVX (median 1.16×
-  K, 1.65× Z). Delegating to kAvx is late on a fifth to a quarter of rows.
-- **Remaining over-budget rows:** Student-t quantile at ν ≥ 1e3 (K, M
-  7–9×; Z 11.6–13.3×) and the von Mises quantile (K, M 5–9×; Z 17–23×,
-  Z's ratio from v2.4.1's cheap grid; in absolute terms Z is fastest).
-  Ship as documented gaps, or give Student-t the von Mises treatment (a
-  fixed-cost method, normal-limited at large ν; a corvus #44 kernel).
-
-For corvus adoption (v3.0.0) and later:
-- **Thresholds follow per-element cost: supported** [DERIVED,
-  2026-10-06]. log(crossover) against log(VECTORIZED ns/element) has
-  slope −0.5 to −1.03 (−1 predicted; M −1.03, R² 0.85; K AVX −0.97,
-  0.70; weakest Z SSE2 −0.51, 0.29), and one constant per machine and
-  tier (2^16.8–2^18.2 ns) puts 69% of 648 rows within noise + 1 step,
-  against 75% for the hand-tuned tables. K and Z differ by cost, not by
-  noise: Z crosses later on 19–27 rows and sooner on 9–11, its
-  vectorized cost about half K's, and the crossover ratio follows the
-  cost ratio with slope +1.1 (AVX2, AVX; SSE2 +0.36). Exceptions are the
-  two defects above. Corvus replaces the
-  kernels and invalidates every table, so spend little on v2.5.0 table
-  precision. Evaluate a cost model (per-element costs × one per-machine
-  overhead, perhaps calibrated at startup) against the tables; it ties
-  into the post-v3 Architecture Refactor.
-- **Don't depend on auto-vectorization.** Beta's large-shape cost was
-  6–11× under MSVC and 2.3–2.8× on M until `998d985` wrote the Horner
-  out (Known Gaps, MSVC codegen). Promoted kernels use explicit SIMD, or
-  must be shown to vectorize on all three compilers: a candidate
-  criterion for standards `NUMERICAL-KERNEL-PROMOTION.md`.
-- **One capture harness**, after v2.5.0 and written to whatever
-  threshold model v3 adopts [user, 2026-10-05]. Each machine needed its
-  own quiet rule (K load < 2.0, M ambient CPU, Z the EcoQoS opt-out),
-  and throttling cost Z one overnight. It covers warm-up, the quiet
-  gate, the throttling opt-out, noise logging and the bundle layout;
-  it could be a standards convention shared with corvus and libhmm.
-- **Accuracy gate for each corvus swap:** all three ISA blocks now show
-  0 contract violations. Proposed acceptance: 0 violations, and no row
-  worse than the v2.5.0 block, on every ISA.
+The 2026-10-26 itemization, with the reasons for the 17 issues moved
+from #8 to #6, is in `git show e956ca0:PLAN.md`, "GitHub Milestones".
+The analysis of the v2.5.0 threshold captures that stood below it
+("Trends from the v2.5.0 captures") is in the same commit; its
+conclusions for v3 are the v3.0.0 branch's "Design inputs from the
+threshold captures".
 
 ## Known Gaps [OPEN]
 - **Audit against the fleet performance-measurement standard** [OPEN,
