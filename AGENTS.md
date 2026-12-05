@@ -160,7 +160,8 @@ sessions. Wait for a 1-minute load below 0.30 on the Linux box and below 2.0
 on the Kaby Lake Mac; on the Zen 4 box, see Platform-Specific Notes. On the
 Macs, run every library binary outside the Claude Code sandbox: it hides the
 `hw.*cachesize` sysctls, so cache sizes read 0 and the cache-derived tuning
-changes without any error.
+changes without any error. The sandbox also blocks the SSH agent, so a fetch
+or push from inside it fails.
 
 **In a validation run, a failure, a new warning or an unexpected oracle row
 is a finding.** Stop and report it with evidence; a fix to library code
