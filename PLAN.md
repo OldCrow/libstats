@@ -12,7 +12,7 @@ milestones, the 2026-08-21 review, the corvus spike) is in
 `git show f508b12:PLAN.md`. Each fixed issue carries a status comment
 naming its commits.
 
-## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-11-25]
+## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-04]
 
 Branch `dev/v3.0.0-corvus-adoption`, built on the v2.5.0 release. corvus
 v1.2.1 is the special-function engine (found or fetched, pinned;
@@ -33,15 +33,18 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   workers, work stealing out of AUTO, #323 in the same change, nothing
   back-ported. **The prototype is built [Z, 2026-11-26]:**
   `proto/v3.0.0-pool-wake`, pushed, not merged (first built at `974704a`;
-  the branch has moved on since, so read its head from git). **Next
-  step: each machine owes one sitting on it** ("Prototype sitting —
-  runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
-  even-range split, with the trace; a stop condition met under
-  `schedutil`, I's status line), Z's part D done 2026-11-29, M done
-  2026-11-29 (on the split, with the trace); all four sittings are
-  in.** K and Z re-ran C at 10,000–25,000 on the
-  split. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
-  M ("Three accuracy blocks" below).
+  the branch has moved on since, so read its head from git). **The
+  prototype sittings are in on all four machines** (2026-11-28/29;
+  "Prototype sitting — runbook" and the status lines). **Step 5 of the
+  pool design is under way**: E1 is done and decided (2026-12-01), E2
+  stages 0 and 1 are done, and stage 2's late join is done on all four
+  and decided as the base [user, 2026-12-04]. **Next concrete step: the
+  bounded-wait probe rule, built and checked on Z, then stage 2's floor
+  rules on K, I, M and Z in that order** (step 5's entry under "Pool
+  design — decided" has the detail and stays the authority). After
+  step 5's gates and the merge of the prototype: the dependency floors
+  (step 6), the capture with L1 on every machine and L2 again on I, K
+  and M (step 7; "Three accuracy blocks" below), then "After the legs".
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
   `cmake/FindOrFetchCorvus.cmake` (the fetched tag; the `find_package`
@@ -649,8 +652,12 @@ design decision (all four machines' L7).
 
 ### Rules on every machine
 
-- Commit, push, comment, label or file only when the user asks. Commits
-  are signed; never disable signing.
+The rules that hold in every session are in AGENTS.md (Testing,
+Platform-Specific Notes) and the global rules: signed commits made only
+when asked, Release builds for every number, a guard shown to fail
+first, the quiet-load thresholds, the Mac sandbox. These are the ones
+the legs add:
+
 - **Commit only your own**: your tier's rows in `dispatch_thresholds.h`,
   your `isa=` block, your `allow_<ISA>.csv`, your bundle and evidence
   directories (L7's included), your status line here. `git pull --rebase` before every
@@ -661,28 +668,16 @@ design decision (all four machines' L7).
   a PR, then `main` is merged here; adoption-only fixes go straight to
   this branch. A fix that changes results means the other legs re-run L2
   from the new head, so say so in your status line.
-- **A new guard must be shown to fail on the unfixed library**, on the
-  platform it targets (AGENTS.md, Testing).
 - CI: this branch has no push trigger. Dispatch with
   `gh workflow run ci.yml --ref dev/v3.0.0-corvus-adoption` after a
   change to `src/`, tests, tools or the workflow; do not poll.
-- Performance numbers from Release builds only. **Only a quiet-machine
-  run is a record**; anything measured on a machine in use is reported
-  in conversation and written nowhere.
-- Quiet runs alone on the machine: no builds, sweeps or other sessions.
-  K: wait for the 1-minute load to fall below 2.0. I: the script waits
-  for 0.30.
-- Z: a locked screen puts running processes under Windows power
-  throttling (EcoQoS), 1.5× slower, and it stays with the process after
-  unlock. Opt each measured process out (`SetProcessInformation`,
-  ProcessPowerThrottling, EXECUTION_SPEED in ControlMask, StateMask 0);
-  children do not inherit it, so launch every binary yourself, not
-  through ctest. The lock also enters Modern Standby once the display
-  turns off, which can suspend the run: hold the display on for the
-  run's lifetime (`SetThreadExecutionState`, ES_SYSTEM_REQUIRED |
-  ES_DISPLAY_REQUIRED) and log Kernel-Power 506/507 over the run; a run
-  with one is not a record [user, 2026-11-28]. Helpers for all three:
-  `scripts/windows_quiet_run.ps1`.
+- **Only a quiet-machine run is a record**; anything measured on a
+  machine in use is reported in conversation and written nowhere.
+- Z: launch every measured binary yourself, never through ctest, opted
+  out of power throttling, with the display held on and Kernel-Power
+  506/507 logged over the run; a run with one is not a record [user,
+  2026-11-28]. Helpers for all three: `scripts/windows_quiet_run.ps1`;
+  why: `docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling".
   The CPU also steps down some 8–15 s into sustained load: set
   `LIBSTATS_BENCH_WARMUP_SECONDS=25` for the benches and precede each
   `strategy_profile` run with a discarded short pass.
@@ -697,9 +692,6 @@ design decision (all four machines' L7).
   passive `intel_pstate` of a CPU without hardware P-states, and newer
   Intel and AMD CPUs pick their own frequency, so I's Linux readings are
   not assumed to hold for them.
-- Macs: run every library binary outside the Claude Code sandbox. It
-  blocks the `hw.*cachesize` sysctls, so cache sizes read 0 and the
-  cache-derived tuning changes; it also blocks the SSH agent.
 
 ### The steps
 
@@ -1172,23 +1164,27 @@ without a milestone; no open PRs.
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (32 open, 1 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (33 open, 3 closed): itemized in "State
   of the v3.0.0 issues" above.
 - **#8 Accuracy, contracts & kernel hygiene patch** (33 open, 10 closed),
   v3.0.1:
   - Accuracy: #215, #243, #244, #245, #246, #249, #250, #263, #273, #277,
-    #314, #315, #316, #317, #318. #245 may already be fixed (`cd9a2ab`);
+    #314, #315, #317, #318, #334. #245 may already be fixed (`cd9a2ab`);
     check before working it. #244's "exact path" premise looks wrong.
+    (#316 closed 2026-11-24.)
   - Oracle and test tooling: #259, #260, #261.
   - Concurrency: #181, #182, #217.
-  - Contracts, API and docs: #220, #253, #268, #269.
+  - Contracts, API and docs: #220, #253, #269. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219.
-  - Speed and the parallel layer: #178, #283, #284, #319.
+  - Speed and the parallel layer: #178, #283, #284, #319, #321.
 - **#3 v3.1.0 — New Distributions (Extended)** (8 open): #58 GEV, #59
   LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
   BetaBinomial + Zipf, and #307 (the fixed 4,096-element gate in
   `parallelForSlices`). Settle #62's Zipf CDF design before planning; it
-  scopes corvus work.
+  scopes corvus work. Also #338 (a batch quantile for the corvus-backed
+  inverses) and #339 (corvus scalar code paths; waits on corvus #110):
+  #156's follow-ups, performance work and not new distributions, placed
+  here as the first release after v3.0.1.
 - **#4 Post-v3 — Architecture Refactor** (8 open): #40, #41, #42, #43,
   #128, #222, #282, #285. #282 (one slice callable per batch site behind
   one scheduling seam) is the first step of #43 and is wanted whatever
