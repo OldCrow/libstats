@@ -365,7 +365,8 @@ void vector_gamma_q(double a, std::span<const double> x_values, std::span<double
 void vector_beta_i(std::span<const double> x_values, double a, double b,
                    std::span<double> output) noexcept;
 
-// DEFERRED: vector_lgamma — indefinitely deferred (see AGENTS.md Deferred Items).
+// DEFERRED: vector_lgamma — deferred indefinitely (docs/SIMD_OPTIMIZATION_REFERENCE.md,
+// "Deferred work").
 // Too complex to implement correctly as a SIMD primitive; low immediate
 // distribution impact given the existing scalar batch speeds.
 void vector_lgamma(std::span<const double> input, std::span<double> output) noexcept;
