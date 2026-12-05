@@ -32,7 +32,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   design — decided"): wake-up on submit, thresholds for sleeping
   workers, work stealing out of AUTO, #323 in the same change, nothing
   back-ported. **The prototype is built [Z, 2026-11-26]:**
-  `proto/v3.0.0-pool-wake` at `974704a`, pushed, not merged. **Next
+  `proto/v3.0.0-pool-wake`, pushed, not merged (first built at `974704a`;
+  the branch has moved on since, so read its head from git). **Next
   step: each machine owes one sitting on it** ("Prototype sitting —
   runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
   even-range split, with the trace; a stop condition met under
@@ -110,8 +111,8 @@ parallel: every machine reads only its own tier's threshold rows, and
 nothing a leg needs is still open on another machine.
 
 **Start from** the commit that carries this section, or later. Confirm
-with `git log -1` and state the head in the leg's status line. CI is
-green on `e890dec`, the last commit that changed code, tests or CI.
+with `git log -1` and state the head in the leg's status line. CI state
+is in "where it stands" above.
 
 **Order if they are not run at once** [DERIVED]: M1, then Zen 4, then
 Kaby Lake. The M1 differs most from what is validated (architecture,
@@ -855,7 +856,7 @@ back to back, which is what the pool design waits on.
   on Z from external media (`amd_pstate` status, EPP `performance`
   against `balance_power`, `perf sched`, `turbostat`); not planned.
 - **K**: the only hyper-threaded macOS machine, so the only one where
-  AUTO reaches WORK_STEALING. #47's AppleClang validation applies here
+  AUTO reached WORK_STEALING (before `6c31612` on this branch). #47's AppleClang validation applies here
   too. **Done on K 2026-11-24** at `164cbce`, 996 points against mpmath:
   pdf and logpdf are bit-identical to `main`'s (v2.5.0's `8672a3a` had
   already taken the density off the Tier 2 normaliser); what the branch
@@ -948,7 +949,7 @@ one-element call).
    ThreadSanitizer, one measurement sitting per machine, then the table
    capture, L1 on every machine, and L2 again on I, K and M, which they
    owe for #326 ("where it stands", "Three accuracy blocks").
-4. Release docs: version 2.5.0 → 3.0.0, `CHANGELOG.md`,
+4. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines.
 5. Release: PR to `main` closing every issue labelled
@@ -990,7 +991,7 @@ and guarded here, each with a status comment.
   on AVX-512 reads max_rel 6.3e+291 at p = 0.5, as in the v2.5.0 block:
   that row is #277 in the patch milestone (the median of a symmetric
   window is −1.4e-16, not 0, on Zen 4).
-- **Pool design, decided 2026-11-25, not started (2):** #323 (slice
+- **Pool design, decided 2026-11-25, in progress on `proto/v3.0.0-pool-wake` (2):** #323 (slice
   arithmetic, corrected 2026-11-22) and #333 (no wake-up on submit; a
   timer tick on Windows). Both in v3.0.0.
 
@@ -1006,10 +1007,6 @@ Filed from this work into the patch milestone: #314, #315, #316, #317,
 #318, #319, #334. Small and unfiled:
 - `scripts/analyze_crossovers.py` reports Uniform and NegBinomial as "not
   in table" (a wrapped row; a name mismatch). The derive script reads both.
-- `src/simd_avx.cpp`'s cos/sin comment still reads "UNPROVEN LEG"; the
-  native gate reads 1 ULP.
-- Clang without an FMA tier warns that `kBudgetTight` is unused
-  (`tests/test_trig_ulp_gates.cpp`).
 - The Windows CI legs warn that `ilammy/msvc-dev-cmd` v1.13.0 targets
   Node 20. It is that action's latest release; harmless today. The likely
   fix is a script step calling `vcvars64.bat`, probably fleet-wide.
@@ -1023,7 +1020,7 @@ For v3.0.0:
   overtaken, since they are real defects. Then v3.1.0 New Distributions,
   then the Architecture Refactor.
 - **Per-call cost does not block v3.0.0 [user, 2026-11-18].** It ships on
-  corvus v1.2.0 for the accuracy. Speed is recovered on a v3.1.0 pinned
+  corvus v1.2.1 for the accuracy. Speed is recovered on a v3.1.0 pinned
   to corvus v1.3.0 (corvus #110, #111). Speedups that need no corvus
   change may be scoped into v3.0.0. Measured on Ivy Bridge, corvus's
   worst case in the fleet (two lanes, no FMA): single calls `lgamma(2)`
@@ -1058,8 +1055,8 @@ For v3.0.0:
   #319]: GCD on macOS; `std::execution` on Windows and on Linux with
   TBB; the library's own pool on Linux without TBB; OpenMP not selected.
   v3.0.0 carries only the selection fixes (#179); the rest is #319.
-- **#156's gates** are decided after every machine has post-bump numbers
-  [user, 2026-11-18].
+- **#156's gates** were to be decided after every machine had post-bump
+  numbers [user, 2026-11-18]; see "#156 — decided".
 
 Standing:
 - **Windows performance build is clang-cl [user, 2026-10-05]**, with
@@ -1155,7 +1152,7 @@ Standing:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-11-21. No open issue
+Last reconciled against live GitHub state: 2026-12-04. No open issue
 without a milestone; no open PRs.
 - GitHub is the collaborator-facing source for issues and milestones;
   this file is the agent-facing state. When creating, closing, retitling
@@ -1168,7 +1165,7 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 
 - **#6 v3.0.0 — corvus adoption** (32 open, 1 closed): itemized in "State
   of the v3.0.0 issues" above.
-- **#8 Accuracy, contracts & kernel hygiene patch** (33 open, 8 closed),
+- **#8 Accuracy, contracts & kernel hygiene patch** (33 open, 10 closed),
   v3.0.1:
   - Accuracy: #215, #243, #244, #245, #246, #249, #250, #263, #273, #277,
     #314, #315, #316, #317, #318. #245 may already be fixed (`cd9a2ab`);
@@ -1178,7 +1175,7 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   - Contracts, API and docs: #220, #253, #268, #269.
   - Cleanup and CI: #114, #152, #218, #219.
   - Speed and the parallel layer: #178, #283, #284, #319.
-- **#3 v3.1.0 — New Distributions (Extended)** (6 open): #58 GEV, #59
+- **#3 v3.1.0 — New Distributions (Extended)** (8 open): #58 GEV, #59
   LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
   BetaBinomial + Zipf, and #307 (the fixed 4,096-element gate in
   `parallelForSlices`). Settle #62's Zipf CDF design before planning; it
@@ -2937,7 +2934,7 @@ are inferred**.
   parallel work.
 - K's AUTO → WORK_STEALING rule holds only for back-to-back batches.
 
-### Measurements this calls for [OPEN; proposed by K 2026-11-23, none run, user decides]
+### Measurements this calls for [OPEN; proposed by K 2026-11-23, partly run, user decides]
 
 The L7 bench gives time per call. It cannot separate a late start from a
 slow run, and neither machine recorded clocks or idle states. In order of
@@ -3300,7 +3297,7 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
 ## Cross-Repo Dependencies [OPEN]
 - **pylibstats** pins this repo by a `find_package` floor and a
   FetchContent `GIT_TAG` in its `CMakeLists.txt`; its pin-currency canary
-  fails when it falls behind. It is at v2.5.0 (pylibstats 0.8.0). v3.0.0
+  fails when it falls behind. It is at v2.5.1 (pylibstats 0.8.1). v3.0.0
   needs a major-version floor change and brings corvus into the wheels
   (pylibstats #20, #26): the Windows wheel (accept corvus's AVX2 cap
   under cl.exe, or build with clang-cl), the NOTICE and Apache-2.0 text
