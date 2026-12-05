@@ -845,9 +845,10 @@ For corvus adoption (v3.0.0) and later:
 ## Known Gaps [OPEN]
 - **Audit against the fleet performance-measurement standard** [OPEN,
   2026-12-04]: [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md)
-  binds corvus only. Check libstats's benchmarks and timing tools against
-  each rule, record where it stands here, then name the standard in the
-  AGENTS.md reading map. Until then it does not bind this repo.
+  binds corvus only. Scheduled as a step of the v3.0.0 release path
+  (`dev/v3.0.0-corvus-adoption`, `PLAN.md`, "After the legs", step 4),
+  not due for v2.5.x. Until it is done the standard does not bind this
+  repo.
 - **CI on ubuntu-26.04** [OPEN, 2026-11-11]: the jobs that install versioned
   tools are pinned to `ubuntu-24.04` (#294, CI House Style §1). Moving that
   pin needs two things first, both seen on #293's runs:
