@@ -115,7 +115,7 @@ Available preferences:
 | `MINIMIZE_LATENCY` | Prefer low overhead for small batches |
 | `MAXIMIZE_THROUGHPUT` | The dispatcher's multi-threaded choice: `PARALLEL` on Windows and Linux, `WORK_STEALING` on hyper-threaded macOS |
 
-No hint forces `WORK_STEALING`. When a call does run `WORK_STEALING`, it uses the shared `GlobalWorkStealingPool`, not a per-thread pool. This avoids spawning `N * hardware_concurrency` worker threads when multiple callers run concurrently.
+No hint forces `WORK_STEALING`; `AUTO` and `MAXIMIZE_THROUGHPUT` reach it only on hyper-threaded macOS. When a call does run `WORK_STEALING`, it uses the shared `GlobalWorkStealingPool`, not a per-thread pool. This avoids spawning `N * hardware_concurrency` worker threads when multiple callers run concurrently.
 
 `PARALLEL` (forced or chosen) falls back to the serial batch kernel below
 `arch::get_min_elements_for_parallel()` (1,536–8,192 elements, by SIMD
@@ -250,6 +250,7 @@ dist.getProbability(std::span<const double>(values),
 
 ## Practical guidance
 
+- Call `stats::initialize_performance_systems()` for optimal batch performance.
 - Use the default hint unless profiling shows a reason to override it.
 - Use `MINIMIZE_LATENCY` for small batches in latency-sensitive code.
 - Use `MAXIMIZE_THROUGHPUT` to take the platform's multi-threaded strategy for large batches.

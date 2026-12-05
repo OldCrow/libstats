@@ -48,6 +48,20 @@ Which `simd_*.cpp` files compile for each tier, and how
 | NEON | Apple Silicon | M1 validation path |
 | AVX-512 | AMD Zen 4 / supported Intel | Windows validation path |
 
+## Kernel design decisions
+
+- **No alignment requirement on caller data.** Every load and store of a
+  caller buffer is unaligned (`loadu`/`storeu`); aligned operations are used
+  only on internal `alignas` locals.
+- **Native-tier validation.** `LIBSTATS_MAX_SIMD_TIER` caps the highest
+  compiled x86 tier so a lower tier can run natively on capable hardware
+  ("CMake options" in `BUILD_SYSTEM_GUIDE.md`). The first-ever native SSE2
+  run exposed #74, which had stayed invisible under Rosetta for years.
+- **Gather against polynomial is settled** (#33, `SIMD_BENCHMARK_RESULTS.md`):
+  x86 hardware gather costs too much to beat a polynomial; on NEON a table
+  lookup is nearly free. Table kernels are a NEON technique here, not an x86
+  one.
+
 ## Detecting threshold miscalibration via external benchmarks
 
 `scripts/PROFILING_METHOD.md` documents the authoritative `strategy_profile`-based calibration procedure. External language bindings (e.g. `pylibstats`) provide a complementary and faster signal: run a throughput sweep across a dense size grid and look for throughput troughs.
@@ -145,8 +159,10 @@ Read profiles with the sustained V→P crossover — parallel wins at that
 size AND every larger size — not the first crossing, which reports
 64-element noise ties. Binding statement: the 2026-09-04 amendment in
 `scripts/PROFILING_METHOD.md`. `scripts/analyze_crossovers.py` computes it
-(#146); `scripts/derive_threshold_rows.py` builds on it to turn bundles into
-table rows.
+(#146); `scripts/derive_threshold_rows.py` builds on it to turn a three-run
+bundle into table rows. Use these, not `threshold_validator`. The profiling
+data lives in `data/profiles/dispatcher/`; the recipe is in
+`data/profiles/dispatcher/README.md`.
 
 ### Clean-entry criterion for iterative calibration
 
@@ -280,7 +296,7 @@ are in Microsoft's "Vectorizer and parallelizer messages" page.
 
 ### vector_floor and vector_blend
 
-Deferred. These primitives would enable branchless Discrete CDF and some Uniform paths, but existing batch-path amortisation already gives large speedups. The expected benefit does not justify a new cross-backend primitive pass before v2.x releases.
+Deferred, low priority. These primitives, across all SIMD backends, would enable branchless Discrete CDF and Uniform PDF/LogPDF, but batch-path amortisation already gives Discrete 8–15x and Uniform 39–54x. The expected benefit does not justify a new cross-backend primitive pass before v2.x releases.
 
 ### SVE
 
@@ -288,7 +304,7 @@ Deferred. No validation hardware in the project ecosystem.
 
 ### SSE4.1 tier
 
-Deferred. The v2.x macOS x86 baseline effectively has SSE4.1, but Linux x86 CI still benefits from a simple SSE2 fallback. A dedicated SSE4.1 tier adds maintenance cost for small benefit.
+Deferred. The v2.x macOS x86 baseline effectively has SSE4.1, but Linux x86 CI still benefits from a simple SSE2 fallback. The SSE2 magic-number workaround is adequate, and a dedicated SSE4.1 tier adds maintenance cost for small benefit.
 
 ## Validation tools
 

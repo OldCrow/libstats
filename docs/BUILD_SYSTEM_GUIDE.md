@@ -51,6 +51,22 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure -LE "timing|benchmark"
 ```
 
+## Presets
+
+`CMakePresets.json` (schema 6, min CMake 3.25):
+
+| Preset | Build type | Directory |
+|---|---|---|
+| `dev` | `Dev` | `build/` (default workflow) |
+| `release` | `Release` | `build-release/` |
+| `debug` | `Debug` | `build-debug/` |
+| `rel-with-debug` | `RelWithDebInfo` | `build-relwithdebinfo/` (preferred for profiling) |
+| `strict` | `Strict` | `build-strict/` |
+
+Deviation from the fleet's shared preset vocabulary: `release` maps to
+`build-release/` rather than `build/`, because the default `dev` workflow
+already claims `build/`. It is grandfathered alongside the `Dev` build type.
+
 ## Build types
 
 | Build type | Purpose |
@@ -60,6 +76,10 @@ ctest --test-dir build --output-on-failure -LE "timing|benchmark"
 | `Release` | Optimised production build |
 | `RelWithDebInfo` | Optimised build with debug symbols |
 | `Strict` | Cross-compiler strict warnings with `-Werror` |
+
+`Dev` (the default) and `Strict` (the `-Werror` vehicle) are custom build
+types, grandfathered under a CMake House Style exception; do not copy them
+into other repos.
 
 Use `Strict` for warning audits:
 
@@ -189,10 +209,17 @@ Per-file kernel flags come from `cmake/SIMDApplication.cmake`.
 does not contract by default). Their rate-product corrections carry the
 rounding of fl(βx) as an exact fma residual, which a contracted `β·x − α`
 would count twice. Every other file takes the compiler default (GCC
-`fast`, AppleClang and clang-cl `on`, MSVC off). The rule for new
-error-free transforms is in `AGENTS.md`, "FP-contraction rule"; CI's
-`fma-contraction` leg runs the correctness suite under contraction
-(`docs/CI_CD_GUIDE.md`).
+`fast`, AppleClang and clang-cl `on`, MSVC off); clang-cl's FMAs are
+visible in its Beta and Gamma batch code (2026-10-05). The contracted
+`β·x − α` double-counted fl(βx) on AArch64 (CI on 08d48aa). The rule for
+new error-free transforms is in `AGENTS.md`, "FP-contraction rule"; CI's
+`fma-contraction` leg (clang-17, `-mfma -ffp-contract=on`) runs the
+correctness suite under contraction on Linux (`docs/CI_CD_GUIDE.md`).
+
+The three compensated sequences in `src/simd_neon.cpp` are safe under
+contraction (#84, audited 2026-08-16): every fusion is an explicit
+`vfmaq_f64`/`vfmsq_f64`, and the one remaining multiply-then-add is exact
+by construction.
 
 ## Threading detection
 
@@ -206,6 +233,16 @@ Threading detection lives in `cmake/Threading.cmake` (`detect_threading_systems(
 - TBB
 
 macOS prefers Grand Central Dispatch unless `LIBSTATS_FORCE_TBB=ON` is set.
+
+Batch `PARALLEL` and `WORK_STEALING` run on the library's own `std::thread`
+pools on every platform. The detected backends serve the `safe_*` wrappers
+in `parallel_execution.h`, which pick one at compile time, the same in every
+translation unit (#179): `std::execution` where its policies run in parallel
+(on libstdc++ only when the build links TBB), else GCD (macOS), else pthreads.
+Only `safe_for_each` and `safe_transform` call the pthreads implementations.
+The Windows Thread Pool and OpenMP implementations in that header are
+unreachable: nothing selects them, and `_OPENMP` in particular must not, being
+a per-file compiler flag (#319 has the plan).
 
 ## macOS deployment target
 
@@ -240,7 +277,9 @@ ctest --test-dir build --output-on-failure -j1 -L timing
 
 ## Tools
 
-Built tools live in `build/tools/`:
+Built tools live in `build/tools/` and tests in `build/tests/`, never in
+`bin/`. The Windows Visual Studio generator adds a per-config subdirectory
+(`build\tools\Release\`).
 
 ```bash
 ./build/tools/system_inspector --quick
@@ -272,7 +311,7 @@ Check the SIMD detection summary.
 
 ### Timing tests fail under load
 
-Run only correctness tests for normal validation. Timing tests should run serially on an idle machine.
+Run only correctness tests for normal validation. Timing tests should run serially on an idle machine. They fail under CPU contention because parallel strategies show less speedup on a loaded machine: a measurement problem, not a correctness one.
 
 ### Windows SDK reserved identifiers in tests
 
@@ -289,6 +328,15 @@ Using these as identifiers causes parse errors on MSVC even though the code comp
 
 ## Where the build logic lives
 
+The build follows the fleet's
+[CMake House Style](https://github.com/OldCrow/standards/blob/main/CMAKE-HOUSE-STYLE.md).
+Target-first scoping, `LIBSTATS_`-prefixed options, and warnings PRIVATE and
+`PROJECT_IS_TOP_LEVEL`-gated landed in Phase 3B. The install contract
+conforms: GNUInstallDirs, the `libstats-targets` export (namespace
+`libstats::`), kebab-case `libstats-config.cmake`, `SameMajorVersion`. The
+deviations are the grandfathered `Dev`/`Strict` build types ("Build types")
+and the `release` preset directory ("Presets").
+
 Threading detection and compiler-flag/warning-set logic live in
 `cmake/Threading.cmake` and `cmake/CompilerFlags.cmake`; tests and tools are registered from their own
 `tests/CMakeLists.txt` and `tools/CMakeLists.txt` via `add_subdirectory`.
@@ -297,8 +345,11 @@ Warnings are applied PRIVATE per-target through `libstats_apply_warnings(target)
 the final static/shared libs, tests, and tools — GTest is exempt (fetched
 sources never receive our warning flags). Optimization/debug-info flags
 for the custom `Dev`/`Strict` build types come from `CMAKE_CXX_FLAGS_DEV`/
-`CMAKE_CXX_FLAGS_STRICT`, set with the guarded-FORCE idiom described in
-AGENTS.md.
+`CMAKE_CXX_FLAGS_STRICT`, set with the guarded-FORCE idiom
+(`if(NOT var) set(... FORCE)`). A plain unguarded `set(... CACHE STRING)` is
+a silent no-op here: CMake auto-creates these per-config cache entries,
+empty, for any custom `CMAKE_BUILD_TYPE` at `project()`, before this file is
+included.
 
 ## The #97 config-header incident
 

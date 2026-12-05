@@ -3245,6 +3245,23 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   worse than the v2.5.0 block, on every ISA.
 
 ## Known Gaps [OPEN]
+- **Audit against the fleet performance-measurement standard** [OPEN,
+  2026-12-04]: [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md)
+  binds corvus only. Check libstats's benchmarks and timing tools against
+  each rule, record where it stands here, then name the standard in the
+  AGENTS.md reading map. Until then it does not bind this repo.
+- Found by the release PR's documentation review [user, 2026-11-25]
+  over 28 documents, and not acted on [OPEN]:
+  - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
+    the like) that `CMakeLists.txt` no longer defines.
+  - `tools/copy_move_stress.cpp` and `tools/CMakeLists.txt` say "19
+    distributions"; there are 27.
+  - `dispatch_thresholds.h` and `scripts/derive_threshold_rows.py` carry
+    runbook identifiers and machine letters in comments.
+  - `docs/NEON_LOG_DERIVATION.md`: a bound near line 94 that may be a typo
+    in the mathematics, and two measured figures for scalar `std::log`
+    that differ slightly (2.72 and 2.75 ns). Not changed: it is a
+    provenance record.
 - **CI on ubuntu-26.04** [2026-11-11]: the jobs that install versioned
   tools are pinned to `ubuntu-24.04` (#294, CI House Style §1). Moving the
   pin needs two things first: lcov 2.4 fails with `inconsistent` under

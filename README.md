@@ -353,7 +353,7 @@ High-performance parallel and batch processing:
 - Performance optimization guidelines
 
 ### 🧰 **Windows Support**
-clang-cl (Ninja) is the Windows performance build and cl.exe (Visual Studio) the correctness build; both take `/arch:AVX`, `/arch:AVX2` or `/arch:AVX512` from the detected tier. For timing runs, opt the process out of Windows power throttling (see `docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling"). For environment setup (toolchain activation, DLL CRT handling, Smart App Control), see the Windows session setup section in [AGENTS.md](AGENTS.md).
+clang-cl (Ninja) is the Windows performance build and cl.exe (Visual Studio) the correctness build; both take `/arch:AVX`, `/arch:AVX2` or `/arch:AVX512` from the detected tier. For timing runs, opt the process out of Windows power throttling (see `docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling"). For environment setup (toolchain activation, DLL CRT handling, Smart App Control), see "Windows notes" in [docs/CI_CD_GUIDE.md](docs/CI_CD_GUIDE.md).
 
 ## Installation and Consumption
 

@@ -1182,7 +1182,8 @@ void DiscreteDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, int a, int b,
     double inv_range) const noexcept {
     // SIMD deferred: branchy floor+compare CDF not amenable to vectorization
-    // without vector_floor + vector_blend primitives (deferred; see AGENTS.md).
+    // without vector_floor + vector_blend primitives (deferred;
+    // docs/SIMD_OPTIMIZATION_REFERENCE.md, "Deferred work").
     for (std::size_t i = 0; i < count; ++i) {
         if (std::isnan(values[i])) {
             results[i] = values[i];
