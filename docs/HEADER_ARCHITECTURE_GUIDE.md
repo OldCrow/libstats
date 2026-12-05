@@ -58,6 +58,7 @@ Important v2.x core headers:
 - `core/dispatch_utils.h` — span-based auto-dispatch and PerformanceHint routing
 - `core/dispatch_thresholds.h` — architecture-specific calibrated thresholds
 - `core/error_handling.h` — `Result<T>`, `VoidResult`, and validation error types
+  (the dual error API: `Result<T>` from factories, exceptions from setters)
 
 Removed v1.x headers:
 

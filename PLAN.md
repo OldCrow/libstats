@@ -15,7 +15,7 @@ naming its commits.
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-11-25]
 
 Branch `dev/v3.0.0-corvus-adoption`, built on the v2.5.0 release. corvus
-v1.2.0 is the special-function engine (found or fetched, pinned;
+v1.2.1 is the special-function engine (found or fetched, pinned;
 `cmake/FindOrFetchCorvus.cmake`). `main` is the v2.5.x line; **v2.5.1 was
 released 2026-11-25** (tag on `c744eb3`) and is merged in here.
 
@@ -31,9 +31,38 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   provisional). **The design is decided [user, 2026-11-25]** ("Pool
   design — decided"): wake-up on submit, thresholds for sleeping
   workers, work stealing out of AUTO, #323 in the same change, nothing
-  back-ported. **Next step: the prototype branch**; each machine then
-  owes one measurement sitting on it, and after the merge L1, with L2
-  again on I, K and M ("Three accuracy blocks" below).
+  back-ported. **The prototype is built [Z, 2026-11-26]:**
+  `proto/v3.0.0-pool-wake` at `974704a`, pushed, not merged. **Next
+  step: each machine owes one sitting on it** ("Prototype sitting —
+  runbook"): **K and Z done 2026-11-28, I done 2026-11-29 (on the
+  even-range split, with the trace; a stop condition met under
+  `schedutil`, I's status line), Z's part D done 2026-11-29, M done
+  2026-11-29 (on the split, with the trace); all four sittings are
+  in.** K and Z re-ran C at 10,000–25,000 on the
+  split. Then the decision of step 5, and after the merge L1, with L2 again on I, K and
+  M ("Three accuracy blocks" below).
+- **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
+  through the span API; no result moves). Changed:
+  `cmake/FindOrFetchCorvus.cmake` (the fetched tag; the `find_package`
+  floor stays 1.2, since v1.2.0 returns the same bits), the two CI steps
+  that install corvus to a prefix, and `tools/bench/README.md`.
+  **Proof on AVX2 (K, AppleClang 15, at `7c4b809`)**: the same tree built
+  at v1.2.0 and at v1.2.1, 0 warnings each; `accuracy_sweep`'s 26,882
+  rows are bit-identical between the two; correctness 135/135 and
+  `simd_verification` 140 pass at v1.2.1. M owes the same sweep
+  comparison, or L1 at the new pin, with its next sitting; Z's is done
+  (2026-11-28, byte-identical; Z's status line) and I's (2026-11-29,
+  bit-identical; I's status line). Z, quiet
+  [DERIVED, 2026-11-27,
+  `docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`; the
+  build was corvus `main` at `b089e83`, not the v1.2.1 tag (Z's status
+  line)]: this branch built against it reads the scalar Gaussian quantile at 76.3 ns
+  and the LogNormal at 85.5, against 105.9 and 116.6 with v1.2.0 and 72
+  and 76 in v2.5.1: 6% and 12% over v2.5.1, inside the 1.25× guard of
+  #156. von Mises and Student's t gain 5% and 3%; nothing else moves.
+  K's cost at the new pin is not measured (corvus reads 0.84× to 1.01×
+  of v1.2.0 per one-value call on this machine). What corvus's v1.3.0
+  asks of this repo is under "Cross-Repo Dependencies".
 - **#156 is decided [user, 2026-11-25]: the cost is accepted** ("#156 —
   decided" below). No decision is owed before the pool design.
 - **Then the release documents** ("After the legs", step 4):
@@ -224,6 +253,60 @@ design decision (all four machines' L7).
   **`turbostat` sampling skipped on I** [user, 2026-11-24]; reasons and
   the conditions for revisiting are under "Pool wake-up and batch
   spacing", measurement 3.
+  **Prototype sitting (step 4, parts A, C and D) done 2026-11-29** at
+  `06bc3f1` (code `71f527a`, the split), GCC 13.3, corvus v1.2.0
+  (evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-29-ivybridge-pool-proto/`, `927e98d`).
+  L1: 0 warnings, 137/137, AVX. A: the idle guard fails unfixed 5/5
+  (4.7–5.2 s of CPU in 2 s idle, dev at `1eb88ab`) and passes fixed 5/5
+  (0.04–0.09 ms); the latency guard passes both ways. C, quiet (starts at
+  load 0.24–0.28), under `schedutil` and again under `performance`.
+  **A stop condition is met under `schedutil` on 4 threads**: LogNormal
+  PDF at 25,000 is 1.26× (2 ms) and 1.29× (20 ms) slower under PARALLEL
+  than VECTORIZED; 8 threads read 1.19 and 1.16, `performance` 0.54.
+  **The 1.25× crossover at a 2 ms gap**, `schedutil`: Poisson PDF 200,000
+  (4 threads) and 25,000 (8), LogNormal PDF above 200,000 (4) and 100,000
+  (8), Gamma CDF 10,000 (4) and 4,096 (8); at 20 ms the 8-thread rows
+  move to 50,000 and 200,000. `performance`: Poisson PDF and Gamma CDF
+  4,096, LogNormal PDF 12,500, at either count. Back to back every row
+  reads 4,096 under both. So on I the spaced crossover is the governor's:
+  VECTORIZED and back-to-back PARALLEL do not move between the two, and
+  spaced PARALLEL on the cheap rows takes 1.6–2.8× longer under
+  `schedutil` from 10,000 to 50,000. **Thread count**: after a gap under
+  `schedutil` 8 beat 4 on every row from 10,000 up (0.32–0.97); back to
+  back 4 are level or ahead on the two cheap rows (8 at 0.91–1.16) and
+  Gamma CDF favours 8 from 20,000 (0.65–0.78). D, the trace, `schedutil`:
+  at 8 threads the eighth worker starts 0.2–0.7 ms late in every spaced
+  Gamma CDF call (0.9–3.5 ms at 10 and 20 ms gaps), one value per cell
+  where K read two; 7 threads strand no range but are slower than 8 at
+  every gap (164 against 139 ns back to back, 254–269 against 160 at
+  2 ms); LogNormal PDF at 10,000 after a gap reads 16–29 ns at every
+  count from 4 to 8 against 12 for VECTORIZED. Not explained: Gamma CDF,
+  8 threads, 20 ms under `schedutil` reads 0.26 of VECTORIZED at 10,000
+  and 0.70–0.78 at 12,500–20,000.
+  **corvus v1.2.1 proof done 2026-11-29** at `1eb88ab`: the same tree
+  built at v1.2.0 and at v1.2.1, 0 warnings each; `accuracy_sweep`'s
+  26,882 rows bit-identical between the two; correctness 135/135 and
+  `simd_verification` 70 pass at v1.2.1.
+  **L2 done again 2026-11-29** at `1eb88ab` (the Cauchy re-run of "Three
+  accuracy blocks", done with this sitting, before the pool merge, on the
+  user's word): 26,882 rows, 200 self-checks, 0 contract violations, row
+  gate against `allow_AVX.csv` 0 failing, AVX block regenerated. Against
+  the `98810cf` sweep only the 135 Cauchy lines differ, and the seven
+  `cauchy` rows read the accuracy document's v2.5.1 figures for AVX.
+  Three `bernoulli` rows also change in the block (cdf law_frac
+  4.075e-31 → 0, survival 1.133e-46 → 0) with no change in the library's
+  output or in the stored references; the new rows match the AVX2 and
+  AVX-512 blocks. Unverified reading: the 2026-11-21 block was scored
+  from cached references (about 45 digits) and this one from fresh ones.
+  **E1 done 2026-12-01** (step 5's E1 entry; evidence on the prototype
+  branch, `docs/bench-evidence/2026-12-01-ivybridge-e1-sched/`, `31f3508`), in a
+  fresh worktree `build-ivb-proto/wt` (the step-4 one was gone), Release
+  0 warnings, 137/137. **E2 stage 0 done 2026-12-02** (step 5's E2 entry;
+  prototype branch, `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`,
+  `236b420`): I's 3× needs a caller that keeps running between calls. Still
+  owed on I: the rest of E2 stage 2 (the late join done 2026-12-04,
+  `e1535dd`; step 5's E2 entry); the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -332,6 +415,41 @@ design decision (all four machines' L7).
   suspended for the run [user approves each sitting], gate at two 10 s
   windows under 8% ambient CPU. Next on M: nothing until the #156
   decision or the pool design asks for a run.
+  **Prototype sitting done 2026-11-29** at `06bc3f1` (code `71f527a`, the
+  even-range split; evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-29-m1-pool-proto/`, `1c706a2`). L1: 0
+  warnings, NEON, 137/137. C, quiet (ambient 4.4–6.9% at the four starts,
+  nineteen user processes suspended; Time Machine and a Spotlight pass cost
+  two abandoned launches): **the 1.25× crossover at 2 ms is Poisson PDF
+  12,500 (4 and 8 threads), LogNormal PDF 50,000 (both), Gamma CDF at or
+  below 4,096**, K's gates; unlike K, **20 ms costs more than 2 ms here**
+  (Poisson 15,000 at 4 and 20,000 at 8; LogNormal at 25,000 reads 1.00 and
+  1.14). **8 threads against 4**: 1.2× faster on Gamma CDF at every size and
+  gap, faster on Poisson only from 50,000 back to back and after 2 ms, slower
+  after 20 ms below 50,000 on every row; LogNormal on 8 is level or slower
+  below 50,000 at every gap. D, traced: **no stranded range on M** (every
+  8-thread Gamma CDF cell one value, 67.5–69.9 ns at 20,000, 8 workers, at
+  every gap). What paces the 8-thread call is the even split on heterogeneous
+  cores: the four efficiency-core ranges end at 1,330–1,350 µs against
+  800–850 for the performance cores (piece rates 520 and 316 ns per element),
+  so the P cores idle for the last 40% of the call; a work-proportional
+  split, or more ranges than threads, would read about 50 ns against 68
+  (estimate). LogNormal 10,000 after a gap costs more with every added thread
+  (2 ms: 5.6 → 7.0 ns from 4 to 8 threads; 20 ms: 5.9–6.5 → 9.4–10.2; back to
+  back 4.7–5.0 at every count), the later workers starting 37–71 µs in with
+  pieces at half speed. Follow-up, same sitting (`followup/`): round 1's
+  three odd cells were one transient (re-run reads round 2's values);
+  LogNormal's 15,000 reading is a plateau from 12,500 (3 of 4 workers after a
+  2 ms gap), not a dip. No stop condition. Core placement: the probe cannot
+  tell P from E; `powermetrics` cluster residency per process is recorded.
+  Open on M: nothing until step 5. **E1 done 2026-12-01**
+  (step 5's E1 entry; evidence on the prototype branch, `b2d5f29`). **E2
+  stage 0 done 2026-12-02** (not owed; step 5's E2 entry): a sleeping
+  caller moves the whole batch to the E cluster; QoS and parallel
+  workgroups do not change that (same entry). **E2 stage 2 late-join
+  control done 2026-12-04** (same entry; evidence on the prototype branch,
+  `docs/bench-evidence/2026-12-04-m1-e2-join/`): neutral, every B rule
+  level. Open on M: nothing until the user's late-join decision.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -419,6 +537,40 @@ design decision (all four machines' L7).
   2026-11-25** at `321ad02` (with #107), fresh builds in a standing
   worktree: 135/135 under clang-cl (0 warnings) and cl.exe (Highway's
   eight). Nothing owed on Z; L5 stays held.
+  **corvus v1.2.1 sweep comparison done 2026-11-28** at `e80a546`,
+  clang-cl, fresh builds against the v1.2.0 tag (`691db43`) and the
+  fetched v1.2.1 (`77bd92b`): 0 warnings each; the two `accuracy_sweep`
+  CSVs (26,882 rows) are byte-identical; at v1.2.1 correctness 135/135
+  and `simd_verification` 140 pass. **Correction to the 2026-11-27
+  quantile entry above**: its "v1.2.1" build took corvus from a local
+  checkout of corvus `main` (`b089e83`, `v1.2.0-52`), which does not
+  contain the v1.2.1 tag. The v1.2.1 figures there are corvus `main`'s.
+  **Prototype sitting (step 4, part C) done 2026-11-28** on
+  `proto/v3.0.0-pool-wake` (`974704a` code), clang-cl; L1 0 warnings,
+  137/137, AVX-512; all runbook sizes rather than 10,000–25,000 alone.
+  Evidence on the prototype branch,
+  `docs/bench-evidence/2026-11-28-zen4-pool-proto/`. Better thread
+  count: 6 at 10,000 back to back (1.15–1.39× on all three rows),
+  level with a gap; 12 from 25,000 up on Poisson PDF and Gamma CDF
+  (1.19–1.77×); LogNormal PDF back to back is level or better on 6 up
+  to 100,000. The 1.25× crossover at 2 ms: Poisson PDF 10,000 and
+  Gamma CDF 10,000 at either count; LogNormal PDF 25,000 at 12, 50,000
+  at 6 (PARALLEL 1.7–1.9× slower than VECTORIZED at 10,000). No stop
+  condition. **Modern Standby [decided, user, 2026-11-28]**: on Z the
+  display turning off after the lock enters S0 Low Power Idle; a first
+  attempt ran in it and was suspended for 48 minutes (discarded), and
+  the 2026-11-27 run was in it too, unsuspended (this run reproduces it
+  within 0.085). Z's rule now holds the display on and checks the log
+  ("Rules on every machine"; `docs/VALIDATION_HISTORY.md`; fleet rule in
+  standards WINDOWS-TOOLCHAIN §6, standards #7, merged 2026-11-28).
+  **Open [user decides]**: whether to audit Z's earlier locked-screen
+  records for standby (the System log reaches back only so far), and
+  whether to re-measure the 2026-11-27 quantile figures at the v1.2.1
+  tag or leave them with the correction above. The prototype worktree
+  `libstats-proto-pool-wake` stays on Z for step 5: Release
+  `build-clangcl/` at `a85ee31` library code (later commits add a test,
+  the `pool_trace` tool and evidence only), 137/137. Z owes nothing in
+  this round; parts C and D are done.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
   with FMA, 135/135, backend GCD. L1 found one defect at `cfbb992`:
@@ -523,8 +675,12 @@ design decision (all four machines' L7).
   unlock. Opt each measured process out (`SetProcessInformation`,
   ProcessPowerThrottling, EXECUTION_SPEED in ControlMask, StateMask 0);
   children do not inherit it, so launch every binary yourself, not
-  through ctest. Helper:
-  `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1`.
+  through ctest. The lock also enters Modern Standby once the display
+  turns off, which can suspend the run: hold the display on for the
+  run's lifetime (`SetThreadExecutionState`, ES_SYSTEM_REQUIRED |
+  ES_DISPLAY_REQUIRED) and log Kernel-Power 506/507 over the run; a run
+  with one is not a record [user, 2026-11-28]. Helpers for all three:
+  `scripts/windows_quiet_run.ps1`.
   The CPU also steps down some 8–15 s into sustained load: set
   `LIBSTATS_BENCH_WARMUP_SECONDS=25` for the benches and precede each
   `strategy_profile` run with a discarded short pass.
@@ -673,6 +829,31 @@ back to back, which is what the pool design waits on.
   `test_concurrency_stress` (starvation at cl.exe-built corvus speed);
   say whether it passes natively. A capped-tier leg
   (`LIBSTATS_MAX_SIMD_TIER`) is optional.
+  **WSL2 guest on Z [reference, 2026-11-30; set up in another session,
+  nothing run on it here]**: distro `Ubuntu-26.04` (WSL 3.0.5), repos
+  under `~/Development` (the libstats clone is on `main`; check out the
+  branch first). GCC 15.2, Clang/clang-tidy/lld 23.1.7, CMake 4.2.3,
+  Ninja, ccache, TBB 2022.3, GTest 1.17, Highway 1.3, valgrind 3.26
+  (helgrind, drd), perf 7.0 (user-space counters; `perf sched` needs
+  `kernel.perf_event_paranoid=1`), libomp-23. `main` built warning-free
+  with GCC, `release` preset, 148/148, SIMD to AVX-512. Run from Windows
+  as `wsl -d Ubuntu-26.04 -- bash -c '…'`, multi-line work in a script
+  file (`wsl.exe` expands `$variables` first). Signing and SSH go
+  through the Windows YubiKey agent. **Build with `--parallel 4`**: the
+  guest has about 7.5 GB, and a 12-job ThreadSanitizer build of libstats
+  exhausted it and hung the guest (2026-12-02; `wsl --terminate` recovers
+  it). **Good for**: Linux code paths
+  (futex wait/notify, EEVDF wake and migration), ThreadSanitizer with
+  Clang 23, helgrind/drd, before/after comparisons inside the guest.
+  **Not for**: Linux scheduling against Zen 4 power stepping. The guest
+  has no cpufreq, amd_pstate, EPP, CPPC ranking or cpuidle driver;
+  Windows sets clocks and C-states for the whole VM, and Hyper-V places
+  the 12 vCPUs on physical cores, so wake latency includes vCPU wake and
+  host C-state exit and Linux pinning does not pin a core. Label its
+  timings "WSL2 guest", on AC under the same plan, never as bare-metal
+  Linux and never as threshold data. That question needs Ubuntu booted
+  on Z from external media (`amd_pstate` status, EPP `performance`
+  against `balance_power`, `perf sched`, `turbostat`); not planned.
 - **K**: the only hyper-threaded macOS machine, so the only one where
   AUTO reaches WORK_STEALING. #47's AppleClang validation applies here
   too. **Done on K 2026-11-24** at `164cbce`, 996 points against mpmath:
@@ -1116,6 +1297,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
   initial definition, reassessed after the measurements]: crossover
   measured at a 2 ms busy gap, PARALLEL chosen only where it is at least
   1.25× faster than VECTORIZED (the #156 margin).
+  **Measured under the clock policy the machine runs by default**
+  [user, 2026-11-29]: a caller cannot change the governor, so on I the
+  crossovers are `schedutil`'s, not `performance`'s. I's `performance`
+  run separates the governor's cost from the wake-up; it is not a
+  source for kAvx. The cost of this, accepted with the definition: a
+  table is per SIMD tier, not per clock policy, so a machine of the
+  same tier under a kinder policy (a server on `performance`, a guest
+  whose host sets the clock) gets I's gates and gives up PARALLEL
+  between 4,096–12,500 and 25,000–200,000 on the cheap rows. Getting
+  that back is the v3.1.x work on thresholds by pool state or time.
 - **AVX2 under Linux is unmeasured.** Tables are per SIMD tier; the
   effect follows the operating system and its governor. kAvx2 comes from
   K under macOS and serves every AVX2 Linux machine. A virtual machine
@@ -1125,35 +1316,1563 @@ From the four L7 results and Z's `pool_wake_bench` run.
   tier, two operating systems, different CPUs; (b) K or Z booted into
   Linux from external media, Z capped to AVX2. Neither is planned; if
   none is run, the release notes state the gap.
+  **Who is exposed** [user, 2026-11-29: low risk, accepted; the kernel
+  defaults here are from memory, not checked against its documentation]:
+  the AVX2 machines Linux still runs under `schedutil` or `ondemand`,
+  that is, those without hardware-managed P-states: Haswell and
+  Broadwell (2013–2015) and early AMD Zen (2017–2019). There AUTO may
+  pick PARALLEL where I's `schedutil` run says it is slower for a spaced
+  caller. Skylake and later hand the clock to the CPU, which reacts
+  faster than `schedutil`; also unmeasured.
 
-**Order of work** [OPEN; nobody assigned]:
-1. **Prototype branch from dev**: wake-up on submit; AUTO without work
-   stealing; `initialize_performance_systems()` no longer starts a
-   polling pool (README and its documentation follow); #323 slice
-   sizing within #191 and #118; a thread-count override for the
-   measurements; a spaced capture mode in `strategy_profile`.
-2. **Guards**, each shown to fail on the unfixed code: an idle
-   initialised process burns no CPU (I's guard), and wake latency on
-   submit stays under a bound (catches Z's 13–15 ms timer tick).
-3. **Concurrency validation**: the stress suite, and the stress suite
-   under ThreadSanitizer, as v2.5.0 ran them. Lost wake-ups and
-   deadlocks are the risk.
-4. **Measurements on the prototype**, quiet machine, one sitting each,
-   with the clock policy recorded ("Rules on every machine"):
-
-   | Machine | Owes |
-   |---|---|
-   | K | Thread pool at 4 and 8 threads on SIMD kernels (cheap and expensive row), back to back and at 2 and 20 ms gaps. Decides the thread count on hyper-threaded macOS. Run first. |
-   | Z | The same at 6 and 12 threads (the integer workload gave 1.6–1.9× for 12; SIMD kernels are not measured). |
-   | I | Spaced crossovers at 2 and 20 ms under `schedutil` and under `performance`. Sizes the conservative thresholds on Linux. |
-   | M | Spaced crossovers at 2 and 20 ms; 8 threads across 4 performance and 4 efficiency cores against 4. |
+**Order of work** [steps 1–2 DERIVED, Z, 2026-11-26; the rest OPEN]:
+1. **Prototype branch: built.** `proto/v3.0.0-pool-wake`, seven signed
+   commits `7f2684a`..`974704a` on `b30929c`, pushed. Not merged; this
+   branch is unchanged. On Z: MSVC 19.52 and clang-cl 22.1.3 build
+   warning-free, correctness 137/137 on each (135, the guards, the
+   override test), stress 109 passed and 27 skipped.
+   - `7f2684a` wake-up on submit (#333): idle workers wait on a
+     condition variable whose predicate is a pool-wide queued count.
+     Also fixes `tryStealWork`, whose sweep could skip a victim.
+   - `6c31612` AUTO and MAXIMIZE_THROUGHPUT select PARALLEL everywhere.
+   - `a84f933` `initialize_performance_systems()` no longer starts the
+     work-stealing pool.
+   - `a7d7374` #323: at most one pool task per thread, each a run of
+     `ceil(S / T)` whole slices. The kernel is still called once per
+     slice, so results cannot move.
+   - `d13af0f` `LIBSTATS_THREAD_COUNT` (1–1024) overrides the thread
+     pool's size. Read once, at the pool's first use.
+   - `9d404ea` `strategy_profile --spaced` (2 ms busy gap between timed
+     batches) and `--gap-us N`; the CSV gains a last column `Gap_us`.
+   - `974704a` the guards, `tests/test_pool_idle_wake_guards.cpp`.
+2. **Guards: written, shown on Z.** `IdleProcessBurnsNoCpu` and
+   `SubmitWakesAWorker` (median of 25 trials under 1 ms) fail 8/8 on a
+   clang-cl build of `b30929c` and pass on the branch, 25/25 repeats on
+   each compiler. Unfixed: wake medians 7–13 ms; fixed: 15–34 µs
+   (indicative). **Owed on Linux and macOS:** run both on the unfixed
+   head and on the branch. The idle guard should fail unfixed there;
+   the latency guard targets the Windows tick and may pass unfixed.
+3. **Concurrency validation [OPEN].** **Linux: done by CI.** Run
+   45919517500 on `974704a`, green on every job; its ThreadSanitizer
+   leg (clang-17) runs the whole correctness suite, which includes the
+   stress suite, `test_work_stealing_pool` and the guards. **macOS: owed
+   on K** (runbook below).
+   **Open points from the prototype [OPEN, user decides]:**
+   - Single slow wake-ups on the fixed pool: one trial in 25 read 35 ms
+     against a 22 µs median (Z, machine in use). Unverified guess: the
+     woken worker is pinned to a busy core. Needs a quiet run.
+   - `LIBSTATS_THREAD_COUNT` is read by the shipped library. Keep it
+     documented, or remove it once the thread count is decided.
+   - No batch call reaches WORK_STEALING now: the 27 cross-waiting
+     stress tests skip on every machine and the profiler's
+     WORK_STEALING column repeats PARALLEL. Keep, force by hint, or
+     remove the path.
+     **Proposed: remove it in v3.0.0 [Z, 2026-12-01; user decides].**
+     (1) **Nothing planned can make it viable again.** Its purpose was
+     load balancing, so a slow or late worker does not hold up a call.
+     B does that for a flat batch more cheaply (claims from one counter;
+     no per-worker queues or steal sweeps), and E1 showed it removing
+     the stranded range (K) and the slow worker (Z, M). Work stealing wins
+     on nested or recursive work (tasks that spawn tasks, irregular task
+     graphs); the batch API is flat. The one signal that could matter is
+     contention on B's counter with many threads and small pieces, and
+     the answer to that would be per-worker counters inside B, not
+     `WorkStealingPool`; E3 gains the check below. (2) **Remove the
+     path, not only its AUTO selection** (gone already, `6c31612`):
+     `Strategy::WORK_STEALING`, the work-stealing lambdas of every
+     distribution, `WorkStealingPool` with its #333 wake fix and tests,
+     and stale comments (`exponential.h` still says large batches use
+     WORK_STEALING). `performance_dispatcher.h` (the `Strategy` enum) and
+     `work_stealing_pool.h` are installed headers, so it is a breaking
+     change: a "Breaking" entry in `CHANGELOG.md` and a line in
+     `MIGRATION_GUIDE.md`; v3.0.0 is the release for it. (3) **No hint
+     for users.** For a statistics batch WORK_STEALING is a slower
+     PARALLEL with a weaker contract (it swallows exceptions, #118).
+     Consumers who want work stealing write nested or recursive parallel
+     code of their own and need a task scheduler, not libstats. What they
+     need from libstats is that a batch called inside their parallel code
+     neither deadlocks nor oversubscribes: B with the caller taking part
+     gives that (a caller with no free helper does the work itself), to
+     be documented as a guarantee and tested (E4 below). (4) **When**: its
+     own change after B lands (step 5's merge), not inside E2.
+     **Constraint this puts on the caller gate** ("E1 decided"): under
+     (b) or (c) a caller sometimes waits, and a caller that is itself a
+     pool thread could wait on helpers that never come; whatever gate is
+     chosen, a pool thread always joins.
+   - The 1.25× margin is not implemented; it belongs in
+     `scripts/derive_threshold_rows.py`.
+   - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
+   - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,
+     2026-11-28; `thread_pool.h` `parallelForSlices` and the 2026-11-28
+     quiet data].** S = ⌊N / 1024⌋ slices go out as runs of ⌈S / T⌉,
+     so ⌈S / ⌈S / T⌉⌉ tasks run, which can be far fewer than T: at
+     15,000 on 12 threads, 14 slices make 7 tasks, five threads idle,
+     and the last task carries 2,712 elements. The longest task sets
+     the call's time, and its share of N is a sawtooth in N / T: on 12
+     threads 0.18 at 10,000 and 15,000, 0.10 at 12,500, 20,000 and from
+     25,000 up. Gamma CDF, the row where work dominates, reads 38.9 and
+     27.5 ns per element at the two 0.18 sizes and 20–21 at the 0.10
+     ones. The same sizing leaves K's 8 threads 5–7 tasks between
+     10,000 and 20,000. The sawtooth sits at the crossover sizes step 5
+     reads. **Decided [user, 2026-11-28]: split by elements**, written
+     on the prototype (`a85ee31`; `include/libstats/platform/slice_ranges.h`):
+     min(T, N / 64) ranges of whole 64-element blocks, dealt evenly,
+     the partial block in the last; each range calls the kernel in
+     pieces of `slice`, the remainder folded into its last piece. No
+     call is below 64 elements, and the only sub-vector tail ends at N.
+     **Shown on Z** (clang-cl): 0 warnings, 137/137; the new
+     work-stealing task-count guard fails on the old header (5, 6 and 9
+     slices on 4 workers made 3 tasks, not 4) and passes on the split;
+     FORCE_PARALLEL is bit-identical to FORCE_VECTORIZED for pdf,
+     logpdf and cdf of every `accuracy_sweep` instance tiled to nine
+     sizes from 4,096 to 100,003 (4,779 calls), at 6, 7 and 12
+     threads, old and new library alike (the same output hash); the
+     same checker with FORCE_SCALAR finds 238 mismatched calls of 531,
+     so it can fail. `accuracy_sweep` itself forces VECTORIZED and
+     cannot show this. **Z's C at 10,000–25,000 on the split: done
+     2026-11-28**, quiet, no standby (prototype branch,
+     `docs/bench-evidence/2026-11-28-zen4-pool-split/`). The sawtooth
+     is gone at 12 threads (Gamma CDF 20.5–22.2 ns per element at every
+     size, against 38.9 and 27.5 at 10,000 and 15,000); the 1.25×
+     crossovers at 2 ms do not move. Two costs [OPEN, for step 5]:
+     LogNormal PDF back to back at 12 threads reads 1.25× and 1.18×
+     slower at 15,000 and 20,000 (crossover 15,000 → 20,000), the old
+     sizing's idle threads having helped this 1–2 ns row; and 6 threads
+     after a gap read 1.13–1.20× slower on Gamma CDF at 15,000 and
+     20,000, where the split wakes a sixth worker. 12 against 6 is now
+     smooth in size: Gamma CDF 12 at every size and gap, Poisson level
+     back to back and 12 with a gap, LogNormal 6 back to back and 12
+     with a gap. VECTORIZED moved up to 10.6% between the two sittings,
+     the noise floor of these comparisons. CI on `a85ee31` (run
+     46218942545): green but for the strict leg (`-Wdangling-else` in a
+     new test, GCC only; fixed in `49c8b30`) and the corvus canary.
+     **CI on the prototype head `71f527a` (run 46222528482): every leg
+     green, ThreadSanitizer and the strict leg included, but the corvus
+     canary**, which fails by design until the merge of step 5 brings
+     dev's v1.2.1 pin (the runbook keeps v1.2.0 here). **K's C at
+     10,000–25,000 on the split: done 2026-11-29** at `71f527a`, quiet
+     (loads 1.75–1.99 at the starts), L1 0 warnings and 137/137
+     (prototype branch, `docs/bench-evidence/2026-11-29-kabylake-pool-split/`, `b200c2a`).
+     The old sizing left 4 threads 3 tasks at 10,000 and 8 threads 5–7
+     tasks from 10,000 to 20,000. Those cells gain most: Gamma CDF 0.67 of
+     its old time at 4 threads, 10,000, and 0.65–0.87 at 8 threads back
+     to back and after 20 ms. The 1.25× crossovers at 2 ms do not move:
+     Poisson PDF 12,500 (4) and 10,000 (8), Gamma CDF 10,000, LogNormal
+     PDF above 25,000. No stop condition. Z's fewer-threads cost after a
+     gap does not appear at 4 threads. **Two readings, traced 2026-11-29**
+     (`trace/` in the same folder, `3a39f54`; a per-piece timeline of the PARALLEL
+     path, quiet, two rounds) [DERIVED]: (1) Gamma CDF at 8 threads is not
+     a gap effect. Each cell reads 57.6–63.5 or 84–109 ns per element at
+     any gap from 0 to 20 ms; in a slow call one range waits about 1 ms in
+     the queue until the first worker to finish takes it. 8 workers is
+     every logical CPU on K, and with one range per thread nobody else can
+     take a stranded range. At 7 threads it never happens (63.6–68.6 ns,
+     about 1.05–1.10× slower than a fast 8-thread cell). (2) LogNormal PDF
+     at 10,000 is the wake-up cost: after a gap 4–8 threads all read
+     10–12 ns, the later workers starting 55–80 µs into calls with 15–20 µs
+     of work per range; back to back, 8 threads are 1.08–1.21× slower than
+     4–6. **For step 5 [OPEN, user decides]**: a thread count of logical
+     CPUs minus one, or more ranges than threads, against the stranded
+     range; a minimum range size in work against waking workers that cost
+     more than their range.
+     **Z's part D, done 2026-11-29** at library code `a85ee31` (head
+     `927e98d`), quiet, display held on, no standby, gates 2.1–7.2%
+     (prototype branch, `docs/bench-evidence/2026-11-28-zen4-pool-split/trace/`)
+     [DERIVED]: (1) **no stranded range at 12 threads** (every logical
+     CPU): all 36 Gamma CDF cells at 20,000 and 15,000 run 12 workers,
+     one range each, one value per cell (20.8–24.2 and 21.0–26.1 ns per
+     element, rising with the gap). K's runs started at a load of
+     1.8–2.0, Z's with the CPU 93–98% idle, so K's reading (other
+     runnable work strands a range) is consistent with this and not
+     tested by it. 11 threads are 1.06–1.14× slower than 12 and showed a
+     range waiting 227–293 µs in two round-2 cells. (2) **Gaps up to
+     1 ms cost nothing** (workers still awake: last start 26–28 µs);
+     from 2–3 ms the last worker starts at 47–105 µs and the call is
+     1.04–1.23× longer. (3) **6 threads after a gap: one or two slow
+     workers, not late ones**: all start by 42 µs, most end with back to
+     back, one or two run about 1.4× longer; this is the 6-thread cost
+     on the split (not traced further). (4) **LogNormal 10,000**: ranges
+     of 1.5–3 µs of work against a first-worker start of 4–20 µs, so at
+     most half the workers run; back to back 12 threads are 1.44×
+     slower than 6–7, after 2 ms faster. **For step 5 on Z**: the
+     evidence does not support logical CPUs minus one here; it supports
+     a minimum work per range several times the wake-up.
+     **Owed**: M's sitting, once, on the split, with the trace
+     (runbook part D, added 2026-11-29; tools at `06bc3f1`).
+     I's is done (2026-11-29, below).
+   - `scripts/capture_dispatcher_profile.ps1` says to opt out and hold
+     the display on but does neither itself. Make it use
+     `scripts/windows_quiet_run.ps1` before step 7's capture on Z, or
+     run it from a launcher that does.
+   **Z, quiet run [DERIVED, 2026-11-27; clang-cl, prototype at
+   `974704a`; evidence on the prototype branch,
+   `docs/bench-evidence/2026-11-27-zen4-pool-proto/`, commit
+   `0b14ac9`]. This is Z's sitting of step 4, except the sizes between
+   10,000 and 25,000.**
+   - **6 against 12 threads** (`LIBSTATS_THREAD_COUNT`,
+     `batch_gap_bench`, Poisson PDF and Gamma CDF, six sizes, two
+     rounds). From 25,000 elements up 12 threads are faster than 6 at
+     every gap, by 1.1–1.9×. At 10,000 back to back 6 are faster
+     (1.15× on Gamma CDF, 1.39× on Poisson); with a gap the two are
+     level. One thread count is not right at every size here.
+   - **Sleeping workers cost little on Windows.** PARALLEL was never
+     slower than VECTORIZED from 10,000 elements up, at 0, 2 and 20 ms
+     gaps. Poisson at 10,000, 6 threads: 0.43, 0.71, 0.80 of
+     VECTORIZED. Against the 1.25× margin at a 2 ms gap the cheap row
+     qualifies at 10,000 (1.4–1.5× faster); at 20 ms it does not
+     (1.16–1.25×). Milder than I under `schedutil`.
+   - **Worker pinning adds a tail to the wake-up; it does not change
+     the median.** One task submitted to the work-stealing pool after a
+     busy gap, 7,200 trials each way: pinned (the default), median
+     30–36 µs, worst 25 ms, 74 over 1 ms, 10 over 10 ms; unpinned,
+     median 29–36 µs, worst 0.14 ms, none over 1 ms. An earlier
+     indicative note here said unpinned was also quicker at the median;
+     the quiet run does not show that. Whether the pool should pin at
+     all on Windows is a design question [OPEN].
+4. **Measurements on the prototype**, one quiet sitting per machine,
+   run concurrently: "Prototype sitting — runbook" below has what each
+   machine runs, how and what it reports.
 
 5. **Decide** thread count per platform and the definition of
    conservative; merge the prototype to dev; CI.
-6. **Capture**: every table again in the spaced mode (all existing
+   **Shape of the decision [DERIVED, M, 2026-11-29, from the four
+   sittings; user: keep every factor in view even where no lever is
+   built].** This is not only the per-ISA crossover tables. Three
+   coupled knobs in the pool, then per-OS levers, and the tables are
+   downstream of all of them:
+   - **Thread count is a topology rule, not an ISA one.** The right
+     count differs by core layout: Z (SMT, 12 logical) wants all 12, 11
+     is slower; I (no SMT, 8) wants 8, 7 is slower at every gap; K (HT,
+     8 logical) is fastest at 8 but strands one range for about 1 ms
+     under other runnable load, and 7 avoids it at 1.05–1.10×; M (4 P +
+     4 E) gains only 1.2× from 8 over 4 because the even split lets the
+     E cores pace the call. "Logical CPUs" is right on two machines,
+     load-fragile on one and leaves the P cores idle for 40% of the
+     call on the fourth. The topology is readable at startup (macOS
+     `hw.perflevel*`); whether to act on it is the decision.
+   - **Range count and range size (the slice-to-thread ratio).** Today
+     ranges equal threads. Two costs pull against each other: (a) one
+     range per thread cannot absorb imbalance — K's stranded range and
+     M's E-core pacing are the same defect in two forms, and more ranges
+     than threads, or a work-proportional split, answers both (M's
+     estimate: about 50 ns against 68 per element on Gamma CDF); (b)
+     waking a worker that costs more than its range — Z's and M's
+     LogNormal at 10,000 read worse with every added thread, and a
+     minimum work per range answers it, which makes the effective thread
+     count size-dependent, what K's and Z's "one count is not right at
+     every size" asked for. At small N the floor on range work must win
+     over the range count.
+   - **The definition of conservative** (decided above: 2 ms gap,
+     1.25×, the default clock policy; table per SIMD tier). Two things
+     the sittings add are two separate problems that look alike, each
+     needing its own analysis before the gates are set:
+     (i) **the caller's gap**: on the same machine and policy, K and Z
+     read 20 ms as 2 ms, but M and I do not (M: Poisson's gate moves
+     from 12,500 to 15,000 and 20,000, LogNormal at 25,000 from 0.85–0.88
+     to 1.00–1.14; Gamma CDF does not move). A table keyed to 2 ms does
+     not know the caller's spacing, so what must be analyzed is the
+     exposure of 2 ms gates to a 20 ms caller on each machine: on M it is
+     a margin shortfall (0.77–0.85, still faster), on I under `schedutil`
+     a loss. Per-governor tables cannot touch this one; M has no policy
+     to switch.
+     (ii) **the OS clock policy**: I's stop condition at 25,000 appears
+     under `schedutil` only, so a setting the library cannot read on
+     every OS decides a win or a loss on the same silicon. Decided above
+     (default policy, one table per tier); what remains to analyze is
+     whether the gates must be keyed to the worst gap on the machines
+     where (i) bites, or 2 ms is kept and the shortfall stated.
+     Both are the same quantity seen from the pool, how cold the workers
+     are, which is why the v3.1.x pool-state thresholds answer both and
+     a per-policy table answers only (ii).
+     **Per-governor tables, or a per-row structure that carries both
+     values [user asked, 2026-11-29; assessed, not planned]:** they
+     address (ii) only. I's data
+     say the governor's shift is not a uniform factor (crossovers move
+     from 4,096–12,500 to 25,000–200,000+ by row), so a scalar on the
+     thresholds would not fit; full per-policy tables double the capture
+     and need governor detection at runtime, which exists on Linux
+     (`scaling_governor`) and in a weaker form on Windows (power plan),
+     and not on macOS. The 2026-11-29 decision stands: one table per
+     tier at the default policy, the cost accepted; the exact answer to
+     (i) and (ii) together is the v3.1.x thresholds-by-pool-state work,
+     where the pool's own recent history, not the governor, is read.
+   - **Per-OS levers outside the tables.** Windows worker pinning
+     [OPEN, Z]; macOS worker QoS class, which decides the cluster the
+     scheduler offers a worker, and so E-core avoidance (new from M's
+     sitting, untested); Linux has only the governor, which a caller
+     cannot change.
+   **Order that follows** [revised 2026-11-30, user: recorded; supersedes
+   thread count first]. Scheduling rule with its work floor, then the
+   thread count confirmed under it, then what conservative means for the
+   gates; merge; then the per-ISA tables fall out of step 7's capture.
+   The tables cannot be set first: any change to thread count or ranging
+   moves PARALLEL's time at every size between about 4,000 and 50,000.
+   The tables are the one mechanical part.
+   **Why scheduling first [DERIVED, the four traces].** Every machine
+   has a straggler that one range per thread makes every call wait for:
+   K a range waiting about 1 ms for a CPU under other load (1.4–1.8×);
+   I the eighth worker starting 0.2–3.5 ms late in every spaced call
+   (1.1–1.3×); M the E cores running their ranges about 1.6× longer, the
+   P cores idle the last 40%; Z one or two slow workers of six after a
+   gap (1.13–1.20×) and a waiting range at 11. K's 7-against-8, M's 1.2×
+   and I's "7 slower than 8" measure that defect, not the right count.
+   With a free worker able to take what a slow one has not started,
+   logical CPUs is expected to be right on all four and the topology
+   rule to be unneeded [inference, to test in E1]. Separately, on every
+   machine an extra worker costs more than its range on cheap rows (Z's
+   LogNormal ranges 1.5–3 µs against a 4–20 µs first wake; later
+   workers start 37–80 µs in on K, I and M).
+   **Approaches [OPEN, user decides after E1]:**
+   - **A. More ranges, same mechanism**: about k·T ranges as today's
+     futures, sized to a minimum work per range. Smallest change; a
+     future and a lock per range, and the caller still only waits.
+   - **B. Claimed pieces with the caller taking part** (recommended; the
+     OpenMP `dynamic`/`guided`, TBB and Rayon design): one job, an atomic
+     index, the caller and up to T−1 woken workers each take the next
+     piece; pieces shrink toward the end (guided) so a cold worker
+     cannot take a large last piece; the work floor caps how many
+     workers are woken. The caller's core is the awake one after a busy
+     gap (I's cold cores run pieces 2–3× slower), so a late wake should
+     degrade toward VECTORIZED time rather than lose to it, which would
+     shrink problems (i) and (ii) above [inference, to test in E4].
+     Keeps: `parallelFor` rethrows the first exception in piece order,
+     not claim order; the work-stealing pool's `parallelForSlices` takes
+     the same rule.
+   - **C. Per-OS levers** (macOS worker QoS, Windows pinning) on top of A
+     or B; expected to matter less under B, so later.
+   - Rejected: a static split in proportion to core speed (needs
+     per-core rates; a busy core breaks it).
+   **Experiments, in order [OPEN, none started]:**
+   - **E1. Scheduling probe, no library change.** Extend
+     `tools/bench/pool_trace.cpp` to run, through the global pool's
+     public `submit`: the even split; k·T ranges, k = 2, 4, 8 (A);
+     claimed pieces with the caller taking part, fixed and guided (B).
+     Gamma CDF 15,000 and 20,000, LogNormal and Poisson 10,000; gaps 0,
+     2 and 20 ms; logical, logical−1 and `<low>` threads; plus one
+     condition with 1–2 spinning threads on every machine, so K's
+     stranding is reproducible and Z's quiet gate no longer hides it.
+     K first, then I, M, Z. Decides A or B, k or the piece schedule,
+     and whether logical CPUs holds everywhere.
+     **K, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`, `a17a6fb`; probe
+     `tools/bench/sched_probe.cpp`, run script `sched_probe_run.sh`;
+     quiet, loads 1.74–1.99 at the starts; 576 cells, all bit-identical to
+     VECTORIZED). (a) **A is ruled out**: a future per range costs more
+     than it saves on cheap rows (LogNormal 10,000 at 8 threads 1.58,
+     2.88, 5.68× `even` for k = 2, 4, 8); on Gamma CDF A matches B.
+     (b) **B is the best rule on cheap rows** (0.70–0.93 of `even` at every
+     thread count and gap) and **cuts K's stranded range without removing
+     it**: Gamma CDF at 8 threads, `even` 57–61 ns in half the round-cells
+     and 74–94 in the rest, 90th percentile 86–122 throughout; B 58–80,
+     90th percentiles mostly 71–91. With two spinners after 20 ms, A and B
+     0.71–0.87 of `even`; back to back with two spinners no rule helps.
+     (c) **The caller taking part does not pay on K**: 1.02–1.20× `even`
+     on Gamma CDF at 7 threads (untraced), 0–13% gain on cheap rows; and
+     it does not bound PARALLEL at VECTORIZED after a gap (LogNormal
+     10,000: best B 9.2–10.5 ns against `vec` 7.0–7.4), so that inference
+     fails on K and the floor and gates still carry it. (d) **Thread
+     count**: under B, 7 and 8 read alike on Gamma CDF; nothing on K
+     argues against logical CPUs. Open after K: guided or fixed pieces,
+     and whether the caller takes part [user decides after I, M, Z].
+     **K follow-up, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-kabylake-e1-followup/`, `39a964f`;
+     quiet, loads 1.65–1.98 at the starts; 480 cells, all bit-identical).
+     The probe now gives each thread its own distribution copy: the public
+     call's `shared_mutex`, taken once per batch by the library, was
+     contended per piece in the first run (LogNormal, 16 pieces per thread:
+     9.1 against 5.6 ns, unquiet smoke); A stays ruled out either way.
+     (a) **On a quiet machine every B rule removes the slow tail; without
+     the caller best**: Gamma CDF 90th percentile 68–91 (mean 70–77) for
+     `guidedNC` and `claim16NC` against 87–109 for `even` at 8 threads and
+     95–100 at 7. Smaller pieces add nothing on Gamma CDF once the caller is
+     out, and fixed small pieces cost on cheap rows (LogNormal `claim16`
+     0.85–1.06 of `even`, `guided` and `guidedNC` 0.77–0.89). With two
+     spinners no rule is reliably better except after 20 ms (0.68–0.86).
+     (b) **The caller taking part costs on K because workers start late
+     while it keeps its CPU**: the first worker starts 40–63 µs in (11–15 µs
+     when the caller blocks) and 4–5 of 6–7 woken workers get a piece in
+     some cells; the caller does 13–22% of the elements. A scheduler
+     reading, not traced; I, M and Z test it. The probe's submit loop (one
+     `submitVoid` per helper) takes 15–28 µs of a 35–50 µs LogNormal call
+     back to back; a real B would wake helpers in one operation.
+     (c) **LogNormal 10,000 after a gap is bound by the wake-up and
+     hyper-threading on K** (pieces 11–25 ns per element against
+     VECTORIZED's 7.1): the floor's case, not the rule's. **Candidate after
+     K: `guidedNC`** [OPEN, user decides after I, M, Z]. E1 on I, M and Z
+     runs `tools/bench/sched_probe_run.sh` as revised (per-thread copies;
+     rules `vec`, `even`, `ranges2`, `claim4`, `claim16`, `claim16NC`,
+     `guided`, `guidedNC`; a traced quiet pass at `<high>` and `<high>`−1).
+     **Z, done 2026-12-01** [DERIVED] at `39a964f` (library `a85ee31`,
+     137/137) (prototype branch, `docs/bench-evidence/2026-12-01-zen4-e1-sched/`;
+     quiet, display held on, no standby, gates 1.8–5.5%; 1,152 rows, all
+     bit-identical). (a) **B beats `even` on Gamma CDF**: 0.83–1.03 of it
+     at 12 and 11 threads (fastest 18.6–18.8 ns against 20.8), 0.67–0.76
+     at 6 threads after a gap, where `even` has part D's slow worker.
+     (b) **The caller taking part does not delay the workers on Z**:
+     first worker start 5.3–5.8 µs back to back, 7.4–8.2 after 2 ms,
+     12.5–16.7 after 20 ms, with or without the caller; every worker
+     runs; the caller's pieces are the fastest (156–159 ns against
+     193–225) and it does 9–13% of the elements. K's late start does not
+     occur here. (c) **Cheap rows favour the caller joining**: at 6
+     threads `guided` 0.52–0.80 of `even` where `guidedNC` reads
+     1.00–1.23; at 12 and 11 LogNormal `guided` 0.73–0.90, `guidedNC`
+     0.87–1.13. On LogNormal back to back the workers finish (15 µs)
+     before the probe's submit loop does (19–26 µs). (d) **Two spinners
+     do not strand a range at 12 threads** (`even` at most 1.1× its quiet
+     value); `even` at 6 threads slows to 40 ns back to back and B
+     recovers 0.61–0.73. (e) **Thread count**: 12 holds under B
+     (`guidedNC` 1.02–1.10× faster than 11). **On Z `guidedNC` holds
+     against `even` on Gamma CDF, but `guided` is at least as good
+     everywhere and better on cheap rows**; the choice is open across
+     K, I, M and Z [user decides].
+     **M, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-m1-e1-sched/`, `b2d5f29`, run at
+     `39a964f`; quiet
+     by M's ambient gate, 4.2–7.8% at the twelve starts; 576 cells, all
+     bit-identical; 40 min). (a) **Every B rule removes the E-core pacing**:
+     Gamma CDF at 8 threads 62–63 ns against `even`'s 69 (0.89–0.92), 90th
+     percentile 63–71 against 73–85 for `guidedNC`; at 7 threads 66–67.5
+     against 77.4 (0.85–0.88, `claim16`/`claim16NC` best by 1–2%); at 4
+     threads every rule 81–85, nothing to balance. Not the ~49 ns a
+     work-proportional split predicts: the worker piece rate rises with the
+     thread count (330 / 365 / 402 / 465 ns per element at 4 / 5 / 6 / 8) and
+     the longest piece runs at 2.5–4× the median rate; `powermetrics` has the
+     P cluster at 3.05–3.12 GHz at every count, so not the P cores slowing:
+     placement on the E cluster or interruptions, open. (b) **The
+     caller's late first worker exists on M too, at a third of K's delay, and
+     costs nothing**: first worker 13–30 µs in with the caller against 6–11
+     without, every woken worker gets a piece, same call end (`guided` and
+     `guidedNC` both 63.2). (c) **The caller taking part pays on M**: level on
+     Gamma CDF, 3–8% better on cheap rows at 7–8 threads (`guided` 0.75–0.99
+     of `even` against `guidedNC` 0.83–1.02), and at 4 threads after a gap the
+     NC rules lose to `even` in both rounds (LogNormal 10,000: `guidedNC`
+     7.4–7.6 ns against `guided` 4.3–4.4, `even` 5.6–6.9, `vec` 3.9). (d)
+     **Thread count**: logical CPUs holds under B, quiet (62 / 67 / 82 at 8 /
+     7 / 4) and under two spinners (B 0.84–0.98 of `even` in every loaded
+     Gamma CDF cell, unlike K's bimodal reading; 8 still best); on the cheap
+     rows after a gap 4 threads beats 7–8 under every rule, E2's case. (e) A
+     (`ranges2`) out, as on K and Z. **`guidedNC` holds on M as level-best on
+     Gamma CDF** (within 1% at 8, 2% behind `claim16NC` at 7); M, like Z,
+     argues for the caller taking part, K against: `guided` if I agrees, or
+     `guided` gated as the next item proposes.
+     **I, done 2026-12-01** [DERIVED] (prototype branch,
+     `docs/bench-evidence/2026-12-01-ivybridge-e1-sched/`, `31f3508`, run at `b2d5f29`,
+     library `71f527a`; `schedutil`, on AC, screen locked, load gate
+     0.05–0.29 at every start; 1,152 rows, all bit-identical; 57 min). (a)
+     **After a gap only the caller-joining rules help on Gamma CDF**: after
+     20 ms `guided`, `claim16` and `claim4` read 0.27–0.39 of `even` at 8, 7
+     and 4 threads, `guidedNC` and `claim16NC` 0.80–1.02 (8 threads: `guided`
+     154–166 ns per element, `guidedNC` 442–465, `even` 443–572; `vec`
+     779–800). Back to back every B rule beats `even` at 8 threads (0.66–0.91),
+     the NC rules 3–7% ahead of the caller-joining ones. (b) **The trace: when
+     the caller blocks after 20 ms, every worker piece runs about 2.8× slower**
+     (2,925–3,077 ns per element against 1,045–1,119 with the caller joining;
+     the call ends at 7.9–9.1 ms against 3.0–3.5). The probe's gap is a busy
+     loop on the caller, so through the gap the caller's CPU is the one with
+     recent utilization; Ivy Bridge runs every core at one frequency, so a
+     caller that keeps running holds `schedutil`'s request, and one that
+     blocks leaves the package to decayed workers [inference; ratio matches
+     the 1.2 GHz floor against turbo; no frequency sampled]. The spinner
+     condition is the control: with two busy loops the gap costs no rule
+     anything (`even` 253–259 at 0, 2 and 20 ms) and the NC rules match the
+     caller-joining ones (0.62–0.78 of `even` at 8 and 7 threads, no bimodal
+     cell). (c) **K's late first worker occurs on I in some cells and costs
+     at most 3–7%**: Gamma CDF back to back at 8 threads, first worker 31–34
+     µs with the caller against 14 without; LogNormal after a gap 55–79
+     against 13–16; not in Gamma CDF after 2 ms. Not a macOS effect. (d)
+     **Cheap rows**: after a gap `guided` 0.53–0.72 of `even` on Poisson
+     (1.3–1.7× faster than `vec`), `guidedNC` 0.79–0.97 (level with `vec`);
+     LogNormal 10,000 after a gap loses to `vec` under every rule (best 15.8
+     against 12.0–14.9), E2's floor case. (e) **Thread count**: 8 holds under
+     B with the caller (1.05–1.16× faster than 7 on `guided` and `claim16`;
+     4 threads 1.4–1.6× slower). (f) A (`ranges2`) out, as on K, M and Z.
+     **`guidedNC` does not hold on I**: after 20 ms `guided` is 2.5–3.0×
+     faster than it on Gamma CDF. Three of four machines argue for the
+     caller taking part (I strongly, Z and M on cheap rows); K's cost is
+     1.02–1.20×. Caveat for E2 and E4: I's gain needs a caller that was
+     running before the call; a caller that sleeps between calls has a cold
+     core too [inference, untested].
+   - **Caller-joins as a gated choice, not only `guided` or `guidedNC`
+     [OPEN, undecided; user, 2026-12-01]. To be weighed with the other
+     factors E1–E4 expose, after I's and M's E1.** *Narrowed by "E1
+     decided" below (2026-12-01): `guided` with the caller taking part is
+     the base; the OS gate and `guidedNC` are out; the gate is decided
+     after E2's sleeping gap, among (a), (b) and (c) there. The text that
+     follows is the record of how it got there.* What K and Z show so
+     far: on costly rows (Gamma CDF) the caller taking part costs
+     1.02–1.20× on K (workers start 40–63 µs late) and is level on Z at
+     12 threads; on cheap rows it helps on both (K 0–13%; Z `guided`
+     0.52–0.90 of `even` where `guidedNC` reads 0.87–1.23). Three ways to
+     gate it:
+     (1) **by work per call**: the caller joins below a work threshold
+     and waits above it. Fits K and Z without naming either; it needs a
+     per-call cost estimate, which E2's work floor needs too (per row or
+     per tier). (2) **by OS, at compile time** (e.g. the caller waits on
+     macOS), as `dispatch_thresholds.h` is per architecture. Holds only if
+     K's late start is macOS's doing: K is also the hyper-threaded machine
+     and ran at a load near 1.9, while Z ran 12 workers plus the caller on
+     12 logical CPUs without it. M (macOS, Apple Silicon) and I (Linux,
+     hyper-threaded) separate the causes: M late and I not points to the
+     OS; I late too points to hyper-threading or load, and an OS gate
+     would be wrong. (3) **at runtime**: the caller waits briefly, then
+     joins if no worker has started. Adapts anywhere, but adds a timing
+     parameter and a path hard to test deterministically; held in
+     reserve. **Cost of any gate**: each branch is a scheduling path that
+     needs E4's coverage on all four machines (bit-identity, the
+     exception contract, ThreadSanitizer, the guards). Z's reading,
+     not a decision: (1) if I and M agree, since it adds one branch keyed
+     on a quantity the library computes anyway.
+     M's reading, 2026-12-01: the late start exists on macOS Apple Silicon
+     too (first worker 13–30 µs in with the caller against 6–11 without, at
+     8 and 7 threads, no hyper-threading, load 2–5), at a third of K's delay
+     and with every worker running, so the caller costs nothing on Gamma CDF
+     and pays on cheap rows; the OS reading gains support, K's cost does not
+     follow from it. I decides between the OS and hyper-threading.
+     I's reading, 2026-12-01: the late start occurs on I (Linux,
+     hyper-threaded) at K's size in some cells (Gamma CDF back to back: 31–34
+     µs against 14) and costs at most 3–7% there; so it is not macOS's doing,
+     and option (2), an OS gate, is not supported. Neither the OS nor
+     hyper-threading alone accounts for it (K and I yes, M small without
+     hyper-threading, Z none with SMT). Option (1) does not fit I either: I
+     wants the caller on the costly row (Gamma CDF after 20 ms, 2.5–3.0×
+     over `guidedNC`), K wants it off there. On I the caller's value is the
+     clock it holds under `schedutil`, not its share of the work. I's
+     reading, not a decision: `guided` ungated, K's 1.02–1.20× accepted.
+   - **E1 across all four: preliminary analysis [DERIVED, preliminary; Z,
+     2026-12-01; nothing here is decided].** One script over every
+     machine's CSVs and traces (prototype branch,
+     `docs/bench-evidence/2026-12-01-e1-cross/`: `e1_cross.py.txt` on K's
+     `analyze_e1b` loader, output `e1_cross.md`); every timed row on all
+     four is bit-identical to VECTORIZED.
+     **Where all four agree**: A is out; B beats `even` on Gamma CDF at
+     every gap; a thread per logical CPU holds under B (K 7 ≈ 8; I 8 is
+     1.05–1.16× faster than 7; M 8 best; Z 12 is 1.02–1.10× faster than
+     11); `guided` is at least as good as `claim16` (better on K's cheap
+     rows: LogNormal 0.77–0.83 of `even` against 0.85–1.02 over the three
+     gaps, 0.79–0.83 against 0.98–1.02 back to back); a real B
+     wakes its helpers in one operation (the probe's submit loop, 15–28 µs,
+     is a large share of a cheap call everywhere).
+     **The caller question, `guided` / `guidedNC`** at logical threads,
+     quiet (below 1: the caller taking part is faster):
+
+     | Machine | Gamma CDF, back to back | after 2 ms | after 20 ms | Cheap rows |
+     |---|---|---|---|---|
+     | K (macOS, HT) | 1.10–1.24 | 0.81–0.98 | 1.02–1.07 | 0.92–1.01 |
+     | I (Linux, HT, `schedutil`) | 1.03–1.06 | 0.87–0.92 | 0.33–0.37 | 0.62–1.04 |
+     | M (macOS, no HT) | 1.00 | 1.00 | 1.00 | 0.94–1.03 |
+     | Z (Windows, SMT) | 1.00 | 0.97–0.99 | 0.98–1.07 | 0.82–0.96 |
+
+     (i) **The losses are asymmetric**: the caller taking part costs at
+     most 1.24× (K back to back); the caller waiting costs up to 3.0× (I
+     after 20 ms). On the worst case, `guided` ungated (I's reading).
+     (ii) **The late first worker is not macOS's**: K, I and M show it
+     (Gamma CDF at logical threads, first worker with the caller: K 40–63
+     µs, I 30–69, M 11–30; without it 6–29, except I after 2 ms where it
+     is later without, 50–56), Z does not, and it costs only on K. So option (2) of the item above, an OS gate, is not
+     supported; option (1), by work alone, is contradicted (K wants the
+     caller out of the costly row, I wants it in).
+     (iii) **A narrower gate fits all four [candidate, after E2]**: K's loss
+     is back to back on the costly row, I's gain after a gap. "The caller
+     waits only when the call is costly and follows the previous one
+     closely" recovers K's 1.10–1.24×, gains I 3–6% back to back, costs M
+     and Z nothing at logical threads, and keeps the caller's gains
+     elsewhere. The pool can know
+     when it last ran a batch; the cost estimate is E2's. It is a second
+     key and a further scheduling path to test in E4.
+     (iv) **I's 3× rests on a busy-loop gap**: the caller holds
+     `schedutil`'s clock because the probe's gap keeps it running. A caller
+     that sleeps between calls has a cold core too [untested]; E2 or E4
+     adds a sleeping gap.
+     **Other factors**: the work floor is needed and per row: after a gap
+     LogNormal 10,000 loses to VECTORIZED under every rule on K, I and M
+     (`vec` 0.41–0.60 of `even`, best B 0.77–0.94), while Poisson mostly
+     stays ahead, so a per-tier floor alone misjudges one of them. K's
+     stranded range is K's alone: with two spinners no rule is reliably
+     better on K back to back (`guided` 0.91 of `even` at 15,000, 1.32 at
+     20,000); I, M and Z show no stranded tail (on I the spinners remove
+     the gap's cost).
+     **Where it points, for now**: B with guided pieces; a thread per
+     logical CPU; the caller taking part by default, with the gate of
+     (iii) held for after E2; then E2 with a per-row floor and a sleeping
+     gap [user decides].
+   - **E1 decided [user, 2026-12-01]** (from the analysis above).
+     **Settled, no live alternative**: B, not A or `even`; a thread per
+     logical CPU; the caller never taking part (`guidedNC`, `claim16NC`)
+     is out (up to 3.0× slower, I after 20 ms); coarse fixed pieces
+     (`claim4`) are out (never best on Z, last to end, 107–124 µs pieces);
+     helpers are woken in one operation (a requirement of any rule: the
+     probe's one-at-a-time submit loop is 15–28 µs of a cheap call).
+     **Chosen: `guided` pieces (divisor 2), not fixed `claim16`.** The
+     two are level on Gamma CDF; on cheap rows K favours `guided`
+     (LogNormal back to back 0.79–0.83 of `even` against 0.98–1.02), Z
+     favours `claim16` on Poisson (0.68–0.78 against 0.79–0.91 at 12
+     threads), I and M are close. `guided` has the milder worst case and
+     its pieces shrink towards the end of a call, where fixed pieces grow
+     with N. E3's cost per claimed piece could reopen it. Divisor 2 is the
+     only one run on all four.
+     **Chosen as the base: the caller takes part**, built so that a gate
+     can be added without reworking the rule. **The gate is decided after
+     E2 [OPEN]**, among: (a) the caller always takes part (K pays up to
+     1.24× back to back on the costly row; level or a gain elsewhere, up
+     to 3× on I); (b) the caller waits when the call is costly and follows
+     the previous one closely (recovers K's 1.24×, gains I 3–6%, costs M
+     and Z nothing; a second key and a further path for E4); (c) the
+     caller waits on costly calls whatever the gap (contradicted now by
+     I, which wants the caller on the costly row). **What separates them
+     is a sleeping gap**: I's 3× exists because the probe's busy-loop gap
+     keeps the caller's clock up under `schedutil`. If a caller that
+     sleeps between calls loses it, the caller has no upside on costly
+     rows on any machine, K's cost decides, and (c) is the simple correct
+     rule. Both (b) and (c) need the per-call cost estimate E2 builds.
+   - **E2. The work floor.** Each machine's wake times (the part D
+     traces) and each row's VECTORIZED cost per element (part C CSVs);
+     floors of 10, 25, 50 and 100 µs on Poisson and LogNormal from 4,096
+     to 25,000 at 0, 2 and 20 ms. Decides the floor per architecture and
+     whether a per-row cost estimate is needed or a per-tier one will do.
+     **Added from E1 [user, 2026-12-01]**: run on `guided` with the caller
+     taking part, and add a sleeping gap (the caller blocks between calls,
+     rather than busy-looping) on Gamma CDF as well as the cheap rows,
+     with the caller taking part and waiting; it decides the caller's gate
+     above. The floor is expected per row: after a gap LogNormal 10,000
+     loses to VECTORIZED under every rule on K, I and M while Poisson
+     mostly stays ahead.
+     **What E2 needs built, and in what order [proposed, Z, 2026-12-01;
+     stage 1 needs the user's approval, being a library change]:**
+     - **Stage 0, the sleeping gap (probe only, small).** `sched_probe`'s
+       gap (`gap()`) is a busy loop on the caller; add a mode where the
+       caller blocks for the gap. On Windows `sleep_for(2ms)` can last to
+       the 15.6 ms timer tick, so Z uses a high-resolution waitable timer;
+       every machine records the gap it achieved, not only the one asked
+       for. Then a short run, I first, then K: Gamma CDF 15,000 and 20,000,
+       `guided` against `guidedNC`, busy against sleeping gaps of 2 and
+       20 ms, about 15 minutes a machine. It settles the caller's gate
+       ((a), (b) or (c) in "E1 decided") before the costly stages: if I's
+       3× goes when the caller sleeps, the gate and the floor share one
+       key, cost per call, and E2 simplifies. Z builds it and smoke-tests
+       it; I and K run it.
+       **Built [Z, 2026-12-01]** on the prototype branch (`e77e56d`): `SCHED_GAP=sleep`
+       in `tools/bench/sched_probe.cpp` (the caller blocks for the gap;
+       Windows waits on a high-resolution waitable timer, other systems
+       use `std::this_thread::sleep_for`) and two CSV columns after
+       `BitIdentical`, `GapMode` and `GapAchievedUs` (the median gap
+       achieved; K's `analyze_e1b` reads by column name and is
+       unaffected); `tools/bench/e2_stage0_run.sh` for Linux and macOS.
+       Smoke-tested on Z with clang-cl: sleeping gaps land at 2.06–2.17 ms
+       for 2 ms and 20.28–20.35 ms for 20 ms; every row bit-identical; an
+       unknown `SCHED_GAP` is refused. The shell script passes `bash -n`
+       and `shellcheck`, and has not been run on Linux or macOS yet.
+       **Stage-0 runbook (I, K; Z through its launcher)**: update the
+       prototype worktree; build `sched_probe.cpp` as for E1 ("Step 5, E1
+       sitting — runbook", setup step 2), after the library; smoke test
+       with `SMOKE=1` (gap 2 ms only, both modes, no gate): the header
+       reads `gap=busy` then `gap=sleep`, every row `BitIdentical=1`, and
+       `GapAchievedUs` near 2000. Then, detached, screen locked:
+       `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T=<logical
+       CPUs> MAX_LOAD=<gate> tools/bench/e2_stage0_run.sh`. I: `T=8
+       MAX_LOAD=0.30`, under `schedutil` (the governor of I's 3×). K: `T=8
+       MAX_LOAD=2.0`. Z: its launcher, `e2s0.ps1` (the E1 launcher's
+       pattern, 12 threads; kept with the evidence as `.txt`). Two rounds,
+       each: busy then sleeping gaps, Gamma CDF 15,000 and 20,000, rules
+       `vec`, `even`, `guided`, `guidedNC`, gaps 0, 2 and 20 ms, each
+       followed by a traced pass of `guided` and `guidedNC` at 20,000. About
+       10–15 minutes a machine with the gate waits. **Report** under
+       `docs/bench-evidence/<date>-<machine>-e2-stage0/` on the prototype
+       branch: the CSVs, traces, `run.txt`, `environment.txt`, the script
+       as `.txt`, and a README with, per gap mode, `guided`/`guidedNC` on
+       Gamma CDF at 0, 2 and 20 ms, `vec` against its busy-gap value, the
+       achieved gaps, and from the trace the first worker start and the
+       caller's share; then the machine's line here: whether I's 3× after
+       20 ms survives the sleeping gap. **Stop and report** on any
+       `BitIdentical=0`, a hung probe, a gate that never passes, or a
+       median `GapAchievedUs` above 1.5× the gap asked for (the sleep is
+       then not the gap under test).
+       **Z, done 2026-12-01** [DERIVED] at `e77e56d` (prototype branch,
+       `docs/bench-evidence/2026-12-01-zen4-e2-stage0/`; quiet, display
+       held on, no standby, gates 1.8–3.7%; 48 cells, all bit-identical;
+       sleeping gaps 2.04–2.58 ms for 2 ms and 20.23–20.65 ms for 20 ms,
+       inside the 1.5× stop). (a) **The caller's choice stays neutral on
+       Z**: `guided`/`guidedNC` 0.97–1.00 with a sleeping gap, 0.93–1.00
+       with a busy one. (b) **A sleeping caller loses its head start**:
+       after a busy gap its pieces run at 157–158 ns per element against
+       the workers' 216–226 (its core has been spinning); after a sleeping
+       gap at 234–241 against 231–237, and its share falls from 12–13%
+       to 7.7–9.0%. That head start is the mechanism of I's 3×, so Z
+       expects I's gain to shrink with a sleeping caller; I's run is the
+       test. (c) **Everything slows after a sleep**: VECTORIZED 1.19–1.25×
+       (it runs only on the caller's core), PARALLEL 0.99–1.23×; the floor
+       of stage 2 needs the sleeping gap too. Workers start at 19–45 µs
+       after a 20 ms sleep, against 11–15 after a busy 20 ms.
+       **K, done 2026-12-02** [DERIVED] at `e6754f3` (prototype branch,
+       `docs/bench-evidence/2026-12-02-kabylake-e2-stage0/`, `c871b95`;
+       quiet, loads 1.67–1.97 at the starts; 96 cells, all bit-identical).
+       **The 2 ms sleeping gap meets the stop condition**: 13 of 16 cells
+       above 1.5× (2.54–3.08 ms; 20 ms 22.3–26.4, inside). macOS stretches
+       short sleeps while the user is idle (`sleep_for(2 ms)` 3.18 ms,
+       20 ms up to 30, screen locked, with or without `caffeinate -i -m -s
+       -d`; `caffeinate -u` brings them to 2.6 and 20.9 but turns the
+       display on). So K's 2 ms sleeping cells are a ≈3 ms gap; accepted
+       as such, not rerun [user, 2026-12-02]. (a) **After a 20 ms sleep the
+       caller's choice is level on K** (`guided` ÷ `guidedNC` 0.97–1.00);
+       its cost is back to back only (1.00–1.28, mean 1.12). (b) **K's
+       caller has no head start**: its pieces run at the workers' speed
+       after a busy gap and a sleeping one, share 12.5–14.4%. (c) **After a
+       20 ms sleep the package runs at about half speed**: pieces 773–826
+       ns per element against 410–417 after a busy 20 ms; VECTORIZED
+       1.48–1.62× slower, PARALLEL 1.83–1.90×, its lead over VECTORIZED
+       5.0–5.4× down to 4.2–4.4×. Workers start at 50–59 µs after the sleep
+       under either rule. K does not separate gate (b) from (c); I's run
+       decides.
+       **M, done 2026-12-02** [DERIVED] (not owed; run while I was away;
+       prototype branch, `docs/bench-evidence/2026-12-02-m1-e2-stage0/`,
+       `b55b830`, probe `70d44fd`; M's ambient gate, 4.0–7.0% at the starts; 144 cells, all
+       bit-identical). Adds `SCHED_CPU=1` to the probe (macOS on Apple
+       silicon: each piece's CPU via `pthread_cpu_number_np`; CPUs 0–3 E,
+       4–7 P, checked by loop timing) and a 4-thread traced pass. **The
+       sleeping gaps meet the stop condition**, as K's do: 2 ms reads 3.01
+       ms, 20 ms reads 28.4–30.0 (at the 1.5× line); unlocked 2.5 and
+       24–25 ms. Accepted as ≈3 and ≈30 ms, not rerun [user, 2026-12-02].
+       (a) **After a ≈30 ms sleep macOS runs the whole batch on the E
+       cluster**: calls start on an E core 90–100% of the time, 95–100% of
+       elements run there, at 4 and 8 threads, under either rule; the P
+       cluster sits idle (the unlocked smoke at 24–25 ms reads the same).
+       E pieces at 1,334–1,403 ns per element against 836–875 after a busy
+       gap and 315 on P. VECTORIZED 1.8–2.0× slower, PARALLEL 5.0–6.2×;
+       PARALLEL's lead falls from 4.6× to 1.45–1.7× (K kept 4.2×). (b)
+       **The caller's choice is level** after the sleep (`guided` ÷
+       `guidedNC` 1.00–1.04) and after a busy gap (1.00). The busy caller's
+       head start on M (315 against 497 ns per element at 8 threads) is
+       cluster placement: the caller is always a P runner, four workers
+       E runners; at 4 threads all are P. (c) **≈3 ms is a mixed state**:
+       a quarter of calls start on E, rounds differ by up to 1.7×. M does
+       not separate gate (b) from (c). **For stage 2**: M's sleeping floor
+       is an E-cluster floor, its busy one a P-cluster floor.
+       **M, QoS follow-up, done 2026-12-02** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-02-m1-qos/`, `24d4fd8`, probe `ddabddf`;
+       requested by the user before
+       any design choice rests on Apple silicon): the probe gains
+       `SCHED_WORKER_QOS`, `SCHED_CALLER_QOS` and `SCHED_WORKGROUP=1`
+       (`os_workgroup_parallel`). Eight configurations, busy and sleeping
+       gaps, Gamma CDF 20,000 and LogNormal 10,000, two rounds; 576 cells,
+       all bit-identical; every thread read back the class asked. As
+       shipped the caller is `USER_INTERACTIVE` and the pool's workers
+       `DEFAULT`. (a) **No lever keeps the batch on P after a sleep**:
+       worker QoS `UTILITY` to `USER_INTERACTIVE`, a `DEFAULT` caller, a
+       parallel workgroup with or without interactive workers, all 96–100%
+       of elements on E after ≈30 ms (`guided` 330–352 ns per element against
+       63–64 busy). (b) **None costs anything under a busy gap** (62.2–64.0,
+       26–28% on E). So no QoS or workgroup code belongs in the pool on this
+       evidence; real-time policies and spinning are untested and not
+       proposed. (c) **On a cheap row a ≈3 ms sleep already puts everything on
+       E and flips the crossover**: LogNormal 10,000 VECTORIZED 3.9–4.0 busy
+       against 32.0–33.6 after a sleep; `guided` 6.7–8.3 busy (VECTORIZED wins
+       2×) against 14.8–18.4 after a sleep (PARALLEL wins 2×). On M the time
+       since the previous call is a dispatch input in its own right, gate
+       (b)'s key; stage 2's floor rules on M need it. (d) Unresolved:
+       VECTORIZED Gamma CDF after the ≈30 ms sleep is bimodal per process
+       (≈490 or ≈815), not attributable to a configuration in two rounds.
+       **I, done 2026-12-02** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`, `236b420`, run at
+       `24d4fd8`, library `71f527a`; `schedutil`, on AC, screen locked, load
+       gate 0.23–0.29 at every start; 96 cells, all bit-identical; sleeping
+       gaps 2.15–2.17 ms and 20.16–20.18 ms, inside the stop; the script's
+       first Linux run, unchanged). The rounds agree to within 1% in most
+       cells. (a) **I's 3× does not survive a sleeping caller**: after a busy
+       20 ms `guided` ÷ `guidedNC` 0.33–0.39 (E1 reproduced); after a 20 ms
+       sleep 0.92–0.96, after a 2 ms sleep 0.89–0.95; back to back 1.03–1.05
+       in both modes. A sleeping caller on I reads like K, M and Z. (b) **On
+       Ivy Bridge the busy caller lifts the whole package, not only its own
+       core**: after a busy 20 ms the caller and every worker run pieces at
+       1,097–1,123 ns per element; with the caller waiting the workers run at
+       2,954–3,291, and after a sleep everyone runs at 3,249–3,466, caller
+       included, for the whole 8–9.5 ms call (one package clock under
+       `schedutil`; ratio ≈3.0 fits the 1.2 GHz floor against turbo
+       [inference; no frequency sampled]). Z's head start was the caller's
+       core alone. (c) After a sleep the caller still finishes the call 6–7%
+       sooner (share 12.2%), though the first worker starts later (102–103 µs
+       against 75–79). (d) **A 2 ms sleep barely cools I** (VECTORIZED 1.01×
+       its busy value; Z 1.19–1.25, K's ≈3 ms 1.21–1.26); **20 ms asleep
+       does**: VECTORIZED 1.67–2.07× slower, `guided` 2.6–2.8×, PARALLEL's lead
+       4.6–5.0× down to 3.0–3.7×, still wide on the costly row. (e) `even`
+       loses to the 2 ms sleep (213–253 against 161–184 busy) where `guided`
+       moves 6–8%. **I separates gate (b) from (c), in (b)'s favour, for a
+       caller that computes between calls**: (c) makes that caller wait on
+       the costly row after a gap and costs it 2.6–3.0× on I; (b) keys on the
+       time since the previous call, lets it join, and waits only back to
+       back, where K's 1.12–1.28 is. The pool cannot tell a busy caller from
+       a sleeping one; (b) is right for both, (c) only for the sleeper. I's
+       reading, not a decision. **For stage 2**: I's floor needs the sleeping
+       key after 20 ms, not after 2 ms.
+       **Stage 0 across all four: analysis [DERIVED; Z, 2026-12-02; the gate
+       is not decided].** All four records are complete: 96 rows each, all
+       bit-identical. Sleeping gaps achieved: Z 2.04–2.58 and 20.2–20.6 ms;
+       I 2.15–2.17 and 20.16–20.18; K 2.54–3.08 and 22.3–26.4; M 3.01 and
+       28.4–30.0 (K's and M's accepted as ≈3 and ≈30 ms [user,
+       2026-12-02]; macOS stretches short sleeps while the screen is
+       locked).
+       **Settled by stage 0**: (i) I's 3× needs a caller that keeps
+       running: `guided` ÷ `guidedNC` after 20 ms is 0.33–0.39 with a busy
+       caller and 0.92–0.96 with a sleeping one; a sleeping caller reads
+       alike on all four. (ii) **Gate (c) is out**: it makes a caller that
+       computes between calls wait on the costly row after a gap, costing
+       it 2.6–3.0× on I, and the pool cannot tell a busy caller from a
+       sleeping one. (iii) **The choice is (a) against (b)**: (a) costs K
+       1.00–1.28× back to back on the costly row (mean 1.12) and nothing
+       elsewhere; (b) recovers that, keeps I's gain for a busy caller, and
+       costs at most about 2% (Z back to back). (iv) **The time since the
+       previous call is a dispatch input regardless of the gate**: after
+       ≈30 ms asleep macOS runs M's whole batch on the E cluster, beyond
+       any QoS or workgroup setting tried, and on a cheap row a ≈3 ms sleep
+       already flips the crossover (LogNormal 10,000: VECTORIZED ahead 2×
+       after a busy gap, PARALLEL ahead 2× after the sleep). Stage 2's floor
+       needs that key, so (b)'s main cost, a second key, largely falls
+       away. On the data so far (b) leads [Z's reading; user decides].
+       **Not resolved by stage 0, and where each is resolved**: (1) **(b)'s
+       back-to-back threshold** lies between 0 and 2 ms (K's loss is at 0;
+       after a busy 2 ms the caller already helps on K, 0.81–0.98), and the
+       data has only 0, 2 and 20 ms. **After stage 1, not before**: part of
+       K's loss is the workers' late start while the caller keeps its CPU,
+       and part of that start is the probe's one-at-a-time wake (15–28
+       µs). Stage 1's one-operation wake may shrink K's loss, possibly to
+       where (a) suffices; a threshold measured now would be set against
+       the probe's overhead. (2) **"Costly"** needs the per-call cost
+       estimate, which stage 2 builds. (3) **M's `vec` bimodality after a
+       sleep**: guarded in stage 2, as decided (the open item under stage
+       2). All three are folded into stage 2 below.
+     - **Stage 1, waking the helpers in one operation (library, on the
+       prototype).** `ThreadPool` has only `submit` and `submitVoid`; the
+       probe wakes each helper with its own `submitVoid` (a lock, a queue
+       push and a notify each), 15–28 µs a call. Floors of 10–25 µs
+       measured on top of that would measure the probe, not the rule. A
+       batch submit, such as `submitBatch(n, task)` (one lock, one wake
+       for all), is what any B rule needs ("E1 decided"). With tests, CI
+       (ThreadSanitizer included) and a guard shown to fail on the
+       one-at-a-time path.
+       **Stage-1 runbook [proposed, Z, 2026-12-02; the user approves the
+       library change before code is written]. Who: Z implements (the most
+       threads, so the most contention for a combined wake; both Windows
+       compilers; native 12-thread stress, which CI's cl.exe leg skips;
+       ThreadSanitizer and helgrind at 12 vCPUs in its WSL guest); K adds
+       ThreadSanitizer on macOS after CI; I and M owe nothing for stage 1.
+       No quiet measurement: stage 1's effect is measured as stage 2's
+       first step, on all four.**
+       *Where the code is*, on `proto/v3.0.0-pool-wake`: `ThreadPool` in
+       `include/libstats/platform/thread_pool.h` and
+       `src/thread_pool.cpp`. One `std::queue<Task> tasks_` under
+       `queueMutex_`; `submitVoid` locks, refuses after `stop_` (throws
+       `std::runtime_error`), pushes one task, unlocks, then
+       `condition_.notify_one()`; `workerLoop` waits on `condition_` with
+       the predicate `stop_ || !tasks_.empty()`, pops one task, runs it
+       outside the lock, reports a thrown exception to `std::cerr`, and
+       signals `finished_` when the queue is empty and `activeTasks_` is 0.
+       The probe's one-at-a-time wake is `tools/bench/sched_probe.cpp`,
+       `runClaim`: `for (h < helpers) pool.submitVoid([job] { ... })`.
+       *The design to implement* (open to the implementer's judgement, the
+       deviations stated in the commit):
+       (1) `void ThreadPool::submitBatch(std::size_t n, const Task& task)`:
+       `n` copies of `task` pushed under one lock; all or nothing (after
+       `stop_` it throws and queues none); `n == 0` does nothing; then one
+       `condition_.notify_all()` when `n > 1`, `notify_one()` when `n == 1`.
+       `notify_all` wakes every idle worker, and those beyond `n` find the
+       queue empty and wait again; whether that costs more than `n`
+       `notify_one` calls at 12 threads is measured in stage 2 with the
+       probe switch, not assumed. The tasks run in FIFO order relative to
+       other submissions, like `submitVoid`'s.
+       (2) **A submit-lock statistic**, as `WorkStealingPool` already
+       exposes `getStatistics()`: a relaxed `std::atomic<std::size_t>`
+       counting queue-lock acquisitions by `submit`, `submitVoid` and
+       `submitBatch`, read by `ThreadPool::getSubmitLockCount()` (or a
+       `Statistics` struct). It is the deterministic observable for the
+       guard.
+       (3) **No change to the library's dispatch** in stage 1:
+       `ParallelUtils::parallelForSlices` keeps its futures, so every
+       distribution's results and timings are untouched; B's
+       implementation is a later step ("E1 decided").
+       (4) **The probe switch**: `SCHED_WAKE=loop|batch` in
+       `sched_probe.cpp` (default `loop`, E1's wake), `batch` calling
+       `pool.submitBatch(helpers, ...)` in `runClaim`; the header line and
+       every row report the wake (a `Wake` column after `GapAchievedUs`),
+       and an unknown value is refused, as `SCHED_GAP` is.
+       *Tests* (`tests/test_thread_pool.cpp`, with the #323 tests):
+       (a) **the guard**: `submitBatch(n)` raises the lock count by exactly
+       1 for n = 1, 4 and 64, while `n` calls of `submitVoid` raise it by
+       `n`; it must be shown to fail against the one-at-a-time path, by
+       building it once with `submitBatch` implemented as a `submitVoid`
+       loop (expect the counts n, not 1) and reporting that run; (b) every
+       task of a batch runs exactly once, n = 1 to 4× the thread count, on
+       pools of 1, 2 and the default size; (c) **contiguity**: two threads
+       each submit a tagged batch to a one-thread pool held busy by a
+       latched task, and after release each batch's tasks run contiguously
+       (a single lock gives this; a loop can interleave); (d) after the
+       pool stops, `submitBatch` throws and queues nothing; (e) a task that
+       throws is reported and does not stop the batch's other tasks or the
+       pool; (f) `n == 0` is a no-op. The concurrency stress suite and the
+       guards (`test_pool_idle_wake_guards`) must pass unchanged.
+       *Z's validation, before CI*: (i) clang-cl, `build-clangcl/`
+       (Ninja, Release): 0 warnings, the correctness suite (`ctest -LE
+       "timing|benchmark"`) passes with the new tests; (ii) cl.exe (Visual
+       Studio x64 Release, `build/`): the same, and
+       `test_concurrency_stress` run natively (CI's cl.exe leg excludes
+       it); (iii) WSL guest (`Ubuntu-26.04`, Clang 23, a clone at the
+       prototype head): `-DCMAKE_BUILD_TYPE=RelWithDebInfo` with
+       `-fsanitize=thread` on C++, exe and shared linker flags, then `ctest
+       -R "test_thread_pool|test_concurrency_stress|test_work_stealing_pool|test_pool_idle_wake_guards"`
+       at 12 vCPUs; helgrind on `test_thread_pool` (expect noise from
+       C++ atomics, which helgrind does not model; report what remains);
+       (iv) the guard's failing run against the loop; (v) the probe rebuilt
+       and smoke-tested with `SCHED_WAKE=batch` and `loop`, every row
+       bit-identical; an indicative (unquiet) note of the trace's
+       `SubmitUs` under each, kept in conversation, not written as a
+       record; (vi) clang-format on the changed files. Then commit (signed)
+       and dispatch CI: `gh workflow run ci.yml --ref proto/v3.0.0-pool-wake`
+       (the corvus canary fails by design on the prototype; every other leg
+       must pass).
+       *K's validation, after CI*: ThreadSanitizer on macOS as E1's runbook
+       part B (a separate RelWithDebInfo build with `-fsanitize=thread` on
+       C++, exe and shared linker flags, `ctest -R
+       "test_thread_pool|test_concurrency_stress|test_work_stealing_pool|test_pool_idle_wake_guards"`);
+       report pass counts and every `WARNING: ThreadSanitizer` with its
+       stack. Not a timing run.
+       *Stage 2's first step, on all four, with this*: K's back-to-back
+       re-check runs `guided` against `guidedNC` with `SCHED_WAKE=loop` and
+       `batch` in the same process sitting, so the wake is compared on one
+       machine and build (VECTORIZED alone has varied up to 10.6% between
+       sittings); I, M and Z run the same cells as controls (folded into
+       the late-join run, which includes them; "Late-join runbook").
+       **Stop and report** on: a ThreadSanitizer warning; a guard that
+       passes against the loop; any correctness failure; a probe row with
+       `BitIdentical=0`.
+       **Z, done 2026-12-02** [DERIVED] (prototype `9351aef`):
+       `ThreadPool::submitBatch(n, task)` and `getSubmitLockCount()` as
+       designed above; five tests, `ThreadPoolSubmitBatch.*`; the probe's
+       `SCHED_WAKE=loop|batch` with a `Wake` column. **Deviation**: no
+       "throws after stop" test, since the pool sets `stop_` only in its
+       destructor and has no public shutdown; the check copies
+       `submitVoid`'s. **Checks**: clang-cl and cl.exe, 0 warnings of
+       libstats' own, 137/137 each; `test_concurrency_stress` natively
+       under cl.exe, passed (its 27 skips are the work-stealing
+       cross-waiting tests, skipped everywhere); ThreadSanitizer (Clang 23,
+       WSL, 12 vCPUs) on the pool, stress, work-stealing and guard tests,
+       5/5 binaries, no warning; helgrind on the new tests, 100 reports, all
+       on the test's own `std::atomic<bool>`, none in `submitBatch`, the
+       queue lock or the condition variable; **the guard fails against a
+       `submitVoid` loop** (lock counts 4 and 64 where 1 is expected) and so
+       does the contiguity test (3 switches where 1); probe rows with
+       `SCHED_WAKE=batch` bit-identical, an unknown value refused (exit 2);
+       clang-format clean. Indicative (unquiet; the machine was building):
+       with the caller taking part the trace's `SubmitUs` on LogNormal
+       10,000–20,000 falls from 4.5–5.0 to 0.9–1.2 µs, while on Gamma CDF it
+       reads 20–24 µs under either wake; these levels do not match Z's E1
+       traces and the probe has changed since, so stage 2 reads its own
+       traces rather than these. **CI on `9351aef`** (run 47034877164):
+       every build and test leg green, ThreadSanitizer, ASan/UBSan, the FMA
+       contraction leg and the strict leg included; the corvus canary failed
+       by design; pre-commit failed on one file of Z's E1 evidence
+       (`analyze_e1b.py.txt`, a copy of K's script that kept its shebang and
+       lost the executable bit on Windows, `976088c`), not on stage 1.
+       Fixed in `bbb1e20` (mode only, as K's original). **CI on `bbb1e20`**
+       (run 47046866346): every leg green, pre-commit included, but the
+       corvus canary (by design until step 5's merge).
+       **K, done 2026-12-03** [DERIVED] (prototype `bbb1e20`, `build-tsan/`,
+       AppleClang 15, RelWithDebInfo, `-fsanitize=thread`, GCD): the
+       runbook's five tests pass, **no ThreadSanitizer warning**.
+       `test_thread_pool`, its count override, `test_work_stealing_pool` and
+       `test_pool_idle_wake_guards` passed first time. In that first run
+       `test_concurrency_stress` failed once on its own watchdog ("Gumbel
+       writers single setter 0 A/B: no progress in 120 s (deadlock)") after
+       665 s, with Gumbel's Readers at 23.6 s against about 6 s elsewhere,
+       while a Homebrew source build was compiling in the background (load
+       28 at the end). With the build stopped, Gumbel's five tests passed
+       3/3 (Readers 7.0–7.4 s, Writers 6.1–6.7 s) and the whole binary
+       passed in 407 s (109 passed, 27 skipped as on Z, Gumbel Writers 4.7
+       s, no warning). Read as the watchdog's 120 s budget exceeded under
+       TSan with the CPU shared, not a deadlock; not shown, since the
+       stalled process's stacks were not captured. Stage 1 is done.
+     - **Stage 2, the floor rules (probe, medium).** A floor F wakes about
+       N × cost per element ÷ F helpers, and none (the caller runs the
+       batch alone, as VECTORIZED) when that is zero. Since E2 decides
+       whether the cost is per row or per tier, the probe takes both: per
+       row from its own `vec` cells, and one constant per tier. The
+       matrix: Poisson and LogNormal from 4,096 to 25,000; floors 0, 10,
+       25, 50 and 100 µs; busy gaps of 0, 2 and 20 ms and sleeping gaps
+       of 2 and 20 ms; Gamma CDF 15,000 and 20,000 under the sleeping gap,
+       with the caller taking part and waiting. With it: the run script,
+       Z's launcher and an analysis script. Built on stages 0 and 1.
+       **Open: `vec` bimodality after a sleep [OPEN; user, 2026-12-02]**.
+       On M, VECTORIZED Gamma CDF 20,000 after a ≈30 ms sleep reads ≈490
+       or ≈815 ns per element per process, both E-core rates (P: 293); the
+       ratio (1.66) fits two E-cluster clock states [unverified].
+       LogNormal 10,000 is steady (32.0–33.6). It decides nothing so far:
+       PARALLEL (330–352) wins after the sleep at either level. It matters
+       to stage 2, whose per-row cost comes from `vec` cells: measured after
+       a sleep, that cost can move 1.7× between processes. Not investigated
+       on its own; two guards go into stage 2 instead: (1) the CPU tag
+       extended to non-B rules (the cluster a `vec` call starts on), and (2)
+       the per-row cost taken from busy-gap `vec` cells, with the sleeping
+       state a separate key (time since the previous call), not another cost
+       sample. Investigate only if stage 2's `vec` cells read bimodal under
+       those guards.
+       **Added from stage 0 [Z, 2026-12-02]**: (1) **K's back-to-back loss
+       re-checked on the stage-1 wake first**: `guided` against `guidedNC`
+       on Gamma CDF 15,000 and 20,000 at gap 0 on K (and I, Z, M as the
+       control, folded into the late-join run). If the loss is gone, gate (a) is enough and no threshold is
+       needed. (2) **Only if it remains, a fine gap sweep** on K, with I as
+       the check that nothing is lost there: busy gaps of 0, 50, 100, 250
+       and 500 µs and 1 ms, to place (b)'s back-to-back threshold. (3) The
+       sleeping key (time since the previous call) is part of the floor on
+       every machine: M's sleeping floor is an E-cluster floor; I's needs
+       the key after 20 ms, not after 2 ms; K's ≈3 ms and ≈30 ms sleeps are
+       the gaps macOS gives a locked screen.
+       (4) **Decided [user, 2026-12-04], with the late join as the base**:
+       (2) is dropped, and the floor matrix runs `guidedJ` against `guided`
+       and `guidedNC` on the
+       cheap rows (Poisson and LogNormal PDF, 4,096 to 25,000) under busy and
+       sleeping gaps, and on Gamma CDF 15,000 and 20,000 under the sleeping
+       gaps, on all four machines: the late join's unmeasured cells
+       ("Decided: the late join as the base", risks (2) and (3)). The probe
+       rule for the bounded wait (a time limit on `guidedJ`'s wait for its
+       first worker) is added before that run, so stage 2 measures the rule
+       as it would ship.
+       **The bounded wait, and the machine order [user, 2026-12-04; Z's
+       proposal].** *Build on Z first*, where the rule's mechanism is at
+       risk: Windows cannot wait 50 µs on a condition variable
+       (`std::condition_variable::wait_for` under MSVC waits in whole
+       milliseconds, on top of the timer tick, up to 15.6 ms; stage 0), so a
+       50 µs bound could become 0 (the caller does not wait, and K's
+       four-runner state returns) or 1–15.6 ms (an unbounded wait in
+       practice); Linux and macOS take µs timeouts. Candidates: a timed
+       condition-variable wait (likely too coarse on Windows) and a short
+       loop that yields the CPU until the first worker enters or the bound
+       passes. The probe logs the wait achieved, as it logs achieved gaps;
+       Z checks it natively and in its WSL guest (Linux) before any
+       measurement. The bound is a probe parameter (e.g. `SCHED_JOIN_US`,
+       default 50, from the measured first-worker starts: 5–10 µs usually,
+       15–59 in the slow cases), not a constant, so stage 2 can test its
+       sensitivity where the bound takes effect. *Measure in stage 2 in the
+       order of where the late join can lose* (where first workers start
+       slowly: where the bound takes effect, and where a waiting caller
+       loses most on a short cheap-row call): (1) **K**: the slowest starts
+       with the caller present (34–51 µs under the batch wake; 50–59 after
+       its ≈30 ms sleep, at a 50 µs bound); the test of whether a bounded
+       late join, and the mechanism chosen (yielding rather than blocking),
+       still removes the four-runner state; cheap rows after a sleep are
+       where the late join's idle time costs most. (2) **I**: workers start
+       75–103 µs late after a sleep, so the bound takes effect; the busy
+       caller's 3× must survive it (its wait was 15–33 µs); cheap rows under
+       `schedutil` move the crossover most. (3) **M**: after a sleep the
+       whole batch runs on the E cluster and a ≈3 ms sleep already flips a
+       cheap row's crossover; the late join's cheap rows after a sleep are
+       unmeasured there. (4) **Z**: fast wakes (first worker within about
+       6 µs), neutral throughout; least informative. K and I are
+       independent and may run at the same time; they come first because
+       their results are the ones that could change the design.
+       **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
+       library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
+       `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
+       alternating; 96 rows, all bit-identical). **The loss remains, and the
+       batch wake makes it larger**: `guided` ÷ `guidedNC` at gap 0 is
+       1.01–1.33 under the loop (means 1.10, 1.19) and 1.33–1.47 under the
+       batch in three of four rounds (the fourth a slow process throughout).
+       In that state `guided` reads 85.6–87.5 ns every time and `guidedNC`
+       59.2–64.7. Trace: with the batch wake and the caller working, **only
+       four threads run** (the caller and three workers, 323–333 ns per
+       element, one per core; the caller does 24.6–24.7%), the first worker
+       starts at 45–48 µs and the other four only as the work runs out;
+       without the caller all eight start within 7–8 µs. The loop spreads
+       the wakes (7.6–25.9 µs) and 5–8 threads run. Reading, not traced:
+       after one `notify_all` from a running caller, macOS fills the idle
+       physical cores and leaves the hyperthread siblings idle. So **gate
+       (a) is not enough on K**, and (2) applies, under the batch wake.
+       Before (2), an implementation choice may remove the cause [OPEN,
+       user]: the caller wakes the batch and blocks until the first worker
+       claims a piece, or joins only once its helpers have started.
+       **The late join on K, done 2026-12-04** [DERIVED] (prototype,
+       `docs/bench-evidence/2026-12-04-kabylake-e2-join/`, `c9687ce`; probe
+       rule `guidedJ`: the caller wakes its helpers, blocks on the job's
+       condition variable until the first enters, then claims; quiet, loads
+       1.78–1.99; four rounds, both wakes; 128 rows, all bit-identical).
+       **`guidedJ` removes K's back-to-back cost**: ÷ `guidedNC` 0.94–1.07
+       in every round-cell under either wake, against `guided`'s 1.06–1.18
+       (loop) and 1.17–1.46 (batch; 1.34–1.46 in 7 of 8). Trace: the first
+       worker starts at 8.3–10.1 µs under the batch wake (`guidedNC`
+       8.4–10.9, `guided` 34–51), 7–8 runners, the caller 12.2–13.0% of the
+       elements at the workers' speed. On K the caller's share buys nothing,
+       so `guidedJ` matches `guidedNC` rather than beating it; where a busy
+       caller has a head start (I) it keeps that share. **The decision this
+       feeds [OPEN, user after I]**: if I keeps its gain under `guidedJ`,
+       the caller always takes part with the late join, and the fine gap
+       sweep (2) and its threshold are not needed.
+       **I, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-03-ivybridge-e2-join/`, `e1535dd`, run at
+       `c9687ce`; `schedutil`, load gate 0.04–0.28 at every start; 240 timed
+       and 144 traced rows, all bit-identical). **`guidedJ` keeps `guided`'s
+       gain over `guidedNC` after both busy gaps**: 0.32–0.41 after 20 ms and
+       0.86–0.93 after 2 ms, under either wake (`guidedJ` ÷ `guided`
+       0.94–1.02, and 0.89–0.90 in `guidedJ`'s favour at 15,000 after 20 ms
+       under the batch wake). Back to back under the batch wake every B rule
+       is level (`guidedJ` and `guided` 0.99–1.00 of `guidedNC`); under the
+       loop 1.02–1.06, the probe's submit loop's cost, not the join's. Trace:
+       K's four-runner state does not occur on I (8 runners under every rule
+       and wake but `guidedNC` after 2 ms, 7); after a busy 20 ms `guidedJ`'s
+       caller and workers run pieces at 1,041–1,122 ns per element against
+       `guidedNC`'s 2,638–3,269, the caller's wait for its first helper
+       (15–33 µs under the batch wake) too short to lose the clock it holds.
+       **The condition above holds on I**: the caller can always take part
+       with the late join and the fine gap sweep is not needed [I's reading;
+       user decides, M and Z as controls].
+       **M, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-04-m1-e2-join/`, `ffbc620`, run at
+       `e1535dd`; M's ambient
+       gate passed at 5.0–7.9% for all 16 items, one retry under a Time
+       Machine backup; 160 timed and 48 traced rows, all bit-identical).
+       **Neutral control**: every B rule level under either wake, `guided` ÷
+       `guidedNC` 0.99–1.03 and `guidedJ` ÷ `guidedNC` 0.99–1.04 (0.99–1.02
+       outside the one cell beside the backup); K's four-runner state does
+       not occur (8 runners under every rule), the first worker starts at
+       5–6 µs under `guidedJ` and the batch wake against `guided`'s 13; the
+       caller's 18% share is a swap of which thread holds a P core (caller
+       pieces 313–319 ns, workers 464 → 495–501 when it takes part), and its
+       5–9 µs wait does not move it to the E cluster. The wake does not move
+       the medians (submit 3.3–4.0 µs batch against 4.6–6.1 loop). Adds no
+       evidence for a threshold; Z is the last control.
+       **Z, done 2026-12-04** [DERIVED] (prototype branch,
+       `docs/bench-evidence/2026-12-04-zen4-e2-join/`, run at `ffbc620`,
+       library with `submitBatch`, 137/137 that afternoon; 12 threads, gap 0,
+       through Z's launcher `e2join.ps1.txt`; gates 2.3–5.9%, no standby; 80
+       timed and 48 traced rows, all bit-identical). **Neutral control, as
+       M**: `guided` ÷ `guidedNC` 0.97–1.03 and `guidedJ` ÷ `guidedNC`
+       0.96–1.01 in every round-cell under either wake; `guidedJ` ÷ `guided`
+       0.97–1.01; the wake does not move the medians. Trace: K's four-runner
+       state does not occur (12 runners under every rule and wake, `guidedNC`
+       once 11); the first worker starts within 5.6 µs (7.0 once) with the
+       caller joining at once, late or not at all; the caller does 9.3–10.4%
+       of the elements. Not traced: on Gamma CDF the trace's submit figure
+       reads 16.6–21.0 µs under both wakes, so on that row it does not
+       measure the wake. With K and I, the four are consistent with the
+       caller always taking part through the late join and no back-to-back
+       threshold [Z's reading; user decides].
+       **Decided: the late join as the base [user, 2026-12-04; proposed by
+       Z the same day].** The caller always takes part through the late join;
+       the wait for the first worker is bounded; a pool thread never waits;
+       the fine gap sweep is dropped; `guidedJ` joins stage 2's floor matrix
+       ((4) under the stage-2 items). *The case* (Gamma CDF, the costly row): `guidedJ` ÷
+       `guidedNC` is 0.94–1.07 on K (where `guided` read 1.06–1.46: the only
+       measured cost of the caller taking part, gone under either wake);
+       0.32–0.41 after a busy 20 ms and 0.86–0.93 after 2 ms on I, level
+       back to back under the batch wake (`guidedJ` ÷ `guided` 0.94–1.02:
+       the busy caller's gain kept); 0.99–1.04 on M (its 5–9 µs wait does not
+       move it to the E cluster); 0.96–1.01 on Z. So one rule replaces gate
+       (b): the caller always takes part, through the late join; no second
+       key and no back-to-back threshold for the caller (the floor still
+       keys on the time since the previous call, for M), one scheduling path
+       fewer for E4, and the cause of K's four-runner state removed (the
+       workers start before the caller takes a CPU).
+       *Dropping the fine gap sweep*: low risk. It existed only to place
+       gate (b)'s threshold. Unmeasured under `guidedJ` are K's busy gaps
+       between 0 and 2 ms; both ends are fine (level at 0; the caller
+       already helped at 2 ms in E1); a dip between, where idle states
+       change, is possible but nothing points to one.
+       *Residual risks, and how each is met*: (1) **Liveness of the wait
+       (the largest)**: the probe's caller waits on a condition variable
+       until a worker enters, unbounded. A batch called from a pool thread
+       with every worker busy (each perhaps waiting the same way) would
+       deadlock, and a pool saturated by other callers' batches would stall
+       the caller instead of letting it work. **Design rules**: the wait is
+       bounded (the first worker or a time limit, whichever comes first;
+       measured first starts are 5–10 µs, and 15–59 µs in the slow cases:
+       K's batch wake 34–51 under `guided`, I after a busy 20 ms 15–33, K
+       after a sleep 50–59; about 50 µs is the indicated order), and **a
+       pool thread never waits** (it joins at once: "a pool thread always
+       joins", the WORK_STEALING item). A design requirement, not a
+       measurement: E4's nested-call and concurrent-batch tests must show
+       both. (2) **Cheap and middle rows are unmeasured under `guidedJ`**
+       (only Gamma CDF 15,000 and 20,000 were run). There the caller taking
+       part at once helped most (Z LogNormal, `guided` 0.52–0.80 of `even`
+       at 6 threads), because the work ended before the helpers woke; under
+       the late join the caller idles for the first worker's 1–10 µs on a
+       call of 10–20 µs. The floor sends the smallest calls to VECTORIZED;
+       the rows between the floor and the costly row are the gap. (3)
+       **Sleeping gaps are unmeasured under `guidedJ`** (stage 0 ran
+       `guided` and `guidedNC`; I's late join used busy gaps). After a sleep
+       every rule was level and the bounded wait caps any loss: low risk.
+       *Both (2) and (3) are measured in stage 2* (the addition under the
+       floor rules), which replaces the fine gap sweep as the check.
+       **Late-join runbook (I, M, Z)**: update the prototype worktree (`c9687ce`
+       or later, with `guidedJ` and `tools/bench/e2_join_run.sh`); rebuild the
+       Release library (it now has `submitBatch`; I and M built before
+       `9351aef`) and run its correctness suite (`ctest -LE
+       "timing|benchmark"`, 137/137 plus the five `ThreadPoolSubmitBatch`
+       tests inside `test_thread_pool`); build `sched_probe.cpp` after it
+       as for E1; smoke test `SMOKE=1` (every row `BitIdentical=1`, the header
+       naming the wake). Then detached, screen locked:
+       `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T=<logical
+       CPUs> MAX_LOAD=<gate> G=<gaps> tools/bench/e2_join_run.sh`. **I**:
+       `T=8 MAX_LOAD=0.30 G=0,2000,20000` under `schedutil` (I's 3× is after
+       a busy 20 ms); the question is whether `guidedJ` keeps `guided`'s gain
+       over `guidedNC` there. **M**: `T=8`, gap 0, M's ambient-CPU gate
+       through a wrapper (E1 runbook). **Z**: 12 threads, gap 0, through a
+       launcher written from `e2s0.ps1`'s pattern (each process direct,
+       opted out of throttling, display held, the 8% CPU gate, Kernel-Power
+       506/507 logged; `SCHED_WAKE` and `LIBSTATS_THREAD_COUNT` set per
+       process; the rules, rounds and wake order of `e2_join_run.sh`), kept
+       with the evidence as `.txt`. Four rounds, the wake order alternating; about 25 minutes at
+       gap 0, about an hour at three gaps. **Report** under
+       `docs/bench-evidence/<date>-<machine>-e2-join/` in K's layout: per
+       size, gap and wake, `guided` and `guidedJ` ÷ `guidedNC`, and from the
+       trace the first worker start, runners and the caller's share (K's
+       tables were computed inline; no analysis script is shipped). `git
+       pull --rebase` before pushing to the prototype branch; then one line
+       here under K's late-join entry: done, head, evidence path, and for I
+       whether `guidedJ` keeps `guided`'s gain over `guidedNC` after the
+       busy 2 and 20 ms gaps. **Stop
+       and report** on `BitIdentical=0`, a hung probe (the caller's wait for
+       a helper that never comes) or a gate that never passes.
+     **Machine order**: results are independent, so the order does not
+     change them. It matters twice: I's sleeping-gap run answers the gate
+     question (I's 3× is all that keeps (c) out), and the first machine to
+     run new tools finds their defects (Z's launcher caught one in E1).
+     Hence stage 0 on I then K; for stage 2's full matrix, K and I first
+     (the largest effects), then M and Z.
+   - **E3. Overhead and large sizes.** Cost per claimed piece at the
+     64-element minimum (sets k's ceiling); no regression from 50,000 to
+     200,000. **Added [proposed, Z, 2026-12-01]**: how the cost per claim
+     scales with the thread count, on Z (12 threads, the fleet's
+     highest): contention on B's one counter is the only signal that
+     could argue for per-worker queues (the WORK_STEALING item under the
+     prototype's open points).
+   - **E4. On the prototype, after the rule is chosen.** FORCE_PARALLEL
+     bit-identical to VECTORIZED (Z's checker); exception-order contract
+     tests; ThreadSanitizer on K; the idle-wake guards; a new guard,
+     shown to fail on the even split, that a slow or late worker no
+     longer sets the call's time. Then an abbreviated part C plus part D
+     on all four (I under `schedutil` for the 25,000 stop condition, M at
+     20 ms for the margin shortfall). Decides whether one table per tier
+     at 2 ms still needs the (i)/(ii) analysis. **Added [proposed, Z,
+     2026-12-01], replacing what the work-stealing cross-waiting tests
+     (C7, #180) covered**: concurrent batches on the shared pool, from
+     several user threads, each waiting only on its own pieces and
+     bit-identical; and nested calls, a batch called from inside a pool
+     worker and from inside a user's own parallel loop, under each caller
+     policy, showing no deadlock and that a pool thread always joins.
+   Gates, then merge, only after E4. **E1 is done on all four and decided
+   (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
+   (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
+   against (b) is left to stage 2. E2 stage 1, the one-operation wake
+   (`submitBatch`), is done (Z `9351aef`, CI green on `bbb1e20`, K's
+   macOS ThreadSanitizer 2026-12-03). E2 stage 2 has begun on K: the
+   back-to-back re-check (2026-12-04) found the caller's cost larger under
+   the batch wake, and the late join (`guidedJ`, `c9687ce`) removes it on
+   K. **Next concrete step: the late join on I, M and Z** ("Late-join
+   runbook" under E2's stage 2 items; independent; I first, since I's
+   result decides whether the caller always takes part with the late join
+   and the fine gap sweep is dropped). **I is done (2026-12-04)**: `guidedJ`
+   keeps I's gain after a busy gap, so on K and I the caller can always take
+   part with the late join [user decides]. **M is done (2026-12-04)**, a
+   neutral control (every B rule level); **Z is done (2026-12-04)**, a
+   neutral control as M. The late join is complete on all four, and
+   **the late join is the base (decided, user, 2026-12-04**; "Decided: the
+   late join as the base" under Z's late-join entry: a bounded wait, a pool
+   thread never waiting, the fine gap sweep dropped, `guidedJ` in stage 2's
+   floor matrix). **Next concrete step: the bounded-wait probe rule, built
+   and checked on Z (the Windows timeout is the risk), then stage 2's floor
+   rules on K, I, M and Z in that order** ("The bounded wait, and the machine
+   order" under the stage-2 items).
+6. **Dependency floors and minimum versions for the major release**
+   [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
+   capture, so that step 7's L1 runs on the build contract that ships.
+   Each item is decided by the user, then changed where it is enforced
+   and stated where it is documented; every change is a "Breaking" entry
+   in `CHANGELOG.md` and a line in `MIGRATION_GUIDE.md`. Nothing is
+   decided before then; the review is done in detail, item by item, at
+   this step [user, 2026-11-28]. Each item is sorted into one of three:
+   - **going obsolete upstream**: a version whose own support ends
+     within the release's life (Python 3.11 is the example; its effect
+     on pylibstats' wheels and users is part of the case);
+   - **worth a bump for what it brings**: a newer floor that buys a
+     feature the build or code would use (CMake 3.28 is the candidate;
+     what it would be used for is to be named, not assumed; the one use
+     found so far is `FetchContent_Declare(... EXCLUDE_FROM_ALL)`, new in
+     3.28, named in #287 and libhmm #146 as the way to keep a fetched
+     dependency's install rules out of the install set; #287 is fixed
+     here without it, by `INSTALL_GTEST` and `BUILD_GMOCK` OFF, so 3.28
+     would simplify that and could apply to the fetched corvus and
+     Highway as well; nothing else in the fleet's issues or the
+     standards repo names 3.28, whose house style sets 3.25 for all six
+     repos, so a change is a fleet change);
+   - **following the ecosystem**: floors that move because the platforms
+     and toolchains around them have (OS minimums; macOS 13 is thought
+     still safe).
+   For each: the current floor, the proposed one, the reason in one of
+   the three, who it breaks, and where it is enforced and documented.
+   - **corvus**: fetched pin is v1.2.1 (`ba1463f`, done). Open: the
+     `find_package` floor (`cmake/FindOrFetchCorvus.cmake`) and the
+     installed config's `find_dependency`, both 1.2 today; raising them
+     to 1.2.1 refuses a system v1.2.0, which returns the same bits.
+     libhmm ships the same corvus release (fleet coherence rule).
+   - **Highway**: whatever corvus requires (CI installs 1.4.0); state it,
+     since a system corvus brings a system Highway.
+   - **CMake**: 3.25 (`CMakeLists.txt`, `CMakePresets.json` schema 6).
+   - **Compilers and OS**: GCC 13, Clang 17, AppleClang 15, MSVC 19.38,
+     clang-cl from Clang 17; macOS 13 (`docs/BUILD_SYSTEM_GUIDE.md`,
+     `README.md`; enforced in `CMakeLists.txt`, whose messages still say
+     "libstats v2.x requires"). Where a floor is enforced, CI must build
+     at it.
+   - **Python**, for the repo's scripts and the mpmath oracle: unstated
+     (CI uses 3.12; `scripts/setup-pre-commit.sh` says 3.7+). pylibstats'
+     own floor (the 3.11 drop) is decided there, with its v3.0.0 pin.
+   Not breaking, and needing no entry: the `one_value` wrappers
+   (`05fdb41`, internal to `src/math_utils.cpp`) and the v1.2.0 → v1.2.1
+   patch (results and API unchanged). The breaking dependency change of
+   v3.0.0 is corvus and Highway becoming required at all.
+7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
-7. #52, #291, #323 and #333 close with the release.
+8. #52, #291, #323 and #333 close with the release.
+
+### Prototype sitting — runbook [user, 2026-11-28; the legs run concurrently]
+
+What each machine runs on `proto/v3.0.0-pool-wake` for step 4 above. The
+four sittings are independent: none needs another's result, and each
+commits only its own evidence directory.
+
+**What it decides.** The thread count per platform (4 or 8 on K and I,
+6 or 12 on Z, 4 or 8 on M), and the size of the spaced crossovers that
+the conservative thresholds are set from (crossover at a 2 ms busy gap,
+PARALLEL chosen only where it is at least 1.25× faster than VECTORIZED).
+
+**Setup, every machine.**
+1. A worktree of the prototype with its own Release build directory; do
+   not reuse a dev build:
+   `git fetch origin && git worktree add <dir> proto/v3.0.0-pool-wake`
+   (a local branch tracking it, so the evidence can be pushed), then
+   `cmake --preset release -G Ninja` (Z: clang-cl as for L1) and build.
+   The prototype's library is at `71f527a` code (the even-range split of
+   `a85ee31`, which Z's and K's split sittings ran); it predates dev's
+   corvus v1.2.1 pin and the `one_value` wrappers, which do not touch
+   threading. Do not merge dev into it.
+2. L1 on that build: 0 warnings, the correctness suite **137/137** (135,
+   the two guards' binary, and `test_thread_pool_count_override`),
+   `system_inspector --quick` showing the machine's own tier.
+3. Clock policy into the evidence ("Rules on every machine"): Linux the
+   `cpufreq` driver and governor and `intel_pstate/status`; macOS
+   `pmset -g`; Windows `powercfg /getactivescheme`.
+
+**A. The guards, unfixed and fixed** (I and K; Z did Windows).
+- Fixed: `ctest --test-dir <proto build> -R test_pool_idle_wake_guards
+  --output-on-failure`, five times. Expect pass every time.
+- Unfixed: a scratch worktree of `origin/dev/v3.0.0-corvus-adoption`
+  (no pool change), with the guard added and nothing else:
+  `git show origin/proto/v3.0.0-pool-wake:tests/test_pool_idle_wake_guards.cpp
+  > tests/test_pool_idle_wake_guards.cpp`, and in `tests/CMakeLists.txt`
+  after the `test_work_stealing_pool` line:
+  `create_libstats_gtest(test_pool_idle_wake_guards test_pool_idle_wake_guards.cpp)`.
+  Release build, run the binary five times. **Expect**
+  `IdleProcessBurnsNoCpu` to fail both its checks; `SubmitWakesAWorker`
+  may pass (the latency bound targets the Windows tick). A guard that
+  passes unfixed on the platform it targets is a stop-and-report. Remove
+  the scratch worktree afterwards; nothing from it is committed.
+
+**B. ThreadSanitizer on macOS** (K only; Linux is CI's, step 3). A
+separate build directory of the prototype, `-DCMAKE_BUILD_TYPE=RelWithDebInfo
+-DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread`, then `ctest -R
+"test_concurrency_stress|test_work_stealing_pool|test_thread_pool|test_pool_idle_wake_guards"`.
+Report pass counts and every `WARNING: ThreadSanitizer` with its stack.
+Not a timing run; do it before the quiet part, not during it.
+
+**C. The quiet measurement**, last in the sitting, under the leg rules
+(quiet gate, screen locked, nothing else running; Z: throttling opt-out,
+direct launch, display held on and no Kernel-Power 506/507 in the run). The bench is the prototype's
+`tools/bench/batch_gap_bench.cpp`, built with the library's own flags
+against the prototype's `libstats.a` (`tools/bench/README.md`). Set
+`LIBSTATS_THREAD_COUNT` in the environment before each process starts
+(it is read once). Each line below is one process; run the list twice
+(rounds 1 and 2), the order within a round as written.
+
+    D=Poisson,LogNormal,GammaCDF
+    S=4096,10000,12500,15000,20000,25000,50000,100000,200000
+    G=0,2000,20000
+    LIBSTATS_THREAD_COUNT=<low>  batch_gap_bench --dist $D --sizes $S --gaps $G > r<k>_gap_t<low>.csv
+    LIBSTATS_THREAD_COUNT=<high> batch_gap_bench --dist $D --sizes $S --gaps $G > r<k>_gap_t<high>.csv
+
+The three rows are a cheap kernel (Poisson PDF, about 1–9 ns per
+element), a middle one (LogNormal PDF) and a costly one (Gamma CDF,
+about 300 ns). About 8 minutes a process on K; four processes.
+
+| Machine | `<low>` / `<high>` | Differences |
+|---|---|---|
+| **K** (AVX2, macOS, 4C/8T) | 4 / 8 | A, B and C. Run first. |
+| **I** (AVX, Linux, 4C/8T) | 4 / 8 | A and C. C twice: under `schedutil`, then under `performance` (the user switches the governor and restores `schedutil`); name the files `r<k>_gap_t<n>_<governor>.csv`. Quiet gate as I's: load below 0.30. |
+| **M** (NEON, macOS, 4P+4E) | 4 / 8 | C only. Record which cores the workers ran on if `powermetrics` is available [user approves]; otherwise say it was not recorded. |
+| **Z** (AVX-512, Windows, 6C/12T) | 6 / 12 | C only, with `S=10000,12500,15000,20000,25000` (Z's 2026-11-27 run has the rest). |
+
+**D. The trace** [user, 2026-11-29] (I, M and Z; K's is
+`docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`). After C,
+under the same quiet rules; about 10 minutes a round on K. It records which
+worker ran each range and when, to show per machine (1) whether a range is
+left waiting for a CPU when the pool has a thread per logical CPU, and (2)
+how late workers start after a gap: the inputs to step 5's range count and
+minimum work per range. Build `tools/bench/pool_trace.cpp` as
+`batch_gap_bench`, against the same `libstats.a`. Linux and macOS:
+`PROBE=<binary> LIB=<build>/libstats.a OUT=<evidence dir>/trace T_LOW=<low>
+T_HIGH=<high> MAX_LOAD=<gate> tools/bench/pool_trace_run.sh`, launched
+detached. `<high>` is the logical CPU count (8 on I and M, 12 on Z), so
+the matrix is Gamma CDF at 20,000 and 15,000 on `<high>` threads at nine
+gaps from 0 to 20 ms, Gamma CDF 20,000 on `<low>` and `<high>`−1 threads
+at 0, 2 and 20 ms, and LogNormal PDF 10,000 on every count from `<low>`
+to `<high>` at 0, 2 and 20 ms; two rounds. Z: the same matrix through
+`scripts/windows_quiet_run.ps1`. I: under `schedutil` only. M: P and E
+cores are not told apart by the probe; say so. Report in
+`<evidence dir>/trace/README.md`, the layout of K's: per cell the median
+ns per element, workers used, most pieces on one worker and the last start
+and end, and whether the `<high>` cells read two values.
+
+**Report.** Evidence under `docs/bench-evidence/<date>-<machine>-pool-proto/`
+on the prototype branch: the CSVs, the run log with the gate reading at
+each start, the clock policy, `system_inspector --quick`, the scripts as
+`.txt`, and a README with, per row, thread count and gap, PARALLEL as a
+fraction of VECTORIZED at each size (mean of the two rounds; the layout
+of Z's `2026-11-27-zen4-pool-proto/README.md`), and the smallest size
+from which PARALLEL is at least 1.25× faster at every larger size.
+`git pull --rebase` before pushing to the prototype branch. Then the
+machine's status line on this branch gets one entry: done, head, the
+evidence path and the two findings (better thread count by size; the
+1.25× crossover at 2 ms per row).
+
+**K, done 2026-11-28** at `0b14ac9` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-28-kabylake-pool-proto/`, `c849147`).
+L1: 0 warnings, 137/137. A: the idle guard fails unfixed 5/5 (3.0 s of
+CPU in 2 s idle) and passes fixed 5/5 (0.04–0.10 ms); the latency guard
+passes both ways, as expected off Windows. B: ThreadSanitizer, 5/5
+pass, no report. C, quiet: the 1.25× crossover at a 2 ms gap is
+Poisson PDF 12,500 (4 threads) and 10,000 (8), LogNormal PDF 50,000,
+Gamma CDF at or below 4,096 (back to back: 4,096, 10,000, 4,096); 20 ms
+reads as 2 ms. 8 threads beat 4 from 50,000 up on every row and gap
+(0.61–0.94 of the time) and are level or slower on LogNormal between
+10,000 and 25,000. No stop condition met.
+
+**Z, done 2026-11-28** at `0b14ac9` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-28-zen4-pool-proto/`, `a0207c0`). L1: 0
+warnings, 137/137, AVX-512. C only, quiet, display held on, no Modern
+Standby event in the run; all runbook sizes rather than 10,000–25,000
+alone, because the 2026-11-27 run has no LogNormal row. The 1.25×
+crossover at a 2 ms gap is Poisson PDF and Gamma CDF 10,000 (6 and 12
+threads), LogNormal PDF 50,000 (6) and 25,000 (12); at 20 ms LogNormal
+moves to 100,000 (6) and 50,000 (12). 6 threads beat 12 at 10,000 back
+to back (1.15–1.39×); 12 beat 6 from 25,000 up on Poisson PDF and Gamma
+CDF (1.19–1.77×); LogNormal back to back is level or better on 6 up to
+100,000. At 15,000, 12 threads are level with 6 on every row (not
+traced). No stop condition met.
+
+**I, done 2026-11-29** at `06bc3f1` (evidence on the prototype branch,
+`docs/bench-evidence/2026-11-29-ivybridge-pool-proto/`, `927e98d`). L1:
+0 warnings, 137/137, AVX. A: the idle guard fails unfixed 5/5 (4.7–5.2 s
+of CPU in 2 s idle) and passes fixed 5/5; the latency guard passes both
+ways. C, quiet, under `schedutil` and under `performance`; D under
+`schedutil`. **A stop condition is met under `schedutil` on 4 threads**:
+LogNormal PDF at 25,000 is 1.26× (2 ms) and 1.29× (20 ms) slower under
+PARALLEL (8 threads 1.19 and 1.16; `performance` 0.54). The 1.25×
+crossover at a 2 ms gap under `schedutil` is Poisson PDF 200,000 (4
+threads) and 25,000 (8), LogNormal PDF above 200,000 (4) and 100,000
+(8), Gamma CDF 10,000 (4) and 4,096 (8); under `performance` 4,096,
+12,500 and 4,096 at either count. After a gap 8 threads beat 4 on every
+row from 10,000 up. The trace: the eighth worker starts 0.2–0.7 ms late
+in every spaced Gamma CDF call, and 7 threads are slower than 8 at
+every gap. Detail in I's status line.
+
+**M, done 2026-11-29** at `06bc3f1` (code `71f527a`; evidence on the
+prototype branch, `docs/bench-evidence/2026-11-29-m1-pool-proto/`,
+`1c706a2`). L1: 0 warnings, 137/137, NEON. C and D only, quiet, nineteen
+user processes suspended around each item, ambient 3.8–7.7% at every start;
+`powermetrics` cluster residency recorded per process (the probe cannot tell
+P from E). C: the 1.25× crossover at a 2 ms gap is Poisson PDF 12,500 (4 and
+8 threads), LogNormal PDF 50,000, Gamma CDF at or below 4,096, as on K;
+20 ms costs more than 2 ms (Poisson 15,000 and 20,000). 8 threads beat 4 by
+1.2× on Gamma CDF everywhere, on Poisson from 50,000 back to back and after
+2 ms, and lose after 20 ms below 50,000 on every row. D: no stranded range
+and no two-valued cell; the 8-thread Gamma CDF call is paced by the four
+efficiency-core ranges (1.65× the P-core range time), the P cores idle for
+its last 40%; LogNormal 10,000 after a gap costs more with each added
+thread. Round-1 transients re-checked clean, the LogNormal 15,000 reading
+traced to a plateau from 12,500. No stop condition met.
+
+**Stop and report** on: a guard that passes unfixed where it should fail,
+or fails fixed; any ThreadSanitizer report; a correctness failure on the
+prototype; PARALLEL more than 1.25× slower than VECTORIZED at 25,000 or
+above.
+
+### Step 5, E1 sitting — runbook [I, M, Z; written 2026-12-01 from K's two runs]
+
+What I, M and Z run on `proto/v3.0.0-pool-wake` for step 5's E1. The three
+sittings are independent; each commits only its own evidence directory. K's
+records, whose layout to follow: `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`
+and `.../2026-12-01-kabylake-e1-followup/`.
+
+**What it decides** [user, after all three]: guided or fixed pieces, whether
+the caller takes part, and whether a thread per logical CPU holds under B. K's
+candidate is `guidedNC`; the question per machine is whether its scheduler
+starts woken workers late while the caller keeps its CPU (K: 40–63 µs against
+11–15 µs when the caller blocks).
+
+**Setup.**
+1. Update the prototype worktree from step 4's sitting: `git fetch origin &&
+   git pull --rebase` to `39a964f` or later. The library is unchanged since
+   `06bc3f1` (I and M need no rebuild); Z's build was already at the even
+   split (`a85ee31`, rebuilt 2026-11-28; `ninja` had no work on
+   2026-12-01), and its correctness suite was rerun (137/137).
+2. Build `tools/bench/sched_probe.cpp` as `batch_gap_bench` (`tools/bench/README.md`),
+   against the same `libstats.a` and the fetched corvus, with the library's
+   tier definitions. K's line, from the worktree root:
+   `c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX2=1 -DLIBSTATS_HAS_AVX=1
+   -DLIBSTATS_HAS_SSE2=1 -Iinclude -Iinclude/libstats -Ibuild-release/generated
+   -isystem build-release/_deps/corvus-src/include tools/bench/sched_probe.cpp
+   build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a -L<hwy lib dir>
+   -lhwy -lhwy_contrib -lpthread -o <scratch>/sched_probe`.
+   I: `-DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1`, g++ or clang++. M: no x86
+   definitions (NEON is detected from the compiler), `-L/opt/homebrew/lib`.
+   Z: the flags of part C's step 3 in "Windows (Zen 4)" of that README
+   (`/arch:AVX512`, the four `/DLIBSTATS_HAS_*=1`, `NOMINMAX`), linking
+   `stats_static.lib`, `corvus.lib`, `hwy.lib`, `hwy_contrib.lib`; the probe
+   is standard C++ only but has not been built under clang-cl yet. Build it
+   after the library: the run script stops if the probe is older.
+3. Smoke test: `SMOKE=1` with the variables below (one short pass, no
+   gate). Check the header line reads `T=<n> shared_dist=0` and every row
+   prints `BitIdentical=1`.
+4. Clock policy into the evidence, as in step 4 (the script records Linux's
+   and macOS's itself; Z: `powercfg /getactivescheme`).
+
+**The run.** `tools/bench/sched_probe_run.sh` (Linux, macOS), launched
+detached, screen locked:
+`PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir> T_LOW=<low> T_HIGH=<high>
+MAX_LOAD=<gate> tools/bench/sched_probe_run.sh`.
+Two rounds, each: quiet at `<high>`, `<high>`−1 and `<low>` threads; a
+traced quiet pass (`SCHED_TRACE=1`, five B rules) at `<high>` and
+`<high>`−1; then the three counts again with `SPIN` (default 2) busy loops
+running, the gate checked before they start. Rules `vec`, `even`,
+`ranges2`, `claim4`, `claim16`, `claim16NC`, `guided`, `guidedNC`; Gamma CDF
+15,000 and 20,000, LogNormal and Poisson PDF 10,000; gaps 0, 2 and 20 ms.
+About an hour on K.
+
+| Machine | `<low>` / `<high>` | Gate and differences |
+|---|---|---|
+| **I** (AVX, Linux, 4C/8T) | 4 / 8 | `MAX_LOAD=0.30`. Under `schedutil` only. |
+| **M** (NEON, macOS, 4P+4E) | 4 / 8 | The 1-minute load idles at 4–10 on M, so the script's load gate cannot pass: run its matrix through a wrapper with M's step-4 gate (ambient CPU below 8% in two 10 s windows, the noise processes suspended; `docs/bench-evidence/2026-11-29-m1-pool-proto/trace_run.sh.txt` is the pattern), or set `MAX_LOAD` above the idle load and record the ambient CPU at each start. `powermetrics` cluster residency if the user starts it; the probe cannot tell P from E cores, so the trace's runner numbers do not say which cluster ran a piece. |
+| **Z** (AVX-512, Windows, 6C/12T) | 6 / 12 | The same matrix in a PowerShell launcher through `scripts/windows_quiet_run.ps1` (dev): each process direct and opted out of throttling, the display held, the 8% CPU gate, Kernel-Power 506/507 logged. Pattern: `docs/bench-evidence/2026-11-28-zen4-pool-split/trace/quiet.ps1.txt` (prototype branch). Spinners: two `Start-Process` busy loops (e.g. `powershell -c "while(1){}"`), stopped after each round's loaded half. Environment variables `LIBSTATS_THREAD_COUNT` and `SCHED_TRACE` set per process. |
+
+**Report.** Evidence under `docs/bench-evidence/<date>-<machine>-e1-sched/`
+on the prototype branch: the CSVs and trace files, `run.txt` with the gate
+reading at each start, `environment.txt`, the scripts as `.txt`, and a README
+in the layout of K's follow-up: (1) Gamma CDF quiet per thread count and rule,
+median and 90th-percentile ranges and means, and how many cells exceed
+`even`'s typical tail; (2) the trace: first and last worker start, runners
+used, the caller's share, caller-joins against NC; (3) cheap rows as a
+fraction of `even`; (4) the spinner condition; (5) "For step 5". K's
+`analyze_e1b.py.txt` reads the CSVs and trace files of this matrix (rules not run print `-`).
+`git pull --rebase` before pushing. Then the machine's line in step 5's E1
+entry above gets one entry: done, head, evidence path, and whether
+`guidedNC` holds as the candidate there.
+
+**Stop and report** on: any `BitIdentical=0`; a probe that hangs (a
+lost completion count); a gate that never passes.
 
 ### K against I: two mechanisms, one symptom [DERIVED from the two L7 runs, K, 2026-11-23]
 
@@ -1526,6 +3245,23 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   worse than the v2.5.0 block, on every ISA.
 
 ## Known Gaps [OPEN]
+- **Audit against the fleet performance-measurement standard** [OPEN,
+  2026-12-04]: [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md)
+  binds corvus only. Check libstats's benchmarks and timing tools against
+  each rule, record where it stands here, then name the standard in the
+  AGENTS.md reading map. Until then it does not bind this repo.
+- Found by the release PR's documentation review [user, 2026-11-25]
+  over 28 documents, and not acted on [OPEN]:
+  - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
+    the like) that `CMakeLists.txt` no longer defines.
+  - `tools/copy_move_stress.cpp` and `tools/CMakeLists.txt` say "19
+    distributions"; there are 27.
+  - `dispatch_thresholds.h` and `scripts/derive_threshold_rows.py` carry
+    runbook identifiers and machine letters in comments.
+  - `docs/NEON_LOG_DERIVATION.md`: a bound near line 94 that may be a typo
+    in the mathematics, and two measured figures for scalar `std::log`
+    that differ slightly (2.72 and 2.75 ns). Not changed: it is a
+    provenance record.
 - **CI on ubuntu-26.04** [2026-11-11]: the jobs that install versioned
   tools are pinned to `ubuntu-24.04` (#294, CI House Style §1). Moving the
   pin needs two things first: lcov 2.4 fails with `inconsistent` under
@@ -1576,7 +3312,85 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   #111 (`LgammaDiffDd` cost) are the v1.3.0 work that v3.1.0 waits on;
   #44 (von Mises quadrature machinery, fixed-cost incomplete gamma/beta)
   and #45 (`expm1`, `log1pmx` spans, landed) came from v2.5.0. The
-  corvus session is the user's own.
+  corvus session is the user's own. What its v1.3.0 milestone asks of
+  this repo is the subsection below.
 - **standards**: the Node 20 action finding and the capture-harness
   convention (one harness for warm-up, the quiet gate, the throttling
   opt-out and the bundle layout) are candidates for the fleet repo.
+
+### corvus v1.3.0 — what it asks of this repo [OPEN; K, 2026-11-27, from its six open issues]
+
+corvus's v1.3.0 milestone ("Scalar paths and ISA tuning") holds #22, #97,
+#110, #111, #120 and #121; v1.4.0 holds #19. Read against this branch's
+code at `7c4b809`. Item 1 is done; the rest are rules for measuring
+and for the bump.
+
+1. **The overload-set break is fixed ahead of the bump [user, 2026-11-27;
+   K, `05fdb41`].** `corvus_scalar(Fn, …)` in
+   `src/math_utils.cpp` took a corvus function by name and deduced its
+   type, which works only while the name is one function. corvus #110
+   adds scalar overloads for the span-only functions, and each name then
+   becomes an overload set, as `gamma_p` and the seven others did at
+   v1.1.0. The template is gone: twelve named wrappers in a `one_value`
+   namespace (`erf`, `erfc`, `erfinv`, `erfcinv`, `lgamma`, `lbeta`,
+   `digamma`, `trigamma`, `i0`, `i1`, `i0e`, `i1e`) each call the span
+   form with explicit spans, and the fifteen calls use them. Shown on K:
+   with the twelve scalar overloads declared ahead of `corvus.h`, the
+   old file fails to compile (15 errors, "no matching function for call
+   to 'corvus_scalar'") and the new one compiles; `accuracy_sweep`'s
+   26,882 rows are bit-identical before and after; 0 warnings, 135/135.
+   No test guards it: the break needs a corvus that does not exist yet.
+   At the v1.3.0 bump each wrapper's body becomes the scalar entry,
+   which corvus promises returns the bits of a length-1 span; a sweep
+   with no row moved is the proof, as for v1.2.1.
+2. **A v1.3.0 that carries #22 is an accuracy bump on the tiers it
+   covers, not a patch [rule for the bump].** #22 is a non-gather kernel
+   for gather-weak CPUs before AVX-512 (Kaby Lake's class); it is a
+   different method and corvus does not expect bit-identity. Where
+   corvus dispatches it, this repo owes L2 and L2b again: the `isa=`
+   block, `data/accuracy/allow_<ISA>.csv` and the row gate. #110, #111,
+   #120 and #121 are performance only and need the no-row-moved sweep.
+   Before that bump, check that no test on a corvus-backed route asserts
+   exact bits where the published bound is what is promised [not
+   audited].
+3. **On K, a comparison of two builds under about 1.3× on a gather-kernel
+   route is not a result until the link is checked (#120).** A load that
+   follows an AVX2 gather is delayed when it touches bytes 0x7c0–0x7cf
+   of its page, and the linker decides whether a kernel's literal lies
+   there: 10–30 ns per one-value call on `erf`, and 19% on `erfinv` at
+   batch (54.5 against 45.8 ns per element). The routes exposed are the
+   ones through corvus's table kernels (`erf`, `erfinv`, `erfcinv`,
+   `lgamma` and their consumers); libstats' own AVX2 kernels use no
+   gather. It bears on three things here: #156's 1.25× guard read on K,
+   the VECTORIZED side of every kAvx2 row captured through those
+   kernels, and any A/B on K. Check with corvus's
+   `docs/bench-evidence/2026-11-26-kaby-v1.2.1/n7/window_check.py`
+   against the executable, or relink with the constants moved 64 bytes.
+   Which of K's committed figures were taken with a literal in the
+   window is not known. Nothing a consumer can do removes it; corvus's
+   candidates are an aligned constant table or #22.
+4. **A guard or baseline figure comes from at least three fresh
+   processes (#97).** `digamma`, `trigamma` and `i0` read at one of two
+   speeds, 1.50× apart, from process to process on Zen 4, cause unknown
+   and suspected to follow buffer addresses. The routes here are von
+   Mises (`i0`) and the entropy and fitting paths (`digamma`,
+   `trigamma`). The benches' three passes are three processes already;
+   a single run of one of those routes is not a regression reading.
+5. **Keep one-value calls at length 1, and do not build spans of 2 to
+   N−1 values in place just before a call (#121).** v1.2.1 fixed the
+   one-element case only: a caller that writes N or more values and then
+   calls still waits on its own stores (about 30 ns on `erfinv`), and a
+   2- or 3-element tail after a full vector is 2–8 ns slower than
+   before on AVX2. The batch wrappers here fill their constant-parameter
+   block once before the loop, so only a batch's first block can pay it.
+   #338 (a batch quantile) should hand corvus long spans, not short ones
+   assembled per call.
+6. **Normalising constants are the consumer side of #110 and #111.**
+   `lbeta` costs 1.2–1.8 µs a call on the non-FMA tier and is 31–48% of
+   four concurrency races there, most of it `LgammaDiffDd`, which a
+   scalar entry does not remove. What this repo controls is how often it
+   asks: once per parameter set, from the cache. Whether any setter
+   recomputes a constant it did not change is not audited.
+7. **#19 (v1.4.0)** is the von Mises complement 1 − I₁/I₀ in
+   double-double. `bessel_i1_i0_complement` stays here until then, in
+   one function, as #47's decision 5 left it.

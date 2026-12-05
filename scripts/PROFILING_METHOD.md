@@ -387,8 +387,10 @@ PowerShell 5.x which lacks the `utf8NoBOM` encoding identifier.
 Keep the screen unlocked, or opt each measured process out of Windows power
 throttling. A locked screen runs a process at base clock (~1.5× slower scalar
 and vectorized, 1.3× parallel), which shifts crossovers toward PARALLEL. The
-opt-out is per process and not inherited by children; the helper is
-`docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1`. See
+opt-out is per process and not inherited by children. Hold the display on
+for the whole capture as well, locked or not: the display turning off enters
+Modern Standby, which can suspend the run. Helpers for both:
+`scripts/windows_quiet_run.ps1`. See
 `docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling".
 
 ---

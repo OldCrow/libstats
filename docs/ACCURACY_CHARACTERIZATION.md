@@ -1852,20 +1852,20 @@ Sweep banner: `commit=cfbb992  isa=NEON  date=2026-11-21`
 
 ## Generated tables: AVX
 
-Sweep banner: `commit=98810cf  isa=AVX  date=2026-11-21`
+Sweep banner: `commit=1eb88ab  isa=AVX  date=2026-11-29`
 
 ### bernoulli
 
 | method | source | max_abs | max_rel | p99_rel | law_frac(cdf) | batch_vs_scalar | worst_x |
 |---|---|---|---|---|---|---|---|
-| cdf | scalar | 2.876e-17 | 2.876e-17 | 2.876e-17 | 4.075e-31 | - | 0 |
-| cdf | batch | 2.876e-17 | 2.876e-17 | 2.876e-17 | 4.075e-31 | abs=0, rel=0 | 0 |
+| cdf | scalar | 2.876e-17 | 2.876e-17 | 2.876e-17 | 0 | - | 0 |
+| cdf | batch | 2.876e-17 | 2.876e-17 | 2.876e-17 | 0 | abs=0, rel=0 | 0 |
 | logpdf | scalar | 5.192e-16 | 9.356e-17 | 9.356e-17 | - | - | 0 |
 | logpdf | batch | 5.192e-16 | 9.356e-17 | 9.356e-17 | - | abs=0, rel=0 | 0 |
 | pdf | scalar | 2.876e-17 | 4.235e-16 | 4.235e-16 | - | - | 1 |
 | pdf | batch | 2.876e-17 | 4.235e-16 | 4.235e-16 | - | abs=0, rel=0 | 1 |
 | quantile | scalar | 0 | 0 | 0 | - | - | 0 |
-| survival | scalar | 1.133e-46 | 3.092e-46 | 3.092e-46 | 1.008e-31 | - | 0 |
+| survival | scalar | 0 | 0 | 0 | 0 | - | 0 |
 
 ### beta
 
@@ -1897,13 +1897,13 @@ Sweep banner: `commit=98810cf  isa=AVX  date=2026-11-21`
 
 | method | source | max_abs | max_rel | p99_rel | law_frac(cdf) | batch_vs_scalar | worst_x |
 |---|---|---|---|---|---|---|---|
-| cdf | scalar | 1.11e-16 | 2.847e-16 | 2.704e-16 | 0.06838 | - | -3.1831e+205 |
-| cdf | batch | 1.11e-16 | 2.847e-16 | 2.704e-16 | 0.06838 | abs=0, rel=0 | -3.1831e+205 |
-| logpdf | scalar | 2.336e-13 | 1.232e-15 | 1.168e-15 | - | - | -0.000318309 |
-| logpdf | batch | 2.336e-13 | 1.232e-15 | 1.168e-15 | - | abs=2.274e-13, rel=1.027e-15 | -0.000318309 |
-| pdf | scalar | 4.075e-11 | 4.213e-16 | 3.465e-16 | - | - | -3.1831e+145 |
-| pdf | batch | 4.075e-11 | 4.213e-16 | 3.465e-16 | - | abs=0, rel=0 | -3.1831e+145 |
-| quantile | scalar | 5.403e+289 | 2.543e-16 | 2.543e-16 | - | - | 0.1 |
+| cdf | scalar | 1.11e-16 | 2.904e-16 | 2.704e-16 | 0.06838 | - | -3.1831e+265 |
+| cdf | batch | 1.11e-16 | 2.904e-16 | 2.704e-16 | 0.06838 | abs=0, rel=0 | -3.1831e+265 |
+| logpdf | scalar | 2.333e-13 | 1.232e-15 | 1.168e-15 | - | - | -0.000318309 |
+| logpdf | batch | 2.333e-13 | 1.232e-15 | 1.168e-15 | - | abs=2.274e-13, rel=1.027e-15 | -0.000318309 |
+| pdf | scalar | 4.075e-11 | 3.465e-16 | 3.209e-16 | - | - | 3.1831e+15 |
+| pdf | batch | 4.075e-11 | 3.465e-16 | 3.209e-16 | - | abs=0, rel=0 | 3.1831e+15 |
+| quantile | scalar | 1.505e+289 | 2.543e-16 | 2.543e-16 | - | - | 0.1 |
 | survival | scalar | 8.227e-17 | 3.305e-16 | 2.281e-16 | 0.04219 | - | 3.07768e-06 |
 
 ### chi_squared

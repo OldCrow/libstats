@@ -51,6 +51,21 @@ and LogNormal CDFs; 200- to 320-bit precision for the SIMD trig/exp/log kernels)
 
 A new regression guard must be shown to fail against the unfixed state, on
 the platform it targets, before it is trusted; see `AGENTS.md`, "Testing".
+Two ways a guard can be structurally unable to fail, both seen on #97:
+
+- **It passes on either side of the bug.** Asserting "Tier 2 is accurate to
+  1.6e-7" also passes on a Tier 1 build, so it would never notice a
+  regression. Make the assertion two-sided: decide the expected state
+  independently (there, from `__cpp_lib_math_special_functions`) and require
+  the library to agree.
+- **It never runs.** That guard was first appended to a `timing`-labelled
+  binary, and CI's correctness run is `-LE "timing|benchmark"`, so it
+  executed on no runner. Green CI meant only that it compiled.
+
+Reading the test catches neither; running it once against the broken build
+catches both. Platform matters too: the defect it guarded (libstdc++
+throwing `std::domain_error` from `std::cyl_bessel_i` through a `noexcept`
+frame) does not reproduce on MSVC.
 
 ## Stress test
 

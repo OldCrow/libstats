@@ -250,6 +250,7 @@ dist.getProbability(std::span<const double>(values),
 
 ## Practical guidance
 
+- Call `stats::initialize_performance_systems()` for optimal batch performance.
 - Use the default hint unless profiling shows a reason to override it.
 - Use `MINIMIZE_LATENCY` for small batches in latency-sensitive code.
 - Use `MAXIMIZE_THROUGHPUT` to take the platform's multi-threaded strategy for large batches.

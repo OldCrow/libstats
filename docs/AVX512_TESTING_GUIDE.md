@@ -38,9 +38,10 @@ See `docs/BUILD_SYSTEM_GUIDE.md` for the `/arch:` flag set.
 A timing run on Zen 4 must opt every measured process out of Windows power
 throttling and launch it directly, not through ctest (a child does not
 inherit the opt-out). Otherwise a locked screen drops the clock and the
-result reads like a dispatch-threshold anomaly. See `docs/VALIDATION_HISTORY.md`,
-"Zen 4 timing: power throttling"; helper script
-`docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/nothrottle.ps1`.
+result reads like a dispatch-threshold anomaly. It must also hold the display
+on for its lifetime, or the display turning off enters Modern Standby, which
+can suspend the run. See `docs/VALIDATION_HISTORY.md`,
+"Zen 4 timing: power throttling"; helpers in `scripts/windows_quiet_run.ps1`.
 
 ## Runtime validation
 
