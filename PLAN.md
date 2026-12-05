@@ -1006,10 +1006,6 @@ Filed from this work into the patch milestone: #314, #315, #316, #317,
 #318, #319, #334. Small and unfiled:
 - `scripts/analyze_crossovers.py` reports Uniform and NegBinomial as "not
   in table" (a wrapped row; a name mismatch). The derive script reads both.
-- `src/simd_avx.cpp`'s cos/sin comment still reads "UNPROVEN LEG"; the
-  native gate reads 1 ULP.
-- Clang without an FMA tier warns that `kBudgetTight` is unused
-  (`tests/test_trig_ulp_gates.cpp`).
 - The Windows CI legs warn that `ilammy/msvc-dev-cmd` v1.13.0 targets
   Node 20. It is that action's latest release; harmless today. The likely
   fix is a script step calling `vcvars64.bat`, probably fleet-wide.
@@ -3300,7 +3296,7 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
 ## Cross-Repo Dependencies [OPEN]
 - **pylibstats** pins this repo by a `find_package` floor and a
   FetchContent `GIT_TAG` in its `CMakeLists.txt`; its pin-currency canary
-  fails when it falls behind. It is at v2.5.0 (pylibstats 0.8.0). v3.0.0
+  fails when it falls behind. It is at v2.5.1 (pylibstats 0.8.1). v3.0.0
   needs a major-version floor change and brings corvus into the wheels
   (pylibstats #20, #26): the Windows wheel (accept corvus's AVX2 cap
   under cl.exe, or build with clang-cl), the NOTICE and Apache-2.0 text
