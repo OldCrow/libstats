@@ -122,6 +122,15 @@ bool g_sleepGap = false;
 // SCHED_WAKE=batch: a B rule wakes its helpers with one submitBatch (see the file header).
 bool g_batchWake = false;
 
+// SCHED_JOIN_US=<us>: the bound on a J rule's wait for its first worker (unset: unbounded).
+// SCHED_JOIN_WAIT=cv|yield: how the caller waits (default cv). See Job::waitFirstWorker.
+long g_joinUs = -1;
+bool g_joinYield = false;
+// SCHED_JOIN_HOLD=1: hold every helper at the job's door until the caller's bounded wait ends, so
+// the bound fires on every call and JoinWaitUs measures the wait the mechanism achieves. Needs
+// SCHED_JOIN_US. A check of the wait, not a schedule: its timings are not a result.
+bool g_joinHold = false;
+
 #ifdef _WIN32
 HANDLE hiresTimer() {
     static HANDLE h = CreateWaitableTimerExW(
@@ -157,6 +166,13 @@ double gap(double us) {
         }
     }
     return std::chrono::duration<double, std::micro>(clk::now() - t0).count();
+}
+
+double meanOf(const std::vector<double>& v) {
+    double t = 0;
+    for (double x : v)
+        t += x;
+    return v.empty() ? 0.0 : t / static_cast<double>(v.size());
 }
 
 double quantile(std::vector<double> v, double q) {
@@ -203,7 +219,9 @@ struct Piece {
 struct Trace {
     clk::time_point t0;
     double submit_ns = 0;
-    int callCpu = -1;  // SCHED_CPU: the caller's CPU at the call's start
+    double join_ns = 0;         // J: the caller's wait for its first worker, this call
+    bool join_timeout = false;  // J: the bound (SCHED_JOIN_US) ended that wait
+    int callCpu = -1;           // SCHED_CPU: the caller's CPU at the call's start
     std::vector<Piece> pieces;
     std::atomic<std::size_t> np{0};
 };
@@ -305,6 +323,7 @@ struct Job {
     std::atomic<std::size_t> next{0};       // fixed: next piece; guided: next element
     std::atomic<std::size_t> doneElems{0};  // the call is complete when this reaches n
     std::atomic<bool> workerIn{false};      // J: a worker has entered the job
+    std::atomic<bool> held{false};          // SCHED_JOIN_HOLD: helpers wait while set
     std::mutex m;
     std::condition_variable cv;
 
@@ -337,6 +356,8 @@ struct Job {
     }
 
     void work(int runner) {
+        while (runner != 0 && held.load(std::memory_order_acquire))
+            std::this_thread::yield();
         if (runner != 0 && !workerIn.exchange(true, std::memory_order_acq_rel)) {
             std::lock_guard<std::mutex> lk(m);
             cv.notify_all();
@@ -358,10 +379,31 @@ struct Job {
         }
     }
 
-    // J: block (not spin, so the caller gives up its CPU) until a worker has entered the job.
+    // J: wait, giving up the CPU, until a worker has entered the job. SCHED_JOIN_US bounds the
+    // wait (unset: unbounded, E2's late join as run); SCHED_JOIN_WAIT picks the mechanism: cv, a
+    // timed condition-variable wait (MSVC times it in whole milliseconds), or yield, a loop of
+    // std::this_thread::yield until a worker enters or the bound passes. Records the wait achieved
+    // and whether the bound ended it.
     void waitFirstWorker() {
-        std::unique_lock<std::mutex> lk(m);
-        cv.wait(lk, [this] { return workerIn.load(std::memory_order_acquire); });
+        const auto t = clk::now();
+        bool timedOut = false;
+        const auto entered = [this] { return workerIn.load(std::memory_order_acquire); };
+        if (g_joinUs < 0) {
+            std::unique_lock<std::mutex> lk(m);
+            cv.wait(lk, entered);
+        } else if (g_joinYield) {
+            const auto deadline = t + std::chrono::microseconds(g_joinUs);
+            while (!entered() && clk::now() < deadline)
+                std::this_thread::yield();
+            timedOut = !entered();
+        } else {
+            std::unique_lock<std::mutex> lk(m);
+            timedOut = !cv.wait_for(lk, std::chrono::microseconds(g_joinUs), entered);
+        }
+        if (trace) {
+            trace->join_ns = nsSince(t);
+            trace->join_timeout = timedOut;
+        }
     }
 
     void waitAll() {
@@ -377,6 +419,8 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     job->trace = trace;
     if (trace) {
         trace->np.store(0, std::memory_order_relaxed);
+        trace->join_ns = 0;
+        trace->join_timeout = false;
         trace->callCpu = cpuNow();
         trace->t0 = clk::now();
     }
@@ -384,6 +428,7 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     job->n = n;
     job->threads = threads;
     job->fixedPieces = fixedPieces;
+    job->held.store(g_joinHold && callerJoins && joinLate, std::memory_order_relaxed);
     // Upper bound on pieces, so no more workers are woken than there are pieces.
     const std::size_t maxPieces = fixedPieces ? fixedPieces : std::max<std::size_t>(1, n / 256);
     const std::size_t runners = std::min(threads, maxPieces);
@@ -400,6 +445,7 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     if (callerJoins) {
         if (joinLate && helpers > 0)
             job->waitFirstWorker();
+        job->held.store(false, std::memory_order_release);
         job->work(0);
     }
     job->waitAll();
@@ -499,16 +545,43 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SCHED_WAKE must be loop or batch, not %s\n", wakeEnv);
         return 2;
     }
+    const char* joinUsEnv = std::getenv("SCHED_JOIN_US");
+    if (joinUsEnv && *joinUsEnv) {
+        char* end = nullptr;
+        const long v = std::strtol(joinUsEnv, &end, 10);
+        if (*end != '\0' || v < 0) {
+            std::fprintf(stderr, "SCHED_JOIN_US must be a whole number of us, not %s\n", joinUsEnv);
+            return 2;
+        }
+        g_joinUs = v;
+    }
+    const char* joinWaitEnv = std::getenv("SCHED_JOIN_WAIT");
+    if (joinWaitEnv && std::strcmp(joinWaitEnv, "yield") == 0) {
+        g_joinYield = true;
+    } else if (joinWaitEnv && *joinWaitEnv && std::strcmp(joinWaitEnv, "cv") != 0) {
+        std::fprintf(stderr, "SCHED_JOIN_WAIT must be cv or yield, not %s\n", joinWaitEnv);
+        return 2;
+    }
+    const char* holdEnv = std::getenv("SCHED_JOIN_HOLD");
+    g_joinHold = holdEnv && std::strcmp(holdEnv, "1") == 0;
+    if (g_joinHold && g_joinUs < 0) {
+        std::fprintf(stderr,
+                     "SCHED_JOIN_HOLD=1 needs SCHED_JOIN_US: an unbounded wait would hang\n");
+        return 2;
+    }
 
 #ifdef SCHED_HAS_CPU
     std::printf("# qos worker_asked=%s caller_asked=%s caller_reads=%s workgroup=%d\n",
                 qosName(g_workerQos), cqEnv && *cqEnv ? cqEnv : "-", qosName(qos_class_self()),
                 wantWg ? 1 : 0);
 #endif
-    std::printf("# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s wake=%s\n", T,
-                sharedDist ? 1 : 0,
-                std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
-                g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop");
+    std::printf(
+        "# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s wake=%s join_us=%ld "
+        "join_wait=%s join_hold=%d\n",
+        T, sharedDist ? 1 : 0,
+        std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
+        g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop", g_joinUs,
+        g_joinUs < 0 ? "unbounded" : (g_joinYield ? "yield" : "cv"), g_joinHold ? 1 : 0);
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
         "GapAchievedUs,Wake\n");
@@ -534,7 +607,7 @@ int main(int argc, char** argv) {
         std::printf(
             "#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,"
             "WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,"
-            "Runners\n");
+            "Runners,JoinWaitUs,JoinTimeoutFrac,JoinWaitP90Us,JoinWaitMaxUs\n");
     if (g_cpuTag)
         std::printf(
             "#cpu,Row,Size,Gap_us,Threads,Schedule,ECpus,ElemsOnE,CallerElemsOnE,"
@@ -598,7 +671,7 @@ int main(int argc, char** argv) {
                     const bool same = std::memcmp(ys.data(), ref.data(), n * sizeof(double)) == 0;
                     std::vector<double> ns;
                     std::vector<double> gapsDone;
-                    std::vector<std::vector<double>> tr(9);
+                    std::vector<std::vector<double>> tr(11);
                     std::vector<std::vector<double>> cu(9);  // SCHED_CPU, per call
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
@@ -632,6 +705,8 @@ int main(int argc, char** argv) {
                             tr[6].push_back(lastEnd / 1e3);
                             tr[7].push_back(longest / 1e3);
                             tr[8].push_back(static_cast<double>(used.size()));
+                            tr[9].push_back(trace.join_ns / 1e3);
+                            tr[10].push_back(trace.join_timeout ? 1.0 : 0.0);
                             if (g_cpuTag) {
                                 const auto onE = [eCpus](int c) { return c >= 0 && c < eCpus; };
                                 double eE = 0, cEonE = 0, moved = 0, movedCl = 0, pE = 0, pNs = 0,
@@ -687,11 +762,12 @@ int main(int argc, char** argv) {
                     if (tracing && isB)
                         std::printf(
                             "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"
-                            "%.1f,%.0f\n",
+                            "%.1f,%.0f,%.1f,%.3f,%.1f,%.1f\n",
                             row.c_str(), n, g, T, s.c_str(), quantile(tr[0], 0.5),
                             quantile(tr[1], 0.5), quantile(tr[2], 0.5), quantile(tr[3], 0.5),
                             quantile(tr[4], 0.5), quantile(tr[5], 0.5), quantile(tr[6], 0.5),
-                            quantile(tr[7], 0.5), quantile(tr[8], 0.5));
+                            quantile(tr[7], 0.5), quantile(tr[8], 0.5), quantile(tr[9], 0.5),
+                            meanOf(tr[10]), quantile(tr[9], 0.9), quantile(tr[9], 1.0));
                     if (g_cpuTag && isB) {
                         const auto med = [&](std::size_t i) {
                             return cu[i].empty() ? 0.0 : quantile(cu[i], 0.5);
