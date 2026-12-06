@@ -41,10 +41,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   stages 0 and 1 are done, and stage 2's late join is done on all four
   and decided as the base [user, 2026-12-04]. The bounded-wait probe
   rule is built and checked on Z (2026-12-05: a yield loop; a timed
-  condition-variable wait waits the 15.6 ms tick on Windows). **Next
-  concrete step: build stage 2's floor rules and scripts on Z (they are
-  not in the probe yet), then run stage 2 on K and I, then M, then Z**
-  (prototype head `1c2eaee`; "Stage 2 — where it stands and what each
+  condition-variable wait waits the 15.6 ms tick on Windows), and stage
+  2's floor rules and tools are built and checked on Z (2026-12-05).
+  **Next concrete step: run stage 2 on K and I, then M, then Z**
+  (prototype head `1ce48d9`; "Stage 2 — where it stands and what each
   machine needs") (step 5's entry under "Pool
   design — decided" has the detail and stays the authority). After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -316,7 +316,7 @@ design decision (all four machines' L7).
   prototype branch, `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`,
   `236b420`): I's 3× needs a caller that keeps running between calls. Still
   owed on I: the rest of E2 stage 2 (the late join done 2026-12-04,
-  `e1535dd`), first with K, once Z has built it ("Stage 2 — where it
+  `e1535dd`), first with K, now built (`1ce48d9`; "Stage 2 — where it
   stands and what each machine needs"; rebuild the library if older
   than the prototype's `731e039`); the kAvx re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
@@ -462,7 +462,7 @@ design decision (all four machines' L7).
   control done 2026-12-04** (same entry; evidence on the prototype branch,
   `docs/bench-evidence/2026-12-04-m1-e2-join/`): neutral, every B rule
   level. The late join is decided as the base (2026-12-04). **Owed on M:
-  E2 stage 2, third, after K and I**, once Z has built it ("Stage 2 —
+  E2 stage 2, third, after K and I** (built, `1ce48d9`; "Stage 2 —
   where it stands and what each machine needs"; rebuild the library if
   older than the prototype's `731e039`).
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
@@ -586,14 +586,14 @@ design decision (all four machines' L7).
   `build-clangcl/` at `a85ee31` library code (later commits add a test,
   the `pool_trace` tool and evidence only), 137/137. Z owes nothing in
   this round; parts C and D are done.
-  **Session state, 2026-12-05.** The prototype worktree is at `1c2eaee`
-  (dev merged at `731e039`); `build-clangcl/` rebuilt at `731e039`
+  **Session state, 2026-12-05.** The prototype worktree is at `1ce48d9`
+  (dev merged at `98c194f`); `build-clangcl/` holds `731e039`
   library code (corvus v1.2.1), 137/137 plus the five
-  `ThreadPoolSubmitBatch` tests. **The bounded wait is built and checked
-  here** (`1c2eaee`; a yield loop, step 5's E2 stage-2 items). **Owed on
-  Z next: build stage 2's floor rules, run script, Z launcher and
-  analysis script** ("Stage 2 — where it stands and what each machine
-  needs"), then Z's own stage-2 run last. The WSL guest holds a Release
+  `ThreadPoolSubmitBatch` tests. **The bounded wait and stage 2's floor
+  rules, run script, Z launcher and analysis script are built and
+  checked here** (`1c2eaee`, `1ce48d9`; "Stage 2 — where it stands and
+  what each machine needs"). **Owed on Z: its own stage-2 run, last,
+  after K, I and M** (the Z run line there). The WSL guest holds a Release
   `libstats.a` and the probe at `1c2eaee` (`~/bound-*`), disposable.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
@@ -653,8 +653,8 @@ design decision (all four machines' L7).
   wake-up and batch spacing" done on K, quiet (results under each item;
   `docs/bench-evidence/2026-11-24-kabylake-{pool-threads,batch-gap-rows,gap-controls}/`);
   #47's AppleClang validation and the Fisher-F row done (below and
-  above). **Owed on K: E2 stage 2, first with I, once Z has built it**
-  ("Stage 2 — where it stands and what each machine needs"; rebuild the
+  above). **Owed on K: E2 stage 2, first with I** (built, `1ce48d9`;
+  "Stage 2 — where it stands and what each machine needs"; rebuild the
   library if older than the prototype's `731e039`); L5, held on the pool
   design. v2.5.1's legs on
   K are reported on `main` (#331).
@@ -2423,30 +2423,56 @@ From the four L7 results and Z's `pool_wake_bench` run.
        stage 2's sensitivity question on K and I. The probe change is
        `1c2eaee` on `proto/v3.0.0-pool-wake`, pushed.
        **Stage 2 — where it stands and what each machine needs [DERIVED,
-       Z, 2026-12-05].** (a) **Not yet buildable from a pull: the floor
-       rules are not in the probe.** `1c2eaee` has the bounded wait only;
-       `sched_probe` has no floor F (no rule that wakes N × cost ÷ F
-       helpers, or none), and there is no stage-2 run script, Z launcher
-       or analysis script ("With it", in the floor-rules item above).
-       **Next concrete step: build them, on Z** (Z built stages 0 and 1
-       and the bounded wait, and holds the launcher pattern), then a smoke
-       test on Z, push to the prototype branch, and record the head here;
-       only then do K and I run. What the build must carry: the floor
-       matrix above (Poisson and LogNormal 4,096–25,000; floors 0, 10, 25,
-       50, 100 µs; busy gaps 0, 2, 20 ms and sleeping 2, 20 ms; Gamma CDF
-       15,000 and 20,000 under the sleeping gaps); `guidedJ` against
-       `guided` and `guidedNC` on those rows (item (4) above); the bounded
-       wait set as it would ship (`SCHED_JOIN_WAIT=yield`, which the
-       script must set, since the probe's default is `cv`; and
-       `SCHED_JOIN_US`, 50 plus a sensitivity value on K and I); the two
-       `vec` guards (the CPU tag on non-B rules on M; per-row cost from
-       busy-gap `vec` cells, the sleeping state a separate key). (b)
-       **Commits**: the prototype branch head is `1c2eaee` (dev merged at
-       `731e039`; dev's own head is in git). The library under `src/`
-       last changed at `731e039` (dev's `math_utils` one-value wrappers),
-       so a Release library built before `731e039` is rebuilt; `1c2eaee`
-       changes the probe only. Each machine, when its turn comes: pull the
-       prototype branch at the stage-2 head (recorded here once built),
+       Z, 2026-12-05].** (a) **Built and checked on Z; the stage-2 head is
+       `1ce48d9`** on `proto/v3.0.0-pool-wake`, pushed (2026-12-05).
+       `sched_probe` takes the floor as a suffix on a B rule,
+       `/F<us>r` (the row's cost) or `/F<us>t` (the tier's), e.g.
+       `guidedJ/F25r`: it wakes floor(N × cost ÷ F) helpers, at most T−1
+       (T for NC), and with none the caller runs the batch alone, one call
+       as `vec`; the guided divisor counts only the runners woken. Both
+       costs are measured in each process before its cells, a `vec` call
+       of 10,000 back to back, and printed as `# cost` lines; rows gain
+       `Floor_us`, `CostSrc`, `CostNs` and `Helpers`. `SCHED_CPU=1` now
+       tags `vec` calls too (the cluster a call starts on; M's guard).
+       Tools, all in `tools/bench/`: `e2_floor_run.sh` (K, I, M),
+       `e2_floor_z.ps1` (Z), `e2_floor_analyze.py <run dir>` (the
+       tables). Each run: 28 schedules per cell (`vec`; `guided`,
+       `guidedNC` and `guidedJ` at floor 0 and at 10, 25, 50, 100 µs under
+       each cost); per round `cheap_busy` (Poisson and LogNormal at the
+       five sizes, busy 0, 2, 20 ms), `cheap_sleep` (sleeping 2, 20 ms),
+       `gamma_sleep` (Gamma CDF 15,000 and 20,000, sleeping 2, 20 ms), with
+       `JOIN_ALT` the same at that bound for `guidedJ` only, then a traced
+       pass of `vec`, `guided`, `guidedNC`, `guidedJ` at floor 0 (with
+       `SCHED_CPU=1` on Apple silicon); every process `SCHED_WAKE=batch`,
+       `SCHED_JOIN_WAIT=yield`, `SCHED_JOIN_US=50`; two rounds, the gap
+       modes' order alternating; about 45 minutes a round, 60 with
+       `JOIN_ALT`, plus gates. Checks on Z: clang-cl warning-free but the
+       existing `getenv` deprecations, clang-format clean (the hook's
+       23.1.5), shellcheck clean, 137/137 plus the five
+       `ThreadPoolSubmitBatch` tests; both scripts' smoke runs (launcher
+       natively; the POSIX script under Git Bash with `JOIN_ALT=100`) 140
+       and 190 rows, all bit-identical, no gap over 1.5×; the analysis
+       script read both. Unquiet, so no timing from them is a result.
+       **Run lines** (after the smoke, `SMOKE=1` or `-Smoke`, every row
+       `BitIdentical=1`):
+       **K**: `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir>
+       T=8 MAX_LOAD=2.0 JOIN_ALT=100 tools/bench/e2_floor_run.sh`.
+       **I**: the same with `MAX_LOAD=0.30`, under `schedutil`.
+       **M**: `T=8`, no `JOIN_ALT`, inside M's ambient-CPU gate wrapper
+       with `MAX_LOAD` set high (as for E1 and the late join).
+       **Z**: copy `tools/bench/e2_floor_z.ps1` and a `sched_probe.exe`
+       built after the library into a fresh directory outside the repo
+       (`libstats-quiet-<date>-floor`), then `pwsh -NoProfile -File
+       e2_floor_z.ps1` (12 threads; no `-JoinAlt`), screen locked; keep
+       the launcher with the evidence as `.txt`. Then
+       `python3 tools/bench/e2_floor_analyze.py <evidence dir> >
+       <evidence dir>/tables.md`. (b)
+       **Commits**: the prototype branch head is `1ce48d9` (dev merged at
+       `98c194f`; no library change since `731e039`). The library under
+       `src/` last changed at `731e039` (dev's `math_utils` one-value
+       wrappers), so a Release library built before `731e039` is rebuilt;
+       `1ce48d9` changes the probe and tools only. Each machine, when its
+       turn comes: pull the prototype branch at `1ce48d9` or later,
        rebuild the Release library if older than `731e039` and run
        `ctest -LE "timing|benchmark"` (137/137 plus the five
        `ThreadPoolSubmitBatch` tests), build `sched_probe.cpp` as for E1,
@@ -2460,6 +2486,15 @@ From the four L7 results and Z's `pool_wake_bench` run.
        that never passes. (e) **Z's bounded-wait evidence stays on Z**
        (paths above), summarized here; nothing in it is needed to run
        stage 2.
+       **Stage 2's build choices [user, 2026-12-05; asked by Z while
+       building]**: (1) the per-tier cost is one constant per process, the
+       geometric mean of Poisson's and LogNormal's busy back-to-back `vec`
+       cost (so Gamma CDF gets too few helpers under it, the misjudgment E2
+       looks for); (2) the sleeping state is an analysis key only: the rule
+       always uses the busy cost, the analysis picks the best floor per gap
+       mode and gap; (3) cheap-row sizes 4,096, 6,000, 10,000, 15,000 and
+       25,000; (4) `SCHED_JOIN_US` 50, and 100 as the sensitivity value on K
+       and I (`guidedJ` only).
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -2668,10 +2703,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    late join as the base" under Z's late-join entry: a bounded wait, a pool
    thread never waiting, the fine gap sweep dropped, `guidedJ` in stage 2's
    floor matrix). **The bounded wait is built and checked on Z (2026-12-05,
-   `1c2eaee`: a yield loop). Next concrete step: build stage 2's floor
-   rules, run script, Z launcher and analysis script on Z, then stage 2 on
-   K and I, then M, then Z** ("Stage 2 — where it stands and what each
-   machine needs" under the stage-2 items).
+   `1c2eaee`: a yield loop), and stage 2's floor rules and tools are
+   built and checked on Z (2026-12-05, `1ce48d9`). Next concrete step:
+   stage 2 on K and I, then M, then Z** ("Stage 2 — where it stands and
+   what each machine needs" under the stage-2 items, with each machine's
+   run line).
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
