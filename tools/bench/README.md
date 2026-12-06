@@ -83,6 +83,16 @@ label the run INDICATIVE otherwise.
   until its first helper enters the job, then claim. `e2_join_run.sh` runs
   `guided`, `guidedNC` and `guidedJ` under both wakes on Linux or macOS; K's
   record: `docs/bench-evidence/2026-12-04-kabylake-e2-join/`.
+  `SCHED_JOIN_US` bounds the late join's wait and `SCHED_JOIN_WAIT=cv|yield`
+  picks how it waits (stage 2 runs `yield`). The floor rules (E2 stage 2): the
+  suffix `/F<us>r` or `/F<us>t` on a B rule (e.g. `guidedJ/F25r`) wakes
+  floor(N × cost per element ÷ F) helpers, none meaning the caller runs the
+  batch alone; the cost is the row's own (`r`) or the tier's (`t`, the
+  geometric mean of Poisson's and LogNormal's), both measured in the process as
+  a back-to-back `vec` call of 10,000 and printed as `# cost` lines. Rows gain
+  `Floor_us`, `CostSrc`, `CostNs` and `Helpers`. `e2_floor_run.sh` runs stage
+  2's matrix on Linux or macOS (`JOIN_ALT=100` on K and I), `e2_floor_z.ps1`
+  on Z, and `e2_floor_analyze.py <run dir>` prints its tables.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least

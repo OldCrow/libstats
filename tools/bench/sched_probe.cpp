@@ -46,9 +46,25 @@
 // ThreadPool::submitBatch for all of them, one lock and one wake. Rows report it in a Wake column
 // after GapAchievedUs.
 //
+// Floor rules (E2 stage 2): the suffix /F<us><r|t> on a B rule, e.g. guidedJ/F25r (F > 0; the
+// rule without a suffix is floor 0, every helper). The rule wakes
+// floor(N x cost per element / F) helpers, at most T-1 (T for an NC rule), and the call runs on
+// that many runners (helpers, plus the caller unless NC), the guided divisor counting only them;
+// with no helper the caller runs the batch alone, one kernel call over [0, N), as vec does. The
+// cost per element is r, the row's own, or t, the tier's: one constant for every row, the
+// geometric mean of Poisson's and LogNormal's. Both are measured once per process, before the
+// cells, as a vec call of 10,000 elements back to back (a busy gap of 0, whatever SCHED_GAP says;
+// 0.4 s warm-up, then the median of at least 0.5 s and 20 calls), and printed as `# cost` lines.
+// The time since the previous call is not a rule input: it is the cell's gap (GapAchievedUs).
+// Every row reports Floor_us (0: no floor), CostSrc (-, row or tier), CostNs and Helpers (pool
+// tasks woken: 0 for vec and a caller-alone call; -1 for even and rangesK, not computed), as
+// columns after Wake.
+//
 // SCHED_CPU=1 (macOS on Apple silicon only; implies SCHED_TRACE) also reads the CPU number
-// (pthread_cpu_number_np) at each piece's start and end and at each call's start, and after each
-// cell prints a `#cpu` line: medians over the timed calls of the elements run on efficiency cores
+// (pthread_cpu_number_np) at each piece's start and end and at each call's start; a vec call is
+// one piece run by the caller (E2 stage 2's guard on M's vec bimodality: the cluster a vec call
+// starts on). After each B or vec cell it prints a `#cpu` line: medians over the timed calls of
+// the elements run on efficiency cores
 // (CPUs below hw.perflevel1.logicalcpu; by the piece's start CPU), the caller's own elements on
 // them, the pieces that changed CPU and that changed cluster between start and end, the ns per
 // element of pieces on each cluster, and the efficiency-core runners; and the fraction of calls
@@ -451,6 +467,47 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     job->waitAll();
     // Kernel lifetime: a late worker touches only `next`, never the kernel, once claims are gone.
 }
+
+// The caller alone, one kernel call over [0, n): vec, and a floor rule that wakes no helper. With
+// a trace, recorded as one piece of runner 0.
+void runAlone(std::size_t n, const Kernel& k, Trace* trace) {
+    if (!trace) {
+        k(0, n);
+        return;
+    }
+    trace->np.store(0, std::memory_order_relaxed);
+    trace->join_ns = 0;
+    trace->join_timeout = false;
+    trace->submit_ns = 0;
+    trace->callCpu = cpuNow();
+    trace->t0 = clk::now();
+    k(0, n);
+    trace->pieces[0] = {0, 0.0, nsSince(trace->t0), n, trace->callCpu, cpuNow()};
+    trace->np.store(1, std::memory_order_relaxed);
+}
+
+// A schedule: a rule name, and for a B rule an optional floor suffix /F<us><r|t>.
+struct Schedule {
+    std::string rule;
+    long floorUs = 0;  // 0: no floor
+    char costSrc = 0;  // 'r' (the row's cost) or 't' (the tier's); 0 without a floor
+};
+bool parseSchedule(const std::string& s, Schedule& out) {
+    const auto slash = s.find('/');
+    out.rule = s.substr(0, slash);
+    if (slash == std::string::npos)
+        return true;
+    const std::string f = s.substr(slash + 1);
+    if (f.size() < 3 || f[0] != 'F' || (f.back() != 'r' && f.back() != 't'))
+        return false;
+    char* end = nullptr;
+    const long us = std::strtol(f.c_str() + 1, &end, 10);
+    if (end != f.c_str() + f.size() - 1 || us <= 0)
+        return false;
+    out.floorUs = us;
+    out.costSrc = f.back();
+    return true;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -468,7 +525,24 @@ int main(int argc, char** argv) {
     const auto scheds = split(argv[4]);
 
     const std::size_t T = stats::ThreadPool::getOptimalThreadCount();
-    const std::size_t max_n = *std::max_element(sizes.begin(), sizes.end());
+    std::vector<Schedule> parsed(scheds.size());
+    bool anyFloor = false;
+    for (std::size_t i = 0; i < scheds.size(); ++i) {
+        if (!parseSchedule(scheds[i], parsed[i])) {
+            std::fprintf(stderr, "bad floor in schedule %s (want /F<us>r or /F<us>t)\n",
+                         scheds[i].c_str());
+            return 2;
+        }
+        if (parsed[i].floorUs > 0 && parsed[i].rule.rfind("claim", 0) != 0 &&
+            parsed[i].rule.rfind("guided", 0) != 0) {
+            std::fprintf(stderr, "a floor needs a B rule: %s\n", scheds[i].c_str());
+            return 2;
+        }
+        anyFloor = anyFloor || parsed[i].floorUs > 0;
+    }
+    constexpr std::size_t kCostN = 10000;  // the cost calibration's size (floor rules)
+    const std::size_t max_n =
+        std::max(*std::max_element(sizes.begin(), sizes.end()), anyFloor ? kCostN : 0);
     std::mt19937_64 rng(42);
     std::uniform_real_distribution<double> counts(0.0, 12.0), positives(0.05, 5.0);
     std::vector<double> x_counts(max_n), x_pos(max_n), ys(max_n), ref(max_n);
@@ -582,9 +656,59 @@ int main(int argc, char** argv) {
         std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
         g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop", g_joinUs,
         g_joinUs < 0 ? "unbounded" : (g_joinYield ? "yield" : "cv"), g_joinHold ? 1 : 0);
+
+    const auto makeKernel = [&](const std::string& row) -> Kernel {
+        const double* xs = (row == "Poisson" ? x_counts : x_pos).data();
+        return [&, row, xs](std::size_t start, std::size_t len) {
+            const std::size_t d = sharedDist ? 0 : static_cast<std::size_t>(workerRunner()) % 128;
+            std::span<const double> in(xs + start, len);
+            std::span<double> out(ys.data() + start, len);
+            if (row == "GammaCDF")
+                gammas[d].getCumulativeProbability(in, out, vecHint);
+            else if (row == "LogNormal")
+                lognormals[d].getProbability(in, out, vecHint);
+            else
+                poissons[d].getProbability(in, out, vecHint);
+        };
+    };
+
+    // Floor rules: each row's vec cost per element, back to back, and the tier's (see the header).
+    std::vector<std::pair<std::string, double>> rowCost;
+    double tierCost = 0;
+    if (anyFloor) {
+        const auto vecCost = [&](const Kernel& k) {
+            for (const auto t0 = clk::now(); nsSince(t0) < 0.4e9;)
+                k(0, kCostN);
+            std::vector<double> v;
+            for (const auto t0 = clk::now(); nsSince(t0) < 0.5e9 || v.size() < 20;) {
+                const auto a = clk::now();
+                k(0, kCostN);
+                v.push_back(nsSince(a) / static_cast<double>(kCostN));
+            }
+            return quantile(v, 0.5);
+        };
+        std::vector<std::string> costRows{"Poisson", "LogNormal"};
+        for (const auto& r : rows)
+            if (std::find(costRows.begin(), costRows.end(), r) == costRows.end())
+                costRows.push_back(r);
+        for (const auto& r : costRows) {
+            rowCost.emplace_back(r, vecCost(makeKernel(r)));
+            std::printf("# cost row=%s n=%zu ns_per_element=%.3f\n", r.c_str(), kCostN,
+                        rowCost.back().second);
+        }
+        tierCost = std::sqrt(rowCost[0].second * rowCost[1].second);
+        std::printf("# cost tier=geomean(Poisson,LogNormal) ns_per_element=%.3f\n", tierCost);
+    }
+    const auto costOf = [&](const std::string& row) {
+        for (const auto& rc : rowCost)
+            if (rc.first == row)
+                return rc.second;
+        return 0.0;
+    };
+
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
-        "GapAchievedUs,Wake\n");
+        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers\n");
     const char* cpuEnv = std::getenv("SCHED_CPU");
     g_cpuTag = cpuEnv && std::strcmp(cpuEnv, "1") == 0;
     int eCpus = 0;  // CPUs [0, eCpus) are the efficiency cores
@@ -615,54 +739,74 @@ int main(int argc, char** argv) {
             "CallStartOnE,LastEndOnE\n");
 
     for (const auto& row : rows) {
-        const std::vector<double>& xs = row == "Poisson" ? x_counts : x_pos;
-        const Kernel kernel = [&](std::size_t start, std::size_t len) {
-            const std::size_t d = sharedDist ? 0 : static_cast<std::size_t>(workerRunner()) % 128;
-            std::span<const double> in(xs.data() + start, len);
-            std::span<double> out(ys.data() + start, len);
-            if (row == "GammaCDF")
-                gammas[d].getCumulativeProbability(in, out, vecHint);
-            else if (row == "LogNormal")
-                lognormals[d].getProbability(in, out, vecHint);
-            else
-                poissons[d].getProbability(in, out, vecHint);
-        };
+        const Kernel kernel = makeKernel(row);
         for (std::size_t n : sizes) {
             kernel(0, n);
             std::copy(ys.begin(), ys.begin() + static_cast<std::ptrdiff_t>(n), ref.begin());
             const std::size_t blocks = std::max<std::size_t>(1, n / kAlign);
             for (double g : gaps) {
-                for (const auto& s : scheds) {
+                for (std::size_t si = 0; si < scheds.size(); ++si) {
+                    const std::string& s = scheds[si];
+                    const Schedule& sc = parsed[si];
+                    const std::string& rule = sc.rule;
                     std::function<void()> call;
                     bool isB = false;
-                    if (s == "vec")
-                        call = [&] { kernel(0, n); };
-                    else if (s == "even")
+                    long helpersOut = 0;  // the Helpers column
+                    double costNs = 0;
+                    if (rule == "vec") {
+                        // Traced only for SCHED_CPU (the cluster a vec call starts on).
+                        call = [&] { runAlone(n, kernel, g_cpuTag ? &trace : nullptr); };
+                    } else if (rule == "even") {
+                        helpersOut = -1;
                         call = [&] { stats::ParallelUtils::parallelForSlices(n, kSlice, kernel); };
-                    else if (s.rfind("ranges", 0) == 0) {
-                        const std::size_t k = std::strtoul(s.c_str() + 6, nullptr, 10);
+                    } else if (rule.rfind("ranges", 0) == 0) {
+                        helpersOut = -1;
+                        const std::size_t k = std::strtoul(rule.c_str() + 6, nullptr, 10);
                         const std::size_t r = std::min(k * T, blocks);
                         call = [&, r] { runRanges(n, r, kernel); };
-                    } else if (s.rfind("claim", 0) == 0 || s.rfind("guided", 0) == 0) {
-                        const bool joins = !(s.size() > 2 && s.compare(s.size() - 2, 2, "NC") == 0);
-                        const bool late = s.back() == 'J';
-                        const bool guided = s.rfind("guided", 0) == 0;
+                    } else if (rule.rfind("claim", 0) == 0 || rule.rfind("guided", 0) == 0) {
+                        const bool joins =
+                            !(rule.size() > 2 && rule.compare(rule.size() - 2, 2, "NC") == 0);
+                        const bool late = rule.back() == 'J';
+                        const bool guided = rule.rfind("guided", 0) == 0;
                         const std::size_t k =
-                            std::strtoul(s.c_str() + (guided ? 6 : 5), nullptr, 10);
+                            std::strtoul(rule.c_str() + (guided ? 6 : 5), nullptr, 10);
                         if (!guided && k == 0) {
                             std::fprintf(stderr, "bad schedule %s\n", s.c_str());
                             return 2;
                         }
-                        const std::size_t p = guided ? 0 : std::min(k * T, blocks);
                         const std::size_t div = guided && k ? k : 2;
+                        // The runners: T, or under a floor its helpers plus the caller (unless
+                        // NC); runClaim caps them at the pieces available.
+                        std::size_t threads = T;
+                        if (sc.floorUs > 0) {
+                            costNs = sc.costSrc == 'r' ? costOf(row) : tierCost;
+                            const double want = std::floor(static_cast<double>(n) * costNs /
+                                                           (static_cast<double>(sc.floorUs) * 1e3));
+                            const std::size_t cap = joins ? T - 1 : T;
+                            const std::size_t h = want >= static_cast<double>(cap)
+                                                      ? cap
+                                                      : static_cast<std::size_t>(want);
+                            threads = h == 0 ? 0 : (joins ? h + 1 : h);
+                        }
+                        const std::size_t p = guided ? 0 : std::min(k * threads, blocks);
                         isB = true;
-                        call = [&, p, div, joins, late] {
-                            runClaim(n, T, p, div, joins, late, kernel, tracing ? &trace : nullptr);
-                        };
+                        if (threads == 0) {
+                            call = [&] { runAlone(n, kernel, tracing ? &trace : nullptr); };
+                        } else {
+                            const std::size_t maxPieces = p ? p : std::max<std::size_t>(1, n / 256);
+                            const std::size_t runners = std::min(threads, maxPieces);
+                            helpersOut = static_cast<long>(joins ? runners - 1 : runners);
+                            call = [&, p, div, joins, late, threads] {
+                                runClaim(n, threads, p, div, joins, late, kernel,
+                                         tracing ? &trace : nullptr);
+                            };
+                        }
                     } else {
                         std::fprintf(stderr, "unknown schedule %s\n", s.c_str());
                         return 2;
                     }
+                    const bool traced = (tracing && isB) || (g_cpuTag && rule == "vec");
                     std::fill(ys.begin(), ys.begin() + static_cast<std::ptrdiff_t>(n), -1.0);
                     for (const auto t0 = clk::now(); nsSince(t0) < 0.4e9;) {
                         call();
@@ -677,7 +821,7 @@ int main(int argc, char** argv) {
                         const auto a = clk::now();
                         call();
                         ns.push_back(nsSince(a) / static_cast<double>(n));
-                        if (tracing && isB) {
+                        if (traced) {
                             const std::size_t np = trace.np.load();
                             double cE = 0, cNs = 0, wE = 0, wNs = 0, first = 1e18, last = 0,
                                    lastEnd = 0, longest = 0;
@@ -754,11 +898,13 @@ int main(int argc, char** argv) {
                         }
                         gapsDone.push_back(gap(g));
                     }
-                    std::printf("%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s\n",
-                                row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5),
-                                quantile(ns, 0.1), quantile(ns, 0.9), ns.size(), same ? 1 : 0,
-                                g_sleepGap ? "sleep" : "busy", quantile(gapsDone, 0.5),
-                                g_batchWake ? "batch" : "loop");
+                    std::printf(
+                        "%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s,%ld,%s,%.3f,%ld\n",
+                        row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
+                        quantile(ns, 0.9), ns.size(), same ? 1 : 0, g_sleepGap ? "sleep" : "busy",
+                        quantile(gapsDone, 0.5), g_batchWake ? "batch" : "loop", sc.floorUs,
+                        sc.costSrc == 'r' ? "row" : (sc.costSrc == 't' ? "tier" : "-"), costNs,
+                        helpersOut);
                     if (tracing && isB)
                         std::printf(
                             "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"
@@ -768,7 +914,7 @@ int main(int argc, char** argv) {
                             quantile(tr[4], 0.5), quantile(tr[5], 0.5), quantile(tr[6], 0.5),
                             quantile(tr[7], 0.5), quantile(tr[8], 0.5), quantile(tr[9], 0.5),
                             meanOf(tr[10]), quantile(tr[9], 0.9), quantile(tr[9], 1.0));
-                    if (g_cpuTag && isB) {
+                    if (g_cpuTag && traced) {
                         const auto med = [&](std::size_t i) {
                             return cu[i].empty() ? 0.0 : quantile(cu[i], 0.5);
                         };
