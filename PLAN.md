@@ -2521,6 +2521,52 @@ From the four L7 results and Z's `pool_wake_bench` run.
        100 µs reads the same (0.97–1.06). (6) I's busy-caller gain holds
        on cheap rows: `guided` 0.36–0.57 of `guidedNC` after a busy gap.
        I's reading; the decision waits for K, M and Z.
+       **K, done 2026-12-06** [DERIVED] (prototype
+       `docs/bench-evidence/2026-12-06-kabylake-e2-stage2/`, run at
+       `1ce48d9`; quiet, loads 1.35–1.99; two rounds with `JOIN_ALT=100`;
+       4,104 rows, all bit-identical; sleeping gaps ran long on the
+       locked screen as before, 2 ms → 3.0–3.2 ms).
+       - **Floor**: `guided/F25r`, 25 µs of the row's cost per helper, has
+         the lowest worst state on cheap rows: at most 1.133 of each
+         cell's best (geometric mean), 1.104 back to back. Floor 0 reaches
+         1.257 after a busy gap, where LogNormal 4,096 runs at 2.4× `vec`.
+         The row's cost beats the tier's in every state. `guidedNC` is
+         last in every state.
+       - **The late join's caller returns late on K** (yield; cv the same, below): the
+         bound ended 1 traced wait-cell in 108, yet waits ran 72–77 µs after a
+         busy 20 ms gap (first worker in at 8.5–10 µs) and 84–112 µs after
+         a sleep (first worker at about 48 µs). At floor 0 `guidedJ` is
+         level with `guided` (within 0.02). With a floor that wakes one to
+         three helpers it loses: up to 1.88 of the best, against
+         `guided/F25r`'s 1.35.
+       - **Join bound**: 100 µs ÷ 50 µs is 0.97–1.12 per cell, so the bound
+         makes no difference.
+       - **Gamma CDF after a sleep**: the rules are level (0.98–1.02). Row
+         floors never cut helpers (7 or more). The tier's F50t and F100t
+         cost 1.45–3.5×.
+       - **The overshoot is K's**: on I (Linux, load gate 0.30) the same
+         yield loop waits 3.5–9 µs busy, and 40–46 µs after a sleep, with
+         the bound firing on 9–23% of calls. On Z the yield loop tracks
+         the bound.
+       - **K's check of the condition variable, done 2026-12-06**
+         [DERIVED] (prototype
+         `docs/bench-evidence/2026-12-06-kabylake-e2-joinwait/`, `475cddf`;
+         loads 1.66–1.99; three rounds; 1,800 rows, all bit-identical).
+         **The condition variable overshoots as much as yield.** After a
+         busy 20 ms gap the caller returns at 64–73 µs under either wait
+         (first worker in at 9–14 µs); after a sleep, at 72–95 µs. Neither
+         bound fires. In timing, cv is level with yield or 0–6% worse, and
+         it delays the first worker 1–16 µs.
+         **Recommended [K]: keep the yield loop on every platform.** The
+         cost on K is the caller's return to a CPU after giving one up,
+         not the wait. Whether that is macOS or K's background load (near
+         1.8, with 8 threads on 8 CPUs) is not separated; M's traces can
+         separate it.
+         **[OPEN, user]**: should the caller join at once when the floor
+         wakes few helpers, and late only on a full wake? That is
+         unmeasured; on I it should cost nothing (`guidedJ` ÷ `guided`
+         0.94–1.07).
+       - Both evidence folders are prototype commit `428dddb`.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
