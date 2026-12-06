@@ -1,0 +1,46 @@
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep wake=batch join_us=100 join_wait=yield join_hold=0
+# cost row=Poisson n=10000 ns_per_element=33.972
+# cost row=LogNormal n=10000 ns_per_element=12.031
+# cost row=GammaCDF n=10000 ns_per_element=780.309
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=20.217
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers
+GammaCDF,15000,2000,8,vec,787.414,784.396,796.384,72,1,sleep,2165.8,batch,0,-,0.000,0
+GammaCDF,15000,2000,8,guidedJ,156.569,154.398,162.697,220,1,sleep,2155.5,batch,0,-,0.000,7
+GammaCDF,15000,2000,8,guidedJ/F10r,156.466,154.537,163.062,221,1,sleep,2155.1,batch,10,row,780.309,7
+GammaCDF,15000,2000,8,guidedJ/F10t,156.422,154.179,162.373,222,1,sleep,2155.2,batch,10,tier,20.217,7
+GammaCDF,15000,2000,8,guidedJ/F25r,156.962,154.632,162.289,221,1,sleep,2155.3,batch,25,row,780.309,7
+GammaCDF,15000,2000,8,guidedJ/F25t,156.051,153.981,162.240,221,1,sleep,2156.4,batch,25,tier,20.217,7
+GammaCDF,15000,2000,8,guidedJ/F50r,156.556,153.787,162.197,222,1,sleep,2155.9,batch,50,row,780.309,7
+GammaCDF,15000,2000,8,guidedJ/F50t,171.005,167.069,178.596,210,1,sleep,2155.4,batch,50,tier,20.217,6
+GammaCDF,15000,2000,8,guidedJ/F100r,156.432,152.749,162.845,222,1,sleep,2155.4,batch,100,row,780.309,7
+GammaCDF,15000,2000,8,guidedJ/F100t,295.849,254.441,339.555,152,1,sleep,2157.1,batch,100,tier,20.217,3
+GammaCDF,15000,20000,8,vec,1609.746,1450.285,1625.675,23,1,sleep,20172.6,batch,0,-,0.000,0
+GammaCDF,15000,20000,8,guidedJ,437.089,432.629,443.963,38,1,sleep,20172.4,batch,0,-,0.000,7
+GammaCDF,15000,20000,8,guidedJ/F10r,437.847,434.756,441.184,38,1,sleep,20173.1,batch,10,row,780.309,7
+GammaCDF,15000,20000,8,guidedJ/F10t,437.408,434.931,443.426,38,1,sleep,20172.3,batch,10,tier,20.217,7
+GammaCDF,15000,20000,8,guidedJ/F25r,436.570,434.704,440.739,38,1,sleep,20173.2,batch,25,row,780.309,7
+GammaCDF,15000,20000,8,guidedJ/F25t,436.635,434.155,441.676,38,1,sleep,20173.0,batch,25,tier,20.217,7
+GammaCDF,15000,20000,8,guidedJ/F50r,436.103,434.868,439.575,38,1,sleep,20172.8,batch,50,row,780.309,7
+GammaCDF,15000,20000,8,guidedJ/F50t,478.968,468.964,483.887,37,1,sleep,20172.8,batch,50,tier,20.217,6
+GammaCDF,15000,20000,8,guidedJ/F100r,436.608,434.733,442.460,38,1,sleep,20172.8,batch,100,row,780.309,7
+GammaCDF,15000,20000,8,guidedJ/F100t,727.812,708.669,823.646,32,1,sleep,20172.6,batch,100,tier,20.217,3
+GammaCDF,20000,2000,8,vec,785.991,782.962,793.937,56,1,sleep,2166.7,batch,0,-,0.000,0
+GammaCDF,20000,2000,8,guidedJ,156.391,153.328,159.111,190,1,sleep,2155.4,batch,0,-,0.000,7
+GammaCDF,20000,2000,8,guidedJ/F10r,156.336,153.331,159.482,190,1,sleep,2155.2,batch,10,row,780.309,7
+GammaCDF,20000,2000,8,guidedJ/F10t,156.101,153.417,158.172,189,1,sleep,2155.6,batch,10,tier,20.217,7
+GammaCDF,20000,2000,8,guidedJ/F25r,156.462,153.588,160.197,190,1,sleep,2155.0,batch,25,row,780.309,7
+GammaCDF,20000,2000,8,guidedJ/F25t,156.061,153.288,159.178,190,1,sleep,2154.8,batch,25,tier,20.217,7
+GammaCDF,20000,2000,8,guidedJ/F50r,155.968,153.215,158.326,190,1,sleep,2154.3,batch,50,row,780.309,7
+GammaCDF,20000,2000,8,guidedJ/F50t,155.922,153.055,159.624,190,1,sleep,2154.1,batch,50,tier,20.217,7
+GammaCDF,20000,2000,8,guidedJ/F100r,155.929,153.113,158.547,190,1,sleep,2154.6,batch,100,row,780.309,7
+GammaCDF,20000,2000,8,guidedJ/F100t,223.808,195.355,254.778,150,1,sleep,2158.0,batch,100,tier,20.217,4
+GammaCDF,20000,20000,8,vec,1260.950,1205.791,1316.442,23,1,sleep,20174.3,batch,0,-,0.000,0
+GammaCDF,20000,20000,8,guidedJ,435.113,294.013,440.287,36,1,sleep,20171.4,batch,0,-,0.000,7
+GammaCDF,20000,20000,8,guidedJ/F10r,437.185,432.623,443.927,35,1,sleep,20172.5,batch,10,row,780.309,7
+GammaCDF,20000,20000,8,guidedJ/F10t,436.849,433.818,446.500,35,1,sleep,20172.1,batch,10,tier,20.217,7
+GammaCDF,20000,20000,8,guidedJ/F25r,436.205,347.530,443.772,36,1,sleep,20172.8,batch,25,row,780.309,7
+GammaCDF,20000,20000,8,guidedJ/F25t,438.420,434.849,445.374,35,1,sleep,20172.2,batch,25,tier,20.217,7
+GammaCDF,20000,20000,8,guidedJ/F50r,436.491,434.031,443.431,35,1,sleep,20172.9,batch,50,row,780.309,7
+GammaCDF,20000,20000,8,guidedJ/F50t,436.341,408.098,447.261,35,1,sleep,20170.9,batch,50,tier,20.217,7
+GammaCDF,20000,20000,8,guidedJ/F100r,436.500,433.264,460.517,34,1,sleep,20172.6,batch,100,row,780.309,7
+GammaCDF,20000,20000,8,guidedJ/F100t,623.771,537.736,630.076,32,1,sleep,20172.4,batch,100,tier,20.217,4
