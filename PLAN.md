@@ -2464,9 +2464,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
        built after the library into a fresh directory outside the repo
        (`libstats-quiet-<date>-floor`), then `pwsh -NoProfile -File
        e2_floor_z.ps1` (12 threads; no `-JoinAlt`), screen locked; keep
-       the launcher with the evidence as `.txt`. Then
-       `python3 tools/bench/e2_floor_analyze.py <evidence dir> >
-       <evidence dir>/tables.md`. (b)
+       the launcher with the evidence as `.txt`. **Every machine**, after
+       its run: `python3 tools/bench/e2_floor_analyze.py <evidence dir> >
+       <evidence dir>/tables.md`. **Time**: two rounds, about 2 hours on K
+       and I (with `JOIN_ALT`) and 1.5 on M and Z, plus the gates. On K
+       and M, run the probe and script outside the Claude Code sandbox
+       (AGENTS.md, Testing: cache sizes read 0 inside it). (b)
        **Commits**: the prototype branch head is `1ce48d9` (dev merged at
        `98c194f`; no library change since `731e039`). The library under
        `src/` last changed at `731e039` (dev's `math_utils` one-value
@@ -2475,8 +2478,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
        turn comes: pull the prototype branch at `1ce48d9` or later,
        rebuild the Release library if older than `731e039` and run
        `ctest -LE "timing|benchmark"` (137/137 plus the five
-       `ThreadPoolSubmitBatch` tests), build `sched_probe.cpp` as for E1,
-       smoke test, then the quiet run detached with the screen locked
+       `ThreadPoolSubmitBatch` tests), build `sched_probe.cpp` as for E1
+       ("Step 5, E1 sitting — runbook", setup step 2; the run script
+       refuses a probe older than its library), smoke test, then the
+       quiet run detached with the screen locked
        (Z: through its launcher, display held). (c) **Order** (decided;
        "The bounded wait, and the machine order" above): K and I first,
        at the same time if wanted, then M, then Z. (d) **Report** under
