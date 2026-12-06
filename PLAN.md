@@ -43,7 +43,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   rule is built and checked on Z (2026-12-05: a yield loop; a timed
   condition-variable wait waits the 15.6 ms tick on Windows), and stage
   2's floor rules and tools are built and checked on Z (2026-12-05).
-  **Next concrete step: run stage 2 on K and I, then M, then Z**
+  **Next concrete step: run stage 2 on K, then M, then Z** (I done
+  2026-12-06, `475cddf`)
   (prototype head `1ce48d9`; "Stage 2 — where it stands and what each
   machine needs") (step 5's entry under "Pool
   design — decided" has the detail and stays the authority). After
@@ -314,11 +315,11 @@ design decision (all four machines' L7).
   fresh worktree `build-ivb-proto/wt` (the step-4 one was gone), Release
   0 warnings, 137/137. **E2 stage 0 done 2026-12-02** (step 5's E2 entry;
   prototype branch, `docs/bench-evidence/2026-12-02-ivybridge-e2-stage0/`,
-  `236b420`): I's 3× needs a caller that keeps running between calls. Still
-  owed on I: the rest of E2 stage 2 (the late join done 2026-12-04,
-  `e1535dd`), first with K, now built (`1ce48d9`; "Stage 2 — where it
-  stands and what each machine needs"; rebuild the library if older
-  than the prototype's `731e039`); the kAvx re-capture (step 7).
+  `236b420`): I's 3× needs a caller that keeps running between calls.
+  **E2 stage 2 done** (the late join 2026-12-04, `e1535dd`; the floor
+  rules 2026-12-06, `475cddf`; I's line under "Stage 2 — where it stands
+  and what each machine needs"). Still owed on I: the kAvx re-capture
+  (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -2500,6 +2501,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
        mode and gap; (3) cheap-row sizes 4,096, 6,000, 10,000, 15,000 and
        25,000; (4) `SCHED_JOIN_US` 50, and 100 as the sensitivity value on K
        and I (`guidedJ` only).
+       **I, done 2026-12-06** [DERIVED] (prototype `1ce48d9`;
+       `docs/bench-evidence/2026-12-05-ivybridge-e2-stage2/`, `475cddf`;
+       loads 0.02–0.29, `schedutil`, `JOIN_ALT=100`; 4,104 rows
+       bit-identical; 20 sleeping cells of one 100 µs file ran with the
+       package held awake from outside, excluded). (1) **Floor 0 with the
+       row's cost is the rule to beat; under `guidedJ` it is best in every
+       state** (geometric mean 1.011–1.077 of each cell's best). Under
+       `guided` a F25 row floor gains 1.5–2.5% after a gap and costs 10%
+       back to back; no single floor fits both. (2) **The tier's cost is
+       the riskier**: Gamma CDF 1.58–1.68× its best at tier F100, within
+       1.02 under every row floor. (3) **I's crossover is LogNormal below
+       about 75 µs of work after a gap** (4,096 and 6,000: 1.08–1.55× of
+       `vec`); back to back every parallel rule wins at every size
+       (LogNormal 4,096 0.65 of `vec`). (4) A cheap call after even a 2 ms
+       sleep runs 3.2–3.6× slower than busy, so the busy cost understates
+       a sleeper's on I too. (5) **The late join costs 0–3% on cheap
+       rows**; after a sleep its 50 µs bound fires on 9–24% of calls, and
+       100 µs reads the same (0.97–1.06). (6) I's busy-caller gain holds
+       on cheap rows: `guided` 0.36–0.57 of `guidedNC` after a busy gap.
+       I's reading; the decision waits for K, M and Z.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
