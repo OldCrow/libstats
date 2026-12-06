@@ -42,8 +42,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   and decided as the base [user, 2026-12-04]. The bounded-wait probe
   rule is built and checked on Z (2026-12-05: a yield loop; a timed
   condition-variable wait waits the 15.6 ms tick on Windows). **Next
-  concrete step: commit the probe change, then stage 2's floor rules on
-  K, I, M and Z in that order** (step 5's entry under "Pool
+  concrete step: stage 2's floor rules on K, I, M and Z in that order**
+  (probe at `1c2eaee`) (step 5's entry under "Pool
   design — decided" has the detail and stays the authority). After
   step 5's gates and the merge of the prototype: the dependency floors
   (step 6), the capture with L1 on every machine and L2 again on I, K
@@ -2401,9 +2401,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `native-hold.txt`), WSL `libstats-build-logs/2026-12-05-bound-wsl/`
        (local to Z, not in the repo). **Stage 2 runs `guidedJ` with
        `SCHED_JOIN_WAIT=yield`**; the bound's value (50 µs proposed) is
-       stage 2's sensitivity question on K and I. [OPEN] The probe change
-       is in the prototype's working tree on Z, to be committed to
-       `proto/v3.0.0-pool-wake` before K and I run.
+       stage 2's sensitivity question on K and I. The probe change is
+       `1c2eaee` on `proto/v3.0.0-pool-wake`, pushed.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
