@@ -225,9 +225,13 @@ run), and reading the test catches neither. Detail: `docs/test_architecture.md`.
 
 ## Landing changes
 
-- `PLAN.md` and other documentation-only changes push straight to `main`,
-  not through a PR, and start no CI run (`paths-ignore`). `git pull --rebase`
-  first: every machine edits `PLAN.md`.
+- Documentation work that stands alone on `main` (`main`'s `PLAN.md`, a
+  sweep, README and CHANGELOG updates after a release merge) pushes straight
+  to `main`, not through a PR, and starts no CI run (`paths-ignore`).
+  Documentation of work on a branch, and that branch's own `PLAN.md`, are
+  committed on the branch and merge with its code, so `main` never documents
+  code it does not have. `git pull --rebase` first: every machine edits
+  `PLAN.md`.
 - Code, build and CI changes take a PR. `main` requires verified signatures
   and no status check, so read the PR's CI run before merging by hand
   (auto-merge and rebase-merge are disabled).
