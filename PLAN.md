@@ -22,9 +22,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
 - **The legs are run on all four machines.** L1–L4 and L7 are done on I,
   K, M and Z (status lines below); every ISA block is regenerated with 0
   contract violations; L3 is bit-identical on NEON, AVX2 and AVX-512 and
-  the `PROTOTYPE` tags are out. The last change under `src/` is
-  `7879e9a` (#107, one trig table for every tier; comments only on x86),
-  CI green on `66f8377`.
+  the `PROTOTYPE` tags are out. The last code change under `src/` is
+  `05fdb41` (named one-value corvus wrappers in `math_utils`), followed
+  by comment-only edits (`3a8f140`); CI was last read green on
+  `66f8377`.
 - **What is not settled is the threading, not the numerics**: the pool
   design ("Pool wake-up and batch spacing"; #323, #333) and, behind it,
   the threshold tables (kAvx512 and kAvx2 held, kNeon and kAvx
@@ -38,9 +39,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   "Prototype sitting — runbook" and the status lines). **Step 5 of the
   pool design is under way**: E1 is done and decided (2026-12-01), E2
   stages 0 and 1 are done, and stage 2's late join is done on all four
-  and decided as the base [user, 2026-12-04]. **Next concrete step: the
-  bounded-wait probe rule, built and checked on Z, then stage 2's floor
-  rules on K, I, M and Z in that order** (step 5's entry under "Pool
+  and decided as the base [user, 2026-12-04]. The bounded-wait probe
+  rule is built and checked on Z (2026-12-05: a yield loop; a timed
+  condition-variable wait waits the 15.6 ms tick on Windows). **Next
+  concrete step: commit the probe change, then stage 2's floor rules on
+  K, I, M and Z in that order** (step 5's entry under "Pool
   design — decided" has the detail and stays the authority). After
   step 5's gates and the merge of the prototype: the dependency floors
   (step 6), the capture with L1 on every machine and L2 again on I, K
@@ -2368,6 +2371,39 @@ From the four L7 results and Z's `pool_wake_bench` run.
        6 µs), neutral throughout; least informative. K and I are
        independent and may run at the same time; they come first because
        their results are the ones that could change the design.
+       **The bounded wait is built and checked on Z [DERIVED, Z,
+       2026-12-05]: the mechanism is the yield loop.** `sched_probe` takes
+       `SCHED_JOIN_US=<us>` (the bound; unset means unbounded, not 50 as
+       proposed above, so E2's late-join runs still reproduce),
+       `SCHED_JOIN_WAIT=cv|yield` (default cv) and `SCHED_JOIN_HOLD=1` (a
+       check, not a schedule: helpers are held until the caller's wait
+       ends, so the bound fires on every call; refused without a bound).
+       `#trace` rows gain JoinWaitUs (median), JoinTimeoutFrac,
+       JoinWaitP90Us and JoinWaitMaxUs; the header records the settings.
+       Correctness on the prototype build: 137/137 plus the 5
+       `ThreadPoolSubmitBatch` tests. Gamma CDF 20,000, `guidedJ`, 12
+       threads, every row bit-identical; not quiet runs, so only the waits
+       are results. (a) **Without the hold the bound never fires**, on Z
+       or in its WSL guest, at 1–50 µs, loop or batch wake, busy or 20 ms
+       sleeping gap (JoinTimeoutFrac 0–0.001, wait 0.1–0.7 µs): a worker
+       enters during the submit, before the caller waits. (b) **With the
+       hold, at bounds 1–1,000 µs**: on Windows `cv` (`wait_for`) waits
+       the timer tick whatever the bound (median 15.0–15.4 ms busy,
+       10.0 ms after a sleep; max 16.6 ms); in WSL (clang 23) `cv` is
+       erratic (busy median 82–130 µs at 1–50 µs bounds, p90 0.7–1.2 ms,
+       max 5–7 ms; after a sleep p90 7–8 ms). `yield` tracks the bound on
+       both: at bounds of 5 µs and up the median is within 0.8 µs of the
+       bound and the p90 within 2.7 µs (Windows) or 1.4 µs (WSL); at a
+       1 µs bound the median is 1.2–1.9 µs and the p90 1.9–6.4 µs;
+       maxima of 0.1–6.3 ms appear in some busy-gap cells and one WSL
+       sleeping cell (preemption). Evidence: Z
+       `libstats-quiet-2026-12-05-bound/` (`native-mechanism*.txt`,
+       `native-hold.txt`), WSL `libstats-build-logs/2026-12-05-bound-wsl/`
+       (local to Z, not in the repo). **Stage 2 runs `guidedJ` with
+       `SCHED_JOIN_WAIT=yield`**; the bound's value (50 µs proposed) is
+       stage 2's sensitivity question on K and I. [OPEN] The probe change
+       is in the prototype's working tree on Z, to be committed to
+       `proto/v3.0.0-pool-wake` before K and I run.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
