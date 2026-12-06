@@ -58,7 +58,12 @@ Important v2.x core headers:
 - `core/dispatch_utils.h` — span-based auto-dispatch and PerformanceHint routing
 - `core/dispatch_thresholds.h` — architecture-specific calibrated thresholds
 - `core/error_handling.h` — `Result<T>`, `VoidResult`, and validation error types
-  (the dual error API: `Result<T>` from factories, exceptions from setters)
+  (the dual error API: `Result<T>` from factories, exceptions from setters).
+  `Result<T>` arrived in v1.x as the exception-free error path that the
+  Catalina / Homebrew LLVM build needed (a libc++ exception-ABI mismatch).
+  v2.0 removed the rest of that support and kept `Result<T>` on purpose; it
+  now stands on its own merits, and both styles call the same validators
+  (see Namespace hygiene).
 
 Removed v1.x headers:
 
