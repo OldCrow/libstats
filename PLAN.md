@@ -1254,8 +1254,8 @@ v3.0.0, 4 in v3.1.x, 1 and 3 rejected):
    architecture) and a profiler mode for spaced batches. Favoured by the
    analysis if L7 shows the spread on more than one machine.
 
-**Was held on I, never pushed; stash dropped 2026-12-05** (patch kept at
-`build-ivb-mainfix/pool_fix.patch` on I): a branch from `main` with the portable 50 µs
+**Was held on I, never pushed; stash, branch and build removed
+2026-12-05**: a branch from `main` with the portable 50 µs
 spin, `initialize_performance_systems()` starting the work-stealing pool
 only where AUTO selects it, and a guard (an idle initialised process
 burns no CPU; fails on unfixed `main`, passes fixed). The second part
