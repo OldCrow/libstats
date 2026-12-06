@@ -2562,10 +2562,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
          not the wait. Whether that is macOS or K's background load (near
          1.8, with 8 threads on 8 CPUs) is not separated; M's traces can
          separate it.
-         **[OPEN, user]**: should the caller join at once when the floor
+         **[OPEN]**: should the caller join at once when the floor
          wakes few helpers, and late only on a full wake? That is
          unmeasured; on I it should cost nothing (`guidedJ` ÷ `guided`
-         0.94–1.07).
+         0.94–1.07). **Decided 2026-12-06 (user): wait for M's stage 2
+         traces of `guidedJ` before deciding.** They show whether the
+         late return is macOS's or K's load.
        - Both evidence folders are prototype commit `428dddb`.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
