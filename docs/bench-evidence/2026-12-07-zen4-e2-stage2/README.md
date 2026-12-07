@@ -118,8 +118,22 @@ Traces at floor 0, medians per call, mean of two rounds (section 6):
 - **Back to back, `guidedJ` loses on small LogNormal batches**:
   `guidedJ` ÷ `guided` 1.67–1.98 at 4,096 and 6,000, 1.04–1.16 above
   (section 4). There the batch is 8–12 µs; `guidedJ` runs 4.5–5.5 runners
-  with a caller share of 0 against `guided`'s 5.5–9 with 13%. Not separated:
-  why the caller, back within 0.1 µs, takes no piece.
+  with a caller share of 0 against `guided`'s 5.5–9 with 13%. **The cost is
+  the wake, not the join** (the traces' `SubmitUs`, the time from the call's
+  start until `submitBatch` returns): waking 11 helpers takes 16.6–17.3 µs
+  under `guidedJ`, and waking 12 takes 18.4–18.7 under `guidedNC`, while the workers start at
+  about 1 µs and the last piece ends at 6.5–8.5 µs. The helpers finish the
+  batch before the caller leaves `submitBatch`, so it finds no piece left,
+  and the call ends only when the wake returns. `guidedJ` reads as
+  `guidedNC` here (4.15–4.20 against 4.47–4.49 ns per element at 4,096),
+  which never joins. `guided`'s wake returns in 12.8–14.4 µs at 4,096 but
+  2.7–3.0 µs at 6,000, its median call falling in the fast mode: `guided`'s
+  and `guidedJ`'s P10 are 1.07–1.66 ns per element, so both have fast and
+  slow calls (`guidedNC`'s P10 1.97–3.44). Not separated: what makes an
+  11-helper `submitBatch` take 3 µs on
+  one call and 17 µs on another [guess, not measured: whether the workers
+  are still awake from the previous call]. A floor removes the case: F10r
+  wakes 0 helpers at 4,096 and 1 at 6,000 on LogNormal.
 - **Elsewhere `guidedJ` is level with `guided`**: 0.81–1.33 per round-cell,
   most within 0.92–1.10, and within 0.02 of it at floor 0 after every gap
   (section 3). With a floor it falls behind after busy 20 ms and sleep 20 ms
@@ -187,8 +201,9 @@ at 4,096 and 6,000.
 - **The late join's late return is macOS's.** On Windows the yielding
   caller is back within 1 µs and the bound almost never fires. So the late
   join's cost on K and M is not a property of the rule but of the platform's
-  yield. On Z the late join still loses back to back on LogNormal at 4,096
-  and 6,000 (1.7–2.0× `guided`), for a reason not yet separated, and with
+  yield. On Z the late join loses back to back on LogNormal at 4,096 and
+  6,000 (1.7–2.0× `guided`) because the 11-helper wake outlasts the batch
+  (`guidedNC` loses the same; a floor never wakes 11 helpers there), and with
   one helper after a gap (1.45; section 6), as on I, K and M: join at once
   with one helper, late from two.
 - **`guidedNC` is never best on cheap rows**: the caller takes part.
