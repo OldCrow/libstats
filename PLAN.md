@@ -2650,9 +2650,17 @@ From the four L7 results and Z's `pool_wake_bench` run.
        0.92–1.07 everywhere), so the loss is not the late return
        [reading: the caller idles until the first worker starts, 8–16 µs
        after a gap on Z]. Z confirms the provisional reading below: join
-       at once with one helper, late from two. Unexplained: `guidedJ` at
-       floor 0 back to back on LogNormal 4,096 and 6,000 reads 1.7–2.0×
-       `guided` (caller share 0 though its yield returns at once). (4)
+       at once with one helper, late from two. `guidedJ` at floor 0 back to
+       back on LogNormal 4,096 and 6,000 reads 1.7–2.0× `guided`; **the cost
+       is the wake, not the join** (traces' `SubmitUs`, read 2026-12-07,
+       `3e42948`): `submitBatch` waking 11 helpers takes about 17 µs while
+       the batch ends by 6.5–8.5 µs, so the helpers finish before the caller
+       leaves it, and `guidedJ` reads as `guidedNC`, which never joins.
+       `guided`'s median call there falls in a fast mode (wake 2.7–3.0 µs at
+       6,000; `guided` and `guidedJ` both have fast and slow calls). A floor
+       removes the case (F10r wakes 0–1 helpers there). [OPEN, only if
+       floor 0 is chosen: why an 11-helper `submitBatch` takes 3 µs on one
+       call and 17 on another on Windows.] (4)
        After a sleep `vec` runs at about 2× the busy cost (Poisson 19–21
        against 10.4); four LogNormal `vec` cells after a sleep read 1.28–1.46
        between processes. (5) The probe build carried 13 clang-cl `getenv`
