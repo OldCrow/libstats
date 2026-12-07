@@ -610,7 +610,7 @@ design decision (all four machines' L7).
   [DERIVED]: prototype pulled to `e4cf24f` (no library change since
   `731e039`; `build-clangcl/` current, 137/137 plus the five
   `ThreadPoolSubmitBatch` tests), probe built at `e4cf24f` warning-free
-  but `getenv`, staged with `e2_floor_z.ps1` in
+  but `getenv` (fixed since, `7adc6c7`), staged with `e2_floor_z.ps1` in
   `C:\Users\gdwol\Development\libstats-quiet-2026-12-07-floor`; launcher
   smoke 140 rows, all bit-identical. **Run done 2026-12-07** (Z's line
   under "Stage 2 — where it stands"; evidence `57104cc`, `1465a86`);
@@ -2468,7 +2468,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `SCHED_JOIN_WAIT=yield`, `SCHED_JOIN_US=50`; two rounds, the gap
        modes' order alternating; about 45 minutes a round, 60 with
        `JOIN_ALT`, plus gates. Checks on Z: clang-cl warning-free but the
-       existing `getenv` deprecations, clang-format clean (the hook's
+       existing `getenv` deprecations (fixed 2026-12-07, `7adc6c7`), clang-format clean (the hook's
        23.1.5), shellcheck clean, 137/137 plus the five
        `ThreadPoolSubmitBatch` tests; both scripts' smoke runs (launcher
        natively; the POSIX script under Git Bash with `JOIN_ALT=100`) 140
@@ -2655,8 +2655,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `guided` (caller share 0 though its yield returns at once). (4)
        After a sleep `vec` runs at about 2× the busy cost (Poisson 19–21
        against 10.4); four LogNormal `vec` cells after a sleep read 1.28–1.46
-       between processes. (5) The probe build carries 13 clang-cl `getenv`
-       deprecation warnings (no `_CRT_SECURE_NO_WARNINGS`), known at setup.
+       between processes. (5) The probe build carried 13 clang-cl `getenv`
+       deprecation warnings (no `_CRT_SECURE_NO_WARNINGS`), known at setup;
+       **fixed 2026-12-07** (prototype `7adc6c7`: `sched_probe` reads the
+       environment through `bench_timing::envValue`; `096dbda`: the same for
+       `pool_trace`, and its `strtok` replaced). Every `tools/bench` program
+       now compiles under clang-cl `/W4 -Wextra` with no warnings; the
+       run's data is unaffected (the warnings changed no generated code).
        **Across I, K and M — provisional analysis [DERIVED, M, 2026-12-06;
        to be confirmed by Z's quiet run before anything is decided; Z confirms
        (1), 2026-12-07, Z's line above].**
