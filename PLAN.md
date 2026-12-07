@@ -44,8 +44,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   condition-variable wait waits the 15.6 ms tick on Windows), and stage
   2's floor rules and tools are built and checked on Z (2026-12-05).
   Stage 2's floor rules are done on I (`475cddf`), K (`428dddb`) and M
-  (`0ccb031`), all 2026-12-06. **Next concrete steps: Z's stage 2 run,
-  and the bounded-spin and E-cluster-key follow-ups on M and K** ("Stage
+  (`0ccb031`), all 2026-12-06; the follow-ups are done on M (2026-12-07).
+  **Next concrete steps: Z's stage 2 run, and the bounded-spin and
+  E-cluster-key follow-ups on K** ("Stage
   2 — where it stands and what each machine needs"; "Stage 2 follow-ups";
   the provisional reading across I, K and M waits for Z) (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
@@ -468,7 +469,12 @@ design decision (all four machines' L7).
   the floor rules, done 2026-12-06** (same entry, M's line; evidence on the
   prototype branch, `docs/bench-evidence/2026-12-06-m1-e2-stage2/`): the
   late join's late return is macOS's; after a sleep the whole process is on
-  the E cluster and a busy-cost floor under-wakes 8×. Open on M: nothing
+  the E cluster and a busy-cost floor under-wakes 8×. **Stage 2
+  follow-ups, done 2026-12-07** (same entry, "Stage 2 follow-ups", M's
+  line; `docs/bench-evidence/2026-12-07-m1-e2-followup/`): the spin makes
+  the bound real but delays the first worker after a busy gap as a joining
+  caller does, so it is no replacement on M; the E-cluster key is confirmed
+  and `guided/F50rE` fits every state within 1.02–1.13. Open on M: nothing
   until the user's join-rule and floor decisions.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
@@ -2714,6 +2720,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `ecpus=4`; after the 2 ms sleep the E schedules fired on 0.99–1.00 of
        calls and ran 3.8–4.0 E-core runners against their twins' 1.8, after
        the busy gap on none; the analysis script read every section.
+       **M, done 2026-12-07** [DERIVED] (prototype
+       `docs/bench-evidence/2026-12-07-m1-e2-followup/`, `2405547`, run at
+       `383fe2c` through M's gate wrapper; 40 gates at 3.20–7.79%, none retried; 2,396
+       timed and 1,092 traced rows, all bit-identical; sleeping gaps 3.0 and
+       27–30 ms on the locked screen). (a) **The spin does what it was built
+       for and is not a replacement on M.** Under `spin` the caller is back
+       within the bound (median wait 0.3–24 µs against 21–40 busy and
+       159–193 after a sleep under `yield`; the bound fires on 0.1–2.3% of
+       calls where `yield` fired on none) and the parks go (2 of 212 traced
+       `guidedJ` cells with a single wait over 2 ms against 22, the largest
+       19.4 ms). But a caller that keeps its CPU delays its first worker
+       after a busy gap exactly as a joining caller does (19–30 µs against
+       7–10 under `yield` and 19–27 under `guided`; Gamma CDF back to back
+       13.7 against 5.2): on M the yield's gain is the running core it hands
+       to the first helper, not the claim it defers. In timing `guidedJ`
+       under `spin` ÷ `yield` is 1.125 and 1.204 after busy 2 and 20 ms
+       (worst 2.15, LogNormal 4,096–6,000 after 20 ms), 1.03–1.04 back to
+       back, level after sleeps and on Gamma CDF (0.96–1.06, the process
+       spread 0.99–1.06). Open for K: whether a spinning caller brings back
+       the four-runner state, which M cannot show. (b) **The E-cluster key
+       is confirmed**: after a sleep it fires on 98–100% of calls and the `E`
+       schedules read as floor 0 (÷ floor 0 0.99–1.005; ÷ their twins
+       0.61–0.67 at F50, 0.83–0.86 at F25; 3.8–4.0 E-core runners against
+       1.9), after a busy gap and back to back it never fires (0.00–0.02)
+       and they read as their twins (0.996–1.013). `guided/F50rE` is within
+       1.02–1.03 of the best after every gap and 1.13 back to back: worst
+       state 1.132 against 1.338 for stage 2's `guided/F25r`; `guidedJ/F50rE`
+       the same within 0.02. M's reading; K's run and the user decide.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -2924,8 +2958,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    floor matrix). **The bounded wait is built and checked on Z (2026-12-05,
    `1c2eaee`: a yield loop), and stage 2's floor rules and tools are
    built and checked on Z (2026-12-05, `1ce48d9`). Stage 2 is done on I,
-   K and M (2026-12-05/06). Next concrete steps: Z's stage 2 run, and the
-   two follow-ups on M and K, the bounded spin and the E-cluster key**
+   K and M (2026-12-05/06); the two follow-ups, the bounded spin and the
+   E-cluster key, are done on M (2026-12-07: the spin is no replacement
+   there, the key is confirmed). Next concrete steps: Z's stage 2 run and
+   the follow-ups on K**
    ("Stage 2 — where it stands and what each machine needs" for Z's run
    line; "Stage 2 follow-ups" for M's and K's). Provisional reading across
    I, K and M, to be confirmed by Z: join at once with one helper, late
