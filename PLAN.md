@@ -462,10 +462,12 @@ design decision (all four machines' L7).
   workgroups do not change that (same entry). **E2 stage 2 late-join
   control done 2026-12-04** (same entry; evidence on the prototype branch,
   `docs/bench-evidence/2026-12-04-m1-e2-join/`): neutral, every B rule
-  level. The late join is decided as the base (2026-12-04). **Owed on M:
-  E2 stage 2, third, after K and I** (built, `1ce48d9`; "Stage 2 —
-  where it stands and what each machine needs"; rebuild the library if
-  older than the prototype's `731e039`).
+  level. The late join is decided as the base (2026-12-04). **E2 stage 2,
+  the floor rules, done 2026-12-06** (same entry, M's line; evidence on the
+  prototype branch, `docs/bench-evidence/2026-12-06-m1-e2-stage2/`): the
+  late join's late return is macOS's; after a sleep the whole process is on
+  the E cluster and a busy-cost floor under-wakes 8×. Open on M: nothing
+  until the user's join-rule and floor decisions.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -2569,6 +2571,45 @@ From the four L7 results and Z's `pool_wake_bench` run.
          traces of `guidedJ` before deciding.** They show whether the
          late return is macOS's or K's load.
        - Both evidence folders are prototype commit `428dddb`.
+       **M, done 2026-12-06** [DERIVED] (prototype
+       `docs/bench-evidence/2026-12-06-m1-e2-stage2/`, `0ccb031`, run at
+       `428dddb`, library rebuilt there; the portable script unchanged behind
+       M's ambient gate as the probe's stand-in, gates 3.3–6.6%, one retry under
+       a Backblaze transfer; no `JOIN_ALT`; 3,024 timed and 432 traced rows,
+       all bit-identical; sleeping gaps 3.0 and 30 ms on the locked screen,
+       as K's). (1) **K's question: the late return is macOS's.** On a quiet
+       M the yielding caller returns 28–43 µs after a busy gap (first worker
+       in at 7–11), 10–60 µs back to back (in at 4–5), and after a sleep
+       64–537 µs on cheap rows and 4.4 ms on Gamma CDF, taking 0–4% of the
+       elements; the wait tracks the batch's length (a woken helper takes
+       the yielded CPU, and with every core busy the caller runs again only
+       when a piece ends), and the 50 µs bound fires in no traced cell
+       (`JoinTimeoutFrac` 0; single waits to 10 ms): a thread that has
+       yielded cannot time out. In timing it costs little where every helper
+       runs (`guidedJ` ÷ `guided` 0.77–1.35 per round-cell, `guidedJ/F50r`
+       level with `guided/F50r`), and unlike K it does not lose with one to
+       three helpers after a busy gap (`/F25r` 1.067 against 1.119); one
+       cell (LogNormal 25,000 after a 20 ms sleep, round 2) read 16.6× when
+       half its calls waited about 6 ms for the caller. The caller joining
+       at once delays the first worker 10–20 µs after a gap on M too. (2)
+       **After a sleep the whole process is on the E cluster** (per-piece
+       tag: every `vec` call starts on E, every B piece runs there, 4
+       runners at floor 0), so `vec` runs at the E rate, 8–9× the busy cost
+       (Poisson 82 against 9.1 ns per element, LogNormal 32 against 3.9),
+       and **a floor keyed on the busy cost wakes 8× too few helpers after a
+       sleep**: F50 and F100 1.8–2.8× the best there, F10 and floor 0 within
+       1.03–1.15. (3) **No single floor on the busy cost fits M**: the busy
+       states take F50r (1.04 after a gap, 1.20 back to back), the sleeping
+       states F10r or none; `guided/F25r`'s worst state is 1.338 against
+       K's 1.133. With the sleeping key scaling the cost, F50r fits every
+       state [reading]. The row's cost beats the tier's everywhere but back
+       to back (level); the tier misjudges Gamma CDF 1.4–2.8×, as on I and
+       K; `guidedNC` is last in every state. (4) **M's crossover**: back to
+       back parallel wins from 4,096 (LogNormal 0.89 of `vec`, Poisson
+       0.69); after a busy gap LogNormal below 15,000 and Poisson at 4,096
+       gain nothing; after a sleep parallel wins at every size (four E cores
+       against one). M's reading; the join rule and the floor are the
+       user's, with Z's run still to come.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
