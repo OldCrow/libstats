@@ -44,11 +44,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   condition-variable wait waits the 15.6 ms tick on Windows), and stage
   2's floor rules and tools are built and checked on Z (2026-12-05).
   Stage 2's floor rules are done on I (`475cddf`), K (`428dddb`) and M
-  (`0ccb031`), all 2026-12-06; the follow-ups are done on M (2026-12-07).
-  **Next concrete steps: Z's stage 2 run, and the bounded-spin and
-  E-cluster-key follow-ups on K** ("Stage
-  2 — where it stands and what each machine needs"; "Stage 2 follow-ups";
-  the provisional reading across I, K and M waits for Z) (step 5's entry
+  (`0ccb031`), all 2026-12-06, and Z (`57104cc`, 2026-12-07); the
+  follow-ups are done on M and K (2026-12-07).
+  **Next concrete step: the user's decision on step 5's join rule, floor
+  and sleeping key** from the four stage-2 records and the follow-ups
+  ("Stage 2 — where it stands and what each machine needs"; "Stage 2
+  follow-ups"; Z confirms the join reading, and its best floor, 10 µs,
+  differs from K's and M's) (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -610,7 +612,9 @@ design decision (all four machines' L7).
   `ThreadPoolSubmitBatch` tests), probe built at `e4cf24f` warning-free
   but `getenv`, staged with `e2_floor_z.ps1` in
   `C:\Users\gdwol\Development\libstats-quiet-2026-12-07-floor`; launcher
-  smoke 140 rows, all bit-identical. The quiet run is the next step. The WSL guest holds a Release
+  smoke 140 rows, all bit-identical. **Run done 2026-12-07** (Z's line
+  under "Stage 2 — where it stands"; evidence `57104cc`, `1465a86`);
+  nothing owed on Z for stage 2. The WSL guest holds a Release
   `libstats.a` and the probe at `1c2eaee` (`~/bound-*`), disposable.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
@@ -2624,8 +2628,38 @@ From the four L7 results and Z's `pool_wake_bench` run.
        gain nothing; after a sleep parallel wins at every size (four E cores
        against one). M's reading; the join rule and the floor are the
        user's, with Z's run still to come.
+       **Z, done 2026-12-07** [DERIVED] (prototype
+       `docs/bench-evidence/2026-12-07-zen4-e2-stage2/`, `57104cc` and
+       `1465a86`; run at `e4cf24f` through `e2_floor_z.ps1`, 12 threads,
+       gates 1.6–4.6%, no standby; no `JOIN_ALT`; 3,024 timed rows and every
+       traced row bit-identical; 2 ms sleeps 2.0–3.2 ms, 20 ms 20.2–21.0).
+       (1) **Floor: F10r has the lowest worst state** (1.242 of the best;
+       F25r 1.364, floor 0 1.483, F50r 1.627; back to back F10r 1.180
+       against floor 0's 1.021). Z's costs are 2–3× below K's (Poisson
+       10.4, LogNormal 2.06 ns per element), so F10r here wakes about what
+       F25r wakes on K: the best floor in µs differs by machine (K 25, M 50
+       busy / 10 asleep, Z 10) [reading]. The row's cost beats the tier's;
+       the tier misjudges Gamma CDF 2.1–6.3×; `guidedNC` is last in every
+       state (`guided` ÷ `guidedNC` back to back 0.47–0.70 on LogNormal).
+       (2) **The yielding caller returns within 1 µs on Windows** (join
+       wait p90 ≤ 0.9 µs; the bound fired in 1% of one cell's calls): K's
+       and M's late return is macOS's. The caller joining at once does not
+       delay the first worker on Z. (3) **The late join still loses with
+       one helper** (`e2_join_by_helpers.py` across the four: after a busy
+       gap 1.45 on Z, 1.17 I, 1.31 K, 1.08 M; from two helpers up
+       0.92–1.07 everywhere), so the loss is not the late return
+       [reading: the caller idles until the first worker starts, 8–16 µs
+       after a gap on Z]. Z confirms the provisional reading below: join
+       at once with one helper, late from two. Unexplained: `guidedJ` at
+       floor 0 back to back on LogNormal 4,096 and 6,000 reads 1.7–2.0×
+       `guided` (caller share 0 though its yield returns at once). (4)
+       After a sleep `vec` runs at about 2× the busy cost (Poisson 19–21
+       against 10.4); four LogNormal `vec` cells after a sleep read 1.28–1.46
+       between processes. (5) The probe build carries 13 clang-cl `getenv`
+       deprecation warnings (no `_CRT_SECURE_NO_WARNINGS`), known at setup.
        **Across I, K and M — provisional analysis [DERIVED, M, 2026-12-06;
-       to be confirmed by Z's quiet run before anything is decided].**
+       to be confirmed by Z's quiet run before anything is decided; Z confirms
+       (1), 2026-12-07, Z's line above].**
        Read from the three stage-2 CSVs (`tools/bench/e2_join_by_helpers.py
        <evidence dirs>`: `guidedJ` ÷ `guided` per round-cell, bucketed by
        the helpers the floor woke). (1) **The late join loses only with one
@@ -2984,14 +3018,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
    floor matrix). **The bounded wait is built and checked on Z (2026-12-05,
    `1c2eaee`: a yield loop), and stage 2's floor rules and tools are
    built and checked on Z (2026-12-05, `1ce48d9`). Stage 2 is done on I,
-   K and M (2026-12-05/06); the two follow-ups, the bounded spin and the
-   E-cluster key, are done on M (2026-12-07: the spin is no replacement
-   there, the key is confirmed). Next concrete steps: Z's stage 2 run and
-   the follow-ups on K**
-   ("Stage 2 — where it stands and what each machine needs" for Z's run
-   line; "Stage 2 follow-ups" for M's and K's). Provisional reading across
-   I, K and M, to be confirmed by Z: join at once with one helper, late
-   from two; on Apple silicon the caller's cluster is the sleeping key.
+   K, M (2026-12-05/06) and Z (2026-12-07); the two follow-ups, the
+   bounded spin and the E-cluster key, are done on M and K (2026-12-07:
+   the spin is no replacement on M, the key is confirmed). Next concrete
+   step: the user's decision on the join rule, the floor and the
+   sleeping key**
+   ("Stage 2 — where it stands and what each machine needs"; "Stage 2
+   follow-ups"). Z confirms the reading across I, K and M: join at once
+   with one helper, late from two; on Apple silicon the caller's cluster
+   is the sleeping key. The best floor in µs differs by machine (K 25,
+   M 50 busy, Z 10).
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
