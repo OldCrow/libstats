@@ -1,0 +1,18 @@
+head: 383fe2cf0a2a1e834b50a16bd23bbd63e43ea0a5
+26acfd6e7d1eb47cb1fa049eaa326c284c95234398423590b89a4969ba17aa30  /Users/wolfman/Development/libstats-m-2026-12-06/m_gate_probe.sh
+55677fe5b7da8713e3642d28b92e31fbb71b8e75b9a7d3528d159553cce474ea  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by caffeinate, caffeinate, caffeinate, caffeinate, powerd, Claude)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+20:09  up 5 days, 1 min, 1 user, load averages: 2.67 3.05 4.21

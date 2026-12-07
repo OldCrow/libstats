@@ -1,0 +1,33 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners,JoinWaitUs,JoinTimeoutFrac,JoinWaitP90Us,JoinWaitMaxUs
+GammaCDF,15000,2000,8,vec,348.256,306.572,361.306,124,1,sleep,3008.9,batch,0,-,0.000,0,0.000
+GammaCDF,15000,2000,8,guided,136.908,63.547,238.847,185,1,sleep,3019.1,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,15000,2000,8,guided,13.8,0.142,907.8,907.1,15.5,1794.3,2044.3,975.0,8,0.0,0.000,0.0,0.0
+GammaCDF,15000,2000,8,guidedNC,137.756,65.158,234.189,189,1,sleep,3017.1,batch,0,-,0.000,8,0.000
+#trace,GammaCDF,15000,2000,8,guidedNC,11.6,0.000,0.0,890.4,18.2,1788.1,2057.3,877.4,8,0.0,0.000,0.0,0.0
+GammaCDF,15000,2000,8,guidedJ,134.328,63.769,232.697,195,1,sleep,3017.0,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,15000,2000,8,guidedJ,11.9,0.130,875.3,903.6,14.9,1755.1,2008.2,873.6,8,35.9,0.000,3238.4,4797.4
+GammaCDF,15000,20000,8,vec,417.175,302.961,798.281,28,1,sleep,30022.0,batch,0,-,0.000,0,0.000
+GammaCDF,15000,20000,8,guided,353.225,250.333,466.322,30,1,sleep,30025.8,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,15000,20000,8,guided,32.3,0.243,1350.7,1364.4,39.1,5012.4,5281.5,1712.4,4,0.0,0.000,0.0,0.0
+GammaCDF,15000,20000,8,guidedNC,354.369,120.958,484.925,30,1,sleep,30023.8,batch,0,-,0.000,8,0.000
+#trace,GammaCDF,15000,20000,8,guidedNC,31.3,0.000,0.0,1367.7,39.4,4997.6,5302.0,1578.8,4,0.0,0.000,0.0,0.0
+GammaCDF,15000,20000,8,guidedJ,367.197,227.014,477.556,30,1,sleep,30024.8,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,15000,20000,8,guidedJ,31.0,0.051,886.4,1420.9,35.9,5268.9,5498.3,1713.2,4,3319.5,0.000,6460.0,6939.8
+GammaCDF,20000,2000,8,vec,329.623,305.223,347.777,105,1,sleep,3008.7,batch,0,-,0.000,0,0.000
+GammaCDF,20000,2000,8,guided,122.206,62.110,183.465,186,1,sleep,3016.7,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,20000,2000,8,guided,12.0,0.122,902.5,897.9,15.0,2241.9,2441.4,1294.2,8,0.0,0.000,0.0,0.0
+GammaCDF,20000,2000,8,guidedNC,126.333,62.042,189.798,183,1,sleep,3016.5,batch,0,-,0.000,8,0.000
+#trace,GammaCDF,20000,2000,8,guidedNC,11.4,0.000,0.0,896.1,18.6,2281.9,2521.1,1136.7,8,0.0,0.000,0.0,0.0
+GammaCDF,20000,2000,8,guidedJ,115.531,62.196,194.713,188,1,sleep,3015.9,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,20000,2000,8,guidedJ,11.0,0.138,849.8,817.7,14.5,2131.3,2290.3,1129.8,8,37.9,0.000,2604.9,4204.2
+GammaCDF,20000,20000,8,vec,581.538,296.587,829.629,26,1,sleep,30022.6,batch,0,-,0.000,0,0.000
+GammaCDF,20000,20000,8,guided,276.402,63.283,468.152,29,1,sleep,30028.0,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,20000,20000,8,guided,29.3,0.243,1076.9,1069.2,34.4,5267.2,5525.0,1314.4,7,0.0,0.000,0.0,0.0
+GammaCDF,20000,20000,8,guidedNC,282.781,89.558,471.340,30,1,sleep,30028.7,batch,0,-,0.000,8,0.000
+#trace,GammaCDF,20000,20000,8,guidedNC,31.2,0.000,0.0,1174.6,37.0,5397.3,5636.1,1670.8,7,0.0,0.000,0.0,0.0
+GammaCDF,20000,20000,8,guidedJ,295.858,107.331,466.506,29,1,sleep,30022.2,batch,0,-,0.000,7,0.000
+#trace,GammaCDF,20000,20000,8,guidedJ,33.8,0.112,928.6,1153.0,38.6,5686.9,5906.4,1673.4,4,110.7,0.000,7142.4,9270.1
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0
