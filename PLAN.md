@@ -604,7 +604,13 @@ design decision (all four machines' L7).
   rules, run script, Z launcher and analysis script are built and
   checked here** (`1c2eaee`, `1ce48d9`; "Stage 2 — where it stands and
   what each machine needs"). **Owed on Z: its own stage-2 run, last,
-  after K, I and M** (the Z run line there). The WSL guest holds a Release
+  after K, I and M** (the Z run line there). **Set up 2026-12-07**
+  [DERIVED]: prototype pulled to `e4cf24f` (no library change since
+  `731e039`; `build-clangcl/` current, 137/137 plus the five
+  `ThreadPoolSubmitBatch` tests), probe built at `e4cf24f` warning-free
+  but `getenv`, staged with `e2_floor_z.ps1` in
+  `C:\Users\gdwol\Development\libstats-quiet-2026-12-07-floor`; launcher
+  smoke 140 rows, all bit-identical. The quiet run is the next step. The WSL guest holds a Release
   `libstats.a` and the probe at `1c2eaee` (`~/bound-*`), disposable.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
