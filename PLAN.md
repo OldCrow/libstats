@@ -47,10 +47,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (`0ccb031`), all 2026-12-06, and Z (`57104cc`, 2026-12-07); the
   follow-ups are done on M and K (2026-12-07).
   **Next concrete step: the user's decision on step 5's join rule, floor
-  and sleeping key** from the four stage-2 records and the follow-ups
-  ("Stage 2 — where it stands and what each machine needs"; "Stage 2
-  follow-ups"; Z confirms the join reading, and its best floor, 10 µs,
-  differs from K's and M's) (step 5's entry
+  value, cost source and sleeping key** ("E2 across all four — the
+  decision options", 2026-12-07: four decisions, each with Z's
+  recommendation) (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -2821,6 +2820,88 @@ From the four L7 results and Z's `pool_wake_bench` run.
        case, is what the one-helper rule covers. (b) **The E key is
        inert on K**: `EKeyFrac` 0 in every cell, each E schedule ÷ its twin
        0.97–1.01 per state.
+       **E2 across all four — the decision options [DERIVED, Z,
+       2026-12-07; nothing here is decided].** One script over the four
+       stage-2 directories (`e2_cross.py`, on Z, uncommitted): each cell's
+       time ÷ the best schedule in that cell, geometric mean per state
+       (back to back, busy 2 and 20 ms, sleeping 2 and 20 ms), and the
+       worst state per machine. Composite rules are picked cell by cell
+       from measured schedules, not run as such; E4 measures the rule
+       that ships. Caveat: the cell best includes process modes (K's Gamma
+       CDF after a sleep reads 67 or 116 ns under the same rule), so
+       compare rules on the same cells, not the absolute values.
+       Worst state on cheap rows (Poisson, LogNormal 4,096–25,000):
+
+       | Rule | I | K | M | Z |
+       |---|---|---|---|---|
+       | `guided`, floor 0 | 1.074 | 1.264 | 1.604 | 1.538 |
+       | `guidedJ`, floor 0 | 1.080 | 1.262 | 1.642 | 1.560 |
+       | `guided/F10r` | 1.076 | 1.255 | 1.528 | 1.283 |
+       | `guided/F25r` | 1.105 | 1.140 | 1.364 | 1.365 |
+       | `guidedJ/F25r` | 1.147 | 1.176 | 1.435 | 1.393 |
+       | J1/F25r (at once with 1 helper) | 1.098 | 1.169 | 1.423 | 1.372 |
+       | JF/F25r (late only on a full wake) | 1.101 | 1.135 | 1.388 | 1.365 |
+       | R/F25 (JF + M's E key, at once) | 1.101 | 1.135 | 1.185 | 1.365 |
+       | R/F10 | 1.080 | 1.265 | 1.526 | 1.302 |
+       | `guided/F25t` (tier's cost) | 1.102 | 1.223 | 1.367 | 1.510 |
+       | `guidedNC` | 2.420 | 1.284 | 1.583 | 1.541 |
+
+       Gamma CDF after a sleep: every rule with the row's cost within
+       1.00–1.04 on I and Z and 1.02–1.13 on M; K's 1.30–1.34 is its
+       bimodal process mode, the same for every rule; the tier's cost
+       2.15–2.22 on Z. Back to back on Gamma CDF (follow-ups, yield):
+       `guided` ÷ `guidedJ` 1.32–1.48 on K, 0.99–1.00 on M.
+       *Settled by the data* (no live alternative): the row's cost, not
+       the tier's; `guidedNC` stays out; the yield loop, not `cv` or
+       `spin`, and the 50 µs bound (100 µs reads the same); on Apple
+       silicon the caller's cluster is the sleeping key; no time-since-
+       last-call key anywhere (I's and Z's sleeping states are within
+       1.08 and 1.30 of the best without one, K's key is inert).
+       *Decision 1, the join*: (a) late join always (decided base,
+       2026-12-04): at F25r its worst state is 2–5% above joining at
+       once (`guidedJ/F25r` against `guided/F25r`), and carries macOS's tail (one M
+       cell 16.6×, single waits to 19 ms); (b) J1, at once with one
+       helper and late from two (the provisional reading); (c) **JF, late
+       only when the floor wakes every helper, at once otherwise**:
+       keeps K's costly back-to-back case (the only measured gain of the
+       late join, 1.32–1.48) and joining at once's 2–5% where a floor
+       trims the wake; equal to or better than J1 on every machine
+       (K 1.135 against 1.169, M 1.388 against 1.423). **Recommended
+       [Z]: (c), and with the E key firing the caller joins at once**
+       (M after a sleep: `guided` floor 0 1.07–1.16 against `guidedJ`'s
+       1.18–1.27 with the tail); the bound and "a pool thread never
+       waits" stay.
+       *Decision 2, the floor's value*: (a) one value, 25 µs of the row's
+       cost, everywhere: worst states 1.101 I, 1.135 K, 1.185 M (with the
+       E key), 1.365 Z; (b) **a per-tier table value, as the crossovers
+       are**: 25 µs on kAvx2 and kNeon, 10 on kAvx512 (Z's worst 1.302),
+       10 or 25 on kAvx (1.080 against 1.101). R at those values is within
+       2% of the best rule in the table on I, K and Z (Z: `guided/F10r`
+       1.283); M's follow-up measured `guided/F50rE` at 1.132 in its own
+       matrix. **Recommended [Z]: (b)**,
+       initial values as above and captured in step 7 with the
+       crossovers; it adds a column, not a mechanism. Its caveat is the
+       crossovers' own: one machine per tier, and Z's 10 µs follows its
+       fast Windows wake and 12 threads, not AVX-512.
+       *Decision 3, where the row's cost comes from*: the probe measures
+       it per process; the library cannot. (a) **a per-tier minimum of
+       elements per helper per row (F ÷ cost), a table beside the
+       crossovers**, captured in step 7: deterministic, no new path;
+       (b) a calibration call at first use: adapts to the machine, but
+       adds a timing path E4 cannot test deterministically. **Recommended
+       [Z]: (a)**.
+       *Decision 4, the sleeping key on Apple silicon*: build it (the
+       caller's core read at each call, `pthread_cpu_number_np`, macOS
+       11+; on an E core every helper wakes and the caller joins at once)
+       or leave M's sleeping states at 1.21–1.36 of the best under F25r
+       (1.56–1.83 under F50r). **Recommended [Z]: build it**; inert where there are no
+       E cores.
+       *Not decided by E2, still open for step 5*: E3 (the cost per claim
+       and large sizes; contention at 12 threads on Z), E4 on the rule as
+       built, the WORK_STEALING removal proposal, Windows worker pinning,
+       `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
+       `derive_threshold_rows.py`. Z's [OPEN] on Windows `submitBatch`
+       variance is moot unless kAvx512's floor is 0.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
