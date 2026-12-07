@@ -96,6 +96,7 @@
 #include "libstats/libstats.h"
 #include "libstats/platform/slice_ranges.h"
 #include "libstats/platform/thread_pool.h"
+#include "sustained_timing.h"
 
 #include <algorithm>
 #include <atomic>
@@ -134,6 +135,9 @@ using Hint = stats::detail::PerformanceHint;
 using Kernel = std::function<void(std::size_t, std::size_t)>;
 
 namespace {
+
+using bench_timing::envValue;
+
 double nsSince(clk::time_point t) {
     return std::chrono::duration<double, std::nano>(clk::now() - t).count();
 }
@@ -607,28 +611,26 @@ int main(int argc, char** argv) {
     // library's PARALLEL path takes once per batch, not per piece. With one shared object, small
     // pieces on many threads measure that lock's contention. SCHED_SHARED=1 restores the single
     // object (K's first E1 run, 2026-12-01).
-    const char* sharedEnv = std::getenv("SCHED_SHARED");
-    const bool sharedDist = sharedEnv && std::strcmp(sharedEnv, "1") == 0;
+    const bool sharedDist = envValue("SCHED_SHARED") == "1";
     t_runner = 0;  // the calling thread
-    const char* wqEnv = std::getenv("SCHED_WORKER_QOS");
-    const char* cqEnv = std::getenv("SCHED_CALLER_QOS");
-    const char* wgEnv = std::getenv("SCHED_WORKGROUP");
-    const bool wantWg = wgEnv && std::strcmp(wgEnv, "1") == 0;
+    const std::string wqEnv = envValue("SCHED_WORKER_QOS");
+    const std::string cqEnv = envValue("SCHED_CALLER_QOS");
+    const bool wantWg = envValue("SCHED_WORKGROUP") == "1";
 #ifdef SCHED_HAS_CPU
-    if (wqEnv && *wqEnv && !parseQos(wqEnv, g_workerQos)) {
+    if (!wqEnv.empty() && !parseQos(wqEnv.c_str(), g_workerQos)) {
         std::fprintf(stderr,
                      "SCHED_WORKER_QOS must be interactive, initiated, default or "
                      "utility, not %s\n",
-                     wqEnv);
+                     wqEnv.c_str());
         return 2;
     }
     qos_class_t callerQos = QOS_CLASS_UNSPECIFIED;
-    if (cqEnv && *cqEnv) {
-        if (!parseQos(cqEnv, callerQos)) {
+    if (!cqEnv.empty()) {
+        if (!parseQos(cqEnv.c_str(), callerQos)) {
             std::fprintf(stderr,
                          "SCHED_CALLER_QOS must be interactive, initiated, default or "
                          "utility, not %s\n",
-                         cqEnv);
+                         cqEnv.c_str());
             return 2;
         }
         pthread_set_qos_class_self_np(callerQos, 0);
@@ -643,7 +645,7 @@ int main(int argc, char** argv) {
         joinWorkgroup();
     }
 #else
-    if ((wqEnv && *wqEnv) || (cqEnv && *cqEnv) || wantWg) {
+    if (!wqEnv.empty() || !cqEnv.empty() || wantWg) {
         std::fprintf(stderr,
                      "SCHED_WORKER_QOS, SCHED_CALLER_QOS and SCHED_WORKGROUP need macOS "
                      "on Apple silicon\n");
@@ -654,37 +656,39 @@ int main(int argc, char** argv) {
     const std::vector<stats::LogNormalDistribution> lognormals(128, lognormal);
     const std::vector<stats::GammaDistribution> gammas(128, gamma);
     const Hint vecHint{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
-    const char* gapEnv = std::getenv("SCHED_GAP");
-    if (gapEnv && std::strcmp(gapEnv, "sleep") == 0) {
+    const std::string gapEnv = envValue("SCHED_GAP");
+    if (gapEnv == "sleep") {
         g_sleepGap = true;
-    } else if (gapEnv && *gapEnv && std::strcmp(gapEnv, "busy") != 0) {
-        std::fprintf(stderr, "SCHED_GAP must be busy or sleep, not %s\n", gapEnv);
+    } else if (!gapEnv.empty() && gapEnv != "busy") {
+        std::fprintf(stderr, "SCHED_GAP must be busy or sleep, not %s\n", gapEnv.c_str());
         return 2;
     }
-    const char* wakeEnv = std::getenv("SCHED_WAKE");
-    if (wakeEnv && std::strcmp(wakeEnv, "batch") == 0) {
+    const std::string wakeEnv = envValue("SCHED_WAKE");
+    if (wakeEnv == "batch") {
         g_batchWake = true;
-    } else if (wakeEnv && *wakeEnv && std::strcmp(wakeEnv, "loop") != 0) {
-        std::fprintf(stderr, "SCHED_WAKE must be loop or batch, not %s\n", wakeEnv);
+    } else if (!wakeEnv.empty() && wakeEnv != "loop") {
+        std::fprintf(stderr, "SCHED_WAKE must be loop or batch, not %s\n", wakeEnv.c_str());
         return 2;
     }
-    const char* joinUsEnv = std::getenv("SCHED_JOIN_US");
-    if (joinUsEnv && *joinUsEnv) {
+    const std::string joinUsEnv = envValue("SCHED_JOIN_US");
+    if (!joinUsEnv.empty()) {
         char* end = nullptr;
-        const long v = std::strtol(joinUsEnv, &end, 10);
+        const long v = std::strtol(joinUsEnv.c_str(), &end, 10);
         if (*end != '\0' || v < 0) {
-            std::fprintf(stderr, "SCHED_JOIN_US must be a whole number of us, not %s\n", joinUsEnv);
+            std::fprintf(stderr, "SCHED_JOIN_US must be a whole number of us, not %s\n",
+                         joinUsEnv.c_str());
             return 2;
         }
         g_joinUs = v;
     }
-    const char* joinWaitEnv = std::getenv("SCHED_JOIN_WAIT");
-    if (joinWaitEnv && std::strcmp(joinWaitEnv, "yield") == 0) {
+    const std::string joinWaitEnv = envValue("SCHED_JOIN_WAIT");
+    if (joinWaitEnv == "yield") {
         g_joinWait = JoinWait::yield;
-    } else if (joinWaitEnv && std::strcmp(joinWaitEnv, "spin") == 0) {
+    } else if (joinWaitEnv == "spin") {
         g_joinWait = JoinWait::spin;
-    } else if (joinWaitEnv && *joinWaitEnv && std::strcmp(joinWaitEnv, "cv") != 0) {
-        std::fprintf(stderr, "SCHED_JOIN_WAIT must be cv, yield or spin, not %s\n", joinWaitEnv);
+    } else if (!joinWaitEnv.empty() && joinWaitEnv != "cv") {
+        std::fprintf(stderr, "SCHED_JOIN_WAIT must be cv, yield or spin, not %s\n",
+                     joinWaitEnv.c_str());
         return 2;
     }
     const char* joinWaitName =
@@ -692,8 +696,7 @@ int main(int argc, char** argv) {
             ? "unbounded"
             : (g_joinWait == JoinWait::yield ? "yield"
                                              : (g_joinWait == JoinWait::spin ? "spin" : "cv"));
-    const char* holdEnv = std::getenv("SCHED_JOIN_HOLD");
-    g_joinHold = holdEnv && std::strcmp(holdEnv, "1") == 0;
+    g_joinHold = envValue("SCHED_JOIN_HOLD") == "1";
     if (g_joinHold && g_joinUs < 0) {
         std::fprintf(stderr,
                      "SCHED_JOIN_HOLD=1 needs SCHED_JOIN_US: an unbounded wait would hang\n");
@@ -702,8 +705,8 @@ int main(int argc, char** argv) {
 
 #ifdef SCHED_HAS_CPU
     std::printf("# qos worker_asked=%s caller_asked=%s caller_reads=%s workgroup=%d\n",
-                qosName(g_workerQos), cqEnv && *cqEnv ? cqEnv : "-", qosName(qos_class_self()),
-                wantWg ? 1 : 0);
+                qosName(g_workerQos), cqEnv.empty() ? "-" : cqEnv.c_str(),
+                qosName(qos_class_self()), wantWg ? 1 : 0);
 #endif
 #ifdef SCHED_HAS_CPU
     {
@@ -712,11 +715,11 @@ int main(int argc, char** argv) {
             g_eCpus = 0;
     }
 #endif
+    const std::string threadsEnv = envValue("LIBSTATS_THREAD_COUNT");
     std::printf(
         "# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s wake=%s join_us=%ld "
         "join_wait=%s join_hold=%d ecpus=%d\n",
-        T, sharedDist ? 1 : 0,
-        std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
+        T, sharedDist ? 1 : 0, threadsEnv.empty() ? "-" : threadsEnv.c_str(),
         g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop", g_joinUs, joinWaitName,
         g_joinHold ? 1 : 0, g_eCpus);
 
@@ -772,15 +775,13 @@ int main(int argc, char** argv) {
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
         "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac\n");
-    const char* cpuEnv = std::getenv("SCHED_CPU");
-    g_cpuTag = cpuEnv && std::strcmp(cpuEnv, "1") == 0;
+    g_cpuTag = envValue("SCHED_CPU") == "1";
     const int eCpus = g_eCpus;
     if (g_cpuTag && eCpus <= 0) {
         std::fprintf(stderr, "SCHED_CPU=1 needs macOS on Apple silicon with efficiency cores\n");
         return 2;
     }
-    const char* traceEnv = std::getenv("SCHED_TRACE");
-    const bool tracing = g_cpuTag || (traceEnv && std::strcmp(traceEnv, "1") == 0);
+    const bool tracing = g_cpuTag || envValue("SCHED_TRACE") == "1";
     Trace trace;
     trace.pieces.resize(max_n / kAlign + 64);
     if (tracing)
