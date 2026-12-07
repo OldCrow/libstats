@@ -13,6 +13,7 @@
 #include "libstats/distributions/lognormal.h"
 #include "libstats/libstats.h"
 #include "libstats/platform/thread_pool.h"
+#include "sustained_timing.h"
 
 #include <algorithm>
 #include <atomic>
@@ -69,8 +70,16 @@ int main(int argc, char** argv) {
     const std::string row = argv[1];
     const std::size_t n = std::strtoul(argv[2], nullptr, 10);
     std::vector<double> gaps;
-    for (char* tok = std::strtok(argv[3], ","); tok; tok = std::strtok(nullptr, ","))
-        gaps.push_back(std::strtod(tok, nullptr));
+    // Split on commas, skipping empty fields as strtok did (the CRT deprecates strtok).
+    const std::string gapArg = argv[3];
+    for (std::size_t pos = 0; pos <= gapArg.size();) {
+        std::size_t comma = gapArg.find(',', pos);
+        if (comma == std::string::npos)
+            comma = gapArg.size();
+        if (comma > pos)
+            gaps.push_back(std::strtod(gapArg.substr(pos, comma - pos).c_str(), nullptr));
+        pos = comma + 1;
+    }
 
     std::mt19937_64 rng(42);
     std::uniform_real_distribution<double> positives(0.05, 5.0);
@@ -103,8 +112,9 @@ int main(int argc, char** argv) {
         });
     };
 
+    const std::string threadsEnv = bench_timing::envValue("LIBSTATS_THREAD_COUNT");
     std::printf("# pool_trace %s n=%zu threads_env=%s\n", row.c_str(), n,
-                std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-");
+                threadsEnv.empty() ? "-" : threadsEnv.c_str());
     std::printf(
         "Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,"
         "LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver\n");
