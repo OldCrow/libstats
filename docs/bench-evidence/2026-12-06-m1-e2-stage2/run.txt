@@ -1,0 +1,54 @@
+2026-12-06T21:33:45Z launcher: sha=428dddb smoke=0 out=/Users/wolfman/Development/libstats-m-2026-12-06/e2floor-2026-12-06T21-33-45Z_sha-428dddb
+2026-12-06T21:33:46Z load=17.17 e2 floor start t=8 join_us=50 join_alt=- sizes=4096,6000,10000,15000,25000 rounds=2 cpu_tag=1 smoke=0
+2026-12-06T21:33:46Z load=17.17 waiting 180s
+2026-12-06T21:36:46Z load=10.94 start gap=busy join_us=50 trace=0 r1_busy_cheap.csv
+2026-12-06T21:37:08Z load=8.24 gate passed (<8%) ambient=4.40% top: 3.4%locationd 2.7%com.apple.DriverKit-AppleBCMWLAN 2.1%diskimagesiod 
+2026-12-06T21:56:48Z load=7.85 probe exit=0 top: 72.2%Siri 40.9%contactsd 32.7%corespotlightd 
+2026-12-06T21:57:09Z load=29.58 end exit=0
+2026-12-06T21:57:09Z load=29.58 start gap=busy join_us=50 trace=1 trace_r1_busy_cheap.txt
+2026-12-06T22:02:12Z load=3.79 gate: no window in 5 min with the processes suspended (try 1/24); resumed, retry in 2 min
+2026-12-06T22:04:34Z load=13.38 gate passed (<8%) ambient=5.48% top: 7.8%python3 3.7%locationd 3.4%bzfilelist 
+2026-12-06T22:07:23Z load=4.42 probe exit=0 top: 51.9%spotlightknowledged.updater 30.3%mediaanalysisd 22.4%TGOnDeviceInferenceProviderService 
+2026-12-06T22:07:43Z load=9.95 end exit=0
+2026-12-06T22:07:43Z load=9.95 start gap=sleep join_us=50 trace=0 r1_sleep_cheap.csv
+2026-12-06T22:08:05Z load=7.21 gate passed (<8%) ambient=5.68% top: 14.0%bzfilelist 5.3%python3 2.3%locationd 
+2026-12-06T22:21:21Z load=11.26 probe exit=0 top: 45.7%contactsd 25.6%AddressBookSourceSync 25.0%IMDPersistenceAgent 
+2026-12-06T22:21:41Z load=17.76 end exit=0
+2026-12-06T22:21:41Z load=17.76 start gap=sleep join_us=50 trace=0 r1_sleep_gamma.csv
+2026-12-06T22:22:03Z load=12.33 gate passed (<8%) ambient=4.82% top: 7.8%python3 5.4%runningboardd 3.1%Grammarly 
+2026-12-06T22:24:46Z load=2.99 probe exit=0 top: 122.3%corespotlightd 61.2%contactsd 33.2%spotlightknowledged.updater 
+2026-12-06T22:25:06Z load=10.18 end exit=0
+2026-12-06T22:25:06Z load=10.18 start gap=sleep join_us=50 trace=1 trace_r1_sleep_cheap.txt
+2026-12-06T22:25:28Z load=7.66 gate passed (<8%) ambient=3.30% top: 11.7%ContinuityCaptureAgent 9.9%ControlCenter 5.5%python3 
+2026-12-06T22:27:22Z load=2.13 probe exit=0 top: 90.5%corespotlightd 34.2%TGOnDeviceInferenceProviderService 33.8%spotlightknowledged.updater 
+2026-12-06T22:27:42Z load=9.04 end exit=0
+2026-12-06T22:27:42Z load=9.04 start gap=sleep join_us=50 trace=1 trace_r1_sleep_gamma.txt
+2026-12-06T22:28:04Z load=6.81 gate passed (<8%) ambient=6.60% top: 4.8%locationd 1.9%airportd 1.7%python3 
+2026-12-06T22:28:27Z load=7.01 probe exit=0 top: 47.3%corespotlightd 37.7%aned 36.8%mediaanalysisd 
+2026-12-06T22:28:47Z load=10.99 end exit=0
+2026-12-06T22:28:48Z load=10.99 start gap=sleep join_us=50 trace=0 r2_sleep_cheap.csv
+2026-12-06T22:29:09Z load=8.29 gate passed (<8%) ambient=4.64% top: 3.1%Amphetamine 0.6%Application 0.6%Application 
+2026-12-06T22:42:24Z load=11.04 probe exit=0 top: 77.1%corespotlightd 27.1%TGOnDeviceInferenceProviderService 24.7%mdworker_shared 
+2026-12-06T22:42:45Z load=17.01 end exit=0
+2026-12-06T22:42:45Z load=17.01 start gap=sleep join_us=50 trace=0 r2_sleep_gamma.csv
+2026-12-06T22:43:17Z load=10.75 gate passed (<8%) ambient=3.50% top: 3.2%Amphetamine 2.4%python3 0.5%thermalmonitord 
+2026-12-06T22:46:00Z load=3.56 probe exit=0 top: 154.8%corespotlightd 19.8%it.murus.VallumES.VES 18.1%trustd 
+2026-12-06T22:46:20Z load=14.16 end exit=0
+2026-12-06T22:46:20Z load=14.16 start gap=sleep join_us=50 trace=1 trace_r2_sleep_cheap.txt
+2026-12-06T22:46:42Z load=10.64 gate passed (<8%) ambient=3.72% top: 2.9%TGOnDeviceInferenceProviderService 1.5%python3 1.4%locationd 
+2026-12-06T22:48:35Z load=2.71 probe exit=0 top: 135.7%corespotlightd 37.8%spotlightknowledged.updater 21.9%it.murus.VallumES.VES 
+2026-12-06T22:48:56Z load=8.82 end exit=0
+2026-12-06T22:48:56Z load=8.82 start gap=sleep join_us=50 trace=1 trace_r2_sleep_gamma.txt
+2026-12-06T22:49:18Z load=6.74 gate passed (<8%) ambient=4.26% top: 8.6%locationd 3.9%airportd 2.4%iPulse 
+2026-12-06T22:49:41Z load=5.80 probe exit=0 top: 76.6%corespotlightd 71.6%mediaanalysisd 21.6%it.murus.VallumES.VES 
+2026-12-06T22:50:01Z load=9.09 end exit=0
+2026-12-06T22:50:01Z load=9.09 start gap=busy join_us=50 trace=0 r2_busy_cheap.csv
+2026-12-06T22:50:23Z load=6.65 gate passed (<8%) ambient=4.60% top: 3.8%runningboardd 3.4%python3 1.9%locationd 
+2026-12-06T23:10:03Z load=8.54 probe exit=0 top: 38.6%contactsd 36.3%corespotlightd 27.6%OneDrive 
+2026-12-06T23:10:24Z load=12.66 end exit=0
+2026-12-06T23:10:24Z load=12.66 start gap=busy join_us=50 trace=1 trace_r2_busy_cheap.txt
+2026-12-06T23:10:46Z load=9.91 gate passed (<8%) ambient=4.21% top: 2.6%locationd 2.5%bzfilelist 1.2%iPulse 
+2026-12-06T23:13:35Z load=4.79 probe exit=0 top: 139.4%contactsd 17.4%corespotlightd 14.3%mdworker_shared 
+2026-12-06T23:13:55Z load=18.18 end exit=0
+2026-12-06T23:13:55Z load=18.18 e2 floor DONE
+2026-12-06T23:13:55Z launcher: e2_floor_run.sh exit=0

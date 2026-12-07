@@ -1,0 +1,77 @@
+date_utc:    2026-12-06T21-33-45Z
+proto:       428dddb14c307d4dd475b338329dcff0f1d8acab (proto/v3.0.0-pool-wake) dirty=0
+machine:     Macmini9,1 Apple M1, macOS 27.2.1 (26B131)
+kernel:      Darwin 27.2.0 arm64
+cores:       8 physical, 8 logical (4 performance, 4 efficiency)
+caches:      L1d 65536 L2 4194304
+compiler:    Apple clang version 21.0.0 (clang-2100.4.1.1)
+build_type:  Release
+corvus:      v1.2.1
+uptime:      16:33  up 4 days, 20:26, 1 user, load averages: 17.17 18.44 12.92
+run line:    PROBE=m_gate_probe.sh (gate, then bin/sched_probe) LIB=build-release/libstats.a T=8 MAX_LOAD=1000 (unused) no JOIN_ALT tools/bench/e2_floor_run.sh
+gate:        ambient CPU < 8% in two consecutive 10 s windows before each process, noise processes suspended through it
+suspended during the runs: 'mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper|biomesyncd|duetexpertd|AMPLibraryAgent'
+binaries:
+42b41eb80351ae58cab74cbe71c8ba061c5bcad0bff8f9c7b687e0496410b1af  /Users/wolfman/Development/libstats-m-2026-12-06/bin/sched_probe
+55677fe5b7da8713e3642d28b92e31fbb71b8e75b9a7d3528d159553cce474ea  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+199e54c60a1abb51f78df02a702718c4a1da92bab61f5aa49f2e163d0c5a19c6  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/_deps/corvus-build/libcorvus.a
+c2d5c1034da6fffdb1d9928ac663ccf74ac995cdf3da5b05706536d5a381752b  /Users/wolfman/Development/libstats-proto-pool-wake/tools/bench/sched_probe.cpp
+6d359e3798549c8ce976f3e969a4b564718cdb3ada2920efd60bceeabc8f722d  /Users/wolfman/Development/libstats-proto-pool-wake/tools/bench/e2_floor_run.sh
+26acfd6e7d1eb47cb1fa049eaa326c284c95234398423590b89a4969ba17aa30  /Users/wolfman/Development/libstats-m-2026-12-06/m_gate_probe.sh
+sleep check: 2.507 ms per 2 ms sleep, unlocked
+
+clock policy (pmset -g):
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by AddressBookSourceSync, Amphetamine, Claude, caffeinate, caffeinate, powerd)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          8
+Hyperthreading:          Disabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                No        Advanced Vector Ext 2         
+AVX                 No        Advanced Vector Ext           
+SSE2                No        Streaming SIMD Ext 2          
+NEON                Yes       ARM SIMD instructions         
+FMA                 No        Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             64          64 bytes       
+L2             4096        64 bytes       
+L3             0           64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+Warning: L2 cache larger than L3 cache - may be normal on some systems
+System inspection completed successfully.
