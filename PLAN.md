@@ -46,10 +46,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   Stage 2's floor rules are done on I (`475cddf`), K (`428dddb`) and M
   (`0ccb031`), all 2026-12-06, and Z (`57104cc`, 2026-12-07); the
   follow-ups are done on M and K (2026-12-07).
-  **Next concrete step: the user's decision on step 5's join rule, floor
-  value, cost source and sleeping key** ("E2 across all four — the
-  decision options", 2026-12-07: four decisions, each with Z's
-  recommendation) (step 5's entry
+  **E2 is decided [user, 2026-12-07]** ("E2 decided" under E2's stage-2
+  items: late join only on a full wake, the floor per OS and the cost
+  per tier from a table, the E-cluster key on Apple silicon). **Next
+  concrete step: implement that rule in the prototype's library, then
+  E3 and E4 on it** (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -2920,6 +2921,42 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
        `derive_threshold_rows.py`. Z's [OPEN] on Windows `submitBatch`
        variance is moot unless kAvx512's floor is 0.
+       **E2 decided [user, 2026-12-07]** (from the options above; it
+       amends "Decided: the late join as the base", 2026-12-04, in its
+       join rule only). Kept from E1 and the late join: B with guided
+       pieces (divisor 2), a thread per logical CPU, helpers woken in one
+       operation (`submitBatch`), `guidedNC` out, the row's cost (not the
+       tier's), the yield loop with a 50 µs bound, a pool thread never
+       waits. **(1) The join**: the caller joins late (waits, yielding,
+       until the first helper enters or the bound passes) only when the
+       floor wakes every helper; otherwise it joins at once; and when the
+       E-cluster key fires it wakes every helper and joins at once. **(2)
+       The floor's value is keyed by OS, the cost by tier**: F = 25 µs on
+       macOS, 10 µs on Windows, 25 µs on Linux (I reads 1.080 at 10
+       against 1.101 at 25; 25 wakes fewer helpers on the unmeasured Linux
+       machines). The helpers woken are N ÷ (F[OS] ÷ cost[tier][row]),
+       capped at T−1. **(3) The cost source**: a per-tier table of each
+       row's cost per element (or the elements per helper it implies),
+       beside the crossovers in `dispatch_thresholds.h`, captured in step
+       7; no calibration at run time. **(4) The sleeping key on Apple
+       silicon**: built, from the caller's core read at each call
+       (`pthread_cpu_number_np`); inert where there are no efficiency
+       cores; no time-since-last-call key anywhere.
+       *Why the K tier-capped check is not run first* [user agreed]:
+       whichever key is right, the code is the same (one table read at run
+       time) and only the values change; a misjudged floor costs 2–11% on
+       a worst state of the cheap rows (Z at 25: 1.365 against 1.302; K
+       at 10: 1.265 against 1.135), never correctness, and Gamma CDF wakes
+       every helper under any floor; one machine would not settle it for
+       Windows or Linux. **Optional [OPEN]**: K's stage 2 under
+       `LIBSTATS_MAX_SIMD_TIER` capped to AVX when K is otherwise idle (a
+       best F that stays at 25 µs is an OS key). **Step 7 adds a floor
+       spot-check** in each machine's capture sitting. #307 (thresholds by
+       pool state, v3.1.x) is where a floor measured on the machine
+       replaces the table values.
+       **Next**: implement the decided rule in the prototype's library
+       (not the probe): the floor and its tables, the join rule, the E
+       key, the bounded yield wait; then E3 and E4 on it.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -3132,14 +3169,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
    built and checked on Z (2026-12-05, `1ce48d9`). Stage 2 is done on I,
    K, M (2026-12-05/06) and Z (2026-12-07); the two follow-ups, the
    bounded spin and the E-cluster key, are done on M and K (2026-12-07:
-   the spin is no replacement on M, the key is confirmed). Next concrete
-   step: the user's decision on the join rule, the floor and the
-   sleeping key**
-   ("Stage 2 — where it stands and what each machine needs"; "Stage 2
-   follow-ups"). Z confirms the reading across I, K and M: join at once
-   with one helper, late from two; on Apple silicon the caller's cluster
-   is the sleeping key. The best floor in µs differs by machine (K 25,
-   M 50 busy, Z 10).
+   the spin is no replacement on M, the key is confirmed).** **E2 is
+   decided (user, 2026-12-07; "E2 decided" under the stage-2 items)**:
+   late join only on a full wake, at once otherwise and under the E key;
+   the floor per OS (macOS 25 µs, Windows 10, Linux 25) and each row's
+   cost per tier from a table; the E-cluster key on Apple silicon; yield
+   with a 50 µs bound. **Next concrete step: implement that rule in the
+   prototype's library, then E3 and E4 on it.**
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
