@@ -1,0 +1,10 @@
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=0
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+GammaCDF,15000,0,8,vec,295.983,289.289,327.852,219,1,busy,0.0,batch,0,-,0.000,0,0.000
+GammaCDF,15000,0,8,guided,78.116,58.537,88.545,884,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,15000,0,8,guidedNC,59.562,57.901,68.536,1083,1,busy,0.0,batch,0,-,0.000,8,0.000
+GammaCDF,15000,0,8,guidedJ,59.376,57.845,66.993,1094,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,20000,0,8,vec,297.777,289.337,334.952,163,1,busy,0.0,batch,0,-,0.000,0,0.000
+GammaCDF,20000,0,8,guided,85.685,58.577,87.929,629,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,20000,0,8,guidedNC,58.778,57.318,67.837,821,1,busy,0.0,batch,0,-,0.000,8,0.000
+GammaCDF,20000,0,8,guidedJ,58.267,57.269,62.766,838,1,busy,0.0,batch,0,-,0.000,7,0.000
