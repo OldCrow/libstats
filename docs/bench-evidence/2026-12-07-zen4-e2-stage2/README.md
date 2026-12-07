@@ -41,7 +41,9 @@ every one is clang-cl's `'getenv' is deprecated` (the MSVC CRT's
 `_CRT_INSECURE_DEPRECATE`) at `sched_probe.cpp` lines 610–782, because the
 build line does not define `_CRT_SECURE_NO_WARNINGS`. They do not change the
 code generated. The stage-2 task's "warning-free under clang-cl" was not met
-on this build line. Not fixed here: a fix belongs in the probe, with the user's decision.
+on this build line; the warnings were known when the probe was staged (dev's
+`PLAN.md`, Z's session state). Not fixed here: a fix belongs in the probe,
+with the user's decision.
 
 **Costs** (section 1): Poisson 10.40–10.41 ns per element, LogNormal
 2.06–2.08, the tier 4.63–4.65, Gamma CDF 104.3–104.7; within 1.01× between
@@ -154,6 +156,27 @@ from 6,000 on LogNormal (0.71; at 4,096 the best is a floor that wakes none,
 and Poisson wins from 4,096 (0.78). After a busy 20 ms gap LogNormal gains
 5–8% at most at every size, and Poisson at 4,096 3%.
 
+## 6. The late join by helpers woken, across the four machines
+
+`tools/bench/e2_join_by_helpers.py` on I's, K's, M's and this directory:
+`guidedJ` ÷ `guided` per round-cell, geometric mean, by the helpers the floor
+woke. Z's:
+
+| State | 0 | 1 | 2 | 3–10 | 11 |
+|---|---|---|---|---|---|
+| busy 0 | 1.00 | 1.06 | 1.00 | 1.00–1.01 | 1.12 (to 1.98) |
+| busy gap | 1.00 | **1.45** (to 2.85) | 1.00 | 0.98–1.03 | 1.01 |
+| sleep | 1.04 | **1.25** (to 1.99) | 1.07 | 0.95–1.11 | 1.03 |
+
+With one helper after a busy gap: I 1.17, K 1.31, M 1.08, Z 1.45; from
+two up, 0.92–1.07 everywhere. Z confirms I's, K's and M's provisional
+reading: the late join loses with one helper and is level from two. On Z
+the caller's yield costs under 1 µs, so the loss is not a late return.
+[Reading: `guidedJ`'s caller idles until the first worker starts, 8–16 µs
+after a gap on Z, and with one helper that wait is a large share of a
+two-way split.] The 11-helper 1.12 back to back is section 2's LogNormal
+at 4,096 and 6,000.
+
 ## For step 5
 
 - **Z's floor: 10 µs on the row's cost** has the lowest worst state (at most
@@ -165,7 +188,9 @@ and Poisson wins from 4,096 (0.78). After a busy 20 ms gap LogNormal gains
   caller is back within 1 µs and the bound almost never fires. So the late
   join's cost on K and M is not a property of the rule but of the platform's
   yield. On Z the late join still loses back to back on LogNormal at 4,096
-  and 6,000 (1.7–2.0× `guided`), for a reason not yet separated.
+  and 6,000 (1.7–2.0× `guided`), for a reason not yet separated, and with
+  one helper after a gap (1.45; section 6), as on I, K and M: join at once
+  with one helper, late from two.
 - **`guidedNC` is never best on cheap rows**: the caller takes part.
 - Gamma CDF after a sleep does not separate the floor-0 rules or the row
   floors on Z.
