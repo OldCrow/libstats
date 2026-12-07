@@ -46,7 +46,7 @@
 // ThreadPool::submitBatch for all of them, one lock and one wake. Rows report it in a Wake column
 // after GapAchievedUs.
 //
-// Floor rules (E2 stage 2): the suffix /F<us><r|t> on a B rule, e.g. guidedJ/F25r (F > 0; the
+// Floor rules (E2 stage 2): the suffix /F<us><r|t>[E] on a B rule, e.g. guidedJ/F25r (F > 0; the
 // rule without a suffix is floor 0, every helper). The rule wakes
 // floor(N x cost per element / F) helpers, at most T-1 (T for an NC rule), and the call runs on
 // that many runners (helpers, plus the caller unless NC), the guided divisor counting only them;
@@ -59,6 +59,17 @@
 // Every row reports Floor_us (0: no floor), CostSrc (-, row or tier), CostNs and Helpers (pool
 // tasks woken: 0 for vec and a caller-alone call; -1 for even and rangesK, not computed), as
 // columns after Wake.
+//
+// The E-cluster key (E2 stage 2 follow-up): a trailing E on the floor suffix, e.g. guided/F50rE,
+// makes the rule read the caller's CPU at each call's start (pthread_cpu_number_np) and, when it
+// is an efficiency core (below hw.perflevel1.logicalcpu), wake every helper as floor 0 does
+// instead of the floor's count; on a performance core the floor applies. On M after a sleeping
+// gap the whole process sits on the E cluster and a floor on the busy cost wakes 8x too few
+// helpers, while a busy gap of the same length leaves the caller on P: the time since the
+// previous call cannot tell the two apart, the caller's cluster can. Where the machine has no
+// efficiency cores (Intel Macs, Linux, Windows) the key never fires and the schedule is the plain
+// floor: a control. Every row reports EKeyFrac, the fraction of its timed calls in which the key
+// fired (0 without the key), as the last column; the header line reports ecpus.
 //
 // SCHED_CPU=1 (macOS on Apple silicon only; implies SCHED_TRACE) also reads the CPU number
 // (pthread_cpu_number_np) at each piece's start and end and at each call's start; a vec call is
@@ -139,9 +150,10 @@ bool g_sleepGap = false;
 bool g_batchWake = false;
 
 // SCHED_JOIN_US=<us>: the bound on a J rule's wait for its first worker (unset: unbounded).
-// SCHED_JOIN_WAIT=cv|yield: how the caller waits (default cv). See Job::waitFirstWorker.
+// SCHED_JOIN_WAIT=cv|yield|spin: how the caller waits (default cv). See Job::waitFirstWorker.
 long g_joinUs = -1;
-bool g_joinYield = false;
+enum class JoinWait { cv, yield, spin };
+JoinWait g_joinWait = JoinWait::cv;
 // SCHED_JOIN_HOLD=1: hold every helper at the job's door until the caller's bounded wait ends, so
 // the bound fires on every call and JoinWaitUs measures the wait the mechanism achieves. Needs
 // SCHED_JOIN_US. A check of the wait, not a schedule: its timings are not a result.
@@ -217,6 +229,7 @@ constexpr std::size_t kSlice = 1024;
 
 // The CPU the calling thread runs on, -1 where SCHED_CPU is unsupported or off.
 bool g_cpuTag = false;
+int g_eCpus = 0;  // CPUs [0, g_eCpus) are the efficiency cores; 0 where there are none
 int cpuNow() {
 #ifdef SCHED_HAS_CPU
     std::size_t c = 0;
@@ -224,6 +237,29 @@ int cpuNow() {
         return static_cast<int>(c);
 #endif
     return -1;
+}
+// The E-cluster key's read: is the calling thread on an efficiency core now? Independent of
+// SCHED_CPU, so a timed cell pays only this read.
+bool callerOnE() {
+#ifdef SCHED_HAS_CPU
+    std::size_t c = 0;
+    if (g_eCpus > 0 && pthread_cpu_number_np(&c) == 0)
+        return static_cast<int>(c) < g_eCpus;
+#endif
+    return false;
+}
+// One spin iteration of SCHED_JOIN_WAIT=spin: a pause hint, so a hyperthread sibling or the
+// memory system is not hammered, without giving up the CPU.
+void cpuRelax() {
+#if defined(_MSC_VER)
+    YieldProcessor();
+#elif defined(__aarch64__)
+    asm volatile("yield" ::: "memory");
+#elif defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#else
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+#endif
 }
 
 struct Piece {
@@ -395,11 +431,14 @@ struct Job {
         }
     }
 
-    // J: wait, giving up the CPU, until a worker has entered the job. SCHED_JOIN_US bounds the
-    // wait (unset: unbounded, E2's late join as run); SCHED_JOIN_WAIT picks the mechanism: cv, a
-    // timed condition-variable wait (MSVC times it in whole milliseconds), or yield, a loop of
-    // std::this_thread::yield until a worker enters or the bound passes. Records the wait achieved
-    // and whether the bound ended it.
+    // J: wait until a worker has entered the job. SCHED_JOIN_US bounds the wait (unset:
+    // unbounded, E2's late join as run, always on the condition variable); SCHED_JOIN_WAIT picks
+    // the mechanism: cv, a timed condition-variable wait (MSVC times it in whole milliseconds);
+    // yield, a loop of std::this_thread::yield until a worker enters or the bound passes; or
+    // spin, the same loop without giving up the CPU (cpuRelax between reads), so the caller can
+    // read the clock and the bound is real on macOS too, where a thread that has yielded is not
+    // run again until a piece ends (K's and M's stage 2). Records the wait achieved and whether
+    // the bound ended it.
     void waitFirstWorker() {
         const auto t = clk::now();
         bool timedOut = false;
@@ -407,10 +446,15 @@ struct Job {
         if (g_joinUs < 0) {
             std::unique_lock<std::mutex> lk(m);
             cv.wait(lk, entered);
-        } else if (g_joinYield) {
+        } else if (g_joinWait != JoinWait::cv) {
             const auto deadline = t + std::chrono::microseconds(g_joinUs);
-            while (!entered() && clk::now() < deadline)
-                std::this_thread::yield();
+            if (g_joinWait == JoinWait::yield) {
+                while (!entered() && clk::now() < deadline)
+                    std::this_thread::yield();
+            } else {
+                while (!entered() && clk::now() < deadline)
+                    cpuRelax();
+            }
             timedOut = !entered();
         } else {
             std::unique_lock<std::mutex> lk(m);
@@ -486,18 +530,23 @@ void runAlone(std::size_t n, const Kernel& k, Trace* trace) {
     trace->np.store(1, std::memory_order_relaxed);
 }
 
-// A schedule: a rule name, and for a B rule an optional floor suffix /F<us><r|t>.
+// A schedule: a rule name, and for a B rule an optional floor suffix /F<us><r|t>[E].
 struct Schedule {
     std::string rule;
-    long floorUs = 0;  // 0: no floor
-    char costSrc = 0;  // 'r' (the row's cost) or 't' (the tier's); 0 without a floor
+    long floorUs = 0;   // 0: no floor
+    char costSrc = 0;   // 'r' (the row's cost) or 't' (the tier's); 0 without a floor
+    bool eKey = false;  // E: every helper when the caller starts on an efficiency core
 };
 bool parseSchedule(const std::string& s, Schedule& out) {
     const auto slash = s.find('/');
     out.rule = s.substr(0, slash);
     if (slash == std::string::npos)
         return true;
-    const std::string f = s.substr(slash + 1);
+    std::string f = s.substr(slash + 1);
+    if (f.size() > 1 && f.back() == 'E') {
+        out.eKey = true;
+        f.pop_back();
+    }
     if (f.size() < 3 || f[0] != 'F' || (f.back() != 'r' && f.back() != 't'))
         return false;
     char* end = nullptr;
@@ -529,7 +578,7 @@ int main(int argc, char** argv) {
     bool anyFloor = false;
     for (std::size_t i = 0; i < scheds.size(); ++i) {
         if (!parseSchedule(scheds[i], parsed[i])) {
-            std::fprintf(stderr, "bad floor in schedule %s (want /F<us>r or /F<us>t)\n",
+            std::fprintf(stderr, "bad floor in schedule %s (want /F<us>r or /F<us>t, E)\n",
                          scheds[i].c_str());
             return 2;
         }
@@ -631,11 +680,18 @@ int main(int argc, char** argv) {
     }
     const char* joinWaitEnv = std::getenv("SCHED_JOIN_WAIT");
     if (joinWaitEnv && std::strcmp(joinWaitEnv, "yield") == 0) {
-        g_joinYield = true;
+        g_joinWait = JoinWait::yield;
+    } else if (joinWaitEnv && std::strcmp(joinWaitEnv, "spin") == 0) {
+        g_joinWait = JoinWait::spin;
     } else if (joinWaitEnv && *joinWaitEnv && std::strcmp(joinWaitEnv, "cv") != 0) {
-        std::fprintf(stderr, "SCHED_JOIN_WAIT must be cv or yield, not %s\n", joinWaitEnv);
+        std::fprintf(stderr, "SCHED_JOIN_WAIT must be cv, yield or spin, not %s\n", joinWaitEnv);
         return 2;
     }
+    const char* joinWaitName =
+        g_joinUs < 0
+            ? "unbounded"
+            : (g_joinWait == JoinWait::yield ? "yield"
+                                             : (g_joinWait == JoinWait::spin ? "spin" : "cv"));
     const char* holdEnv = std::getenv("SCHED_JOIN_HOLD");
     g_joinHold = holdEnv && std::strcmp(holdEnv, "1") == 0;
     if (g_joinHold && g_joinUs < 0) {
@@ -649,13 +705,20 @@ int main(int argc, char** argv) {
                 qosName(g_workerQos), cqEnv && *cqEnv ? cqEnv : "-", qosName(qos_class_self()),
                 wantWg ? 1 : 0);
 #endif
+#ifdef SCHED_HAS_CPU
+    {
+        std::size_t len = sizeof(g_eCpus);
+        if (sysctlbyname("hw.perflevel1.logicalcpu", &g_eCpus, &len, nullptr, 0) != 0)
+            g_eCpus = 0;
+    }
+#endif
     std::printf(
         "# sched_probe T=%zu shared_dist=%d threads_env=%s gap=%s wake=%s join_us=%ld "
-        "join_wait=%s join_hold=%d\n",
+        "join_wait=%s join_hold=%d ecpus=%d\n",
         T, sharedDist ? 1 : 0,
         std::getenv("LIBSTATS_THREAD_COUNT") ? std::getenv("LIBSTATS_THREAD_COUNT") : "-",
-        g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop", g_joinUs,
-        g_joinUs < 0 ? "unbounded" : (g_joinYield ? "yield" : "cv"), g_joinHold ? 1 : 0);
+        g_sleepGap ? "sleep" : "busy", g_batchWake ? "batch" : "loop", g_joinUs, joinWaitName,
+        g_joinHold ? 1 : 0, g_eCpus);
 
     const auto makeKernel = [&](const std::string& row) -> Kernel {
         const double* xs = (row == "Poisson" ? x_counts : x_pos).data();
@@ -708,17 +771,10 @@ int main(int argc, char** argv) {
 
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
-        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers\n");
+        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac\n");
     const char* cpuEnv = std::getenv("SCHED_CPU");
     g_cpuTag = cpuEnv && std::strcmp(cpuEnv, "1") == 0;
-    int eCpus = 0;  // CPUs [0, eCpus) are the efficiency cores
-#ifdef SCHED_HAS_CPU
-    {
-        std::size_t len = sizeof(eCpus);
-        if (g_cpuTag && sysctlbyname("hw.perflevel1.logicalcpu", &eCpus, &len, nullptr, 0) != 0)
-            eCpus = 0;
-    }
-#endif
+    const int eCpus = g_eCpus;
     if (g_cpuTag && eCpus <= 0) {
         std::fprintf(stderr, "SCHED_CPU=1 needs macOS on Apple silicon with efficiency cores\n");
         return 2;
@@ -753,6 +809,8 @@ int main(int argc, char** argv) {
                     bool isB = false;
                     long helpersOut = 0;  // the Helpers column
                     double costNs = 0;
+                    std::size_t eKeyCalls = 0;  // E key: calls in which it fired (timed loop)
+                    const bool eKey = sc.eKey && sc.floorUs > 0 && eCpus > 0;
                     if (rule == "vec") {
                         // Traced only for SCHED_CPU (the cluster a vec call starts on).
                         call = [&] { runAlone(n, kernel, g_cpuTag ? &trace : nullptr); };
@@ -791,12 +849,30 @@ int main(int argc, char** argv) {
                         }
                         const std::size_t p = guided ? 0 : std::min(k * threads, blocks);
                         isB = true;
-                        if (threads == 0) {
-                            call = [&] { runAlone(n, kernel, tracing ? &trace : nullptr); };
-                        } else {
+                        if (threads != 0) {
                             const std::size_t maxPieces = p ? p : std::max<std::size_t>(1, n / 256);
                             const std::size_t runners = std::min(threads, maxPieces);
                             helpersOut = static_cast<long>(joins ? runners - 1 : runners);
+                        }
+                        if (eKey) {
+                            // The key's full wake: floor 0's runners, as the rule without a floor.
+                            const std::size_t pFull = guided ? 0 : std::min(k * T, blocks);
+                            call = [&, p, pFull, div, joins, late, threads, T] {
+                                std::size_t th = threads, pcs = p;
+                                if (callerOnE()) {
+                                    th = T;
+                                    pcs = pFull;
+                                    ++eKeyCalls;
+                                }
+                                if (th == 0)
+                                    runAlone(n, kernel, tracing ? &trace : nullptr);
+                                else
+                                    runClaim(n, th, pcs, div, joins, late, kernel,
+                                             tracing ? &trace : nullptr);
+                            };
+                        } else if (threads == 0) {
+                            call = [&] { runAlone(n, kernel, tracing ? &trace : nullptr); };
+                        } else {
                             call = [&, p, div, joins, late, threads] {
                                 runClaim(n, threads, p, div, joins, late, kernel,
                                          tracing ? &trace : nullptr);
@@ -817,6 +893,7 @@ int main(int argc, char** argv) {
                     std::vector<double> gapsDone;
                     std::vector<std::vector<double>> tr(11);
                     std::vector<std::vector<double>> cu(9);  // SCHED_CPU, per call
+                    eKeyCalls = 0;
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
                         call();
@@ -899,12 +976,16 @@ int main(int argc, char** argv) {
                         gapsDone.push_back(gap(g));
                     }
                     std::printf(
-                        "%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s,%ld,%s,%.3f,%ld\n",
+                        "%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s,%ld,%s,%.3f,%ld,"
+                        "%.3f\n",
                         row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
                         quantile(ns, 0.9), ns.size(), same ? 1 : 0, g_sleepGap ? "sleep" : "busy",
                         quantile(gapsDone, 0.5), g_batchWake ? "batch" : "loop", sc.floorUs,
                         sc.costSrc == 'r' ? "row" : (sc.costSrc == 't' ? "tier" : "-"), costNs,
-                        helpersOut);
+                        helpersOut,
+                        ns.empty()
+                            ? 0.0
+                            : static_cast<double>(eKeyCalls) / static_cast<double>(ns.size()));
                     if (tracing && isB)
                         std::printf(
                             "#trace,%s,%zu,%.0f,%zu,%s,%.1f,%.3f,%.1f,%.1f,%.1f,%.1f,%.1f,"

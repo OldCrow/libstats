@@ -93,6 +93,15 @@ label the run INDICATIVE otherwise.
   `Floor_us`, `CostSrc`, `CostNs` and `Helpers`. `e2_floor_run.sh` runs stage
   2's matrix on Linux or macOS (`JOIN_ALT=100` on K and I), `e2_floor_z.ps1`
   on Z, and `e2_floor_analyze.py <run dir>` prints its tables.
+  `e2_join_by_helpers.py <stage-2 dirs>` reads those records across machines:
+  `guidedJ` ÷ `guided` per round-cell, bucketed by the helpers the floor woke
+  (the late join loses only with one helper). Stage 2 follow-ups:
+  `SCHED_JOIN_WAIT=spin` is a bounded spin that keeps the caller's CPU, so the
+  bound can fire on macOS; the floor suffix `E` (e.g. `guided/F50rE`) is the
+  E-cluster key, every helper when the caller starts on an efficiency core and
+  the floor otherwise, with `EKeyFrac` as the last column and `ecpus` in the
+  header. `e2_followup_run.sh` runs both experiments (`PART=both|wait|ekey`) on
+  M and K and `e2_followup_analyze.py <run dir>` prints their tables.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least
