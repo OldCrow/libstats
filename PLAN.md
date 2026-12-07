@@ -43,11 +43,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   rule is built and checked on Z (2026-12-05: a yield loop; a timed
   condition-variable wait waits the 15.6 ms tick on Windows), and stage
   2's floor rules and tools are built and checked on Z (2026-12-05).
-  **Next concrete step: run stage 2 on K, then M, then Z** (I done
-  2026-12-06, `475cddf`)
-  (prototype head `1ce48d9`; "Stage 2 — where it stands and what each
-  machine needs") (step 5's entry under "Pool
-  design — decided" has the detail and stays the authority). After
+  Stage 2's floor rules are done on I (`475cddf`), K (`428dddb`) and M
+  (`0ccb031`), all 2026-12-06. **Next concrete steps: Z's stage 2 run,
+  and the bounded-spin and E-cluster-key follow-ups on M and K** ("Stage
+  2 — where it stands and what each machine needs"; "Stage 2 follow-ups";
+  the provisional reading across I, K and M waits for Z) (step 5's entry
+  under "Pool design — decided" has the detail and stays the authority).
+  After
   step 5's gates and the merge of the prototype: the dependency floors
   (step 6), the capture with L1 on every machine and L2 again on I, K
   and M (step 7; "Three accuracy blocks" below), then "After the legs".
@@ -2610,6 +2612,108 @@ From the four L7 results and Z's `pool_wake_bench` run.
        gain nothing; after a sleep parallel wins at every size (four E cores
        against one). M's reading; the join rule and the floor are the
        user's, with Z's run still to come.
+       **Across I, K and M — provisional analysis [DERIVED, M, 2026-12-06;
+       to be confirmed by Z's quiet run before anything is decided].**
+       Read from the three stage-2 CSVs (`tools/bench/e2_join_by_helpers.py
+       <evidence dirs>`: `guidedJ` ÷ `guided` per round-cell, bucketed by
+       the helpers the floor woke). (1) **The late join loses only with one
+       helper, on every machine**: geometric mean after a busy gap 1.17 (I),
+       1.31 (K), 1.08 (M), and 1.21 on I back to back; with two helpers
+       1.04, 1.04, 0.92; with three to seven 0.98–1.06 everywhere. So the
+       loss is not macOS's late return: with one helper the caller's wait is
+       a large share of a two-way split wherever it runs. Reading: **join at
+       once when the floor wakes one helper, late from two up**; the yield
+       loop stays and the bound stays as a liveness guarantee (it fires on
+       Linux after sleeps, tracks on Windows, cannot fire on macOS). One
+       rule for every platform; the "two shapes" question is answered
+       without a run. (2) **On Apple silicon the sleeping key is the
+       caller's cluster, not the time since the previous call**: a 20 ms
+       busy gap and a 20 ms sleep look alike by time and differ 8× in cost
+       on M (keyed by time, floor 0 after a busy 20 ms gap reads 1.60 of
+       the best against F50r's 1.04); the traces show 0.91–1.00 of calls
+       starting on an E core after a sleep and none after a busy gap. The
+       probe already reads the core (`pthread_cpu_number_np`, macOS 11+).
+       Rule: caller on the E cluster → wake every helper (floor 0 is within
+       1.03–1.13 of the best in M's sleeping states), else the busy floor.
+       Intel Macs need no sleeping key (F25r best or near-best after K's
+       sleeps). (3) **The floor**: the row's cost on all three; about 25 µs
+       fits K in every state and M's busy states take 25–50. (4) **The
+       residual**: on a full wake the late return costs a few percent on
+       both Macs and one M cell shows a 6 ms tail (half a process's calls
+       waiting for the caller) — a tail-latency hazard, not throughput.
+       **Two experiments follow, on M and K** (set up on M 2026-12-06; the
+       runbook is under "Stage 2 follow-ups" below): (a) a bounded spin in
+       place of the yield, the one unmeasured candidate and the only fix for
+       the tail and for the bound on macOS; (b) the E-cluster key built
+       into the probe, confirmatory on M (its cells are predictable from
+       measured ones), a control on K.
+       **Stage 2 follow-ups (M and K) — runbook [set up on M, 2026-12-06;
+       user's choice the same day; prototype `383fe2c`].** *Built*:
+       `sched_probe` takes
+       `SCHED_JOIN_WAIT=spin` (a bounded loop of pause hints that keeps the
+       caller's CPU; `cv` and `yield` unchanged; an unbounded wait is always
+       `cv`) and the floor suffix `E` (`/F<us><r|t>E`, e.g. `guided/F50rE`:
+       at each call's start the caller reads its CPU and, on an efficiency
+       core, wakes every helper as floor 0; on a performance core the floor
+       applies; where there are no efficiency cores the key never fires and
+       the schedule is its plain twin). Rows gain `EKeyFrac` (the fraction
+       of timed calls in which the key fired) as the last column and the
+       header `ecpus`; nothing else in the output moves, so
+       `e2_floor_analyze.py` and K's awk scripts still read the files.
+       Tools, all in `tools/bench/`: `e2_followup_run.sh` (both experiments;
+       `PART=both|wait|ekey`), `e2_followup_analyze.py <run dir>` (sections
+       0–6: correctness; wait part time ÷ cell best, spin ÷ yield, the tail
+       as the largest P90 ÷ median, traces; E-key part time ÷ best with
+       each E schedule ÷ its twin and ÷ floor 0 and the mean `EKeyFrac`,
+       `#cpu` traces), `e2_join_by_helpers.py <stage-2 dirs>` (the
+       cross-machine reading above). *The matrix*, every process
+       `SCHED_WAKE=batch SCHED_JOIN_US=50`, two rounds: **wait** — one wait
+       per process, `yield` and `spin`, the order alternating per round;
+       `vec, guided, guided/F25r, guidedJ, guidedJ/F25r, guidedJ/F50r` on
+       Poisson and LogNormal at 4,096–25,000 under busy 0, 2, 20 ms and
+       sleeping 2, 20 ms, and `vec, guided, guidedNC, guidedJ` on Gamma CDF
+       15,000 and 20,000 back to back (K's four-runner state: does a
+       spinning caller delay the workers as a joining one did?) and after
+       sleeping gaps (M's 4.4 ms wait); each process followed by a traced
+       pass (about 30 minutes a round). **ekey** — `SCHED_JOIN_WAIT=yield`;
+       `vec`, `guided` and `guidedJ` at floor 0 and at F25r and F50r, each
+       floor plain and with `E`, the cheap rows under the same gaps; traced
+       passes of `vec, guided/F50r, guided/F50rE, guidedJ/F50r,
+       guidedJ/F50rE` with `SCHED_CPU=1` on Apple silicon (about 20 minutes
+       a round). *What decides what*: (a) under `spin`, does the bound fire
+       where `yield` never did (section 4: `JoinTimeoutFrac` above 0 after
+       sleeps, median wait at or under 50 µs), does the first worker start
+       as early as under `yield` (a spinning caller that delays its workers
+       as `guided` did on K, 34–51 µs, loses the late join's reason), and
+       does the tail go (section 3) — if spin keeps the first worker's start
+       and the bound is real, spin replaces yield; otherwise yield stays and
+       the one-helper rule carries the loss; (b) on M the E schedules should
+       read as floor 0 after a sleep (÷F0 about 1.0, key 0.9–1.0) and as
+       their twins after a busy gap (÷twin about 1.0, key 0); on K ÷twin
+       about 1.0 everywhere and key 0 — the key confirmed as Apple silicon's
+       sleeping key, or not. *Run lines*: **K**: pull the prototype branch
+       at `383fe2c` or later; the library is unchanged since
+       `731e039`, so K's stage-2 Release build serves; rebuild
+       `sched_probe.cpp` after it (the probe changed), smoke `SMOKE=1`
+       (every row `BitIdentical=1`, the header `join_wait=spin` in the spin
+       files and `ecpus=0`), then detached, screen locked, outside the
+       sandbox: `PROBE=<probe> LIB=<build>/libstats.a OUT=<evidence dir>
+       T=8 MAX_LOAD=2.0 tools/bench/e2_followup_run.sh`; about 1 h 40 min
+       plus gates. **M**: `m_followup_launch.sh` in M's work directory
+       (`PART=both`, through M's ambient gate as the probe's stand-in,
+       screen locked); about 2 h with gates. **Report** under
+       `docs/bench-evidence/<date>-<machine>-e2-followup/` on the prototype
+       branch (`git pull --rebase` first) with `tables.md` from the analysis
+       script, one line here per machine. **Stop and report** on
+       `BitIdentical=0`, a hung probe or a gate that never passes. Z is not
+       needed for either experiment; Z's stage 2 is the other open run.
+       *Checked on M (2026-12-06, unquiet, so no timing is a result)*: probe
+       rebuilt against the stage-2 Release library, hooks clean; `SMOKE=1`
+       of both parts, 200 timed and 102 traced rows, all bit-identical, no
+       gap over 1.5×; the spin files' header reads `join_wait=spin`,
+       `ecpus=4`; after the 2 ms sleep the E schedules fired on 0.99–1.00 of
+       calls and ran 3.8–4.0 E-core runners against their twins' 1.8, after
+       the busy gap on none; the analysis script read every section.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -2819,10 +2923,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
    thread never waiting, the fine gap sweep dropped, `guidedJ` in stage 2's
    floor matrix). **The bounded wait is built and checked on Z (2026-12-05,
    `1c2eaee`: a yield loop), and stage 2's floor rules and tools are
-   built and checked on Z (2026-12-05, `1ce48d9`). Next concrete step:
-   stage 2 on K and I, then M, then Z** ("Stage 2 — where it stands and
-   what each machine needs" under the stage-2 items, with each machine's
-   run line).
+   built and checked on Z (2026-12-05, `1ce48d9`). Stage 2 is done on I,
+   K and M (2026-12-05/06). Next concrete steps: Z's stage 2 run, and the
+   two follow-ups on M and K, the bounded spin and the E-cluster key**
+   ("Stage 2 — where it stands and what each machine needs" for Z's run
+   line; "Stage 2 follow-ups" for M's and K's). Provisional reading across
+   I, K and M, to be confirmed by Z: join at once with one helper, late
+   from two; on Apple silicon the caller's cluster is the sleeping key.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
