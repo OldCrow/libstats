@@ -2748,6 +2748,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
        1.02–1.03 of the best after every gap and 1.13 back to back: worst
        state 1.132 against 1.338 for stage 2's `guided/F25r`; `guidedJ/F50rE`
        the same within 0.02. M's reading; K's run and the user decide.
+       **K, done 2026-12-07** [DERIVED] (prototype
+       `docs/bench-evidence/2026-12-07-kabylake-e2-followup/`, `e4cf24f`;
+       run at `383fe2c` on the stage-2 library, probe rebuilt;
+       loads 1.39–1.99; two rounds; 2,396 timed and 1,396 traced rows, all
+       bit-identical; `ecpus=0`). (a) **Spin makes the bound real but
+       loses the first worker's early start**: under spin the bound ends
+       23–65% of `guidedJ`'s waits after a gap (yield: none), and the
+       longest wait after a sleep falls from 0.5–2.8 ms to 62–232 µs. But
+       the first worker starts at 61 µs after a busy 20 ms gap (yield 9.4,
+       `guided` 61.5) and 76–89 µs after a sleep (yield 46–49), because
+       the spinning caller holds a CPU the woken helper needs. On Gamma CDF
+       back to back K's four-runner state returns (5.0 runners against
+       7.8; `guidedJ` 1.315 of the best against yield's 1.000). On cheap
+       rows with a full wake spin ÷ yield is 1.01–1.02. With one to three
+       helpers after a busy gap it is 0.90–0.93, still behind
+       `guided/F25r`. The P90 ÷ median tail does not shrink. By the
+       runbook's test, **yield stays on K**; spin's one gain, the one-helper
+       case, is what the one-helper rule covers. (b) **The E key is
+       inert on K**: `EKeyFrac` 0 in every cell, each E schedule ÷ its twin
+       0.97–1.01 per state.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
