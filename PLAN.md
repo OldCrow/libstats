@@ -2880,9 +2880,27 @@ From the four L7 results and Z's `pool_wake_bench` run.
        1.283); M's follow-up measured `guided/F50rE` at 1.132 in its own
        matrix. **Recommended [Z]: (b)**,
        initial values as above and captured in step 7 with the
-       crossovers; it adds a column, not a mechanism. Its caveat is the
-       crossovers' own: one machine per tier, and Z's 10 µs follows its
-       fast Windows wake and 12 threads, not AVX-512.
+       crossovers; it adds a column, not a mechanism.
+       **Per tier or per OS? [DERIVED, Z, 2026-12-07; user asked].** The
+       helpers woken are N × cost ÷ F: the cost per element is the tier's
+       (ISA and core), the floor F in µs is the price of waking a helper,
+       which belongs to the OS scheduler and topology. Four machines
+       cannot separate the keys (each OS but macOS has one machine, each
+       tier one), but two readings point at the OS for F: K and M, two
+       tiers on one OS, share 25 µs once M has the E key; and Z's 10 µs
+       is not a faster wake (first worker after a gap 7–16 µs on Z,
+       8.5–10 on K) but a cheaper element: Z at F10 and K at F25 wake one
+       helper per about 1,000 Poisson and 4,000–5,000 LogNormal elements
+       (busy costs: Poisson 10.4 against 22, LogNormal 2.06 against 6.0
+       ns). So F per OS: macOS 25, Windows 10, Linux 10 or 25 (I is flat
+       between them); and per row the cost per tier, the table of
+       decision 3 holding F[OS] ÷ cost[tier][row]. A Linux AVX-512 server
+       then takes Linux's F with AVX-512's costs, not Z's Windows F. M's
+       busy states prefer F50 (1.04 against F25's 1.12–1.19), which no key
+       explains. A cheap discriminator, not planned: K's stage 2 again
+       under `LIBSTATS_MAX_SIMD_TIER` capped to AVX (same OS, higher
+       costs): a best F that stays at 25 µs is an OS key, one that moves
+       with the cost is a tier or element key.
        *Decision 3, where the row's cost comes from*: the probe measures
        it per process; the library cannot. (a) **a per-tier minimum of
        elements per helper per row (F ÷ cost), a table beside the
