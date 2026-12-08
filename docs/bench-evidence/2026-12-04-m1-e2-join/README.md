@@ -27,7 +27,9 @@ consecutive 10 s windows with the user's nineteen noise processes suspended
 Machine backup and Backblaze's `bzfilelist` held ambient at 8–17% for its
 first 5-minute window, `gate_samples.txt`), and round 1's two batch items ran
 with `backupd` still at about 13%. The two `python3` entries in `run.txt`'s
-top-3 are the gate's own sampling.
+top-3 are the gate's own sampling. The tables below come from
+`summarize_e2j.py.txt` (`python3 summarize_e2j.py.txt <this folder>`; added
+2026-12-08).
 
 **Correctness.** All 160 timed and 48 traced rows bit-identical to `vec`; every
 file's header names its wake; no probe hung.

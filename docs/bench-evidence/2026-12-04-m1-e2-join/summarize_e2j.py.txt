@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Summarize an e2_join_run sitting: medians per rule/size/wake per round, ratios to guidedNC,
+and the traced passes (first worker start, runners, caller share, piece rates). Reads
+r<k>_<wake>.csv and trace_r<k>_<wake>.txt from the folder given."""
+import csv, glob, os, re, statistics as st, sys
+d = sys.argv[1]
+rows = {}  # (size, wake, rule) -> {round: (median, p10, p90, bit)}
+bad = []
+for f in sorted(glob.glob(os.path.join(d, "r*_*.csv"))):
+    m = re.match(r"r(\d+)_(loop|batch)\.csv", os.path.basename(f)); r, wake = int(m[1]), m[2]
+    for line in open(f):
+        if line.startswith("#") or line.startswith("Row"): continue
+        p = line.strip().split(",")
+        if len(p) < 13: continue
+        size, rule, med, p10, p90, bit, w = int(p[1]), p[4], float(p[5]), float(p[6]), float(p[7]), p[9], p[12]
+        if bit != "1" or w != wake: bad.append((f, rule, size, bit, w))
+        rows.setdefault((size, wake, rule), {})[r] = (med, p10, p90)
+rules = ["vec", "even", "guided", "guidedNC", "guidedJ"]
+print("bad rows:", bad or "none")
+print("\n## Timed: median ns/element, mean of rounds; ratios per round (ratio of means)\n")
+print("| Size | Wake | " + " | ".join(rules) + " | guided ÷ NC | guidedJ ÷ NC | even ÷ NC |")
+print("|---|---|" + "---|" * (len(rules) + 3))
+for size in sorted({k[0] for k in rows}):
+    for wake in ["loop", "batch"]:
+        means = {ru: st.mean(v[0] for v in rows[(size, wake, ru)].values()) for ru in rules}
+        def ratio(a, b="guidedNC"):
+            ra = rows[(size, wake, a)]; rb = rows[(size, wake, b)]
+            rs = [ra[k][0] / rb[k][0] for k in sorted(ra)]
+            return f"{min(rs):.2f}–{max(rs):.2f} ({means[a]/means[b]:.2f})"
+        print(f"| {size:,} | {wake} | " + " | ".join(f"{means[ru]:.1f}" for ru in rules)
+              + f" | {ratio('guided')} | {ratio('guidedJ')} | {ratio('even')} |")
+print("\n## Per round: median (p90)\n")
+for size in sorted({k[0] for k in rows}):
+    for wake in ["loop", "batch"]:
+        print(f"{size:,} {wake}:")
+        for ru in rules:
+            v = rows[(size, wake, ru)]
+            print(f"  {ru:9s} " + "  ".join(f"r{k}={v[k][0]:.1f} ({v[k][2]:.0f})" for k in sorted(v)))
+# traces
+tr = {}  # (wake, rule, size) -> list over rounds of dict
+for f in sorted(glob.glob(os.path.join(d, "trace_r*_*.txt"))):
+    m = re.match(r"trace_r(\d+)_(loop|batch)\.txt", os.path.basename(f)); r, wake = int(m[1]), m[2]
+    hdr = None
+    for line in open(f):
+        if line.startswith("#trace,Row"): hdr = line.strip().split(",")[1:]; continue
+        if not line.startswith("#trace,"): 
+            p = line.strip().split(",")
+            if len(p) >= 13 and p[0] != "Row" and (p[9] != "1" or p[12] != wake): bad.append((f, p[4], p[1], p[9], p[12]))
+            continue
+        p = line.strip().split(",")[1:]
+        e = dict(zip(hdr, p))
+        tr.setdefault((wake, e["Schedule"], int(e["Size"])), []).append((r, e))
+print("\ntrace bad rows:", bad or "none")
+print("\n## Trace: medians over the traced calls, per round r1..r4\n")
+cols = ["SubmitUs", "FirstWorkerStartUs", "LastWorkerStartUs", "LastEndUs", "Runners", "CallerShare", "CallerPieceNs", "WorkerPieceNs"]
+for wake in ["loop", "batch"]:
+    for size in sorted({k[2] for k in tr}):
+        print(f"{wake} {size:,}:")
+        for ru in ["guided", "guidedNC", "guidedJ"]:
+            es = sorted(tr.get((wake, ru, size), []))
+            print(f"  {ru:9s} " + "  ".join(f"{c}=" + "/".join(e[c] for _, e in es) for c in cols))
