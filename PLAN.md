@@ -49,8 +49,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   **E2 is decided [user, 2026-12-07]** ("E2 decided" under E2's stage-2
   items: late join only on a full wake, the floor per OS and the cost
   per tier from a table, the E-cluster key on Apple silicon). **Next
-  concrete step: implement that rule in the prototype's library, then
-  E3 and E4 on it** (step 5's entry
+  concrete step: Z implements that rule in the prototype's library, then
+  the native checks, E3 and E4** ("Implementing the decided rule — who
+  and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -614,7 +615,9 @@ design decision (all four machines' L7).
   `C:\Users\gdwol\Development\libstats-quiet-2026-12-07-floor`; launcher
   smoke 140 rows, all bit-identical. **Run done 2026-12-07** (Z's line
   under "Stage 2 — where it stands"; evidence `57104cc`, `1465a86`);
-  nothing owed on Z for stage 2. The WSL guest holds a Release
+  nothing owed on Z for stage 2. **Owed on Z next: implement E2's
+  decided rule in the prototype's library, then E3** ("Implementing the
+  decided rule — who and in what order"). The WSL guest holds a Release
   `libstats.a` and the probe at `1c2eaee` (`~/bound-*`), disposable.
 - **K — Kaby Lake, AVX2, macOS, AppleClang 15**: L1 done 2026-11-21 at
   the commit that carries this line: Release build warning-free, AVX2
@@ -2954,9 +2957,47 @@ From the four L7 results and Z's `pool_wake_bench` run.
        spot-check** in each machine's capture sitting. #307 (thresholds by
        pool state, v3.1.x) is where a floor measured on the machine
        replaces the table values.
-       **Next**: implement the decided rule in the prototype's library
-       (not the probe): the floor and its tables, the join rule, the E
-       key, the bounded yield wait; then E3 and E4 on it.
+       **Implementing the decided rule — who and in what order [user,
+       2026-12-07; proposed by Z].** *Implementer: Z*, on
+       `proto/v3.0.0-pool-wake`: it built the bounded wait, stages 0 and 1
+       and the floor tools, holds the prototype worktree and both Windows
+       builds (clang-cl for timing, cl.exe for correctness), and Windows
+       is where the wait was the risk. The E key compiles behind
+       `__APPLE__` and arm64 (CI builds it on macOS); only M can show it
+       firing. A fresh session on Z, design-heavy work on the top model.
+       *Order*: (1) **Implement in the library** (not the probe): in
+       `ParallelUtils`, one job per batch with an atomic piece index and
+       guided pieces (divisor 2), helpers woken with `submitBatch`, the
+       caller taking part; the join (late only on a full wake, the yield
+       wait bounded at 50 µs; at once otherwise and under the E key); a
+       pool thread never waits; the first exception rethrown in piece
+       order; the floor F[OS] (macOS 25 µs, Windows 10, Linux 25) and a
+       per-tier table of each row's cost per element. **Provisional
+       costs** come from each tier's v3.0.0 dispatcher bundle
+       (`data/profiles/dispatcher/<stamp>/strategy_profile_run*.csv`,
+       VECTORIZED median ÷ batch size at the large sizes, back to back, as
+       the floor's busy cost; Z `164cbce`, K `255e1fe`, M and I `cfbb992`)
+       and are replaced in step 7. (2) **Correctness on Z**: 137/137 under
+       both compilers; FORCE_PARALLEL bit-identical to VECTORIZED (Z's
+       checker); the idle-wake guards; a new guard, shown to fail on the
+       even split, that a slow worker no longer sets the call's time;
+       then CI (Linux ThreadSanitizer, the strict leg, macOS). (3)
+       **Native checks**, K and M concurrently, then I: M, the E key fires
+       after a sleep and not after a busy gap; K, ThreadSanitizer on
+       macOS; I, correctness under `schedutil`. (4) **E3 on Z**: the cost
+       per claimed piece at 64 elements, contention on the counter at 12
+       threads, no regression from 50,000 to 200,000. (5) **E4 on all
+       four**: the exception-order contract; concurrent batches from
+       several user threads; nested calls from a pool worker and from a
+       user's own parallel loop (no deadlock, a pool thread always joins);
+       an abbreviated part C plus part D. (6) **The user's decisions
+       before the merge**: WORK_STEALING removal (proposed as its own
+       change after B lands), Windows worker pinning,
+       `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
+       `derive_threshold_rows.py`. (7) **Merge the prototype into dev**
+       by PR; then step 6 (dependency floors), step 7 (the capture:
+       crossovers, the cost tables, the floor spot-check, L1 everywhere),
+       the release docs.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -3174,8 +3215,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
    late join only on a full wake, at once otherwise and under the E key;
    the floor per OS (macOS 25 µs, Windows 10, Linux 25) and each row's
    cost per tier from a table; the E-cluster key on Apple silicon; yield
-   with a 50 µs bound. **Next concrete step: implement that rule in the
-   prototype's library, then E3 and E4 on it.**
+   with a 50 µs bound. **Next concrete step: Z implements that rule in
+   the prototype's library, then the native checks on M, K and I, E3
+   and E4** ("Implementing the decided rule — who and in what order").
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
