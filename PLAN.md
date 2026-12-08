@@ -50,7 +50,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   items: late join only on a full wake, the floor per OS and the cost
   per tier from a table, the E-cluster key on Apple silicon). **The rule is in the prototype's library
   [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. Next concrete step:
-  the native checks on K and M, then I; then E3 on Z and E4**
+  the native checks on K and M, then I ("Native-checks runbook"); then
+  E3 on Z and E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3057,24 +3058,146 @@ From the four L7 results and Z's `pool_wake_bench` run.
        added (a floor above the batch is one call on the caller), and
        the thread-count tests expect the logical CPUs. **Not done
        here**: no timing (none asked); the E key has only compiled
-       nowhere yet (CI's macOS leg builds it; M shows it firing);
-       `docs/` and `AGENTS.md` still describe the even split and the
-       physical-core default (release documents). **CI on the prototype head `0b8e3a7`: green**
+       nowhere yet (CI's macOS leg builds it; M shows it firing).
+       `docs/` and `AGENTS.md` now describe the job, the floor and the
+       logical-CPU default (Z, 2026-12-07, with the `lib` probe rule;
+       "Native-checks runbook" below); `CHANGELOG.md` and
+       `MIGRATION_GUIDE.md` wait for the release documents. **CI on the prototype head `0b8e3a7`: green**
        (run 47959912096, 2026-12-07; every leg, with Linux
        ThreadSanitizer, ASan/UBSan, the strict leg, macOS AppleClang, the
        first build of the E key, and the corvus canary, which passes now
        that the branch has dev's pin). The run on `0bd8651` (47957969651)
        failed only in Pre-commit (`derive_row_costs.py` not executable;
        a blank line ending the stage-2 `tables.md`) and was cancelled
-       by the second dispatch. **Next**:
-       (3) the native checks, K and M concurrently, then I: each pulls
-       the prototype, rebuilds Release, runs `ctest -LE
-       "timing|benchmark"` (138) and `accuracy_sweep - --strategy-identity
-       parallel` (0 mismatched; the hash is per ISA); M adds the E key
-       (fires after a sleeping gap, not after a busy one; needs a probe
-       rule or a trace on the library's job, not yet written); K adds
-       ThreadSanitizer on macOS; I runs under `schedutil`. Then (4) E3
-       on Z.
+       by the second dispatch. **Next**: (3) the native checks, by the
+       runbook below; then (4) E3 on Z.
+       **Native-checks runbook (K and M concurrently, then I) [Z,
+       2026-12-07].** No timing is a result here; nothing needs a locked
+       screen or a quiet gate, only that no other build or session runs
+       during the guard and the probe. On the Macs run every binary
+       outside the Claude Code sandbox. *The E-key probe is written (on
+       Z) and M only builds and runs it*: `sched_probe`'s new `lib` rule
+       calls `ParallelUtils::parallelForSlices` with the row's
+       `detail::elementsPerHelper`, as a distribution does, reads the
+       caller's cluster at each call's start and counts the threads that
+       ran a kernel call; a `#lib` line per cell reports
+       `ElementsPerHelper`, `FloorHelpers`, and for calls that started on
+       a performance and on an efficiency core the count, the median and
+       the largest number of runners, with `OverOnP` the performance-core
+       calls that had more runners than the floor's helpers plus one.
+       Built warning-free under clang-cl and run on Z (`ecpus=0`: every
+       call a P call, `OverOnP=0`, runners at most the floor's helpers
+       plus one, all bit-identical). **The `lib` rule and the `docs/` and
+       `AGENTS.md` updates are in Z's prototype tree, not yet committed
+       [awaiting the user's go-ahead]; the runbook needs that commit**
+       (`<HEAD>` below: the prototype head that has `rule == "lib"` in
+       `tools/bench/sched_probe.cpp`).
+       *Every machine (K, M, I), in this order*: (a) Session start as
+       `AGENTS.md` has it; in the prototype worktree `git fetch origin`,
+       `git pull --rebase` to `<HEAD>` or later; `system_inspector
+       --quick` after the build, the tier as expected (K AVX2, M NEON, I
+       AVX). (b) Release build of the whole tree in the machine's
+       existing Release directory, the log kept: `cmake --build <build>
+       --parallel 2>&1 | tee build.log`; `thread_pool.h` and
+       `dispatch_thresholds.h` changed, so nearly everything recompiles.
+       **0 warnings** (`grep -c "warning:" build.log`). (c) `ctest
+       --test-dir <build> --output-on-failure -LE "timing|benchmark" -j
+       <half the logical CPUs>`: **138/138** (the 137 and
+       `test_pool_slow_worker_guard`; the thread-count tests now expect
+       the logical CPUs, 8 on all three). (d) The identity check, at
+       three thread counts: `<build>/tools/accuracy_sweep -
+       --strategy-identity parallel`, then the same with
+       `LIBSTATS_THREAD_COUNT=4` and `=7` in the environment. Each
+       prints one line, `isa=… threads=… calls=4779 mismatched=0
+       hash=…`, and exits 0; the hash is the same at the three counts
+       and differs between ISAs (Z: `8b24693940573814` under clang-cl).
+       Then the control, `… --strategy-identity scalar`: it must exit 2
+       with `mismatched` above 0 (Z: 2,142), or the check compares
+       nothing. (e) The slow-worker guard five times: `ctest --test-dir
+       <build> -R test_pool_slow_worker_guard --repeat until-fail:5
+       --output-on-failure`. (f) The probe, built after the library as
+       E1's setup step 2 has it ("Step 5, E1 runbook", Setup; M: no x86
+       definitions, `-L/opt/homebrew/lib`; K and I: their tier
+       definitions), `-Wall -Wextra`, 0 warnings. Then, with
+       `LIBSTATS_THREAD_COUNT` unset: `for m in busy sleep; do
+       SCHED_GAP=$m <probe> Poisson,LogNormal 10000,15000 2000,20000
+       vec,lib; done > lib_rule.txt`, about 40 s; twice more into
+       `lib_rule2.txt` and `lib_rule3.txt`. Every data row
+       `BitIdentical=1`; the header `T=8` and `ecpus=4` on M, `ecpus=0`
+       on K and I. On K and I this is the control: every `#lib` line
+       `CallsOnE=0` and `OverOnP=0`.
+       *M adds, the E key (the reason M runs)*: from the `#lib` lines of
+       the three files. NEON's floor: Poisson 2,545 elements per helper
+       (3 helpers at 10,000, 5 at 15,000), LogNormal 5,980 (1 and 2);
+       report the values printed. **Expected**: (1) after a *sleeping*
+       gap the key fires: `EKeyFrac` (= `CallsOnE` ÷ calls) 0.9–1.0 in
+       every `lib` cell (M's follow-up read 0.99–1.00 on the probe's own
+       key), and the median `RunnersOnE` is above `FloorHelpers` + 1
+       (every helper was woken; up to 8), clearest on LogNormal 10,000,
+       where the floor alone gives 2; (2) after a *busy* gap it does
+       not: `EKeyFrac` 0 or near it, the median `RunnersOnP` at most
+       `FloorHelpers` + 1; (3) in every cell `OverOnP` is 0 or a handful
+       (the probe's read of the cluster and the library's are two reads;
+       a caller that changes cluster between them is counted on the
+       wrong side). The timings in these files are not a result. If the
+       sleeping cells start on P (`EKeyFrac` low) the key had no chance
+       to fire, which is a finding about placement on that day, not a
+       defect: repeat once with the screen locked, as M's follow-up ran,
+       and report both.
+       *K adds*: (1) **ThreadSanitizer on macOS**, before or after the
+       steps above, not during the guard: `cmake -B build-tsan
+       -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIBSTATS_BUILD_TOOLS=OFF
+       -DLIBSTATS_BUILD_EXAMPLES=OFF "-DCMAKE_CXX_FLAGS=-fsanitize=thread
+       -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+       -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread`, `cmake --build
+       build-tsan --parallel 4`, then the whole correctness set, as CI's
+       Linux leg runs it (every distribution's PARALLEL path now goes
+       through the job, so five tests no longer cover the change):
+       `LIBSTATS_STRESS_SCALE=0.1
+       TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1:suppressions=$PWD/tests/tsan.supp
+       ctest --test-dir build-tsan --output-on-failure -LE
+       "timing|benchmark" --parallel 2`. Report the pass count and every
+       `WARNING: ThreadSanitizer` with its stack. If only the
+       slow-worker guard's *timed* check fails under the instrumented
+       build, report it and its numbers; its element check must hold.
+       (2) **The guard fails on the even split on macOS** (the platform
+       where a late worker was first seen; `AGENTS.md`, "Testing"; Z
+       showed it on Windows): a scratch worktree at `3e42948`
+       (`git worktree add ../libstats-guard-unfixed 3e42948`), copy
+       `tests/test_pool_slow_worker_guard.cpp` into its `tests/`, append
+       to its `tests/CMakeLists.txt` the line
+       `create_libstats_gtest(test_pool_slow_worker_guard
+       test_pool_slow_worker_guard.cpp)`, Release configure, `cmake
+       --build <dir> --target test_pool_slow_worker_guard`, run the
+       binary. **Expect both checks to fail** (on Z the slow thread ran
+       its whole even share, 16,384 of 196,608 elements at 12 threads,
+       and every call took 160 ms). A guard that passes there is a
+       stop-and-report. Remove the worktree; nothing from it is
+       committed.
+       *I adds*: confirm the governor before and after
+       (`cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`
+       reads `schedutil`), GCC or Clang as I's Release build uses, and
+       run step (e) ten times (`until-fail:10`): the guard's timed
+       check under a ramping clock is what I adds; report each failure
+       with its two numbers.
+       *Report*: the evidence on the prototype branch under
+       `docs/bench-evidence/<date>-<machine>-native-checks/`
+       (`build.log`'s warning count, the ctest summary, the identity
+       lines, `lib_rule*.txt`, K's ThreadSanitizer summary and the
+       unfixed guard's output), `git pull --rebase` first, committed
+       with the user present; then one entry here under this runbook:
+       done, head, compiler, warnings, `n/138`, the identity lines
+       (calls, mismatched, hash, the scalar control's count), the
+       guard's runs, and M's `#lib` table or K's two additions.
+       **Stop and report** (no fix to library code without the user's
+       decision, since the other machines then rerun): a warning; a
+       failing test; `mismatched` above 0 or a hash that differs
+       between thread counts; a scalar control that exits 0; a
+       ThreadSanitizer warning; a hung test or probe (a caller waiting
+       on a helper that never comes); `BitIdentical=0`; on M, `OverOnP`
+       beyond a handful, or `RunnersOnE` no higher than the floor
+       allows where `EKeyFrac` is high (the key read but did not wake);
+       on K, the guard passing on the even split.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -3294,8 +3417,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    cost per tier from a table; the E-cluster key on Apple silicon; yield
    with a 50 µs bound. **The rule is in the prototype's library (Z,
    2026-12-07, `0b8e3a7`; 138/138 under both Windows compilers, CI
-   green). Next concrete step: the native checks on K and M, then I;
-   then E3 on Z and E4** ("Implementing the decided rule — who and in what order").
+   green). Next concrete step: the native checks on K and M, then I
+   ("Native-checks runbook" under "Implementing the decided rule — who
+   and in what order"; the E-key probe is written, M only runs it);
+   then E3 on Z and E4**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
