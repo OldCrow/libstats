@@ -10,6 +10,13 @@ other process was the Claude Code session that launched the script. The
 step) and 2.4–3.2 during the probe. Script: `i_native_checks.sh.txt`; full
 log: `run.txt`.
 
+The script copy is the one corrected after the run. As run, it counted
+`BitIdentical=1` strings, which the probe's CSV never prints, so `run.txt`
+reads "BitIdentical=0 rows: 0" and "BitIdentical=1 rows: 0". The copy now
+counts the `BitIdentical` column by its header name; on these three
+`lib_rule` files it prints `data rows: 96, BitIdentical 1: 96, not 1: 0`.
+Nothing else in the script changed and nothing was rerun.
+
 **No stop condition was met.**
 
 | Step | Result |

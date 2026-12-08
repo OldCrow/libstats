@@ -81,8 +81,13 @@ step() { printf '\n=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
         done > "$W/$f.txt" 2>&1
         echo "$f exit $?"
     done
-    printf 'BitIdentical=0 rows: %s\n' "$(/bin/cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=0')"
-    printf 'BitIdentical=1 rows: %s\n' "$(/bin/cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=1')"
+    # BitIdentical is a CSV column, found by name in each file's header row.
+    awk -F, '/^#/ { next }
+        $1 == "Row" { c = 0; for (i = 1; i <= NF; i++) if ($i == "BitIdentical") c = i; next }
+        c == 0 { nocol++; next }
+        { n++; if ($c == 1) ok++; else bad++ }
+        END { printf "data rows: %d, BitIdentical 1: %d, not 1: %d, rows with no header column: %d\n",
+              n, ok, bad, nocol }' "$W"/lib_rule.txt "$W"/lib_rule2.txt "$W"/lib_rule3.txt
     grep -h -E 'T=|ecpus' "$W"/lib_rule*.txt | sort | uniq -c | head
     grep -h '^#lib' "$W"/lib_rule*.txt
 
