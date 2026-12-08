@@ -49,12 +49,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   **E2 is decided [user, 2026-12-07]** ("E2 decided" under E2's stage-2
   items: late join only on a full wake, the floor per OS and the cost
   per tier from a table, the E-cluster key on Apple silicon). **The rule is in the prototype's library
-  [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. Next concrete step:
-  the native checks on K and M, then I ("Native-checks runbook"; K done
-  2026-12-07, no stop condition; M done 2026-12-07, one stop condition
-  as written, accepted as the E cluster's size [user, 2026-12-08]; I next);
-  then
-  E3 on Z and E4**
+  [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. The native checks
+  are done on K, M and I ("Native-checks runbook"; K 2026-12-07, no stop
+  condition; M 2026-12-07, one stop condition as written, accepted as
+  the E cluster's size [user, 2026-12-08]; I 2026-12-08, no stop
+  condition). Next concrete step: E3 on Z, then E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -328,7 +327,10 @@ design decision (all four machines' L7).
   `236b420`): I's 3× needs a caller that keeps running between calls.
   **E2 stage 2 done** (the late join 2026-12-04, `e1535dd`; the floor
   rules 2026-12-06, `475cddf`; I's line under "Stage 2 — where it stands
-  and what each machine needs"). Still owed on I: the kAvx re-capture
+  and what each machine needs"). **Native checks done 2026-12-08**
+  (step 5's "Native-checks runbook", I's entry; prototype branch,
+  `docs/bench-evidence/2026-12-08-ivybridge-native-checks/`, `433b1f0`):
+  no stop condition. Still owed on I: E4, then the kAvx re-capture
   (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
@@ -3075,8 +3077,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        that the branch has dev's pin). The run on `0bd8651` (47957969651)
        failed only in Pre-commit (`derive_row_costs.py` not executable;
        a blank line ending the stage-2 `tables.md`) and was cancelled
-       by the second dispatch. **Next**: (3) the native checks, by the
-       runbook below; then (4) E3 on Z.
+       by the second dispatch. (3), the native checks by the runbook
+       below, is done on K, M and I. **Next**: (4) E3 on Z.
        **Native-checks runbook (K and M concurrently, then I) [Z,
        2026-12-07].** No timing is a result here; nothing needs a locked
        screen or a quiet gate, only that no other build or session runs
@@ -3259,6 +3261,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
        has all 7 from the floor (NEON, 100,000 elements: Poisson 39,
        LogNormal 16, capped at 7). M reruns the sleep cells with the
        count in its E4 sitting; nothing else on M waits for it.
+       **I, native checks done 2026-12-08** [DERIVED] (prototype `6732e4e`,
+       library as `3e96f77`, GCC 13.3.0, corvus v1.2.1, governor
+       `schedutil` before and after; evidence on the prototype branch,
+       `docs/bench-evidence/2026-12-08-ivybridge-native-checks/`, `433b1f0`).
+       No stop condition. AVX; Release build 0 warnings; **138/138**.
+       Identity: `calls=4779 mismatched=0 hash=2bbe58c1e650ecc5` at 8 (the
+       default), 4 and 7 threads, exit 0 each; the scalar control
+       `mismatched=1926`, exit 2. **The slow-worker guard under the ramping
+       clock**: `until-fail:10` passes 10/10, and ten more runs of the
+       binary pass, 50 trials: the slow thread ran 8,192 of 131,072
+       elements in 49 and 7,680 in one (bound 12,288), each call 80.2 ms
+       and one 75.2 ms (bound 120 ms). Probe 0 warnings; the `lib` rule's
+       three passes have 96 rows, all `BitIdentical` 1, `T=8`, `ecpus=0`;
+       every `#lib` line `CallsOnE=0`, `OverOnP=0`, runners at most the
+       floor's helpers plus one (kAvx: Poisson 657 elements per helper and
+       LogNormal 1,811; LogNormal 10,000 has 5 helpers and at most 6
+       runners, the other three cells are capped at 7 and reach 8). The
+       guard was not run on the even split here (K and Z showed it; not
+       asked of I). **The native checks are complete on K, M and I; next
+       is (4), E3 on Z.**
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
@@ -3478,10 +3500,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    cost per tier from a table; the E-cluster key on Apple silicon; yield
    with a 50 µs bound. **The rule is in the prototype's library (Z,
    2026-12-07, `0b8e3a7`; 138/138 under both Windows compilers, CI
-   green). Next concrete step: the native checks on K and M, then I
-   ("Native-checks runbook" under "Implementing the decided rule — who
-   and in what order"; the E-key probe is written, M only runs it);
-   then E3 on Z and E4**.
+   green). The native checks are done on K, M (2026-12-07) and I
+   (2026-12-08) ("Native-checks runbook" under "Implementing the decided
+   rule — who and in what order"). Next concrete step: E3 on Z, then
+   E4**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
