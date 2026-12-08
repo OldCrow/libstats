@@ -2998,6 +2998,37 @@ From the four L7 results and Z's `pool_wake_bench` run.
        by PR; then step 6 (dependency floors), step 7 (the capture:
        crossovers, the cost tables, the floor spot-check, L1 everywhere),
        the release docs.
+       **Design of (1), decided [user, 2026-12-07; Z's session, in
+       progress, nothing committed yet].** *The job*: `parallelForSlices`
+       stays the batch entry; its template wrapper type-erases the kernel
+       and calls a non-template job runner in `src/thread_pool.cpp` (the
+       probe's `Job`: shared with late helpers, guided claims of
+       max(256, remaining ÷ (2 × runners)) in 64-element blocks, each
+       piece through `forEachSliceOfRange`). `parallelFor`,
+       `parallelReduce` and `parallelStatOperation` keep their futures.
+       *The row reaches the pool as an explicit argument* [user; not a
+       thread-local scope]: each of the 81 PARALLEL call sites passes its
+       row's elements per helper, F[OS] ÷ cost[tier][row], looked up in
+       `dispatch_thresholds.h` (the floor constant and one cost table per
+       tier, ns per element); a call without a row has no floor and wakes
+       every helper. No helper: one kernel call over [0, N). *Full wake*
+       means helpers woken = T−1; only then, and with the E key not
+       fired, the caller waits. *The default thread count becomes the
+       logical CPUs now* [user], `LIBSTATS_THREAD_COUNT` staying as the
+       override until its own decision. *A pool thread* is a worker of
+       any `ThreadPool`, flagged by a `thread_local` set in `workerLoop`;
+       other threads' waits are bounded at 50 µs. *After a throw the
+       other pieces keep running* [user; not cancelled], as #118 has it:
+       the thrower skips the rest of its piece, the caller waits for
+       every element, and the exception of the lowest-starting piece that
+       threw is rethrown (the lowest throwing element's, whatever the
+       piece boundaries). *The slow-worker guard*: the first helper to
+       enter the kernel busy-waits per element; exact check, its elements
+       ≤ N ÷ (2 × runners) plus a block (the even split gives N ÷ T);
+       measured check, the call under 0.75 of its even-share time.
+       *Provisional costs*: VECTORIZED median ÷ size, median over the
+       three runs and the sizes 10,000–100,000 of each tier's bundle;
+       SSE2 and no-SIMD take kAvx's.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
