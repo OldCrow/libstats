@@ -474,4 +474,3 @@ Best floor (us) per rule and cost, Gamma CDF (geometric mean in brackets):
 | Poisson | 25,000 | sleep 20 ms | 19.40, 19.38 | 1.00 |
 
 Cells with vec max ÷ min above 1.3: 3
-
