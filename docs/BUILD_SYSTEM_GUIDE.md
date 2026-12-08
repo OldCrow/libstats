@@ -132,7 +132,8 @@ loop time; CI lowers it under ThreadSanitizer.
 
 Environment, read once per process by the library:
 `LIBSTATS_THREAD_COUNT` (an integer from 1 to 1024) replaces the thread
-pool's detected size (`ThreadPool::getOptimalThreadCount()`). It exists for
+pool's detected size (`ThreadPool::getOptimalThreadCount()`: the logical CPUs
+since v3.0.0, 4 when the count cannot be read). It exists for
 the v3.0.0 thread-count measurements, not as a tuning interface.
 
 ## Target layout

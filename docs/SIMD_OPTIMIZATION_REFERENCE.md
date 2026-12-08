@@ -35,6 +35,14 @@ Resolved work from v1.4.0 through v2.5.0:
   build's values: 27 values, all earlier. On that machine PARALLEL is still
   behind VECTORIZED at the 4096 fork value on 37 of 81 rows, so a measured
   6144 is encoded as 6144 (#291). `SIMD_BENCHMARK_RESULTS.md` §v3.0.0.
+- v3.0.0 pool: a PARALLEL batch is one job with claimed pieces and a work
+  floor (`PARALLEL_BATCH_PROCESSING_GUIDE.md`, "How a PARALLEL batch runs").
+  The floor reads a per-tier table of each row's VECTORIZED cost per element
+  (`kNeonCost`, `kAvxCost`, `kAvx2Cost`, `kAvx512Cost` in
+  `dispatch_thresholds.h`; SSE2 and no-SIMD builds read `kAvxCost`). The
+  costs are provisional, taken from the dispatcher bundles captured before
+  the pool change, and the crossover tables predate it too: the release
+  capture replaces both.
 
 Which `simd_*.cpp` files compile for each tier, and how
 `LIBSTATS_MAX_SIMD_TIER` caps them, is in `cmake/SIMDDetection.cmake`

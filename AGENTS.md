@@ -81,6 +81,11 @@ Distribution Framework (base classes, interfaces) → Concrete Distributions →
 Complete Library Interface (`libstats.h`). One batch API: the span overloads
 with an optional `detail::PerformanceHint`. Neither `AUTO` nor any hint selects
 `WORK_STEALING` since v3.0.0; that pool is used directly or not at all.
+A PARALLEL batch is one job on the global pool (`ParallelUtils::parallelForSlices`):
+the caller and the helpers it wakes claim pieces, and a per-row work floor
+decides how many helpers. A new distribution row needs a cost in every tier's
+table in `dispatch_thresholds.h`. Detail: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`,
+"How a PARALLEL batch runs".
 
 ## Batch API contracts
 
@@ -94,7 +99,9 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
   Span sizes must match; every overload throws otherwise.
 - **Exception behaviour differs by strategy.** `ParallelUtils::parallelFor`,
   `parallelReduce` and `parallelStatOperation` wait for all chunks, then
-  rethrow the first exception in chunk order.
+  rethrow the first exception in chunk order. `parallelForSlices`, which runs
+  every PARALLEL batch, lets the other pieces finish and rethrows the
+  exception of the piece that starts lowest in the range.
   `WorkStealingPool::parallelFor` deliberately swallows, because its completion
   latch must be decremented on every path or the caller deadlocks. So
   `Strategy::WORK_STEALING` loses what `Strategy::PARALLEL` reports.

@@ -80,9 +80,14 @@ a Release build returns wrong values silently.
 
 ## Exceptions from batch kernels
 
-`ParallelUtils::parallelFor`, which backs `Strategy::PARALLEL`, propagates an
-exception thrown inside a chunk: it waits for every chunk, then harvests the
-futures in order and rethrows the first exception (#118).
+`ParallelUtils::parallelForSlices`, which backs `Strategy::PARALLEL`,
+propagates an exception thrown inside a piece: the thread that threw skips the
+rest of its piece, every other piece still runs, and when all are done the
+caller rethrows the exception of the piece that starts lowest in the range
+(#118). Pieces are claimed at run time, so which elements share the throwing
+piece varies from call to call; the lowest throwing element's exception is the
+one reported. `ParallelUtils::parallelFor` waits for every chunk, then harvests
+its futures in order and rethrows the first exception.
 `ParallelUtils::parallelReduce` and `parallelStatOperation` share that contract
 (#127); their combine step does not run when a chunk threw. The work-stealing
 path does not propagate: `WorkStealingPool::parallelFor` swallows chunk exceptions
@@ -119,8 +124,47 @@ Neither `AUTO` nor any hint selects `WORK_STEALING` since v3.0.0 (until then `AU
 
 `PARALLEL` (forced or chosen) falls back to the serial batch kernel below
 `arch::get_min_elements_for_parallel()` (1,536–8,192 elements, by SIMD
-tier), where forking costs more than it saves. Above it, the kernel runs
-over slices on the thread pool.
+tier), where forking costs more than it saves. Above it, the batch is one job
+on the thread pool, described next. `FORCE_PARALLEL` asks for that job, not
+for a thread count: a batch whose work is below one helper's floor runs as
+one kernel call on the caller, as `FORCE_VECTORIZED` does.
+
+## How a PARALLEL batch runs
+
+Since v3.0.0 a PARALLEL batch is one job on the global `ThreadPool`
+(`ParallelUtils::parallelForSlices`; the job is in `src/thread_pool.cpp`).
+
+- **Pieces are claimed, not dealt.** The caller and its helpers take pieces
+  from one atomic index. A claim is max(256, remaining ÷ (2 × runners))
+  elements, rounded down to 64-element blocks, so pieces shrink as the batch
+  runs out and a slow or late thread holds one piece, not a fixed share. Each
+  piece reaches the kernel in calls of the distribution's slice, so every
+  strategy returns VECTORIZED's bits.
+- **The work floor sets the helpers.** A helper is worth waking only for
+  about a wake's worth of work: helpers = min(threads − 1, pieces − 1,
+  count ÷ elements per helper), where elements per helper is the floor
+  (`kWakeFloorNs`: 25 µs on macOS and Linux, 10 µs on Windows) over the row's
+  VECTORIZED cost per element on the SIMD tier in use
+  (`detail::elementsPerHelper`, the cost tables in
+  `core/dispatch_thresholds.h`). With no helper the caller runs the batch
+  alone. A direct `parallelForSlices` call without the argument has no floor.
+  `scripts/derive_row_costs.py` derives a cost table from a dispatcher bundle.
+- **One wake.** The helpers are woken with one `ThreadPool::submitBatch`.
+- **The caller takes part.** When it wakes every helper (threads − 1) it
+  first yields until one has entered the job, for at most 50 µs, because on
+  macOS a caller that keeps its CPU delays the workers it has just woken;
+  with fewer helpers it starts at once. A caller that is itself a pool
+  worker never waits, so a batch called from inside a pool task cannot
+  deadlock.
+- **Apple silicon.** If the caller is on an efficiency core at the call's
+  start, every helper is woken and the caller starts at once: after a sleep
+  the process sits on the efficiency cluster, where the floor's cost, measured
+  on a performance core, wakes too few.
+- **Thread count.** The pool has one thread per logical CPU
+  (`std::thread::hardware_concurrency`); `LIBSTATS_THREAD_COUNT` overrides it.
+
+`ParallelUtils::parallelFor`, `parallelReduce` and `parallelStatOperation`
+keep one pool task per chunk.
 
 ## Strategy selection
 

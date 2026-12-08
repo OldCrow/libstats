@@ -65,9 +65,14 @@ label the run INDICATIVE otherwise.
   runbook part D (dev's `PLAN.md`) on Linux or macOS. First record:
   `docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`.
 - `sched_probe.cpp` — step 5 experiment E1: one PARALLEL batch timed under
-  several scheduling rules on the global pool, with no library change (today's
-  even ranges; more ranges than threads, one future each; pieces claimed from an
-  atomic index, fixed or guided, with or without the caller taking part).
+  several scheduling rules on the global pool, with no library change (more
+  ranges than threads, one future each; pieces claimed from an atomic index,
+  fixed or guided, with or without the caller taking part). Since the decided
+  rule is in the library, `even` runs the library's job without a floor, and
+  `lib` runs it as a distribution does, with the row's elements per helper: a
+  `#lib` line per cell counts the calls that started on a performance and on an
+  efficiency core and the threads that ran each (the native check of the
+  E-cluster key on Apple silicon).
   Each thread calls its own copy of the distribution (`SCHED_SHARED=1` shares
   one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
   runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,
