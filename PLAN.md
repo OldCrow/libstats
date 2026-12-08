@@ -3007,7 +3007,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        piece through `forEachSliceOfRange`). `parallelFor`,
        `parallelReduce` and `parallelStatOperation` keep their futures.
        *The row reaches the pool as an explicit argument* [user; not a
-       thread-local scope]: each of the 81 PARALLEL call sites passes its
+       thread-local scope]: each of the 66 PARALLEL call sites passes its
        row's elements per helper, F[OS] ÷ cost[tier][row], looked up in
        `dispatch_thresholds.h` (the floor constant and one cost table per
        tier, ns per element); a call without a row has no floor and wakes
@@ -3029,6 +3029,47 @@ From the four L7 results and Z's `pool_wake_bench` run.
        *Provisional costs*: VECTORIZED median ÷ size, median over the
        three runs and the sizes 10,000–100,000 of each tier's bundle;
        SSE2 and no-SIMD take kAvx's.
+       **(1) and (2) on Z, done 2026-12-07 [DERIVED; prototype `0bd8651`,
+       pushed].** As designed above, with two refinements: the
+       guard's exact bound is 3/4 of an even share (the first claim is
+       at most half a share; the rest allows a later, smaller claim on a
+       loaded machine), and the E key is read on every call, row or not.
+       New: `scripts/derive_row_costs.py` (the cost tables from a
+       bundle; step 7 reruns it), `tests/test_pool_slow_worker_guard.cpp`,
+       and `accuracy_sweep - --strategy-identity parallel|scalar` (Z's
+       FORCE_PARALLEL checker was never committed and is not on Z; this
+       rebuilds it: each instance's pdf, logpdf and cdf grid tiled to
+       nine sizes from 4,096 to 100,003, compared with FORCE_VECTORIZED
+       bit for bit; exit 2 on a mismatch, a hash of the output).
+       `sched_probe`'s `even` rule now runs the library's job (no even
+       split is left to call). **Shown on Z** (clang-cl 22 and cl.exe
+       19.52, Release): 0 warnings each; correctness 138/138 each (the
+       137 and the new guard; the idle-wake guards among them);
+       FORCE_PARALLEL bit-identical to FORCE_VECTORIZED in 4,779 calls
+       at 12 (the default now), 6 and 7 threads, one hash, where
+       FORCE_SCALAR mismatches 2,142 calls; the slow-worker guard
+       compiled against `3e42948`'s headers (the even split) fails both
+       checks under both compilers (the slow thread ran 16,384 of
+       196,608 elements, every call 160 ms) and passes on the job (at
+       most 8,192 elements, 45–80 ms). Two tests that asserted the even
+       split are rewritten for claimed pieces (call shape and cover; the
+       #118 order with the higher piece throwing first in time), one is
+       added (a floor above the batch is one call on the caller), and
+       the thread-count tests expect the logical CPUs. **Not done
+       here**: no timing (none asked); the E key has only compiled
+       nowhere yet (CI's macOS leg builds it; M shows it firing);
+       `docs/` and `AGENTS.md` still describe the even split and the
+       physical-core default (release documents). **Next**: CI on the
+       prototype head (ThreadSanitizer, the strict leg, macOS; run
+       47957969651 dispatched 2026-12-07, not yet read); then
+       (3) the native checks, K and M concurrently, then I: each pulls
+       the prototype, rebuilds Release, runs `ctest -LE
+       "timing|benchmark"` (138) and `accuracy_sweep - --strategy-identity
+       parallel` (0 mismatched; the hash is per ISA); M adds the E key
+       (fires after a sleeping gap, not after a busy one; needs a probe
+       rule or a trace on the library's job, not yet written); K adds
+       ThreadSanitizer on macOS; I runs under `schedutil`. Then (4) E3
+       on Z.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
