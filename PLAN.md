@@ -3088,13 +3088,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
        Built warning-free under clang-cl and run on Z (`ecpus=0`: every
        call a P call, `OverOnP=0`, runners at most the floor's helpers
        plus one, all bit-identical). **The `lib` rule and the `docs/` and
-       `AGENTS.md` updates are in Z's prototype tree, not yet committed
-       [awaiting the user's go-ahead]; the runbook needs that commit**
-       (`<HEAD>` below: the prototype head that has `rule == "lib"` in
-       `tools/bench/sched_probe.cpp`).
+       `AGENTS.md` updates are prototype `3e96f77`, pushed** (it
+       changes no library or test source, so CI's run on
+       `0b8e3a7` stands and none was dispatched).
        *Every machine (K, M, I), in this order*: (a) Session start as
        `AGENTS.md` has it; in the prototype worktree `git fetch origin`,
-       `git pull --rebase` to `<HEAD>` or later; `system_inspector
+       `git pull --rebase` to `3e96f77` or later; `system_inspector
        --quick` after the build, the tier as expected (K AVX2, M NEON, I
        AVX). (b) Release build of the whole tree in the machine's
        existing Release directory, the log kept: `cmake --build <build>
