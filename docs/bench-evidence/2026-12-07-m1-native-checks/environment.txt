@@ -1,0 +1,7 @@
+host: M (Apple M1, 8 cores: 4 E + 4 P), macOS 27.2.1
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+prototype head: efeebea (library 3e96f77)
+corvus: v1.2.1 (fetched pin, build-release/_deps)
+highway: Homebrew 1.4.0
+build: build-release (Release), 0 warnings; probe 0 warnings
+run outside the Claude Code sandbox, under caffeinate -is

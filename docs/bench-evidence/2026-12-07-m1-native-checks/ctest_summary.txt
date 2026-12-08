@@ -1,0 +1,5 @@
+138/138 Test  #21: test_pool_slow_worker_guard ....................   Passed    0.49 sec
+
+100% tests passed out of 138
+
+Total Test time (real) = 134.78 sec

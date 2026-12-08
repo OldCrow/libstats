@@ -1,0 +1,56 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=- gap=busy wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+Poisson,10000,2000,8,vec,10.329,9.783,18.917,469,1,busy,2000.0,loop,0,-,0.000,0,0.000
+Poisson,10000,2000,8,lib,6.971,5.388,13.662,477,1,busy,2000.0,loop,0,-,0.000,3,0.025
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=465,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=12,RunnersOnE=4,MaxRunnersOnE=5
+Poisson,10000,20000,8,vec,9.250,9.175,9.808,50,1,busy,20000.0,loop,0,-,0.000,0,0.000
+Poisson,10000,20000,8,lib,6.892,6.158,8.196,50,1,busy,20000.0,loop,0,-,0.000,3,0.000
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=50,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+Poisson,15000,2000,8,vec,9.300,9.150,10.469,467,1,busy,2000.0,loop,0,-,0.000,0,0.000
+Poisson,15000,2000,8,lib,5.600,4.894,7.978,478,1,busy,2000.0,loop,0,-,0.000,5,0.015
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=471,RunnersOnP=6,MaxRunnersOnP=6,OverOnP=0,CallsOnE=7,RunnersOnE=3,MaxRunnersOnE=4
+Poisson,15000,20000,8,vec,9.253,9.161,9.889,50,1,busy,20000.0,loop,0,-,0.000,0,0.000
+Poisson,15000,20000,8,lib,6.042,5.272,7.342,50,1,busy,20000.0,loop,0,-,0.000,5,0.000
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=50,RunnersOnP=6,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+LogNormal,10000,2000,8,vec,4.046,3.925,4.317,490,1,busy,2000.0,loop,0,-,0.000,0,0.000
+LogNormal,10000,2000,8,lib,3.829,3.271,4.746,491,1,busy,2000.0,loop,0,-,0.000,1,0.000
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=491,RunnersOnP=2,MaxRunnersOnP=2,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+LogNormal,10000,20000,8,vec,4.821,4.000,5.675,50,1,busy,20000.0,loop,0,-,0.000,0,0.000
+LogNormal,10000,20000,8,lib,4.483,3.692,6.504,50,1,busy,20000.0,loop,0,-,0.000,1,0.020
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=49,RunnersOnP=2,MaxRunnersOnP=2,OverOnP=0,CallsOnE=1,RunnersOnE=6,MaxRunnersOnE=6
+LogNormal,15000,2000,8,vec,4.367,4.158,5.522,484,1,busy,2000.0,loop,0,-,0.000,0,0.000
+LogNormal,15000,2000,8,lib,4.367,2.667,7.678,481,1,busy,2000.0,loop,0,-,0.000,2,0.052
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=456,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=25,RunnersOnE=4,MaxRunnersOnE=7
+LogNormal,15000,20000,8,vec,4.889,4.522,5.517,50,1,busy,20000.0,loop,0,-,0.000,0,0.000
+LogNormal,15000,20000,8,lib,4.294,3.042,6.147,50,1,busy,20000.0,loop,0,-,0.000,2,0.000
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=50,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+Poisson,10000,2000,8,vec,38.975,38.862,41.425,300,1,sleep,3020.6,loop,0,-,0.000,0,0.000
+Poisson,10000,2000,8,lib,16.137,13.246,25.542,324,1,sleep,3020.7,loop,0,-,0.000,3,1.000
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=324,RunnersOnE=4,MaxRunnersOnE=4
+Poisson,10000,20000,8,vec,39.275,39.062,44.158,39,1,sleep,25764.8,loop,0,-,0.000,0,0.000
+Poisson,10000,20000,8,lib,18.562,15.142,25.529,40,1,sleep,25331.0,loop,0,-,0.000,3,1.000
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=40,RunnersOnE=4,MaxRunnersOnE=4
+Poisson,15000,2000,8,vec,39.192,38.861,42.097,289,1,sleep,3022.2,loop,0,-,0.000,0,0.000
+Poisson,15000,2000,8,lib,14.972,12.375,23.558,314,1,sleep,3022.0,loop,0,-,0.000,5,1.000
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=314,RunnersOnE=4,MaxRunnersOnE=4
+Poisson,15000,20000,8,vec,39.078,38.953,42.931,39,1,sleep,24831.0,loop,0,-,0.000,0,0.000
+Poisson,15000,20000,8,lib,16.383,13.217,23.272,38,1,sleep,26057.6,loop,0,-,0.000,5,1.000
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=38,RunnersOnE=4,MaxRunnersOnE=4
+LogNormal,10000,2000,8,vec,16.104,15.654,17.613,324,1,sleep,3022.5,loop,0,-,0.000,0,0.000
+LogNormal,10000,2000,8,lib,9.758,8.404,13.838,334,1,sleep,3020.2,loop,0,-,0.000,1,1.000
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=334,RunnersOnE=4,MaxRunnersOnE=4
+LogNormal,10000,20000,8,vec,16.400,16.150,17.887,38,1,sleep,28139.0,loop,0,-,0.000,0,0.000
+LogNormal,10000,20000,8,lib,12.433,9.721,20.754,39,1,sleep,25254.8,loop,0,-,0.000,1,1.000
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=39,RunnersOnE=4,MaxRunnersOnE=4
+LogNormal,15000,2000,8,vec,15.492,15.253,17.250,312,1,sleep,3019.5,loop,0,-,0.000,0,0.000
+LogNormal,15000,2000,8,lib,8.392,6.781,12.567,325,1,sleep,3020.2,loop,0,-,0.000,2,1.000
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=325,RunnersOnE=4,MaxRunnersOnE=4
+LogNormal,15000,20000,8,vec,15.967,15.731,17.233,39,1,sleep,25850.0,loop,0,-,0.000,0,0.000
+LogNormal,15000,20000,8,lib,9.278,7.975,12.817,38,1,sleep,27663.6,loop,0,-,0.000,2,1.000
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=38,RunnersOnE=4,MaxRunnersOnE=4
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

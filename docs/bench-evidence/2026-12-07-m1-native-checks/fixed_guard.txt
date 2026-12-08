@@ -1,0 +1,17 @@
+Running main() from /private/tmp/googletest-20260810-2300-tbptpn/googletest-1.18.0/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2113 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2045 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.3008 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2218 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.5702 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (401 ms)
+[----------] 1 test from PoolSlowWorkerGuard (401 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (401 ms total)
+[  PASSED  ] 1 test.
