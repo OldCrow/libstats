@@ -50,7 +50,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   items: late join only on a full wake, the floor per OS and the cost
   per tier from a table, the E-cluster key on Apple silicon). **The rule is in the prototype's library
   [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. Next concrete step:
-  the native checks on K and M, then I ("Native-checks runbook"); then
+  the native checks on K and M, then I ("Native-checks runbook"; K done
+  2026-12-07, no stop condition); then
   E3 on Z and E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
@@ -678,10 +679,10 @@ design decision (all four machines' L7).
   wake-up and batch spacing" done on K, quiet (results under each item;
   `docs/bench-evidence/2026-11-24-kabylake-{pool-threads,batch-gap-rows,gap-controls}/`);
   #47's AppleClang validation and the Fisher-F row done (below and
-  above). **Owed on K: E2 stage 2, first with I** (built, `1ce48d9`;
-  "Stage 2 — where it stands and what each machine needs"; rebuild the
-  library if older than the prototype's `731e039`); L5, held on the pool
-  design. v2.5.1's legs on
+  above). E2 stage 2 and its follow-ups are done (2026-12-06/07).
+  **Native checks done 2026-12-07** (step 5's "Native-checks runbook",
+  K's entry; `efeebea`). Owed on K next: E4, after E3 on Z; L5, held on
+  the pool design. v2.5.1's legs on
   K are reported on `main` (#331).
 
 ### What every leg produces
@@ -3197,6 +3198,24 @@ From the four L7 results and Z's `pool_wake_bench` run.
        beyond a handful, or `RunnersOnE` no higher than the floor
        allows where `EKeyFrac` is high (the key read but did not wake);
        on K, the guard passing on the even split.
+       **K, native checks done 2026-12-07** [DERIVED] (prototype `3e96f77`,
+       AppleClang 15.0.0, corvus v1.2.1; evidence on the prototype branch,
+       `docs/bench-evidence/2026-12-07-kabylake-native-checks/`, `efeebea`).
+       No stop condition. AVX2; Release build 0 warnings; **138/138**.
+       Identity: `calls=4779 mismatched=0 hash=adb0bb765d3e93d` at 8 (the
+       default), 4 and 7 threads, exit 0 each; the scalar control
+       `mismatched=1935`, exit 2. The slow-worker guard passes 5/5 (8,192 of
+       131,072 elements on the slow thread, 80.2 ms a call). Probe 0
+       warnings; the `lib` rule's three passes have 96 rows, all
+       `BitIdentical=1`, `T=8`, `ecpus=0`; every `#lib` line `CallsOnE=0`,
+       `OverOnP=0`, runners at most the floor's helpers plus one (LogNormal
+       3 at 10,000 and 5 at 15,000; Poisson 8, its floor capped at 7
+       helpers). **K's two additions**: ThreadSanitizer on macOS, the whole
+       correctness set, 138/138 and no `WARNING: ThreadSanitizer` (the
+       guard's timed check held instrumented); the guard on the even split
+       (`3e42948`) **fails both checks** (the slow thread ran its whole
+       share, 16,384 of 65,536 at 4 threads, every call 160.4 ms against a
+       120 ms bound).
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
