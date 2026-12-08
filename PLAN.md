@@ -48,10 +48,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   follow-ups are done on M and K (2026-12-07).
   **E2 is decided [user, 2026-12-07]** ("E2 decided" under E2's stage-2
   items: late join only on a full wake, the floor per OS and the cost
-  per tier from a table, the E-cluster key on Apple silicon). **Next
-  concrete step: Z implements that rule in the prototype's library, then
-  the native checks, E3 and E4** ("Implementing the decided rule — who
-  and in what order") (step 5's entry
+  per tier from a table, the E-cluster key on Apple silicon). **The rule is in the prototype's library
+  [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. Next concrete step:
+  the native checks on K and M, then I; then E3 on Z and E4**
+  ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
   step 5's gates and the merge of the prototype: the dependency floors
@@ -3030,7 +3030,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        three runs and the sizes 10,000–100,000 of each tier's bundle;
        SSE2 and no-SIMD take kAvx's.
        **(1) and (2) on Z, done 2026-12-07 [DERIVED; prototype `0bd8651`,
-       pushed].** As designed above, with two refinements: the
+       then `0b8e3a7` for two pre-commit findings; pushed; CI green].** As designed above, with two refinements: the
        guard's exact bound is 3/4 of an even share (the first claim is
        at most half a share; the rest allows a later, smaller claim on a
        loaded machine), and the E key is read on every call, row or not.
@@ -3059,9 +3059,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
        here**: no timing (none asked); the E key has only compiled
        nowhere yet (CI's macOS leg builds it; M shows it firing);
        `docs/` and `AGENTS.md` still describe the even split and the
-       physical-core default (release documents). **Next**: CI on the
-       prototype head (ThreadSanitizer, the strict leg, macOS; run
-       47957969651 dispatched 2026-12-07, not yet read); then
+       physical-core default (release documents). **CI on the prototype head `0b8e3a7`: green**
+       (run 47959912096, 2026-12-07; every leg, with Linux
+       ThreadSanitizer, ASan/UBSan, the strict leg, macOS AppleClang, the
+       first build of the E key, and the corvus canary, which passes now
+       that the branch has dev's pin). The run on `0bd8651` (47957969651)
+       failed only in Pre-commit (`derive_row_costs.py` not executable;
+       a blank line ending the stage-2 `tables.md`) and was cancelled
+       by the second dispatch. **Next**:
        (3) the native checks, K and M concurrently, then I: each pulls
        the prototype, rebuilds Release, runs `ctest -LE
        "timing|benchmark"` (138) and `accuracy_sweep - --strategy-identity
@@ -3287,9 +3292,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    late join only on a full wake, at once otherwise and under the E key;
    the floor per OS (macOS 25 µs, Windows 10, Linux 25) and each row's
    cost per tier from a table; the E-cluster key on Apple silicon; yield
-   with a 50 µs bound. **Next concrete step: Z implements that rule in
-   the prototype's library, then the native checks on M, K and I, E3
-   and E4** ("Implementing the decided rule — who and in what order").
+   with a 50 µs bound. **The rule is in the prototype's library (Z,
+   2026-12-07, `0b8e3a7`; 138/138 under both Windows compilers, CI
+   green). Next concrete step: the native checks on K and M, then I;
+   then E3 on Z and E4** ("Implementing the decided rule — who and in what order").
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
