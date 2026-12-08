@@ -51,7 +51,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   per tier from a table, the E-cluster key on Apple silicon). **The rule is in the prototype's library
   [Z, 2026-12-07; `0b8e3a7`, proven on Z, CI green]. Next concrete step:
   the native checks on K and M, then I ("Native-checks runbook"; K done
-  2026-12-07, no stop condition); then
+  2026-12-07, no stop condition; M done 2026-12-07, one stop condition
+  as written, accepted as the E cluster's size [user, 2026-12-08]; I next);
+  then
   E3 on Z and E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
@@ -479,8 +481,9 @@ design decision (all four machines' L7).
   line; `docs/bench-evidence/2026-12-07-m1-e2-followup/`): the spin makes
   the bound real but delays the first worker after a busy gap as a joining
   caller does, so it is no replacement on M; the E-cluster key is confirmed
-  and `guided/F50rE` fits every state within 1.02–1.13. Open on M: nothing
-  until the user's join-rule and floor decisions.
+  and `guided/F50rE` fits every state within 1.02–1.13. **Native checks
+  of the pool job done 2026-12-07** (step 5's "Native-checks runbook", M's
+  entry; `b29c824`). Owed on M next: E4, after E3 on Z.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -3216,6 +3219,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
        (`3e42948`) **fails both checks** (the slow thread ran its whole
        share, 16,384 of 65,536 at 4 threads, every call 160.4 ms against a
        120 ms bound).
+       **M, native checks done 2026-12-07** [DERIVED] (prototype `efeebea`,
+       library as `3e96f77`, AppleClang 21.0.0, corvus v1.2.1; evidence on
+       the prototype branch, `docs/bench-evidence/2026-12-07-m1-native-checks/`, `b29c824`).
+       **One stop condition is met as written, on Poisson; the reading
+       below is accepted [user, 2026-12-08]: the E cluster's size, not the
+       key.** NEON; Release build 0 warnings; **138/138**.
+       Identity: `calls=4779 mismatched=0 hash=4f4cfc92e89b7c79` at 8 (the
+       default), 4 and 7 threads, exit 0 each; the scalar control
+       `mismatched=1701`, exit 2. The slow-worker guard passes 5/5 (8,192
+       of 131,072 elements on the slow thread, 80.2–80.6 ms a call). Probe 0
+       warnings; three `lib` passes, 96 rows, plus one pass with the screen
+       locked, 32 rows, all `BitIdentical=1`, `T=8`, `ecpus=4`; `OverOnP=0`
+       in all 64 `#lib` lines. NEON's floor: Poisson 3 helpers at 10,000
+       and 5 at 15,000, LogNormal 1 and 2. **The key fires after a sleep**:
+       `EKeyFrac` 0.91–1.00 in every sleeping cell (1.00 in all eight
+       locked ones). On LogNormal 3–4 threads run where the floor allows 2
+       or 3. **But at most 4 threads ever run after a sleep**, so on Poisson,
+       where the floor already allows 4 and 6, runners are no higher than
+       the floor allows: the runbook's stop condition as written. Reading
+       [DERIVED, not proven by these counters, which count runners, not
+       woken helpers]: after a sleep the process is on the 4-core E
+       cluster and the P cores do not come up within the call. Calls that
+       started on E after a *busy* gap, with P awake, ran up to 6 and 7
+       threads, so the key wakes every helper. **After a busy gap** the key
+       stays near 0 when locked (`EKeyFrac` ≤ 0.05) and in main pass 1, but
+       in passes 2 and 3, run while the load still fell from the test step
+       (13 → 9), up to 0.31 of a busy cell's calls started on E. The key
+       fired on those as designed; this is caller placement.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
