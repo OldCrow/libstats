@@ -483,7 +483,8 @@ design decision (all four machines' L7).
   caller does, so it is no replacement on M; the E-cluster key is confirmed
   and `guided/F50rE` fits every state within 1.02–1.13. **Native checks
   of the pool job done 2026-12-07** (step 5's "Native-checks runbook", M's
-  entry; `b29c824`). Owed on M next: E4, after E3 on Z.
+  entry; `b29c824`). Owed on M next: E4, after E3 on Z, with the
+  sleep cells rerun once Z's probe counts woken helpers (same entry).
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -2995,7 +2996,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        four**: the exception-order contract; concurrent batches from
        several user threads; nested calls from a pool worker and from a
        user's own parallel loop (no deadlock, a pool thread always joins);
-       an abbreviated part C plus part D. (6) **The user's decisions
+       an abbreviated part C plus part D; Z adds the woken-helper count to
+       `sched_probe` first (M's native-checks entry, "Asked of Z"). (6) **The user's decisions
        before the merge**: WORK_STEALING removal (proposed as its own
        change after B lands), Windows worker pinning,
        `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
@@ -3247,6 +3249,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
        in passes 2 and 3, run while the load still fell from the test step
        (13 → 9), up to 0.31 of a busy cell's calls started on E. The key
        fired on those as designed; this is caller placement.
+       **Asked of Z, with E4's preparation [user, 2026-12-08]: a
+       woken-helper count in `sched_probe`'s `#lib` line**, beside the
+       threads that ran a piece (e.g. `WokenOnP`/`WokenOnE`, median and
+       largest), so M can show whether the key wakes all 7 helpers after
+       a sleep or only enough to fill the 4 E cores. Larger sizes cannot
+       settle it: the floor gives a call about one helper per 25 µs of
+       work, so any call long enough for the P cores to come up already
+       has all 7 from the floor (NEON, 100,000 elements: Poisson 39,
+       LogNormal 16, capped at 7). M reruns the sleep cells with the
+       count in its E4 sitting; nothing else on M waits for it.
        **(1) on K, done 2026-12-04** [DERIVED] (prototype `bbb1e20`,
        library rebuilt with `submitBatch`; `docs/bench-evidence/2026-12-04-kabylake-e2-recheck/`,
        `b4ac05b`; quiet, loads 1.56–1.99; four rounds, the wake order
