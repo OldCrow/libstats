@@ -1,0 +1,7 @@
+head: 6732e4e84d484cb281f5be93efa65b3275f3dc11
+machine: I, Ivy Bridge (i7-3820QM), 4C/8T, AVX, no FMA, Linux Mint 22.3, kernel 7.0.0-44-generic
+governor: schedutil (before and after)
+c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake 4.4.4, Ninja, Release (build-release)
+corvus: v1.2.1 (fetched, build-release/_deps)
+highway: 1.4.0 (fetched, build-release/_deps/highway-build, static)

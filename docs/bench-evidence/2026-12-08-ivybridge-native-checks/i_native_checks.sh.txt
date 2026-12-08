@@ -1,0 +1,92 @@
+#!/bin/sh
+# I's native checks: dev PLAN.md, "Native-checks runbook (K and M concurrently, then I)".
+# Steps (a)-(f) on build-release, with I's additions: the governor before and
+# after, and the slow-worker guard ten times. Adapted from K's
+# k_native_checks.sh.txt (2026-12-07-kabylake-native-checks). Nothing here commits.
+# No timing is a result; no other build or session may run during (e) and (f).
+set -u
+ROOT=/home/wolfman/Development/libstats/build-ivb-proto/wt
+B=$ROOT/build-release
+W=/home/wolfman/Development/libstats/build-ivb-proto/native-checks
+GOV=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+mkdir -p "$W"
+cd "$ROOT" || exit 1
+
+step() { printf '\n=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+
+{
+    step "head, compiler, governor (expect schedutil), load"
+    git log -1 --format='%H %s'
+    c++ --version | head -1
+    printf 'governor before: %s\n' "$(/bin/cat $GOV)"
+    uptime
+
+    step "(b) Release build"
+    cmake --build "$B" --parallel > "$W/build.log" 2>&1
+    echo "build exit $?"
+    printf 'warnings: %s\n' "$(grep -c 'warning:' "$W/build.log")"
+
+    step "(a) system_inspector --quick (expect AVX)"
+    "$B/tools/system_inspector" --quick
+
+    step "(c) correctness, -j 4 (expect 138/138)"
+    ctest --test-dir "$B" --output-on-failure -LE "timing|benchmark" -j 4 > "$W/ctest.log" 2>&1
+    echo "ctest exit $?"
+    tail -4 "$W/ctest.log"
+
+    step "(d) identity at default (8), 4 and 7 threads (exit 0, mismatched=0, one hash)"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=4 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=7 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity scalar
+    echo "scalar control exit $? (expect 2, mismatched > 0)"
+
+    step "(e) slow-worker guard x10 (I adds: the timed check under a ramping clock)"
+    printf 'governor: %s\n' "$(/bin/cat $GOV)"
+    uptime
+    ctest --test-dir "$B" -R test_pool_slow_worker_guard --repeat until-fail:10 \
+        --output-on-failure > "$W/guard10.log" 2>&1
+    echo "guard exit $?"
+    tail -8 "$W/guard10.log"
+    # Each run's own numbers: the binary directly, ten times, every exit kept.
+    bin=$(find "$B" -name test_pool_slow_worker_guard -type f -perm -u+x | head -1)
+    echo "binary: $bin"
+    i=1
+    while [ "$i" -le 10 ]; do
+        "$bin" > "$W/guard_run$i.txt" 2>&1
+        printf 'direct run %s exit %s\n' "$i" "$?"
+        i=$((i + 1))
+    done
+    grep -H -E 'trial|even share|FAILED|PASSED|Failure' "$W"/guard_run*.txt
+
+    step "(f) probe build after the library"
+    g++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1 \
+        -Iinclude -Iinclude/libstats -Ibuild-release/generated \
+        -isystem build-release/_deps/corvus-src/include tools/bench/sched_probe.cpp \
+        build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a \
+        -Lbuild-release/_deps/highway-build -lhwy -lhwy_contrib -lpthread \
+        -o "$W/sched_probe" > "$W/probe_build.log" 2>&1
+    echo "probe build exit $?"
+    printf 'probe warnings: %s\n' "$(grep -c 'warning:' "$W/probe_build.log")"
+
+    step "(f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)"
+    for f in lib_rule lib_rule2 lib_rule3; do
+        uptime
+        for m in busy sleep; do
+            env -u LIBSTATS_THREAD_COUNT SCHED_GAP=$m "$W/sched_probe" \
+                Poisson,LogNormal 10000,15000 2000,20000 vec,lib
+        done > "$W/$f.txt" 2>&1
+        echo "$f exit $?"
+    done
+    printf 'BitIdentical=0 rows: %s\n' "$(/bin/cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=0')"
+    printf 'BitIdentical=1 rows: %s\n' "$(/bin/cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=1')"
+    grep -h -E 'T=|ecpus' "$W"/lib_rule*.txt | sort | uniq -c | head
+    grep -h '^#lib' "$W"/lib_rule*.txt
+
+    step "done"
+    printf 'governor after: %s\n' "$(/bin/cat $GOV)"
+    uptime
+} 2>&1 | tee -a "$W/run.txt"

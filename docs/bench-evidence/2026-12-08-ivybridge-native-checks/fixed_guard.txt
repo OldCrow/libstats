@@ -1,0 +1,180 @@
+=== direct run 1
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2218 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2446 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2295 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.218 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2269 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 2
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2156 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.213 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2258 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2036 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2094 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 3
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2179 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 75.1811 ms, slow thread ran 7680 of 131072 elements
+  trial 2: 80.2392 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2298 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2365 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (406 ms)
+[----------] 1 test from PoolSlowWorkerGuard (406 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (406 ms total)
+[  PASSED  ] 1 test.
+=== direct run 4
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.206 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2373 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2257 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2318 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2301 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 5
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2185 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2245 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2294 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.209 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2014 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 6
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2179 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2434 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.209 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.229 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2268 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 7
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2008 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.1991 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2191 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2467 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2275 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 8
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2054 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2385 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2306 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2062 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2007 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 9
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2076 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2129 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2342 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2076 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.2012 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
+=== direct run 10
+Running main() from /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 80.2185 ms, slow thread ran 8192 of 131072 elements
+  trial 1: 80.2301 ms, slow thread ran 8192 of 131072 elements
+  trial 2: 80.2128 ms, slow thread ran 8192 of 131072 elements
+  trial 3: 80.2062 ms, slow thread ran 8192 of 131072 elements
+  trial 4: 80.1919 ms, slow thread ran 8192 of 131072 elements
+  even share 16384 elements, 160 ms on the slow thread; 8 threads
+[       OK ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (411 ms)
+[----------] 1 test from PoolSlowWorkerGuard (411 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (411 ms total)
+[  PASSED  ] 1 test.
