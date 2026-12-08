@@ -7,6 +7,7 @@
 #include "libstats/core/statistical_constants.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #ifdef __APPLE__
     #include <mach/mach.h>
     #include <mach/thread_policy.h>
+    #include <pthread.h>
     #include <sys/sysctl.h>
     #include <sys/types.h>
 #elif defined(__linux__)
@@ -32,6 +34,13 @@ using namespace stats::detail;
 using namespace stats::arch::parallel;
 
 namespace stats {
+
+namespace {
+
+/// Set for the life of a pool worker thread (ThreadPool::onWorkerThread).
+thread_local bool t_poolWorker = false;
+
+}  // namespace
 
 //========== ThreadPool Implementation ==========
 
@@ -114,7 +123,12 @@ void ThreadPool::waitForAll() {
     finished_.wait(lock, [this] { return tasks_.empty() && activeTasks_.load() == 0; });
 }
 
+bool ThreadPool::onWorkerThread() noexcept {
+    return t_poolWorker;
+}
+
 void ThreadPool::workerLoop() {
+    t_poolWorker = true;
     while (true) {
         Task task;
 
@@ -190,22 +204,11 @@ std::size_t computeOptimalThreadCount() noexcept {
         return forced;
     }
 
-    const auto& features = arch::get_features();
-    std::size_t threadCount = std::thread::hardware_concurrency();
-
-    if (threadCount == detail::ZERO_INT) {
-        return detail::FOUR_INT;  // Fallback default
-    }
-
-    // For CPU-intensive tasks, use physical cores if hyperthreading is available
-    if (features.topology.hyperthreading) {
-        const std::size_t physicalCores = features.topology.physical_cores;
-        if (physicalCores > detail::ZERO_INT) {
-            threadCount = physicalCores;
-        }
-    }
-
-    return std::max(threadCount, std::size_t{detail::ONE_INT});
+    // One thread per logical CPU (the pool design's E1, 2026-12-01): with pieces claimed from
+    // one job, the hyperthread siblings add throughput on every measured machine. Until v3.0.0
+    // this was the physical core count where the CPU has simultaneous multithreading.
+    const std::size_t threadCount = std::thread::hardware_concurrency();
+    return threadCount == detail::ZERO_INT ? std::size_t{detail::FOUR_INT} : threadCount;
 }
 
 }  // namespace
@@ -225,6 +228,158 @@ std::size_t ThreadPool::getOptimalThreadCount() noexcept {
 ThreadPool& ParallelUtils::getGlobalThreadPool() {
     static ThreadPool globalPool;
     return globalPool;
+}
+
+namespace {
+
+using JobClock = std::chrono::steady_clock;
+
+/// A guided claim is at least this many elements (unless it is the batch's tail).
+constexpr std::size_t kMinPiece = 256;
+/// A claim takes remaining / (kGuideDivisor x runners).
+constexpr std::size_t kGuideDivisor = 2;
+/// The bound on the caller's wait for its first helper. Measured first starts are 5-10 us, and
+/// 15-59 us in the slow cases (dev's PLAN.md, "Decided: the late join as the base").
+constexpr std::chrono::microseconds kJoinBound{50};
+
+/// The E-cluster key: is the calling thread on an efficiency core of Apple silicon now? After a
+/// sleeping gap macOS runs the whole process there, and a floor sized on the performance cores'
+/// cost wakes too few helpers; a busy gap of the same length leaves the caller on a performance
+/// core, so the time since the last call cannot tell the two apart. Always false elsewhere.
+bool callerOnEfficiencyCore() noexcept {
+#if defined(__APPLE__) && defined(__aarch64__)
+    // hw.perflevel1 is the efficiency level; its CPUs are numbered first, [0, count).
+    static const std::size_t efficiencyCpus = [] {
+        int n = 0;
+        std::size_t len = sizeof(n);
+        if (sysctlbyname("hw.perflevel1.logicalcpu", &n, &len, nullptr, 0) != 0 || n < 0)
+            return std::size_t{0};
+        return static_cast<std::size_t>(n);
+    }();
+    std::size_t cpu = 0;
+    return efficiencyCpus > 0 && pthread_cpu_number_np(&cpu) == 0 && cpu < efficiencyCpus;
+#else
+    return false;
+#endif
+}
+
+/// One batch: pieces of [0, count) claimed from `next` by the caller and its helpers. Shared with
+/// the helpers' pool tasks, so one that wakes after the call has returned finds the job alive,
+/// claims nothing and leaves; by then it touches only `next`, never the kernel or its context.
+struct SliceJob {
+    using Kernel = void (*)(void*, std::size_t, std::size_t);
+
+    Kernel kernel;
+    void* context;
+    std::size_t count;
+    std::size_t slice;
+    std::size_t runners;  // the caller and the helpers woken
+
+    std::atomic<std::size_t> next{0};   // the first unclaimed element
+    std::atomic<std::size_t> done{0};   // elements whose piece has ended
+    std::atomic<bool> helperIn{false};  // a helper has entered the job
+    std::mutex mutex;
+    std::condition_variable finished;  // done == count
+    std::exception_ptr error;          // of the lowest-starting piece that threw (mutex)
+    std::size_t errorAt = 0;           // that piece's start (mutex)
+
+    SliceJob(Kernel k, void* ctx, std::size_t n, std::size_t s, std::size_t r) noexcept
+        : kernel(k), context(ctx), count(n), slice(s), runners(r) {}
+
+    /// Claim the piece [begin, end); false once every element is claimed.
+    bool claim(std::size_t& begin, std::size_t& end) noexcept {
+        std::size_t cur = next.load(std::memory_order_relaxed);
+        for (;;) {
+            if (cur >= count)
+                return false;
+            const std::size_t remaining = count - cur;
+            std::size_t take = std::max(kMinPiece, remaining / (kGuideDivisor * runners)) /
+                               detail::kSliceRangeAlign * detail::kSliceRangeAlign;
+            if (remaining - std::min(take, remaining) < detail::kSliceRangeAlign)
+                take = remaining;
+            if (next.compare_exchange_weak(cur, cur + take, std::memory_order_relaxed)) {
+                begin = cur;
+                end = cur + take;
+                return true;
+            }
+        }
+    }
+
+    /// Claim and run pieces until none is left. A piece that throws records its exception if it
+    /// starts below the one recorded, and skips its own remaining calls only.
+    void work(bool helper) {
+        if (helper)
+            helperIn.store(true, std::memory_order_release);
+        std::size_t begin = 0;
+        std::size_t end = 0;
+        while (claim(begin, end)) {
+            try {
+                detail::forEachSliceOfRange(
+                    begin, end, slice,
+                    [this](std::size_t start, std::size_t len) { kernel(context, start, len); });
+            } catch (...) {
+                std::lock_guard<std::mutex> lock(mutex);
+                if (!error || begin < errorAt) {
+                    error = std::current_exception();
+                    errorAt = begin;
+                }
+            }
+            const std::size_t length = end - begin;
+            if (done.fetch_add(length, std::memory_order_acq_rel) + length == count) {
+                std::lock_guard<std::mutex> lock(mutex);
+                finished.notify_all();
+            }
+        }
+    }
+
+    /// The late join: yield until a helper has entered the job or kJoinBound has passed. A yield
+    /// loop, not a timed condition-variable wait, which lasts a timer tick (15.6 ms) on Windows.
+    void waitForFirstHelper() const {
+        const auto deadline = JobClock::now() + kJoinBound;
+        while (!helperIn.load(std::memory_order_acquire) && JobClock::now() < deadline)
+            std::this_thread::yield();
+    }
+
+    /// Wait for every claimed piece, then rethrow the recorded exception, if any. A piece records
+    /// its exception before it counts as done, so none can arrive after the wait.
+    void waitForAllThenRethrow() {
+        std::unique_lock<std::mutex> lock(mutex);
+        finished.wait(lock, [this] { return done.load(std::memory_order_acquire) == count; });
+        if (error)
+            std::rethrow_exception(error);
+    }
+};
+
+}  // namespace
+
+void ParallelUtils::runSliceJob(std::size_t count, std::size_t slice, std::size_t elementsPerHelper,
+                                SliceKernel kernel, void* context) {
+    const std::size_t threads = ThreadPool::getOptimalThreadCount();
+    // No more runners than pieces: a runner beyond that would wake to find nothing.
+    const std::size_t pieces = std::max<std::size_t>(1, count / kMinPiece);
+    const std::size_t allHelpers = std::min(threads, pieces) - 1;
+
+    const bool onEfficiencyCore = callerOnEfficiencyCore();
+    std::size_t helpers = allHelpers;
+    if (elementsPerHelper != 0 && !onEfficiencyCore)
+        helpers = std::min(allHelpers, count / elementsPerHelper);
+
+    if (helpers == 0) {
+        kernel(context, 0, count);  // the caller alone: one call, as VECTORIZED makes
+        return;
+    }
+
+    auto job = std::make_shared<SliceJob>(kernel, context, count, slice, helpers + 1);
+    getGlobalThreadPool().submitBatch(helpers, [job] { job->work(true); });
+
+    // The late join, only on a full wake: with fewer helpers the floor has judged the batch
+    // small, and the caller's own start is worth more than the workers' undisturbed one.
+    const bool fullWake = helpers == threads - 1;
+    if (fullWake && !onEfficiencyCore && !ThreadPool::onWorkerThread())
+        job->waitForFirstHelper();
+
+    job->work(false);
+    job->waitForAllThenRethrow();
 }
 
 }  // namespace stats

@@ -993,9 +993,12 @@ void FDistribution::getProbability(std::span<const double> values, std::span<dou
                 c = dist.logPdfConst_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                pdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
+                    pdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
+                });
         },
         [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -1050,9 +1053,12 @@ void FDistribution::getLogProbability(std::span<const double> values, std::span<
                 c = dist.logPdfConst_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                logPdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
+                    logPdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
+                });
         },
         [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -1110,9 +1116,12 @@ void FDistribution::getCumulativeProbability(std::span<const double> values,
                 pfx = dist.logBetaPrefix_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                cdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, pfx);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
+                    cdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, pfx);
+                });
         },
         [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {

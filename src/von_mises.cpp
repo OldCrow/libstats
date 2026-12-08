@@ -1617,7 +1617,9 @@ void VonMisesDistribution::getProbability(std::span<const double> values, std::s
                 lnorm = d.logScaledNormaliser_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k,
                                                     mu, lnorm);
                 });
@@ -1670,7 +1672,9 @@ void VonMisesDistribution::getLogProbability(std::span<const double> values,
                 lnorm = d.logScaledNormaliser_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        k, mu, lnorm);
                 });
@@ -1732,7 +1736,9 @@ void VonMisesDistribution::getCumulativeProbability(std::span<const double> valu
                 uniform = d.isUniform_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, mu, kappa, log_scaled_norm,
                         inv_norm, half_j, uniform);

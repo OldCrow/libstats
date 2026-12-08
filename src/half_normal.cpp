@@ -441,7 +441,9 @@ void HalfNormalDistribution::getProbability(std::span<const double> values,
                 norm = d.normConstant_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     nhis, norm);
                 });
@@ -491,7 +493,9 @@ void HalfNormalDistribution::getLogProbability(std::span<const double> values,
                 lnc = d.logNormConst_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        nhis, lnc);
                 });
@@ -535,7 +539,9 @@ void HalfNormalDistribution::getCumulativeProbability(std::span<const double> va
             double inv;
             d.withCacheSnapshot([&] { inv = d.invSigmaSqrt2_; });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, inv);
                 });

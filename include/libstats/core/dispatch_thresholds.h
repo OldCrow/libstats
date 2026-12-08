@@ -852,6 +852,194 @@ constexpr std::size_t none_parallel_threshold(DistributionType dist, OperationTy
     return parallelThresholdFromTable(kNone, dist, op);
 }
 
+// ============================================================================
+// The work floor of a PARALLEL batch (v3.0.0; dev's PLAN.md, "E2 decided").
+//
+// A batch wakes one helper per kWakeFloorNs of work: count x cost / floor helpers,
+// at most one per logical CPU less the caller, and with none the caller runs the
+// batch alone as VECTORIZED does (ParallelUtils::parallelForSlices). The floor is
+// the price of waking a thread and belongs to the operating system's scheduler;
+// the cost per element is the row's on the tier (ISA and core), so it sits here
+// beside the crossovers.
+//
+// kWakeFloorNs: macOS 25 us (Kaby Lake and M1), Windows 10 us (Zen 4), elsewhere
+// 25 us (Linux on Ivy Bridge reads 1.080 of the best rule at 10 us against 1.101
+// at 25; 25 wakes fewer helpers on the Linux machines not measured). A misjudged
+// floor costs 2-11% on a cheap row's worst state, never correctness.
+//
+// Row costs are VECTORIZED ns per element, back to back. PROVISIONAL: taken from
+// each tier's v3.0.0 dispatcher bundle, captured before the pool change, and
+// replaced with the crossovers in the release capture. A cost of 0 means no
+// floor (every helper); always give a new row a cost.
+// ============================================================================
+
+#if defined(__APPLE__)
+constexpr double kWakeFloorNs = 25000.0;
+#elif defined(_WIN32)
+constexpr double kWakeFloorNs = 10000.0;
+#else
+constexpr double kWakeFloorNs = 25000.0;
+#endif
+
+/**
+ * @brief VECTORIZED cost per element, in ns, of one distribution's three batch operations.
+ */
+struct RowCost {
+    double pdf;
+    double log_pdf;
+    double cdf;
+};
+
+/// Indexed as ArchTable is: static_cast<std::size_t>(DistributionType).
+using RowCostTable = std::array<RowCost, kDistributionTypeCount>;
+
+// data/profiles/dispatcher/2026-11-22T17-20-47Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-cfbb992
+// (3 runs, sizes 10000-100000; scripts/derive_row_costs.py)
+constexpr RowCostTable kNeonCost = {{
+    /* UNIFORM(0)               */ {0.257, 0.257, 4.47},
+    /* GAUSSIAN(1)              */ {1.56, 0.554, 5.9},
+    /* EXPONENTIAL(2)           */ {1.71, 0.683, 7.68},
+    /* DISCRETE(3)              */ {0.675, 0.675, 1.67},
+    /* POISSON(4)               */ {9.82, 6.55, 316},
+    /* GAMMA(5)                 */ {4.21, 3.18, 314},
+    /* STUDENT_T(6)             */ {4.49, 3.47, 99.3},
+    /* BETA(7)                  */ {10.9, 9.58, 770},
+    /* CHI_SQUARED(8)           */ {4.26, 3.21, 294},
+    /* LOG_NORMAL(9)            */ {4.18, 3.14, 6.38},
+    /* PARETO(10)               */ {3.33, 2.31, 7.6},
+    /* WEIBULL(11)              */ {6.67, 5.64, 7.08},
+    /* RAYLEIGH(12)             */ {5.3, 4.32, 8.06},
+    /* VON_MISES(13)            */ {5.69, 4.09, 144},
+    /* BINOMIAL(14)             */ {59.1, 50, 824},
+    /* NEGATIVE_BINOMIAL(15)    */ {41.8, 19.9, 806},
+    /* GEOMETRIC(16)            */ {42.8, 23.7, 22.1},
+    /* LAPLACE(17)              */ {2.91, 1.33, 7.47},
+    /* CAUCHY(18)               */ {1.39, 4.55, 13.8},
+    /* LOGISTIC(19)             */ {5.73, 4.72, 2.84},
+    /* GUMBEL(20)               */ {3.81, 2.82, 3.39},
+    /* BERNOULLI(21)            */ {22.3, 13.1, 5.45},
+    /* ERLANG(22)               */ {4.21, 3.19, 293},
+    /* FISHER_F(23)             */ {42.2, 25, 1086},
+    /* INVERSE_GAMMA(24)        */ {13.1, 9.79, 290},
+    /* HALF_NORMAL(25)          */ {1.9, 0.891, 1.99},
+    /* TRUNCATED_NORMAL(26)     */ {3.38, 2.04, 18.8},
+}};
+
+// data/profiles/dispatcher/2026-11-21T21-09-06Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-cfbb992
+// (3 runs, sizes 10000-100000; scripts/derive_row_costs.py)
+constexpr RowCostTable kAvxCost = {{
+    /* UNIFORM(0)               */ {0.907, 1.21, 5.86},
+    /* GAUSSIAN(1)              */ {6.12, 1.58, 22.7},
+    /* EXPONENTIAL(2)           */ {6.13, 1.51, 16.5},
+    /* DISCRETE(3)              */ {6.89, 6.82, 5.09},
+    /* POISSON(4)               */ {38, 23.2, 952},
+    /* GAMMA(5)                 */ {14.5, 10.2, 863},
+    /* STUDENT_T(6)             */ {14.4, 9.68, 241},
+    /* BETA(7)                  */ {23.5, 18.2, 2012},
+    /* CHI_SQUARED(8)           */ {14.6, 10.2, 838},
+    /* LOG_NORMAL(9)            */ {13.8, 9.38, 21.3},
+    /* PARETO(10)               */ {12, 7.66, 27.5},
+    /* WEIBULL(11)              */ {19.1, 14.7, 27.3},
+    /* RAYLEIGH(12)             */ {14.2, 9.65, 17.4},
+    /* VON_MISES(13)            */ {14.1, 8.38, 430},
+    /* BINOMIAL(14)             */ {174, 155, 2454},
+    /* NEGATIVE_BINOMIAL(15)    */ {76.9, 65.8, 2365},
+    /* GEOMETRIC(16)            */ {61.6, 47, 36.3},
+    /* LAPLACE(17)              */ {9.07, 3.34, 15.9},
+    /* CAUCHY(18)               */ {4.16, 12.9, 24.1},
+    /* LOGISTIC(19)             */ {20.1, 15.6, 11.6},
+    /* GUMBEL(20)               */ {13.4, 8.84, 12.4},
+    /* BERNOULLI(21)            */ {33.5, 19.6, 10.1},
+    /* ERLANG(22)               */ {15, 10.5, 840},
+    /* FISHER_F(23)             */ {68.6, 54, 3280},
+    /* INVERSE_GAMMA(24)        */ {74.5, 64, 844},
+    /* HALF_NORMAL(25)          */ {6.46, 1.96, 10.9},
+    /* TRUNCATED_NORMAL(26)     */ {10.9, 6.47, 42.4},
+}};
+
+// data/profiles/dispatcher/2026-11-22T00-28-35Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-255e1fe
+// (3 runs, sizes 10000-100000; scripts/derive_row_costs.py)
+constexpr RowCostTable kAvx2Cost = {{
+    /* UNIFORM(0)               */ {0.499, 0.553, 5.69},
+    /* GAUSSIAN(1)              */ {2.92, 0.751, 18.2},
+    /* EXPONENTIAL(2)           */ {3.18, 1.04, 13.7},
+    /* DISCRETE(3)              */ {2, 2.72, 2.38},
+    /* POISSON(4)               */ {24.9, 14.1, 363},
+    /* GAMMA(5)                 */ {7.65, 5.85, 323},
+    /* STUDENT_T(6)             */ {7.79, 5.13, 130},
+    /* BETA(7)                  */ {12.6, 10.1, 756},
+    /* CHI_SQUARED(8)           */ {7.63, 5.9, 295},
+    /* LOG_NORMAL(9)            */ {7.19, 5.06, 16.2},
+    /* PARETO(10)               */ {6.11, 3.98, 16.8},
+    /* WEIBULL(11)              */ {9.54, 7.35, 16.2},
+    /* RAYLEIGH(12)             */ {6.91, 4.83, 13.9},
+    /* VON_MISES(13)            */ {7.49, 4.62, 246},
+    /* BINOMIAL(14)             */ {120, 102, 785},
+    /* NEGATIVE_BINOMIAL(15)    */ {56.5, 41.7, 763},
+    /* GEOMETRIC(16)            */ {48.6, 41.2, 25.5},
+    /* LAPLACE(17)              */ {5.07, 2.17, 11},
+    /* CAUCHY(18)               */ {1.8, 6.68, 15.2},
+    /* LOGISTIC(19)             */ {10, 7.82, 4.63},
+    /* GUMBEL(20)               */ {7.17, 4.98, 6.31},
+    /* BERNOULLI(21)            */ {26.2, 19.4, 8.71},
+    /* ERLANG(22)               */ {7.7, 5.8, 296},
+    /* FISHER_F(23)             */ {47.2, 38, 1090},
+    /* INVERSE_GAMMA(24)        */ {31.5, 25.4, 335},
+    /* HALF_NORMAL(25)          */ {3.38, 1.24, 12},
+    /* TRUNCATED_NORMAL(26)     */ {6.32, 4.02, 34.8},
+}};
+
+// data/profiles/dispatcher/2026-11-24T07-53-40Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-164cbce
+// (3 runs, sizes 10000-100000; scripts/derive_row_costs.py)
+constexpr RowCostTable kAvx512Cost = {{
+    /* UNIFORM(0)               */ {0.135, 0.128, 0.353},
+    /* GAUSSIAN(1)              */ {0.918, 0.228, 6.59},
+    /* EXPONENTIAL(2)           */ {0.969, 0.28, 2.62},
+    /* DISCRETE(3)              */ {0.311, 0.251, 0.239},
+    /* POISSON(4)               */ {8.47, 6.18, 127},
+    /* GAMMA(5)                 */ {2.18, 1.52, 105},
+    /* STUDENT_T(6)             */ {2.64, 1.96, 79.7},
+    /* BETA(7)                  */ {3.76, 2.63, 252},
+    /* CHI_SQUARED(8)           */ {2.06, 1.34, 99},
+    /* LOG_NORMAL(9)            */ {2.1, 1.41, 4.06},
+    /* PARETO(10)               */ {1.71, 1.03, 5.33},
+    /* WEIBULL(11)              */ {4.04, 2.31, 4.04},
+    /* RAYLEIGH(12)             */ {2.16, 1.55, 2.66},
+    /* VON_MISES(13)            */ {2.32, 1.53, 121},
+    /* BINOMIAL(14)             */ {51.3, 41.2, 248},
+    /* NEGATIVE_BINOMIAL(15)    */ {25.5, 19.7, 247},
+    /* GEOMETRIC(16)            */ {24.4, 20, 10.6},
+    /* LAPLACE(17)              */ {1.34, 0.52, 3.13},
+    /* CAUCHY(18)               */ {1.55, 2.67, 4.55},
+    /* LOGISTIC(19)             */ {2.86, 2.17, 1.31},
+    /* GUMBEL(20)               */ {2.08, 1.37, 1.89},
+    /* BERNOULLI(21)            */ {12, 6.22, 1.9},
+    /* ERLANG(22)               */ {2.1, 1.36, 99},
+    /* FISHER_F(23)             */ {25.7, 20.4, 368},
+    /* INVERSE_GAMMA(24)        */ {10.7, 8.05, 116},
+    /* HALF_NORMAL(25)          */ {1.05, 0.34, 1.89},
+    /* TRUNCATED_NORMAL(26)     */ {1.47, 0.779, 14.5},
+}};
+
+/// Cost per element of (dist, op) in one table; 0 for BATCH_FIT and unknown rows.
+constexpr double rowCostFromTable(const RowCostTable& table, DistributionType dist,
+                                  OperationType op) noexcept {
+    const auto idx = static_cast<std::size_t>(dist);
+    if (idx >= table.size())
+        return 0.0;
+    const RowCost& row = table[idx];
+    switch (op) {
+        case OperationType::PDF:
+            return row.pdf;
+        case OperationType::LOG_PDF:
+            return row.log_pdf;
+        case OperationType::CDF:
+            return row.cdf;
+        default:
+            return 0.0;
+    }
+}
+
 }  // namespace dispatch_table
 
 /**
@@ -882,6 +1070,50 @@ constexpr std::size_t getParallelThreshold(arch::simd::SIMDPolicy::Level level,
         default:
             return dispatch_table::none_parallel_threshold(dist, op);
     }
+}
+
+/**
+ * @brief Cost per element, in ns, of (dist, op) on a SIMD level; 0 when there is none.
+ *
+ * SSE2 and the no-SIMD level take kAvx's costs, the lowest tier measured: their
+ * real costs are higher, so the floor wakes fewer helpers than it could, the safe
+ * side.
+ */
+constexpr double getRowCostNs(arch::simd::SIMDPolicy::Level level, DistributionType dist,
+                              OperationType op) noexcept {
+    switch (level) {
+        case arch::simd::SIMDPolicy::Level::NEON:
+            return dispatch_table::rowCostFromTable(dispatch_table::kNeonCost, dist, op);
+        case arch::simd::SIMDPolicy::Level::AVX512:
+            return dispatch_table::rowCostFromTable(dispatch_table::kAvx512Cost, dist, op);
+        case arch::simd::SIMDPolicy::Level::AVX2:
+            return dispatch_table::rowCostFromTable(dispatch_table::kAvx2Cost, dist, op);
+        case arch::simd::SIMDPolicy::Level::AVX:
+        case arch::simd::SIMDPolicy::Level::SSE2:
+        case arch::simd::SIMDPolicy::Level::None:
+        default:
+            return dispatch_table::rowCostFromTable(dispatch_table::kAvxCost, dist, op);
+    }
+}
+
+/**
+ * @brief The elements of (dist, op) that pay for waking one helper on a SIMD level.
+ *
+ * kWakeFloorNs over the row's cost, at least 1; 0 (no floor) when the row has no
+ * cost. A PARALLEL batch passes it to ParallelUtils::parallelForSlices.
+ */
+constexpr std::size_t elementsPerHelper(arch::simd::SIMDPolicy::Level level, DistributionType dist,
+                                        OperationType op) noexcept {
+    const double cost = getRowCostNs(level, dist, op);
+    if (!(cost > 0.0))
+        return 0;
+    const double elements = dispatch_table::kWakeFloorNs / cost;
+    return elements < 1.0 ? std::size_t{1} : static_cast<std::size_t>(elements);
+}
+
+/// The same on the level this process runs at.
+inline std::size_t elementsPerHelper(DistributionType dist, OperationType op) noexcept {
+    return elementsPerHelper(arch::simd::SIMDPolicy::getBestLevel(), dist, op);
 }
 
 }  // namespace detail

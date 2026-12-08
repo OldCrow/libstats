@@ -577,7 +577,9 @@ void StudentTDistribution::getProbability(std::span<const double> values, std::s
                 inv_nu = dist.invNu_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lnc, nhnpo, inv_nu);
                 });
@@ -632,7 +634,9 @@ void StudentTDistribution::getLogProbability(std::span<const double> values,
                 inv_nu = dist.invNu_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, lnc, nhnpo, inv_nu);
                 });
@@ -683,10 +687,13 @@ void StudentTDistribution::getCumulativeProbability(std::span<const double> valu
             lock.unlock();
             // Slices of the batch kernel; this lambda was a serial loop (#176).
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
-                                                             res.data() + start, len, cached_nu);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
+                    dist.getCumulativeProbabilityBatchUnsafeImpl(
+                        vals.data() + start, res.data() + start, len, cached_nu);
+                });
         },
         [](const StudentTDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {

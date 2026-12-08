@@ -530,7 +530,9 @@ void ExponentialDistribution::getProbability(std::span<const double> values,
                 }
             }
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        cached_lambda, cached_neg_lambda);
                 });
@@ -623,7 +625,9 @@ void ExponentialDistribution::getLogProbability(std::span<const double> values,
                 }
             }
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, cached_log_lambda,
                                                           cached_neg_lambda);
@@ -711,7 +715,9 @@ void ExponentialDistribution::getCumulativeProbability(std::span<const double> v
                 }
             }
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_neg_lambda);
                 });

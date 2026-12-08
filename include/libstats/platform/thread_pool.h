@@ -6,12 +6,14 @@
 #include <exception>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <queue>
 #include <span>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -150,9 +152,15 @@ class ThreadPool {
     /// Wait for all current tasks to complete
     void waitForAll();
 
+    /// True on a worker thread of any ThreadPool. A batch called from one joins
+    /// its job at once and never waits for a helper (ParallelUtils::parallelForSlices).
+    static bool onWorkerThread() noexcept;
+
     /// Get optimal number of threads for this system
-    /// @return Recommended thread count: physical cores where the CPU has
-    ///         simultaneous multithreading, else hardware_concurrency().
+    /// @return Recommended thread count: one per logical CPU
+    ///         (hardware_concurrency(); 4 where that reads 0). Since v3.0.0;
+    ///         before, physical cores where the CPU has simultaneous
+    ///         multithreading.
     ///
     /// Computed once per process. The environment variable
     /// LIBSTATS_THREAD_COUNT (an integer from 1 to 1024), read at that first
@@ -301,19 +309,42 @@ class ParallelUtils {
     /// size). Below the gate the whole range is handed to task as ONE slice,
     /// preserving the single SIMD-pipeline call of the old serial branches.
     ///
-    /// One pool task per thread (#323): the elements are dealt out evenly in
-    /// blocks of detail::kSliceRangeAlign (64), one contiguous range per
-    /// thread, and each task calls `task` over its range in pieces of `slice`,
-    /// the range's remainder folded into its last piece. So no call is shorter
-    /// than min(slice, range) or below a kernel's SIMD minimum (#191), and the
-    /// only sub-vector tail is the one ending at `count`, as in a single
-    /// VECTORIZED call. slice_ranges.h has the arithmetic and why the unit is
-    /// a block, not a whole slice.
+    /// One job per batch (v3.0.0, the pool design's step 5). The caller and up
+    /// to T − 1 pool workers (T = ThreadPool::getOptimalThreadCount()) claim
+    /// pieces from one atomic index until none is left. A claim takes
+    /// max(256, remaining / (2 × runners)) elements, rounded down to a block
+    /// of detail::kSliceRangeAlign (64), a remainder below one block folded
+    /// in; so pieces shrink as the batch runs out and a slow or late thread
+    /// holds one piece, not a fixed share. Each piece is handed to `task` in
+    /// calls of `slice`, its remainder folded into the last (#191): a call
+    /// starts on a block, is below 2·slice long, is never below 64 elements,
+    /// and the only sub-vector tail is the one ending at `count`, as in a
+    /// single VECTORIZED call.
     ///
-    /// Exception contract: identical to parallelFor (#118) on both branches.
-    /// A task that throws skips the rest of its own range.
+    /// `elementsPerHelper` is the work floor: the elements that pay for waking
+    /// one helper (detail::elementsPerHelper in dispatch_thresholds.h, the
+    /// operating system's wake floor over the row's cost per element). The
+    /// call wakes min(T − 1, count / elementsPerHelper) helpers in one
+    /// ThreadPool::submitBatch; with none, the caller makes one call,
+    /// task(0, count). 0 means no floor: every helper.
+    ///
+    /// The caller always takes part. When the call wakes all T − 1 helpers it
+    /// first yields until one of them enters the job, for at most 50 µs (a
+    /// caller that keeps its CPU delays the workers it has just woken);
+    /// otherwise it starts at once. It also starts at once on a pool worker
+    /// thread, so a nested batch never waits for helpers that may not come,
+    /// and on an efficiency core of Apple silicon, where it wakes every
+    /// helper whatever the floor.
+    ///
+    /// Exception contract (#118): every claimed piece is waited for, then the
+    /// exception of the lowest-starting piece that threw is rethrown, which is
+    /// the one thrown for the lowest element that throws, whatever the piece
+    /// boundaries. A piece that throws skips its own remaining calls; every
+    /// other piece still runs. Below the gate the exception propagates
+    /// directly.
     template <typename Func>
-    static void parallelForSlices(std::size_t count, std::size_t slice, Func&& task) {
+    static void parallelForSlices(std::size_t count, std::size_t slice,
+                                  std::size_t elementsPerHelper, Func&& task) {
         if (count == 0)
             return;
         if (slice == 0)
@@ -322,21 +353,33 @@ class ParallelUtils {
             task(std::size_t{0}, count);
             return;
         }
-        const std::size_t ranges =
-            detail::sliceRangeCount(count, ThreadPool::getOptimalThreadCount());
-        parallelForUngated(
-            std::size_t{0}, ranges,
-            [&task, slice, count, ranges](std::size_t r) {
-                const detail::SliceRange range = detail::sliceRange(count, ranges, r);
-                detail::forEachSliceOfRange(range.begin, range.end, slice, task);
+        using Kernel = std::remove_reference_t<Func>;
+        runSliceJob(
+            count, slice, elementsPerHelper,
+            [](void* context, std::size_t start, std::size_t len) {
+                (*static_cast<Kernel*>(context))(start, len);
             },
-            1);  // grain: one range per pool task
+            const_cast<void*>(static_cast<const void*>(std::addressof(task))));
+    }
+
+    /// The same without a work floor: every helper is woken.
+    template <typename Func>
+    static void parallelForSlices(std::size_t count, std::size_t slice, Func&& task) {
+        parallelForSlices(count, slice, std::size_t{0}, std::forward<Func>(task));
     }
 
    private:
-    /// Shared parallel body of parallelFor/parallelForSlices: grain sizing,
-    /// submission, the wait-all-then-harvest exception contract (#118). The
-    /// serial-fallback gates live in the public wrappers, in their own units.
+    /// parallelForSlices' kernel with its type erased: kernel(context, start, len).
+    using SliceKernel = void (*)(void* context, std::size_t start, std::size_t len);
+
+    /// The job behind parallelForSlices (thread_pool.cpp): wakes the helpers,
+    /// joins, waits for every claimed piece and rethrows per #118.
+    static void runSliceJob(std::size_t count, std::size_t slice, std::size_t elementsPerHelper,
+                            SliceKernel kernel, void* context);
+
+    /// The parallel body of parallelFor: grain sizing, submission, the
+    /// wait-all-then-harvest exception contract (#118). The serial-fallback
+    /// gate lives in the public wrapper.
     template <typename Func>
     static void parallelForUngated(std::size_t start, std::size_t end, Func&& task,
                                    std::size_t grainSize) {

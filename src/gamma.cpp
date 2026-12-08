@@ -988,11 +988,14 @@ void GammaDistribution::getProbability(std::span<const double> values, std::span
             // Slice so each parallel task runs the SIMD log+exp pipeline
             // rather than computing log(x) per element in each task.
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
-                    cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
+                    dist.getProbabilityBatchUnsafeImpl(
+                        vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
+                        cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
+                });
         },
         [](const GammaDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -1063,11 +1066,14 @@ void GammaDistribution::getLogProbability(std::span<const double> values, std::s
 
             // Slice so each parallel task runs the SIMD log pipeline.
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
-                    cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
+                    dist.getLogProbabilityBatchUnsafeImpl(
+                        vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
+                        cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
+                });
         },
         [](const GammaDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -1127,7 +1133,9 @@ void GammaDistribution::getCumulativeProbability(std::span<const double> values,
                 beta = dist.beta_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, alpha, beta);
                 });

@@ -467,7 +467,9 @@ void GumbelDistribution::getProbability(std::span<const double> values, std::spa
                 nlb = d.neg_log_beta_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
                                                     ib, nlb);
                 });
@@ -520,7 +522,9 @@ void GumbelDistribution::getLogProbability(std::span<const double> values,
                 nlb = d.neg_log_beta_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        m, ib, nlb);
                 });
@@ -571,7 +575,9 @@ void GumbelDistribution::getCumulativeProbability(std::span<const double> values
                 ib = d.inv_beta_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, m, ib);
                 });

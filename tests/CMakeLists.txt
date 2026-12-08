@@ -285,6 +285,14 @@ create_libstats_gtest(test_pool_idle_wake_guards test_pool_idle_wake_guards.cpp)
 if(TEST test_pool_idle_wake_guards)
     set_tests_properties(test_pool_idle_wake_guards PROPERTIES RUN_SERIAL TRUE)
 endif()
+# The pool design's step 5 guard: a slow worker holds one claimed piece, not an even share of the
+# batch, so it no longer sets the call's time. Outside the "timing" label for the same reason as
+# the guards above: its deciding check counts elements, and its timed check takes the fastest of
+# five trials. Serial, so the helpers are not competing with another test for the cores.
+create_libstats_gtest(test_pool_slow_worker_guard test_pool_slow_worker_guard.cpp)
+if(TEST test_pool_slow_worker_guard)
+    set_tests_properties(test_pool_slow_worker_guard PROPERTIES RUN_SERIAL TRUE)
+endif()
 
 # =======================================================================
 # LEVEL 3 TESTS: Advanced Infrastructure

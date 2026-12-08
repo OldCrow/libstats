@@ -865,7 +865,9 @@ void DiscreteDistribution::getProbability(std::span<const double> values, std::s
                 cached_prob = dist.probability_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        cached_a, cached_b, cached_prob);
                 });
@@ -924,7 +926,9 @@ void DiscreteDistribution::getLogProbability(std::span<const double> values,
                 cached_log_prob = dist.logProbability_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, cached_a, cached_b, cached_log_prob);
                 });
@@ -983,7 +987,9 @@ void DiscreteDistribution::getCumulativeProbability(std::span<const double> valu
             });
             const double cached_inv_range = detail::ONE / static_cast<double>(cached_range);
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                                  res.data() + start, len, cached_a,
                                                                  cached_b, cached_inv_range);

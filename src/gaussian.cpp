@@ -699,7 +699,9 @@ void GaussianDistribution::getProbability(std::span<const double> values, std::s
                 cached_is_standard_normal = dist.isStandardNormal_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_mean,
                         cached_norm_constant, cached_neg_half_inv_var, cached_is_standard_normal);
@@ -766,7 +768,9 @@ void GaussianDistribution::getLogProbability(std::span<const double> values,
                 cached_is_standard_normal = dist.isStandardNormal_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_mean, cached_log_std,
                         cached_neg_half_inv_var, cached_is_standard_normal);
@@ -830,7 +834,9 @@ void GaussianDistribution::getCumulativeProbability(std::span<const double> valu
                 cached_is_standard_normal = dist.isStandardNormal_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_mean,
                         cached_sigma_sqrt2, cached_is_standard_normal);

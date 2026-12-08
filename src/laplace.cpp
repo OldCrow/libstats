@@ -447,7 +447,9 @@ void LaplaceDistribution::getProbability(std::span<const double> values, std::sp
                 nlb = d.neg_log2b_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
                                                     nib, nlb);
                 });
@@ -500,7 +502,9 @@ void LaplaceDistribution::getLogProbability(std::span<const double> values,
                 nlb = d.neg_log2b_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        m, nib, nlb);
                 });
@@ -551,7 +555,9 @@ void LaplaceDistribution::getCumulativeProbability(std::span<const double> value
                 hib = d.half_inv_b_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, m, hib);
                 });

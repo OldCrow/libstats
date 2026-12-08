@@ -2,7 +2,10 @@
 // scheduling rules, on the library's global pool, without changing the library:
 //
 //   vec      one public batch call, FORCE_VECTORIZED (the baseline)
-//   even     ParallelUtils::parallelForSlices: min(T, N/64) even ranges, one pool task each
+//   even     ParallelUtils::parallelForSlices without a floor. Through E2 that was min(T, N/64)
+//            even ranges, one pool task each; since the decided rule is in the library it is the
+//            library's job (guided pieces, the late join on its full wake), and the name is kept
+//            only so the run scripts still parse
 //   rangesK  approach A: min(K*T, N/64) even ranges, one pool task each; the caller waits
 //   claimK   approach B, fixed: min(K*T, N/64) even pieces claimed from an atomic index by the
 //            caller and up to T-1 woken workers

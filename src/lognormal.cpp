@@ -514,7 +514,9 @@ void LogNormalDistribution::getProbability(std::span<const double> values,
                 lnc = d.logNormConst_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     mu, ni2s2, lnc);
                 });
@@ -567,7 +569,9 @@ void LogNormalDistribution::getLogProbability(std::span<const double> values,
                 lnc = d.logNormConst_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        mu, ni2s2, lnc);
                 });
@@ -619,10 +623,13 @@ void LogNormalDistribution::getCumulativeProbability(std::span<const double> val
                 iss2 = d.invSigmaSqrt2_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, mu, iss2);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
+                    d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
+                                                              res.data() + start, len, mu, iss2);
+                });
         },
         [](const LogNormalDistribution& d, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {

@@ -33,6 +33,30 @@
 
 using namespace stats;
 
+namespace {
+
+/// LIBSTATS_THREAD_COUNT as the environment has it, empty when unset.
+std::string threadCountVariable() {
+    std::string text;
+#ifdef _WIN32
+    char* buffer = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&buffer, &length, "LIBSTATS_THREAD_COUNT") == 0 && buffer != nullptr)
+        text = buffer;
+    std::free(buffer);
+#else
+    if (const char* s = std::getenv("LIBSTATS_THREAD_COUNT"))
+        text = s;
+#endif
+    return text;
+}
+
+bool threadCountOverridden() {
+    return !threadCountVariable().empty();
+}
+
+}  // namespace
+
 class ThreadPoolTest {
    public:
     static constexpr double TOLERANCE = 1e-9;
@@ -166,11 +190,6 @@ class ThreadPoolTest {
 
         // Optimal threads should always be at least 1
         EXPECT_TRUE(optimalThreads > 0);
-
-        // Test that hyperthreading affects thread count calculation
-        if (features.topology.hyperthreading) {
-            EXPECT_TRUE(optimalThreads <= physicalCores);
-        }
 
         std::cout << "  ✓ CPU detection integration working correctly" << std::endl;
     }
@@ -554,9 +573,10 @@ class ThreadPoolTest {
         EXPECT_TRUE(optimalThreads > 0);
         EXPECT_TRUE(optimalThreads <= logicalCores);
 
-        if (features.topology.hyperthreading) {
-            // For CPU-intensive tasks, should prefer physical cores
-            EXPECT_TRUE(optimalThreads <= physicalCores);
+        // One thread per logical CPU since v3.0.0 (the pool design's E1), unless
+        // LIBSTATS_THREAD_COUNT overrides it.
+        if (std::thread::hardware_concurrency() != 0 && !threadCountOverridden()) {
+            EXPECT_EQ(optimalThreads, std::thread::hardware_concurrency());
         }
 
         std::cout << "  ✓ Optimal thread count calculation working correctly" << std::endl;
@@ -845,31 +865,32 @@ TEST(ThreadPoolIntegration, SliceRangesAreBalancedAndBlockAligned) {
     }
 }
 
-// The calls parallelForSlices makes (#191 within #323). Every element is covered once; every call
-// starts on a multiple of 64 and is below 2 * slice long; only the call ending at count may be a
-// sub-block length; and the calls of one range execute on one thread (the 1 ms body would spread
-// them over several if each call were its own task). The count gives more slices than threads
-// but fewer than twice as many, the shape that left threads idle.
-TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEachRangeOnOneThread) {
+// The calls parallelForSlices makes (#191, on the job of v3.0.0). Every element is covered once;
+// every call starts on a multiple of 64, is at least 64 and below 2 * slice long; and only the
+// call ending at count may be a sub-block length. With the 1 ms body the helpers have time to
+// join, so more than one thread runs calls.
+TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEveryElementInBlockAlignedCalls) {
     const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
-    if (threads < 2)
-        GTEST_SKIP() << "one pool thread: every range shares it";
     constexpr std::size_t slice = 1024;  // the kernels' kBatchSlice
     const std::size_t count = std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(),
                                                     (threads + threads / 2) * slice + 664);
-    const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
 
     std::vector<std::atomic<int>> covered(count);
-    std::vector<std::thread::id> ranOn(count);
     std::atomic<int> badCalls{0};
+    std::mutex m;
+    std::vector<std::thread::id> ranOn;
     stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
         const bool lastCall = start + len == count;
         if (start % stats::detail::kSliceRangeAlign != 0 || len >= 2 * slice ||
-            start + len > count || (!lastCall && len % stats::detail::kSliceRangeAlign != 0))
+            len < stats::detail::kSliceRangeAlign || start + len > count ||
+            (!lastCall && len % stats::detail::kSliceRangeAlign != 0))
             badCalls.fetch_add(1);
-        for (std::size_t i = start; i < std::min(start + len, count); ++i) {
+        for (std::size_t i = start; i < std::min(start + len, count); ++i)
             covered[i].fetch_add(1);
-            ranOn[i] = std::this_thread::get_id();  // one writer per element
+        {
+            std::lock_guard<std::mutex> lock(m);
+            if (std::find(ranOn.begin(), ranOn.end(), std::this_thread::get_id()) == ranOn.end())
+                ranOn.push_back(std::this_thread::get_id());
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     });
@@ -877,46 +898,90 @@ TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEachRangeOnOneThread) {
     EXPECT_EQ(badCalls.load(), 0) << "a call broke the #191 shape";
     for (std::size_t i = 0; i < count; ++i)
         ASSERT_EQ(covered[i].load(), 1) << "element " << i;
-    for (std::size_t r = 0; r < ranges; ++r) {
-        const auto range = stats::detail::sliceRange(count, ranges, r);
-        for (std::size_t i = range.begin; i < range.end; ++i)
-            ASSERT_EQ(ranOn[i], ranOn[range.begin])
-                << "range " << r << " ran on more than one thread (element " << i << ")";
+    if (threads >= 2) {
+        EXPECT_GE(ranOn.size(), 2u) << "no helper ran a call";
     }
 }
 
-// The #118 contract: every task is waited for, then the first exception in task order reaches the
-// caller. A throwing call skips the rest of its own range only.
-TEST(ThreadPoolIntegration, ParallelForSlicesWaitsForAllThenRethrowsFirst) {
+// A work floor above the batch wakes no helper: the caller makes one call over the whole batch,
+// as VECTORIZED does. A floor of one element is no bar, and the batch is still covered once.
+TEST(ThreadPoolIntegration, ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCaller) {
+    constexpr std::size_t slice = 1024;
+    const std::size_t count =
+        std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 20 * slice + 5);
+    std::atomic<int> calls{0};
+    std::atomic<std::size_t> elements{0};
+    std::thread::id ranOn;
+    stats::ParallelUtils::parallelForSlices(count, slice, count + 1,
+                                            [&](std::size_t start, std::size_t len) {
+                                                EXPECT_EQ(start, 0u);
+                                                EXPECT_EQ(len, count);
+                                                ranOn = std::this_thread::get_id();
+                                                calls.fetch_add(1);
+                                            });
+    EXPECT_EQ(calls.load(), 1);
+    EXPECT_EQ(ranOn, std::this_thread::get_id());
+
+    calls.store(0);
+    stats::ParallelUtils::parallelForSlices(count, slice, std::size_t{1},
+                                            [&](std::size_t, std::size_t len) {
+                                                calls.fetch_add(1);
+                                                elements.fetch_add(len);
+                                            });
+    EXPECT_EQ(elements.load(), count);
+    if (stats::ThreadPool::getOptimalThreadCount() >= 2) {
+        EXPECT_GT(calls.load(), 1);
+    }
+}
+
+// The #118 contract on the job: every claimed piece is waited for, then the exception of the
+// lowest-starting piece that threw reaches the caller. Two elements throw, each naming itself; the
+// lower one's call sleeps first, so the higher one's exception is recorded first in time and the
+// order has to come from the pieces. The pieces after a throw still run: the batch's last block
+// lies beyond any piece that holds a throwing element (a piece is at most a quarter of the batch
+// with two runners or more).
+TEST(ThreadPoolIntegration, ParallelForSlicesWaitsForAllThenRethrowsLowestPiece) {
     const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
     constexpr std::size_t slice = 1024;
     const std::size_t count =
         std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 3 * threads * slice);
-    const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
-    std::vector<std::size_t> rangeBegin(ranges);
-    for (std::size_t r = 0; r < ranges; ++r)
-        rangeBegin[r] = stats::detail::sliceRange(count, ranges, r).begin;
-    std::vector<std::atomic<int>> ran(count);
-    try {
-        stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t) {
-            ran[start].store(1);
-            const auto it = std::find(rangeBegin.begin(), rangeBegin.end(), start);
-            if (it != rangeBegin.end())
-                throw std::runtime_error(std::to_string(it - rangeBegin.begin()));
-        });
-        FAIL() << "no exception reached the caller";
-    } catch (const std::runtime_error& e) {
-        EXPECT_STREQ(e.what(), "0") << "not the first task's exception";
+    const std::size_t low = count / 3;
+    const std::size_t high = 2 * (count / 3);
+    for (int round = 0; round < 10; ++round) {
+        std::atomic<int> running{0};
+        std::atomic<bool> firstBlock{false};
+        std::atomic<bool> lastBlock{false};
+        try {
+            stats::ParallelUtils::parallelForSlices(
+                count, slice, [&](std::size_t start, std::size_t len) {
+                    struct Running {
+                        std::atomic<int>& n;
+                        explicit Running(std::atomic<int>& r) : n(r) { n.fetch_add(1); }
+                        ~Running() { n.fetch_sub(1); }
+                    } scope(running);
+                    if (start == 0)
+                        firstBlock.store(true);
+                    if (start + len == count)
+                        lastBlock.store(true);
+                    if (start <= low && low < start + len) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                        throw std::runtime_error("low");
+                    }
+                    if (start <= high && high < start + len)
+                        throw std::runtime_error("high");
+                });
+            FAIL() << "no exception reached the caller";
+        } catch (const std::runtime_error& e) {
+            EXPECT_STREQ(e.what(), "low")
+                << "not the lowest piece's exception (round " << round << ")";
+        }
+        EXPECT_EQ(running.load(), 0) << "a call was still running when the exception escaped";
+        EXPECT_TRUE(firstBlock.load());
+        if (threads >= 2) {
+            EXPECT_TRUE(lastBlock.load()) << "the pieces after the throw did not run";
+        }
     }
-    // Every task ran its first call (so all were waited for) and stopped there.
-    std::size_t calls = 0;
-    for (std::size_t i = 0; i < count; ++i)
-        calls += static_cast<std::size_t>(ran[i].load());
-    EXPECT_EQ(calls, ranges);
-    for (std::size_t r = 0; r < ranges; ++r)
-        EXPECT_EQ(ran[rangeBegin[r]].load(), 1) << "range " << r;
 }
-
 // submitBatch (step 5, E2 stage 1, dev's PLAN.md): n copies of one task in one queue lock and
 // one wake, where n submitVoid calls take a lock, a push and a notify each.
 
@@ -1032,17 +1097,7 @@ TEST(ThreadPoolSubmitBatch, ZeroCopiesIsANoOp) {
 // test_thread_pool_count_override with the variable set to 3; in the plain run it checks only
 // that an unset variable leaves the detected count in place.
 TEST(ThreadPoolIntegration, ThreadCountFollowsEnvironmentOverride) {
-    std::string text;
-#ifdef _WIN32
-    char* buffer = nullptr;
-    std::size_t length = 0;
-    if (_dupenv_s(&buffer, &length, "LIBSTATS_THREAD_COUNT") == 0 && buffer != nullptr)
-        text = buffer;
-    std::free(buffer);
-#else
-    if (const char* s = std::getenv("LIBSTATS_THREAD_COUNT"))
-        text = s;
-#endif
+    const std::string text = threadCountVariable();
     const std::size_t count = stats::ThreadPool::getOptimalThreadCount();
     if (text.empty()) {
         EXPECT_GE(count, 1u);
