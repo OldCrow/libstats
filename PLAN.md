@@ -53,7 +53,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   are done on K, M and I ("Native-checks runbook"; K 2026-12-07, no stop
   condition; M 2026-12-07, one stop condition as written, accepted as
   the E cluster's size [user, 2026-12-08]; I 2026-12-08, no stop
-  condition). Next concrete step: E3 on Z, then E4**
+  condition). E3 is done on Z [2026-12-08, prototype `3c5702e`: no
+  regression at large sizes, no contention at the library's piece
+  sizes]. Next concrete step: E4 on all four**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3261,8 +3263,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        has all 7 from the floor (NEON, 100,000 elements: Poisson 39,
        LogNormal 16, capped at 7). M reruns the sleep cells with the
        count in its E4 sitting; nothing else on M waits for it.
-       **Done on Z, 2026-12-08 [in Z's prototype tree, not yet
-       committed; awaiting the user's go-ahead].** The pool counts the
+       **Done on Z, 2026-12-08 [prototype `3c5702e`, pushed; CI
+       green].** The pool counts the
        tasks it queues (`ThreadPool::getSubmittedTaskCount`, beside
        `getSubmitLockCount`; one relaxed add under the queue lock), and
        the `lib` rule reads the difference across each call: the `#lib`
@@ -3496,6 +3498,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
      minutes a round) and `e3_analyze.py <run dir>`. Smoke run on Z
      (unquiet, not a result): 46 rows, all bit-identical, the analysis
      read them.
+     **E3 done on Z, 2026-12-08** [DERIVED] (prototype `3c5702e`, CI run
+     48208833764 green; quiet, screen locked, 20:56–21:58, 30 processes
+     all exit 0, every gate at 7% or less, no standby event; evidence on
+     the prototype branch, `docs/bench-evidence/2026-12-08-zen4-e3/`,
+     `87d0f75`). 1,476 rows, all bit-identical. **Large sizes: no
+     regression.** In all 54 cells the library's job takes 0.60–0.99 of
+     the even split by the median of three rounds, at most 1.018 in its
+     worst round (Poisson 50,000, busy 2 ms, 12 threads); no cell of any
+     rule is above 1.05. **Claim cost: contention shows only below the
+     library's piece sizes.** Poisson (a 64-element piece is 0.8 µs): a
+     piece adds 21 ns at one thread and nothing measurable at 4–12
+     threads. LogNormal (0.13 µs a piece): 78 ns at one thread, and at
+     12 threads fixed pieces of 64 take 2.4× `guided`'s time, of 256
+     1.24×, of 1,024 (`claim16`'s size there) 1.10×; the row is also
+     memory-bound at this size. `guided` is the fastest rule or within
+     2% of it in every cell at 4 threads and more, and `libq` equals
+     it. **So E3 gives no case for per-worker queues and does not
+     reopen `guided` against fixed pieces [for the user to confirm].**
+     Not explained: two-thread cells are bimodal (Poisson, gap 0: 6.3
+     or 7.7 ns for every rule), so the per-piece figure is unusable at
+     2 threads; Z ships with 12. **Found outside the pool [OPEN]**: one
+     LogNormal PDF call over 196,608 elements costs 3.2–3.4 ns per
+     element, the same work claimed in pieces of 1,024–4,096 by one
+     thread 2.0 (`vec` alone: 2.11 at 50,000, 2.19 at 100,000, 3.30 at
+     200,000; Poisson shows none). The library makes one call when it
+     has no helper. Cause untested [inference: a multi-pass kernel
+     leaving the cache]; whether the VECTORIZED path should slice large
+     calls is a separate question from the pool job.
    - **E4. On the prototype, after the rule is chosen.** FORCE_PARALLEL
      bit-identical to VECTORIZED (Z's checker); exception-order contract
      tests; ThreadSanitizer on K; the idle-wake guards; a new guard,
@@ -3543,8 +3573,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    2026-12-07, `0b8e3a7`; 138/138 under both Windows compilers, CI
    green). The native checks are done on K, M (2026-12-07) and I
    (2026-12-08) ("Native-checks runbook" under "Implementing the decided
-   rule — who and in what order"). Next concrete step: E3 on Z, then
-   E4**.
+   rule — who and in what order"). E3 is done on Z (2026-12-08; no
+   regression at large sizes, no contention at the library's piece
+   sizes; "E3 done on Z" under E3). Next concrete step: E4 on all
+   four; M reruns the sleeping `lib` cells with the woken-helper count
+   in that sitting (`MinWokenOnE=7`)**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
