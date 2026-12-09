@@ -55,7 +55,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the E cluster's size [user, 2026-12-08]; I 2026-12-08, no stop
   condition). E3 is done on Z [2026-12-08, prototype `3c5702e`: no
   regression at large sizes, no contention at the library's piece
-  sizes]. Next concrete step: E4 on all four**
+  sizes]. Next concrete step: Z's E4 preparation (the nested and
+  concurrent tests, the run scripts), then E4 on all four by the
+  "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3540,6 +3542,145 @@ From the four L7 results and Z's `pool_wake_bench` run.
      bit-identical; and nested calls, a batch called from inside a pool
      worker and from inside a user's own parallel loop, under each caller
      policy, showing no deadlock and that a pool thread always joins.
+     **E4 runbook [Z, 2026-12-08; written, not yet run; step 0 is owed
+     by Z before any machine starts].** Two halves: correctness, which
+     needs no quiet machine, and one quiet measurement of the rule as it
+     ships. There is one caller policy now (E2 decided), so "under each
+     caller policy" above reduces to: the caller is a user thread, or a
+     pool worker.
+     *Step 0, Z's preparation (code on the prototype, by PR rules: CI
+     before any machine pulls).* (1) **A new test file,
+     `tests/test_pool_nested_concurrent.cpp`**, correctness label, every
+     test under a ctest `TIMEOUT` so a deadlock fails instead of
+     hanging: (i) *concurrent batches*: several user threads each run
+     FORCE_PARALLEL batches on the shared pool, on their own
+     distribution and on one shared object; every output bit-identical
+     to FORCE_VECTORIZED; (ii) *a caller waits only on its own pieces*:
+     while one thread's job runs a deliberately slow kernel
+     (`parallelForSlices`), another thread's batch returns in bounded
+     time; (iii) *nested from a pool worker*: every worker of the global
+     pool at once runs a task that calls a FORCE_PARALLEL batch (a
+     saturated pool): all return, bit-identical; (iv) *a pool thread
+     never waits*: `parallelForSlices` called from a worker while every
+     other worker is held on a latch finishes with the caller having
+     run every element; (v) *nested from a user's own parallel loop*:
+     the batch called from the body of `ParallelUtils::parallelFor` and
+     from a loop of `std::thread`s; (vi) *the exception contract under
+     concurrency*: a throwing batch among concurrent ones reaches its
+     own caller only, lowest piece first, and the others' outputs are
+     intact. **Shown to fail unfixed** (`AGENTS.md`, "Testing"): (iii)
+     or (iv) compiled against `3e42948`'s headers, where the caller
+     waits on futures, must time out on Z; if it does not, say so and
+     why. Then 0 warnings and n/n under clang-cl and cl.exe, CI on the
+     head (Linux ThreadSanitizer among the legs). (2) **The measurement
+     tools**: `tools/bench/e4_run.sh` (Linux, macOS) and `e4_z.ps1`
+     running the matrix below behind each machine's gate as
+     `e2_floor_run.sh` and `e3_z.ps1` do (`MAX_LOAD`, `DELAY` 180 s,
+     `SMOKE=1`, the probe-older-than-library stop), and
+     `e4_analyze.py <run dir>` printing the two tables under *Report*.
+     `batch_gap_bench` and `pool_trace` need no change: both build
+     warning-free under clang-cl against `3c5702e` and run (Z, smoke,
+     unquiet; `pool_trace` calls the job without a floor). (3) Z writes
+     the new test count and the head to pull into this runbook, then
+     runs the runbook itself.
+     *Correctness, every machine (K, M, I, Z), in this order.* (a)
+     Session start as `AGENTS.md` has it; in the prototype worktree
+     `git fetch origin`, `git pull --rebase` to step 0's head or later;
+     `system_inspector --quick` after the build. (b) Release build of
+     the whole tree, the log kept, **0 warnings**. (c) `ctest --test-dir
+     <build> --output-on-failure -LE "timing|benchmark" -j <half the
+     logical CPUs>`: **n/n**, n from step 0. (d) The new file 20 times:
+     `ctest --test-dir <build> -R test_pool_nested_concurrent --repeat
+     until-fail:20 --output-on-failure`; a timeout is a failure and a
+     stop. (e) The identity check as the native-checks runbook's step
+     (d): `accuracy_sweep - --strategy-identity parallel` at the default
+     count, 4 and 7 threads (Z: 6 and 7): `mismatched=0`, one hash, the
+     machine's own from its native checks (K `adb0bb765d3e93d`, M
+     `4f4cfc92e89b7c79`, I `2bbe58c1e650ecc5`, Z `8b24693940573814`)
+     unless step 0 says the library's arithmetic paths changed; the
+     scalar control exits 2. (f) The guards: `ctest --test-dir <build>
+     -R "test_pool_idle_wake_guards|test_pool_slow_worker_guard"
+     --repeat until-fail:5 --output-on-failure` (I: `until-fail:10`).
+     *K adds*: ThreadSanitizer on macOS, the whole correctness set, as
+     the native-checks runbook's "K adds (1)" has it, and then the new
+     file alone five more times in that build
+     (`-R test_pool_nested_concurrent --repeat until-fail:5`). Not
+     during the quiet part.
+     *M adds*: the woken-helper rerun ("Asked of Z" under M's
+     native-checks entry): the probe built at step 0's head, then the
+     native-checks runbook's step (f) with `SCHED_GAP=sleep` only,
+     three passes. **Expected**: in every sleeping `lib` cell
+     `EKeyFrac` 0.9–1.0 and `MinWokenOnE=7`; `WokenOnP`, where a call
+     started on P, equals `FloorHelpers`. `MinWokenOnE` below 7 is a
+     stop: the key read E and did not wake every helper.
+     *The quiet measurement, every machine, last in the sitting*, under
+     each machine's leg rules (screen locked, nothing else running; I
+     load below 0.30 and `schedutil`, confirmed before and after; K
+     below 2.0; M its ambient-CPU gate; Z `windows_quiet_run.ps1`, the
+     8% gate, no standby event). `LIBSTATS_THREAD_COUNT` unset: the
+     default, logical CPUs, is what ships. Both binaries built after
+     the library with its flags, as the probe is. Two rounds; each
+     line one process behind the gate, the second round in reverse
+     order:
+
+         D=Poisson,LogNormal,GammaCDF
+         S=4096,10000,15000,25000,50000,100000,200000
+         batch_gap_bench --dist $D --sizes $S --gaps 0,2000,20000        > r<k>_gap_busy.csv
+         batch_gap_bench --sleep --dist $D --sizes $S --gaps 2000,20000   > r<k>_gap_sleep.csv
+         pool_trace GammaCDF 20000 0,2000,20000                           > r<k>_trace_gamma20000.csv
+         pool_trace GammaCDF 15000 0,2000,20000                           > r<k>_trace_gamma15000.csv
+         pool_trace LogNormal 10000 0,2000,20000                          > r<k>_trace_lognormal10000.csv
+
+     The first two are the abbreviated part C: FORCE_PARALLEL against
+     FORCE_VECTORIZED through the public batch, so the floor, the join
+     and (on M) the E key all act; the sleeping gaps are new since the
+     prototype sitting. The traces are the abbreviated part D, at the
+     cells where each machine's straggler was seen (K's stranded range,
+     I's late eighth worker, M's E-core pacing, Z's slow worker of
+     six). About 15 minutes a round plus gates [estimate from Z's
+     smoke run; not timed].
+     *What it decides.* (1) **Whether PARALLEL can still lose to
+     VECTORIZED**: with the floor a forced PARALLEL call too small for
+     a helper is one call on the caller, so P ÷ V should be near 1.00
+     below the crossover, not above it. (2) **The (i)/(ii) question**
+     (step 5, "The definition of conservative"): whether the 1.25×
+     crossover at 2 ms still moves at 20 ms and after a sleep, on M
+     (the margin shortfall) and on I under `schedutil` (the 25,000
+     stop condition, LogNormal 1.19× slower on 8 threads under the
+     even split). If it no longer moves, one table per tier at 2 ms
+     stands without that analysis. (3) **The straggler**: the call no
+     longer paced by the slowest worker.
+     *Report.* Evidence on the prototype branch under
+     `docs/bench-evidence/<date>-<machine>-e4/`: the build's warning
+     count, the ctest summaries, the identity lines, K's
+     ThreadSanitizer summary, M's `lib_rule*.txt`, the CSVs, the run
+     log with the gate reading at each start, the clock policy, the
+     scripts as `.txt`, and a README with two tables from
+     `e4_analyze.py`: (A) per row, gap mode and gap, P ÷ V at each size
+     (mean of the two rounds), the smallest size from which PARALLEL is
+     at least 1.25× faster at every larger size, and beside it the
+     same crossover from the machine's even-split sitting at its high
+     thread count (`2026-11-28-kabylake-pool-proto`,
+     `2026-11-29-ivybridge-pool-proto` under `schedutil`,
+     `2026-11-29-m1-pool-proto`, `2026-11-28-zen4-pool-proto`); (B) per
+     trace cell the median ns per element, workers, the last start and
+     the last end, beside the earlier trace's. `git pull --rebase`
+     first, committed with the user present; then one entry here: done,
+     head, compiler, warnings, n/n, the 20 repeats, the identity lines,
+     the guards, K's or M's addition, the worst P ÷ V and where, and
+     the crossovers at 2 ms, 20 ms and after a sleep.
+     **Stop and report** (no fix to library code without the user's
+     decision, since the other machines then rerun): a warning; a
+     failing or timed-out test; `mismatched` above 0, a hash that
+     differs between thread counts or from the machine's native-checks
+     hash; a scalar control that exits 0; a ThreadSanitizer warning; on
+     M, `MinWokenOnE` below 7; FORCE_PARALLEL more than 1.25× slower
+     than FORCE_VECTORIZED at 25,000 or above (the prototype sitting's
+     condition), or more than 1.10× slower at any size in both rounds
+     (the floor's purpose). A crossover that still moves with the gap
+     is a result, not a stop.
+     *Order*: Z first (step 0 and the runbook, which tests the tools),
+     then K, M and I concurrently; none needs another's result.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3575,9 +3716,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (2026-12-08) ("Native-checks runbook" under "Implementing the decided
    rule — who and in what order"). E3 is done on Z (2026-12-08; no
    regression at large sizes, no contention at the library's piece
-   sizes; "E3 done on Z" under E3). Next concrete step: E4 on all
-   four; M reruns the sleeping `lib` cells with the woken-helper count
-   in that sitting (`MinWokenOnE=7`)**.
+   sizes; "E3 done on Z" under E3). Next concrete step: Z's E4
+   preparation (step 0 of the "E4 runbook" under E4: the nested and
+   concurrent tests, the run scripts), then E4 on all four; M reruns
+   the sleeping `lib` cells with the woken-helper count in that
+   sitting (`MinWokenOnE=7`)**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
