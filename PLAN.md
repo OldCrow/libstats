@@ -3261,6 +3261,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
        has all 7 from the floor (NEON, 100,000 elements: Poisson 39,
        LogNormal 16, capped at 7). M reruns the sleep cells with the
        count in its E4 sitting; nothing else on M waits for it.
+       **Done on Z, 2026-12-08 [in Z's prototype tree, not yet
+       committed; awaiting the user's go-ahead].** The pool counts the
+       tasks it queues (`ThreadPool::getSubmittedTaskCount`, beside
+       `getSubmitLockCount`; one relaxed add under the queue lock), and
+       the `lib` rule reads the difference across each call: the `#lib`
+       line gains `WokenOnP`, `MaxWokenOnP`, `WokenOnE`, `MinWokenOnE`
+       and `MaxWokenOnE`. Under the key every E call must read T−1 (7 on
+       M), so **M's check is `MinWokenOnE=7` in the sleeping cells**,
+       where the floor alone gives 1–5. Two tests: the count itself, and
+       `parallelForSlices` waking exactly the floor's helpers (none
+       above the batch, count ÷ elements per helper below, all with no
+       floor; on Apple silicon the floor's count or all). On Z: 0
+       warnings and 138/138 under clang-cl and cl.exe; `WokenOnP` reads
+       the floor's helpers in every cell (Poisson 8 and 11, LogNormal 2
+       and 3), `OverOnP=0`. M's rerun line is the runbook's step (f)
+       with `SCHED_GAP=sleep` only.
        **I, native checks done 2026-12-08** [DERIVED] (prototype `6732e4e`,
        library as `3e96f77`, GCC 13.3.0, corvus v1.2.1, governor
        `schedutil` before and after; evidence on the prototype branch,
@@ -3455,6 +3471,31 @@ From the four L7 results and Z's `pool_wake_bench` run.
      highest): contention on B's one counter is the only signal that
      could argue for per-worker queues (the WORK_STEALING item under the
      prototype's open points).
+     **Design and tools [Z, 2026-12-08; built and smoke-tested, the
+     quiet run not yet made].** All in `sched_probe`, no second build:
+     `ranges1` is the even split (one pool task per thread, the caller
+     waiting), and the probe's claim rules use the job's mechanism (one
+     atomic on the shared index and one on the done count per piece).
+     The library never claims below 256 elements, so fixed pieces of 64
+     are the worst case, not what ships. *Claim cost*: LogNormal and
+     Poisson PDF at 196,608 elements (64 × 3,072, so every piece size
+     divides it at every thread count), busy gaps 0 and 2 ms, at 1, 2,
+     4, 6, 8 and 12 threads: `vec`, fixed pieces of 64, 256, 1,024 and
+     4,096, `guided`, `libq`. At one thread a claim rule is the caller
+     alone, a claim without contention; (ns per element at 64 − at
+     4,096) × 64 is what a piece adds, and its growth with the threads
+     is the contention on the counter. *Large sizes*: Gamma CDF,
+     LogNormal and Poisson at 50,000, 100,000 and 200,000, busy 0 and
+     2 ms and sleeping 2 ms, at 12 and 6 threads: `vec`, `ranges1`,
+     `guided`, `guidedJ`, `even` (the library's job, no floor), `libq`
+     (the library's job as a distribution calls it; `lib` without its
+     counters). "No regression" is each rule ÷ `ranges1` in the same
+     process, at most 1.05. Tools: `tools/bench/e3_z.ps1` (three
+     rounds, the thread counts' order alternating, the stage-2
+     launcher's gate, throttling opt-out and standby log; about 15
+     minutes a round) and `e3_analyze.py <run dir>`. Smoke run on Z
+     (unquiet, not a result): 46 rows, all bit-identical, the analysis
+     read them.
    - **E4. On the prototype, after the rule is chosen.** FORCE_PARALLEL
      bit-identical to VECTORIZED (Z's checker); exception-order contract
      tests; ThreadSanitizer on K; the idle-wake guards; a new guard,
