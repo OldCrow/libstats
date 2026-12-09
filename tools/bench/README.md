@@ -77,7 +77,13 @@ label the run INDICATIVE otherwise.
   `libq` is `lib` without the counters, for timing. `e3_z.ps1` runs step 5's
   E3 on Z (the cost of a claimed piece from 1 to 12 threads; the job against
   the even split, `ranges1`, from 50,000 to 200,000) and `e3_analyze.py <run
-  dir>` prints its tables.
+  dir>` prints its tables. Step 5's E4 measures the rule as it ships, at the
+  default thread count: `e4_run.sh` (Linux, macOS) and `e4_z.ps1` (Z, which
+  also builds the two benches with the library's flags) run `batch_gap_bench`
+  with busy and sleeping gaps and three `pool_trace` cells, two rounds behind
+  each machine's gate, and `e4_analyze.py <run dir> --machine K|M|I|Z` prints
+  P ÷ V with the crossovers beside the even-split sitting's, the trace cells
+  beside the earlier trace's, and the runbook's stop conditions.
   Each thread calls its own copy of the distribution (`SCHED_SHARED=1` shares
   one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
   runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,

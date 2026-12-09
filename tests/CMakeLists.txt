@@ -293,6 +293,14 @@ create_libstats_gtest(test_pool_slow_worker_guard test_pool_slow_worker_guard.cp
 if(TEST test_pool_slow_worker_guard)
     set_tests_properties(test_pool_slow_worker_guard PROPERTIES RUN_SERIAL TRUE)
 endif()
+# The pool design's E4 (step 0 of dev's runbook): nested and concurrent PARALLEL batches on the
+# global pool, replacing the work-stealing cross-waiting tests (C7, #180). A correctness test, so
+# unlabelled. Each test has its own 60 s watchdog; TIMEOUT backs it, so a deadlock fails instead of
+# hanging. Serial: one test holds every core for about three seconds and reads its bound from that.
+create_libstats_gtest(test_pool_nested_concurrent test_pool_nested_concurrent.cpp)
+if(TEST test_pool_nested_concurrent)
+    set_tests_properties(test_pool_nested_concurrent PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()
 
 # =======================================================================
 # LEVEL 3 TESTS: Advanced Infrastructure
