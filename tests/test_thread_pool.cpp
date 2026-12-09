@@ -922,6 +922,30 @@ TEST(ThreadPoolIntegration, ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCal
     EXPECT_EQ(calls.load(), 1);
     EXPECT_EQ(ranOn, std::this_thread::get_id());
 
+    // The helpers woken are the floor's: none above, count / elementsPerHelper below, capped at
+    // one per thread less the caller. On Apple silicon a caller on an efficiency core wakes them
+    // all instead (the E-cluster key), so either count is right there.
+    auto& pool = stats::ParallelUtils::getGlobalThreadPool();
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    const auto wokenBy = [&](std::size_t elementsPerHelper) {
+        const std::size_t before = pool.getSubmittedTaskCount();
+        stats::ParallelUtils::parallelForSlices(count, slice, elementsPerHelper,
+                                                [](std::size_t, std::size_t) {});
+        return pool.getSubmittedTaskCount() - before;
+    };
+    const std::size_t allHelpers = std::min(threads, count / 256) - 1;
+#if defined(__APPLE__) && defined(__aarch64__)
+    const auto isFloorOrAll = [&](std::size_t woken, std::size_t floor) {
+        return woken == floor || woken == allHelpers;
+    };
+#else
+    const auto isFloorOrAll = [](std::size_t woken, std::size_t floor) { return woken == floor; };
+#endif
+    EXPECT_TRUE(isFloorOrAll(wokenBy(count + 1), 0));
+    EXPECT_TRUE(isFloorOrAll(wokenBy(count / 2), std::min<std::size_t>(2, allHelpers)));
+    EXPECT_EQ(wokenBy(1), allHelpers);
+    EXPECT_EQ(wokenBy(0), allHelpers) << "no floor";
+
     calls.store(0);
     stats::ParallelUtils::parallelForSlices(count, slice, std::size_t{1},
                                             [&](std::size_t, std::size_t len) {
@@ -1009,6 +1033,20 @@ TEST(ThreadPoolSubmitBatch, TakesTheQueueLockOnce) {
         pool.submitVoid([] {});
     pool.waitForAll();
     EXPECT_EQ(pool.getSubmitLockCount() - before, 4u) << "four submitVoid calls";
+}
+
+// The task count: one per submit and submitVoid, n per submitBatch, none for an empty batch.
+TEST(ThreadPoolSubmitBatch, CountsEveryQueuedTask) {
+    stats::ThreadPool pool(2);
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 0u);
+    pool.submitBatch(0, [] {});
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 0u);
+    pool.submitBatch(5, [] {});
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 5u);
+    pool.submitVoid([] {});
+    pool.submit([] {}).get();
+    pool.waitForAll();
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 7u);
 }
 
 // Every copy runs exactly once, for batches from one task to four per thread, on pools of one,

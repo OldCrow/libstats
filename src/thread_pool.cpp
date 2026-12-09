@@ -81,6 +81,7 @@ void ThreadPool::submitVoid(Task task) {
 
         tasks_.emplace(std::move(task));
         submitLocks_.fetch_add(1, std::memory_order_relaxed);
+        submittedTasks_.fetch_add(1, std::memory_order_relaxed);
     }
 
     condition_.notify_one();
@@ -101,6 +102,7 @@ void ThreadPool::submitBatch(std::size_t n, const Task& task) {
             tasks_.push(task);
         }
         submitLocks_.fetch_add(1, std::memory_order_relaxed);
+        submittedTasks_.fetch_add(n, std::memory_order_relaxed);
     }
 
     // One wake for the batch. notify_all wakes every idle worker; those beyond n find

@@ -71,8 +71,13 @@ label the run INDICATIVE otherwise.
   rule is in the library, `even` runs the library's job without a floor, and
   `lib` runs it as a distribution does, with the row's elements per helper: a
   `#lib` line per cell counts the calls that started on a performance and on an
-  efficiency core and the threads that ran each (the native check of the
-  E-cluster key on Apple silicon).
+  efficiency core, the threads that ran each and the helpers each woke
+  (`WokenOnP`, `WokenOnE`: the difference in `ThreadPool::getSubmittedTaskCount`
+  across the call), the native check of the E-cluster key on Apple silicon.
+  `libq` is `lib` without the counters, for timing. `e3_z.ps1` runs step 5's
+  E3 on Z (the cost of a claimed piece from 1 to 12 threads; the job against
+  the even split, `ranges1`, from 50,000 to 200,000) and `e3_analyze.py <run
+  dir>` prints its tables.
   Each thread calls its own copy of the distribution (`SCHED_SHARED=1` shares
   one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
   runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,

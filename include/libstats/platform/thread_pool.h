@@ -112,6 +112,7 @@ class ThreadPool {
 
             tasks_.emplace([taskPtr]() { (*taskPtr)(); });
             submitLocks_.fetch_add(1, std::memory_order_relaxed);
+            submittedTasks_.fetch_add(1, std::memory_order_relaxed);
         }
 
         condition_.notify_one();
@@ -139,6 +140,14 @@ class ThreadPool {
     /// one lock where a loop of submitVoid costs one per task.
     std::size_t getSubmitLockCount() const noexcept {
         return submitLocks_.load(std::memory_order_relaxed);
+    }
+
+    /// Tasks queued by submit, submitVoid and submitBatch since the pool was built
+    /// (submitBatch counts n). A statistic for tests and probes: the difference
+    /// across a ParallelUtils::parallelForSlices call on a pool no one else is
+    /// using is the helpers that call woke.
+    std::size_t getSubmittedTaskCount() const noexcept {
+        return submittedTasks_.load(std::memory_order_relaxed);
     }
 
     /// Get number of worker threads
@@ -187,6 +196,9 @@ class ThreadPool {
 
     /// Queue-lock acquisitions by the submit functions (getSubmitLockCount)
     std::atomic<std::size_t> submitLocks_{0};
+
+    /// Tasks queued by the submit functions (getSubmittedTaskCount)
+    std::atomic<std::size_t> submittedTasks_{0};
 
     /// C++20 atomic notification support for better performance
     /// @note These improve upon traditional condition variables for simple state changes

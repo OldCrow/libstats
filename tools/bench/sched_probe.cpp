@@ -15,6 +15,7 @@
 //   lib      the library as a distribution calls it: ParallelUtils::parallelForSlices with the
 //            row's elements per helper (detail::elementsPerHelper for the tier in use), so the
 //            work floor, the E-cluster key and the late join all apply; see "The lib rule" below
+//   libq     lib without its counters: the same call and nothing else, for timing (E3)
 //   ...NC    suffix on a B rule: no caller; up to T workers claim and the caller waits
 //   ...J     suffix on a B rule (E2 stage 2): the caller wakes its T-1 helpers, blocks until the
 //            first of them enters the job, then claims with them (a caller that keeps its CPU
@@ -88,7 +89,11 @@
 // OverOnP is 0, or a handful (the probe's read and the library's are two reads, and the caller
 // can change cluster between them), and calls that start on an efficiency core have more runners
 // than that (up to T). Without efficiency cores every call is a performance-core call and
-// OverOnP must be 0: a control.
+// OverOnP must be 0: a control. The runners are the threads that got a piece; after a sleep on
+// Apple silicon only the efficiency cluster is awake, so they stop at its size whatever was
+// woken. WokenOnP and WokenOnE are therefore the helpers each call queued (the difference in
+// ThreadPool::getSubmittedTaskCount across it), as median and largest, with the smallest for
+// efficiency-core calls: under the key every one of them must read T-1.
 //
 // SCHED_CPU=1 (macOS on Apple silicon only; implies SCHED_TRACE) also reads the CPU number
 // (pthread_cpu_number_np) at each piece's start and end and at each call's start; a vec call is
@@ -848,14 +853,15 @@ int main(int argc, char** argv) {
                     const bool eKey = sc.eKey && sc.floorUs > 0 && eCpus > 0;
                     const bool isLib = rule == "lib";
                     std::size_t libPerHelper = 0;
-                    std::vector<double> libRunP, libRunE;  // runners per timed call, by start
+                    std::vector<double> libRunP, libRunE;    // runners per timed call, by start
+                    std::vector<double> libWokeP, libWokeE;  // helpers woken per timed call
                     if (rule == "vec") {
                         // Traced only for SCHED_CPU (the cluster a vec call starts on).
                         call = [&] { runAlone(n, kernel, g_cpuTag ? &trace : nullptr); };
                     } else if (rule == "even") {
                         helpersOut = -1;
                         call = [&] { stats::ParallelUtils::parallelForSlices(n, kSlice, kernel); };
-                    } else if (isLib) {
+                    } else if (isLib || rule == "libq") {
                         using stats::detail::DistributionType;
                         using stats::detail::OperationType;
                         libPerHelper = row == "GammaCDF"
@@ -868,15 +874,26 @@ int main(int argc, char** argv) {
                         const std::size_t all = std::min(T, std::max<std::size_t>(1, n / 256)) - 1;
                         helpersOut =
                             static_cast<long>(libPerHelper ? std::min(all, n / libPerHelper) : all);
-                        call = [&] {
-                            const bool onE = callerOnE();
-                            g_libRunners.store(0, std::memory_order_relaxed);
-                            stats::ParallelUtils::parallelForSlices(n, kSlice, libPerHelper,
-                                                                    kernel);
-                            (onE ? libRunE : libRunP)
-                                .push_back(static_cast<double>(
-                                    bitCount(g_libRunners.load(std::memory_order_relaxed))));
-                        };
+                        if (!isLib)
+                            call = [&] {
+                                stats::ParallelUtils::parallelForSlices(n, kSlice, libPerHelper,
+                                                                        kernel);
+                            };
+                        else
+                            call = [&] {
+                                const bool onE = callerOnE();
+                                g_libRunners.store(0, std::memory_order_relaxed);
+                                auto& pool = stats::ParallelUtils::getGlobalThreadPool();
+                                const std::size_t queued = pool.getSubmittedTaskCount();
+                                stats::ParallelUtils::parallelForSlices(n, kSlice, libPerHelper,
+                                                                        kernel);
+                                (onE ? libWokeE : libWokeP)
+                                    .push_back(
+                                        static_cast<double>(pool.getSubmittedTaskCount() - queued));
+                                (onE ? libRunE : libRunP)
+                                    .push_back(static_cast<double>(
+                                        bitCount(g_libRunners.load(std::memory_order_relaxed))));
+                            };
                     } else if (rule.rfind("ranges", 0) == 0) {
                         helpersOut = -1;
                         const std::size_t k = std::strtoul(rule.c_str() + 6, nullptr, 10);
@@ -957,6 +974,8 @@ int main(int argc, char** argv) {
                     eKeyCalls = 0;
                     libRunP.clear();
                     libRunE.clear();
+                    libWokeP.clear();
+                    libWokeE.clear();
                     for (const auto t0 = clk::now(); nsSince(t0) < 1.0e9 || ns.size() < 20;) {
                         const auto a = clk::now();
                         call();
@@ -1066,11 +1085,15 @@ int main(int argc, char** argv) {
                             "#lib,%s,%zu,%.0f,%zu,%s,ElementsPerHelper=%zu,FloorHelpers=%ld,"
                             "CallsOnP=%zu,RunnersOnP=%.0f,MaxRunnersOnP=%.0f,OverOnP=%lld,CallsOnE="
                             "%zu,"
-                            "RunnersOnE=%.0f,MaxRunnersOnE=%.0f\n",
+                            "RunnersOnE=%.0f,MaxRunnersOnE=%.0f,WokenOnP=%.0f,MaxWokenOnP=%.0f,"
+                            "WokenOnE=%.0f,MinWokenOnE=%.0f,MaxWokenOnE=%.0f\n",
                             row.c_str(), n, g, T, g_sleepGap ? "sleep" : "busy", libPerHelper,
                             helpersOut, libRunP.size(), med(libRunP), top(libRunP),
                             static_cast<long long>(overOnP), libRunE.size(), med(libRunE),
-                            top(libRunE));
+                            top(libRunE), med(libWokeP), top(libWokeP), med(libWokeE),
+                            libWokeE.empty() ? 0.0
+                                             : *std::min_element(libWokeE.begin(), libWokeE.end()),
+                            top(libWokeE));
                     }
                     if (tracing && isB)
                         std::printf(
