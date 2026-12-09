@@ -1,0 +1,94 @@
+2026-12-08T20:56:26  e3 start claim_n=196608 claim_threads=1,2,4,6,8,12 large_threads=12,6 rounds=3 smoke=0
+2026-12-08T20:56:26  waiting 180s
+2026-12-08T20:59:41  start t=1 gap=busy r1_claim_t1.csv gate=4.6,3.6 probe_ms=649.1
+2026-12-08T20:59:41    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=1 LogNormal,Poisson | 196608 | 0,2000 | vec,claim3072,claim768,claim192,claim48,guided,libq
+2026-12-08T21:00:22  end exit=0
+2026-12-08T21:00:35  start t=2 gap=busy r1_claim_t2.csv gate=3.8,2.9 probe_ms=648.2
+2026-12-08T21:00:35    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=2 LogNormal,Poisson | 196608 | 0,2000 | vec,claim1536,claim384,claim96,claim24,guided,libq
+2026-12-08T21:01:14  end exit=0
+2026-12-08T21:01:27  start t=4 gap=busy r1_claim_t4.csv gate=4.5,5.4 probe_ms=643.7
+2026-12-08T21:01:27    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=4 LogNormal,Poisson | 196608 | 0,2000 | vec,claim768,claim192,claim48,claim12,guided,libq
+2026-12-08T21:02:07  end exit=0
+2026-12-08T21:02:20  start t=6 gap=busy r1_claim_t6.csv gate=2.9,6 probe_ms=646.6
+2026-12-08T21:02:20    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 LogNormal,Poisson | 196608 | 0,2000 | vec,claim512,claim128,claim32,claim8,guided,libq
+2026-12-08T21:02:59  end exit=0
+2026-12-08T21:04:13  start t=8 gap=busy r1_claim_t8.csv gate=3.6,2.7 probe_ms=638.2
+2026-12-08T21:04:13    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=8 LogNormal,Poisson | 196608 | 0,2000 | vec,claim384,claim96,claim24,claim6,guided,libq
+2026-12-08T21:04:52  end exit=0
+2026-12-08T21:06:46  start t=12 gap=busy r1_claim_t12.csv gate=3.8,3.2 probe_ms=657.8
+2026-12-08T21:06:46    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 LogNormal,Poisson | 196608 | 0,2000 | vec,claim256,claim64,claim16,claim4,guided,libq
+2026-12-08T21:07:25  end exit=0
+2026-12-08T21:07:38  start t=12 gap=busy r1_large_busy_t12.csv gate=4.2,5.3 probe_ms=649.1
+2026-12-08T21:07:38    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:10:10  end exit=0
+2026-12-08T21:10:23  start t=12 gap=sleep r1_large_sleep_t12.csv gate=3.2,1.9 probe_ms=649
+2026-12-08T21:10:23    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:11:39  end exit=0
+2026-12-08T21:11:52  start t=6 gap=busy r1_large_busy_t6.csv gate=3.7,3.3 probe_ms=645.3
+2026-12-08T21:11:52    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:14:24  end exit=0
+2026-12-08T21:14:37  start t=6 gap=sleep r1_large_sleep_t6.csv gate=2.8,3 probe_ms=639.4
+2026-12-08T21:14:37    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:15:53  end exit=0
+2026-12-08T21:16:06  start t=12 gap=busy r2_claim_t12.csv gate=2.6,3.4 probe_ms=640.9
+2026-12-08T21:16:06    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 LogNormal,Poisson | 196608 | 0,2000 | vec,claim256,claim64,claim16,claim4,guided,libq
+2026-12-08T21:16:46  end exit=0
+2026-12-08T21:16:59  start t=8 gap=busy r2_claim_t8.csv gate=3.5,3.1 probe_ms=636.5
+2026-12-08T21:16:59    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=8 LogNormal,Poisson | 196608 | 0,2000 | vec,claim384,claim96,claim24,claim6,guided,libq
+2026-12-08T21:17:38  end exit=0
+2026-12-08T21:17:52  start t=6 gap=busy r2_claim_t6.csv gate=2.5,3 probe_ms=637.3
+2026-12-08T21:17:52    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 LogNormal,Poisson | 196608 | 0,2000 | vec,claim512,claim128,claim32,claim8,guided,libq
+2026-12-08T21:18:31  end exit=0
+2026-12-08T21:18:44  start t=4 gap=busy r2_claim_t4.csv gate=3,2.6 probe_ms=634.3
+2026-12-08T21:18:44    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=4 LogNormal,Poisson | 196608 | 0,2000 | vec,claim768,claim192,claim48,claim12,guided,libq
+2026-12-08T21:19:23  end exit=0
+2026-12-08T21:19:37  start t=2 gap=busy r2_claim_t2.csv gate=2.6,2.6 probe_ms=632.8
+2026-12-08T21:19:37    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=2 LogNormal,Poisson | 196608 | 0,2000 | vec,claim1536,claim384,claim96,claim24,guided,libq
+2026-12-08T21:20:16  end exit=0
+2026-12-08T21:20:29  start t=1 gap=busy r2_claim_t1.csv gate=2.5,2.2 probe_ms=637.1
+2026-12-08T21:20:29    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=1 LogNormal,Poisson | 196608 | 0,2000 | vec,claim3072,claim768,claim192,claim48,guided,libq
+2026-12-08T21:21:09  end exit=0
+2026-12-08T21:21:22  start t=6 gap=busy r2_large_busy_t6.csv gate=2,5.2 probe_ms=641.7
+2026-12-08T21:21:22    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:23:54  end exit=0
+2026-12-08T21:24:07  start t=6 gap=sleep r2_large_sleep_t6.csv gate=2.9,3 probe_ms=639.8
+2026-12-08T21:24:07    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:25:23  end exit=0
+2026-12-08T21:25:36  start t=12 gap=busy r2_large_busy_t12.csv gate=3.9,7 probe_ms=651.7
+2026-12-08T21:25:36    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:28:08  end exit=0
+2026-12-08T21:40:12  start t=12 gap=sleep r2_large_sleep_t12.csv gate=7,6 probe_ms=661.1
+2026-12-08T21:40:12    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:41:28  end exit=0
+2026-12-08T21:41:42  start t=1 gap=busy r3_claim_t1.csv gate=6.7,5.1 probe_ms=643.6
+2026-12-08T21:41:42    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=1 LogNormal,Poisson | 196608 | 0,2000 | vec,claim3072,claim768,claim192,claim48,guided,libq
+2026-12-08T21:42:21  end exit=0
+2026-12-08T21:45:54  start t=2 gap=busy r3_claim_t2.csv gate=6.9,3.5 probe_ms=634.2
+2026-12-08T21:45:55    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=2 LogNormal,Poisson | 196608 | 0,2000 | vec,claim1536,claim384,claim96,claim24,guided,libq
+2026-12-08T21:46:34  end exit=0
+2026-12-08T21:46:47  start t=4 gap=busy r3_claim_t4.csv gate=3.6,2.8 probe_ms=638.3
+2026-12-08T21:46:47    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=4 LogNormal,Poisson | 196608 | 0,2000 | vec,claim768,claim192,claim48,claim12,guided,libq
+2026-12-08T21:47:26  end exit=0
+2026-12-08T21:47:40  start t=6 gap=busy r3_claim_t6.csv gate=2.6,2.1 probe_ms=637.8
+2026-12-08T21:47:40    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 LogNormal,Poisson | 196608 | 0,2000 | vec,claim512,claim128,claim32,claim8,guided,libq
+2026-12-08T21:48:19  end exit=0
+2026-12-08T21:48:32  start t=8 gap=busy r3_claim_t8.csv gate=3,2.3 probe_ms=640.3
+2026-12-08T21:48:32    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=8 LogNormal,Poisson | 196608 | 0,2000 | vec,claim384,claim96,claim24,claim6,guided,libq
+2026-12-08T21:49:11  end exit=0
+2026-12-08T21:49:25  start t=12 gap=busy r3_claim_t12.csv gate=2.5,4.9 probe_ms=635.8
+2026-12-08T21:49:25    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 LogNormal,Poisson | 196608 | 0,2000 | vec,claim256,claim64,claim16,claim4,guided,libq
+2026-12-08T21:50:04  end exit=0
+2026-12-08T21:50:17  start t=12 gap=busy r3_large_busy_t12.csv gate=3.9,6 probe_ms=634.1
+2026-12-08T21:50:17    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:52:49  end exit=0
+2026-12-08T21:53:02  start t=12 gap=sleep r3_large_sleep_t12.csv gate=4.2,3.9 probe_ms=639.4
+2026-12-08T21:53:02    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=12 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:54:18  end exit=0
+2026-12-08T21:54:31  start t=6 gap=busy r3_large_busy_t6.csv gate=3,2.3 probe_ms=634.8
+2026-12-08T21:54:31    args: SCHED_GAP=busy SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 0,2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:57:03  end exit=0
+2026-12-08T21:57:16  start t=6 gap=sleep r3_large_sleep_t6.csv gate=4,2.8 probe_ms=633.6
+2026-12-08T21:57:16    args: SCHED_GAP=sleep SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=6 GammaCDF,LogNormal,Poisson | 50000,100000,200000 | 2000 | vec,ranges1,guided,guidedJ,even,libq
+2026-12-08T21:58:32  end exit=0
+2026-12-08T21:58:32  no Modern Standby entry or exit during the run
+2026-12-08T21:58:32  e3 DONE
