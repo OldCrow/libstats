@@ -3517,10 +3517,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
      memory-bound at this size. `guided` is the fastest rule or within
      2% of it in every cell at 4 threads and more, and `libq` equals
      it. **So E3 gives no case for per-worker queues and does not
-     reopen `guided` against fixed pieces [for the user to confirm].**
+     reopen `guided` against fixed pieces [decided, user, 2026-12-08:
+     both closed].**
      Not explained: two-thread cells are bimodal (Poisson, gap 0: 6.3
      or 7.7 ns for every rule), so the per-piece figure is unusable at
-     2 threads; Z ships with 12. **Found outside the pool [OPEN]**: one
+     2 threads; Z ships with 12 [decided, user, 2026-12-08: left
+     unexplained, not pursued]. **Found outside the pool [OPEN, #342;
+     user, 2026-12-08: after the merge, does not block E4]**: one
      LogNormal PDF call over 196,608 elements costs 3.2–3.4 ns per
      element, the same work claimed in pieces of 1,024–4,096 by one
      thread 2.0 (`vec` alone: 2.11 at 50,000, 2.19 at 100,000, 3.30 at
@@ -3542,7 +3545,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      bit-identical; and nested calls, a batch called from inside a pool
      worker and from inside a user's own parallel loop, under each caller
      policy, showing no deadlock and that a pool thread always joins.
-     **E4 runbook [Z, 2026-12-08; written, not yet run; step 0 is owed
+     **E4 runbook [Z, 2026-12-08; its choices accepted by the user,
+     2026-12-08 (sleeping gaps added, seven sizes, the default thread
+     count only, the 1.10× stop condition); not yet run; step 0 is owed
      by Z before any machine starts].** Two halves: correctness, which
      needs no quiet machine, and one quiet measurement of the rule as it
      ships. There is one caller policy now (E2 decided), so "under each
