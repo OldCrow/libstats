@@ -1,0 +1,66 @@
+# sched_probe T=12 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=50 join_wait=yield join_hold=0 ecpus=0
+# cost row=Poisson n=10000 ns_per_element=10.400
+# cost row=LogNormal n=10000 ns_per_element=2.060
+# cost row=GammaCDF n=10000 ns_per_element=104.020
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=4.629
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct
+LogNormal,10000,2000,12,vec,4.910,3.240,6.680,345,1,sleep,2621.9,loop,0,-,0.000,0,0.000,0
+LogNormal,10000,2000,12,lib,3.940,3.400,4.890,394,1,sleep,2521.6,loop,0,-,0.000,2,0.000,0
+#lib,LogNormal,10000,2000,12,sleep,ElementsPerHelper=4761,FloorHelpers=2,CallsOnP=394,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=2,MaxWokenOnP=2,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,10000,2000,12,guided/F10r,3.490,3.220,4.380,388,1,sleep,2551.3,loop,10,row,2.060,2,0.000,0
+LogNormal,10000,2000,12,guided/F25r,3.620,3.560,5.160,371,1,sleep,2553.4,loop,25,row,2.060,0,0.000,0
+LogNormal,10000,20000,12,vec,6.530,4.930,8.380,48,1,sleep,20804.2,loop,0,-,0.000,0,0.000,0
+LogNormal,10000,20000,12,lib,12.060,8.370,14.700,49,1,sleep,20707.7,loop,0,-,0.000,2,0.000,0
+#lib,LogNormal,10000,20000,12,sleep,ElementsPerHelper=4761,FloorHelpers=2,CallsOnP=49,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=2,MaxWokenOnP=2,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,10000,20000,12,guided/F10r,9.340,6.790,11.340,49,1,sleep,20722.3,loop,10,row,2.060,2,0.000,0
+LogNormal,10000,20000,12,guided/F25r,6.050,4.480,8.720,49,1,sleep,20795.4,loop,25,row,2.060,0,0.000,0
+LogNormal,15000,2000,12,vec,4.447,3.300,6.567,348,1,sleep,2584.8,loop,0,-,0.000,0,0.000,0
+LogNormal,15000,2000,12,lib,2.773,2.407,3.427,394,1,sleep,2520.8,loop,0,-,0.000,3,0.000,0
+#lib,LogNormal,15000,2000,12,sleep,ElementsPerHelper=4761,FloorHelpers=3,CallsOnP=394,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=3,MaxWokenOnP=3,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,15000,2000,12,guided/F10r,3.000,2.473,3.647,383,1,sleep,2547.5,loop,10,row,2.060,3,0.000,0
+LogNormal,15000,2000,12,guided/F25r,2.933,2.647,5.993,370,1,sleep,2553.6,loop,25,row,2.060,1,0.000,0
+LogNormal,15000,20000,12,vec,5.700,4.387,6.667,48,1,sleep,20782.7,loop,0,-,0.000,0,0.000,0
+LogNormal,15000,20000,12,lib,8.907,5.140,10.500,49,1,sleep,20715.3,loop,0,-,0.000,3,0.000,0
+#lib,LogNormal,15000,20000,12,sleep,ElementsPerHelper=4761,FloorHelpers=3,CallsOnP=49,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=3,MaxWokenOnP=3,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,15000,20000,12,guided/F10r,7.200,4.400,10.193,48,1,sleep,20799.4,loop,10,row,2.060,3,0.000,0
+LogNormal,15000,20000,12,guided/F25r,7.160,4.787,9.327,49,1,sleep,20754.0,loop,25,row,2.060,1,0.000,0
+Poisson,10000,2000,12,vec,19.740,17.980,22.970,332,1,sleep,2668.7,loop,0,-,0.000,0,0.000,0
+Poisson,10000,2000,12,lib,6.720,5.360,9.020,390,1,sleep,2524.3,loop,0,-,0.000,8,0.000,0
+#lib,Poisson,10000,2000,12,sleep,ElementsPerHelper=1180,FloorHelpers=8,CallsOnP=390,RunnersOnP=9,MaxRunnersOnP=9,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=8,MaxWokenOnP=8,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,10000,2000,12,guided/F10r,6.740,5.950,9.080,388,1,sleep,2524.8,loop,10,row,10.400,10,0.000,0
+Poisson,10000,2000,12,guided/F25r,8.130,7.030,12.300,365,1,sleep,2544.8,loop,25,row,10.400,4,0.000,0
+Poisson,10000,20000,12,vec,20.030,19.710,22.140,48,1,sleep,20671.6,loop,0,-,0.000,0,0.000,0
+Poisson,10000,20000,12,lib,13.000,9.780,16.660,49,1,sleep,20680.9,loop,0,-,0.000,8,0.000,0
+#lib,Poisson,10000,20000,12,sleep,ElementsPerHelper=1180,FloorHelpers=8,CallsOnP=49,RunnersOnP=9,MaxRunnersOnP=9,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=8,MaxWokenOnP=8,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,10000,20000,12,guided/F10r,12.900,9.670,16.980,49,1,sleep,20710.6,loop,10,row,10.400,10,0.000,0
+Poisson,10000,20000,12,guided/F25r,12.540,9.220,14.920,49,1,sleep,20727.9,loop,25,row,10.400,4,0.000,0
+Poisson,15000,2000,12,vec,19.467,17.967,21.580,357,1,sleep,2610.0,loop,0,-,0.000,0,0.000,0
+Poisson,15000,2000,12,lib,5.340,4.760,6.847,386,1,sleep,2523.1,loop,0,-,0.000,11,0.000,0
+#lib,Poisson,15000,2000,12,sleep,ElementsPerHelper=1180,FloorHelpers=11,CallsOnP=386,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,15000,2000,12,guided/F10r,5.033,4.400,6.140,386,1,sleep,2525.4,loop,10,row,10.400,11,0.000,0
+Poisson,15000,2000,12,guided/F25r,5.807,5.133,7.767,385,1,sleep,2523.3,loop,25,row,10.400,6,0.000,0
+Poisson,15000,20000,12,vec,19.673,19.433,21.500,48,1,sleep,20544.5,loop,0,-,0.000,0,0.000,0
+Poisson,15000,20000,12,lib,10.027,7.380,13.053,48,1,sleep,20698.2,loop,0,-,0.000,11,0.000,0
+#lib,Poisson,15000,20000,12,sleep,ElementsPerHelper=1180,FloorHelpers=11,CallsOnP=48,RunnersOnP=11,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,15000,20000,12,guided/F10r,9.627,6.833,11.867,48,1,sleep,20729.8,loop,10,row,10.400,11,0.000,0
+Poisson,15000,20000,12,guided/F25r,9.307,7.473,10.667,48,1,sleep,20724.1,loop,25,row,10.400,6,0.000,0
+GammaCDF,10000,2000,12,vec,141.450,126.480,157.130,256,1,sleep,2650.4,loop,0,-,0.000,0,0.000,0
+GammaCDF,10000,2000,12,lib,26.230,24.550,28.990,385,1,sleep,2521.2,loop,0,-,0.000,11,0.000,0
+#lib,GammaCDF,10000,2000,12,sleep,ElementsPerHelper=95,FloorHelpers=11,CallsOnP=385,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+GammaCDF,10000,2000,12,guided/F10r,26.310,24.530,29.110,383,1,sleep,2522.4,loop,10,row,104.020,11,0.000,0
+GammaCDF,10000,2000,12,guided/F25r,25.890,24.600,28.870,382,1,sleep,2520.4,loop,25,row,104.020,11,0.000,0
+GammaCDF,10000,20000,12,vec,143.280,126.510,160.010,46,1,sleep,20797.3,loop,0,-,0.000,0,0.000,0
+GammaCDF,10000,20000,12,lib,34.750,30.490,37.250,49,1,sleep,20486.9,loop,0,-,0.000,11,0.000,0
+#lib,GammaCDF,10000,20000,12,sleep,ElementsPerHelper=95,FloorHelpers=11,CallsOnP=49,RunnersOnP=11,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+GammaCDF,10000,20000,12,guided/F10r,35.020,31.230,36.630,49,1,sleep,20472.4,loop,10,row,104.020,11,0.000,0
+GammaCDF,10000,20000,12,guided/F25r,34.120,30.880,36.550,49,1,sleep,20455.7,loop,25,row,104.020,11,0.000,0
+GammaCDF,15000,2000,12,vec,126.133,120.473,144.547,231,1,sleep,2556.4,loop,0,-,0.000,0,0.000,0
+GammaCDF,15000,2000,12,lib,22.680,21.820,24.807,417,1,sleep,2023.3,loop,0,-,0.000,11,0.000,0
+#lib,GammaCDF,15000,2000,12,sleep,ElementsPerHelper=95,FloorHelpers=11,CallsOnP=417,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+GammaCDF,15000,2000,12,guided/F10r,22.460,21.780,24.633,420,1,sleep,2024.5,loop,10,row,104.020,11,0.000,0
+GammaCDF,15000,2000,12,guided/F25r,22.147,21.727,24.287,421,1,sleep,2024.0,loop,25,row,104.020,11,0.000,0
+GammaCDF,15000,20000,12,vec,123.360,119.813,145.373,45,1,sleep,20722.9,loop,0,-,0.000,0,0.000,0
+GammaCDF,15000,20000,12,lib,28.380,25.107,30.960,49,1,sleep,20428.1,loop,0,-,0.000,11,0.000,0
+#lib,GammaCDF,15000,20000,12,sleep,ElementsPerHelper=95,FloorHelpers=11,CallsOnP=49,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+GammaCDF,15000,20000,12,guided/F10r,28.453,25.573,31.693,48,1,sleep,20403.3,loop,10,row,104.020,11,0.000,0
+GammaCDF,15000,20000,12,guided/F25r,27.593,25.720,31.567,48,1,sleep,20495.2,loop,25,row,104.020,11,0.000,0
