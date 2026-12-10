@@ -57,8 +57,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   regression at large sizes, no contention at the library's piece
   sizes]. E4's step 0 is done on Z [2026-12-09, prototype `f579e3c`:
   the nested and concurrent tests, n = 139, and the run scripts; CI
-  green]. Next concrete step: E4 on Z, then K, M and I, by the
-  "E4 runbook" under E4**
+  green]. E4 on Z is done [2026-12-09, evidence `fa023c5`] with one
+  stop condition (LogNormal PDF at 10,000–15,000 after a gap, PARALLEL
+  up to 1.70× slower). Next concrete step: the user's decision on it
+  [OPEN]; K, M and I hold E4 until then, by the "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3751,6 +3753,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
      is a result, not a stop.
      *Order*: Z first (step 0 and the runbook, which tests the tools),
      then K, M and I concurrently; none needs another's result.
+     **E4 on Z [2026-12-09; prototype `f579e3c`, evidence `fa023c5`,
+     `docs/bench-evidence/2026-12-09-zen4-e4/`]: one stop condition, as
+     written; K, M and I held [OPEN, user decides].** clang-cl Release,
+     12 threads (the default). Correctness: 0 compiler warnings on a
+     clean build, 139/139, the new file 20/20, identity `mismatched=0`
+     and hash `8b24693940573814` at 12, 6 and 7 threads (the scalar
+     control exits 2, 2,142), guards 5/5. Quiet run 20:06–20:23, screen
+     locked, ten processes exit 0, every gate at 7.2% or less, no
+     standby event. **The stop**: FORCE_PARALLEL LogNormal PDF more than
+     1.10× slower than VECTORIZED in both rounds at 10,000 after any gap
+     (P ÷ V, mean of the rounds: busy 2 ms 1.36, busy 20 ms 1.70, the
+     worst; sleep 2 ms 1.51, sleep 20 ms 1.47) and at 15,000 after a
+     busy 20 ms gap (1.31); back to back 0.82 at 10,000. Gamma CDF and
+     Poisson meet none: at or below 1.00 from 10,000, 0.94–1.03 at
+     4,096. Nothing above 1.25× at 25,000 or more. **Crossovers (1.25×)**:
+     LogNormal 15,000 back to back, 25,000 at 2 ms, 50,000 at 20 ms, and
+     25,000 and 50,000 after a 2 and a 20 ms sleep; Gamma CDF and Poisson
+     10,000 throughout. At busy gaps these equal the even split's
+     (`2026-11-28-zen4-pool-proto`), so for LogNormal the crossover still
+     moves with the gap and the (i)/(ii) question stands on Z.
+     **Straggler**: Gamma CDF 15,000 and 20,000 end 6–13% earlier than
+     the even split's trace in five of six cells (2% later at 15,000,
+     20 ms). *Inference, untested*: the floor gives LogNormal 4,761
+     elements per helper (10 µs over the AVX-512 table's 2.1 ns), two
+     helpers at 10,000 and three at 15,000 for a call of about 21 µs on
+     the caller alone; after a gap they start late, each claims a piece,
+     and the call waits for them, since the floor is priced on a
+     back-to-back cost.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3788,9 +3818,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    regression at large sizes, no contention at the library's piece
    sizes; "E3 done on Z" under E3). E4's step 0 is done on Z
    (2026-12-09, `f579e3c`, n = 139, CI green; "Step 0 done on Z" under
-   the E4 runbook). Next concrete step: E4 on Z by the "E4 runbook",
-   then K, M and I concurrently; M reruns the sleeping `lib` cells with
-   the woken-helper count in that sitting (`MinWokenOnE=7`)**.
+   the E4 runbook). E4 on Z is done (2026-12-09) with one stop
+   condition: LogNormal PDF at 10,000–15,000 after a gap, PARALLEL up to
+   1.70× slower ("E4 on Z" under the E4 runbook). Next concrete step:
+   the user's decision on it [OPEN]; K, M and I hold E4 until then**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
