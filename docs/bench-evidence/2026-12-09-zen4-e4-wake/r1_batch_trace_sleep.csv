@@ -1,0 +1,30 @@
+# sched_probe T=12 shared_dist=0 threads_env=- gap=sleep wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=0
+# cost row=Poisson n=10000 ns_per_element=10.390
+# cost row=LogNormal n=10000 ns_per_element=2.070
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=4.638
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners,JoinWaitUs,JoinTimeoutFrac,JoinWaitP90Us,JoinWaitMaxUs
+LogNormal,10000,2000,12,vec,3.650,3.530,5.790,362,1,sleep,2560.8,batch,0,-,0.000,0,0.000
+LogNormal,10000,2000,12,guided/F10r,4.140,3.560,5.040,396,1,sleep,2524.1,batch,10,row,2.070,2,0.000
+#trace,LogNormal,10000,2000,12,guided/F10r,30.3,0.147,6.2,5.1,13.4,37.5,39.2,8.7,3,0.0,0.000,0.0,0.0
+LogNormal,10000,20000,12,vec,6.400,4.610,8.260,49,1,sleep,20813.2,batch,0,-,0.000,0,0.000
+LogNormal,10000,20000,12,guided/F10r,10.410,7.090,13.170,49,1,sleep,20756.7,batch,10,row,2.070,2,0.000
+#trace,LogNormal,10000,20000,12,guided/F10r,80.1,0.134,12.4,11.7,39.4,92.5,95.1,27.6,3,0.0,0.000,0.0,0.0
+LogNormal,15000,2000,12,vec,4.353,3.393,5.920,347,1,sleep,2598.7,batch,0,-,0.000,0,0.000
+LogNormal,15000,2000,12,guided/F10r,2.873,2.460,3.760,395,1,sleep,2525.5,batch,10,row,2.070,3,0.000
+#trace,LogNormal,15000,2000,12,guided/F10r,31.7,0.094,6.3,5.1,12.7,39.7,41.4,9.9,4,0.0,0.000,0.0,0.0
+LogNormal,15000,20000,12,vec,4.673,4.273,5.980,49,1,sleep,20749.7,batch,0,-,0.000,0,0.000
+LogNormal,15000,20000,12,guided/F10r,7.247,5.267,10.580,48,1,sleep,20719.9,batch,10,row,2.070,3,0.000
+#trace,LogNormal,15000,20000,12,guided/F10r,83.5,0.137,11.3,11.6,57.7,101.6,104.8,29.3,4,0.0,0.000,0.0,0.0
+Poisson,10000,2000,12,vec,19.300,19.250,20.310,359,1,sleep,2554.1,batch,0,-,0.000,0,0.000
+Poisson,10000,2000,12,guided/F10r,6.450,5.680,8.140,386,1,sleep,2529.5,batch,10,row,10.390,10,0.000
+#trace,Poisson,10000,2000,12,guided/F10r,31.6,0.083,28.1,27.5,12.2,54.2,60.5,11.2,11,0.0,0.000,0.0,0.0
+Poisson,10000,20000,12,vec,19.930,19.610,20.820,49,1,sleep,20629.1,batch,0,-,0.000,0,0.000
+Poisson,10000,20000,12,guided/F10r,12.830,8.720,15.690,48,1,sleep,20737.3,batch,10,row,10.390,10,0.000
+#trace,Poisson,10000,20000,12,guided/F10r,95.8,0.000,0.0,31.3,39.9,100.5,107.8,19.8,10,0.0,0.000,0.0,0.0
+Poisson,15000,2000,12,vec,19.187,19.160,19.440,407,1,sleep,2061.2,batch,0,-,0.000,0,0.000
+Poisson,15000,2000,12,guided/F10r,5.173,4.647,6.987,387,1,sleep,2521.2,batch,10,row,10.390,11,0.000
+#trace,Poisson,15000,2000,12,guided/F10r,29.2,0.090,28.0,28.0,11.3,66.3,73.0,16.0,12,0.0,0.000,0.0,0.0
+Poisson,15000,20000,12,vec,19.620,19.400,20.387,49,1,sleep,20522.6,batch,0,-,0.000,0,0.000
+Poisson,15000,20000,12,guided/F10r,6.873,5.893,9.873,49,1,sleep,20383.9,batch,10,row,10.390,11,0.000
+#trace,Poisson,15000,20000,12,guided/F10r,90.8,0.000,0.0,29.5,27.4,83.9,90.5,20.0,11,0.0,0.000,0.0,0.0

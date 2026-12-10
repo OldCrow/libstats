@@ -1,0 +1,53 @@
+# sched_probe T=12 shared_dist=0 threads_env=- gap=busy wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=0
+# cost row=Poisson n=10000 ns_per_element=10.390
+# cost row=LogNormal n=10000 ns_per_element=2.080
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=4.649
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+LogNormal,10000,0,12,vec,2.080,2.070,2.090,47667,1,busy,0.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,0,12,lib,1.730,1.560,2.090,55994,1,busy,0.0,batch,0,-,0.000,2,0.000
+#lib,LogNormal,10000,0,12,busy,ElementsPerHelper=4761,FloorHelpers=2,CallsOnP=55994,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=2,MaxWokenOnP=2,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,10000,0,12,guided/F10r,1.720,1.550,2.030,56410,1,busy,0.0,batch,10,row,2.080,2,0.000
+LogNormal,10000,2000,12,vec,2.100,2.090,2.490,495,1,busy,2000.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,2000,12,lib,2.830,2.590,3.830,493,1,busy,2000.0,batch,0,-,0.000,2,0.000
+#lib,LogNormal,10000,2000,12,busy,ElementsPerHelper=4761,FloorHelpers=2,CallsOnP=493,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=2,MaxWokenOnP=2,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,10000,2000,12,guided/F10r,2.830,2.570,3.930,493,1,busy,2000.0,batch,10,row,2.080,2,0.000
+LogNormal,10000,20000,12,vec,2.730,2.250,3.960,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,20000,12,lib,4.390,3.530,5.930,50,1,busy,20000.0,batch,0,-,0.000,2,0.000
+#lib,LogNormal,10000,20000,12,busy,ElementsPerHelper=4761,FloorHelpers=2,CallsOnP=50,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=2,MaxWokenOnP=2,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,10000,20000,12,guided/F10r,4.470,3.630,5.680,50,1,busy,20000.0,batch,10,row,2.080,2,0.000
+LogNormal,15000,0,12,vec,2.067,2.060,2.080,31942,1,busy,0.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,0,12,lib,1.260,1.140,1.487,51226,1,busy,0.0,batch,0,-,0.000,3,0.000
+#lib,LogNormal,15000,0,12,busy,ElementsPerHelper=4761,FloorHelpers=3,CallsOnP=51226,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=3,MaxWokenOnP=3,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,15000,0,12,guided/F10r,1.240,1.127,1.467,52207,1,busy,0.0,batch,10,row,2.080,3,0.000
+LogNormal,15000,2000,12,vec,2.093,2.080,2.420,492,1,busy,2000.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,2000,12,lib,1.967,1.827,2.460,493,1,busy,2000.0,batch,0,-,0.000,3,0.000
+#lib,LogNormal,15000,2000,12,busy,ElementsPerHelper=4761,FloorHelpers=3,CallsOnP=493,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=3,MaxWokenOnP=3,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,15000,2000,12,guided/F10r,1.947,1.807,2.487,493,1,busy,2000.0,batch,10,row,2.080,3,0.000
+LogNormal,15000,20000,12,vec,2.653,2.280,3.393,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,20000,12,lib,3.253,2.900,4.053,50,1,busy,20000.0,batch,0,-,0.000,3,0.000
+#lib,LogNormal,15000,20000,12,busy,ElementsPerHelper=4761,FloorHelpers=3,CallsOnP=50,RunnersOnP=4,MaxRunnersOnP=4,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=3,MaxWokenOnP=3,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+LogNormal,15000,20000,12,guided/F10r,3.127,2.627,4.320,50,1,busy,20000.0,batch,10,row,2.080,3,0.000
+Poisson,10000,0,12,vec,10.400,10.380,10.410,9551,1,busy,0.0,batch,0,-,0.000,0,0.000
+Poisson,10000,0,12,lib,3.450,2.920,4.210,28385,1,busy,0.0,batch,0,-,0.000,8,0.000
+#lib,Poisson,10000,0,12,busy,ElementsPerHelper=1180,FloorHelpers=8,CallsOnP=28385,RunnersOnP=9,MaxRunnersOnP=9,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=8,MaxWokenOnP=8,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,10000,0,12,guided/F10r,3.330,2.690,4.080,29586,1,busy,0.0,batch,10,row,10.390,10,0.000
+Poisson,10000,2000,12,vec,10.460,10.430,11.860,475,1,busy,2000.0,batch,0,-,0.000,0,0.000
+Poisson,10000,2000,12,lib,4.650,4.150,5.970,488,1,busy,2000.0,batch,0,-,0.000,8,0.000
+#lib,Poisson,10000,2000,12,busy,ElementsPerHelper=1180,FloorHelpers=8,CallsOnP=488,RunnersOnP=9,MaxRunnersOnP=9,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=8,MaxWokenOnP=8,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,10000,2000,12,guided/F10r,4.870,4.020,6.500,488,1,busy,2000.0,batch,10,row,10.390,10,0.000
+Poisson,10000,20000,12,vec,12.390,11.370,13.190,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+Poisson,10000,20000,12,lib,7.670,6.240,11.890,50,1,busy,20000.0,batch,0,-,0.000,8,0.000
+#lib,Poisson,10000,20000,12,busy,ElementsPerHelper=1180,FloorHelpers=8,CallsOnP=50,RunnersOnP=9,MaxRunnersOnP=9,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=8,MaxWokenOnP=8,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,10000,20000,12,guided/F10r,6.810,6.140,10.120,50,1,busy,20000.0,batch,10,row,10.390,10,0.000
+Poisson,15000,0,12,vec,10.380,10.373,10.493,6382,1,busy,0.0,batch,0,-,0.000,0,0.000
+Poisson,15000,0,12,lib,2.920,2.487,3.460,22421,1,busy,0.0,batch,0,-,0.000,11,0.000
+#lib,Poisson,15000,0,12,busy,ElementsPerHelper=1180,FloorHelpers=11,CallsOnP=22421,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,15000,0,12,guided/F10r,2.907,2.480,3.453,22479,1,busy,0.0,batch,10,row,10.390,11,0.000
+Poisson,15000,2000,12,vec,10.727,10.427,12.260,462,1,busy,2000.0,batch,0,-,0.000,0,0.000
+Poisson,15000,2000,12,lib,3.987,3.293,5.280,485,1,busy,2000.0,batch,0,-,0.000,11,0.000
+#lib,Poisson,15000,2000,12,busy,ElementsPerHelper=1180,FloorHelpers=11,CallsOnP=485,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,15000,2000,12,guided/F10r,4.027,3.313,5.280,485,1,busy,2000.0,batch,10,row,10.390,11,0.000
+Poisson,15000,20000,12,vec,12.607,11.927,13.053,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+Poisson,15000,20000,12,lib,5.687,4.813,9.187,50,1,busy,20000.0,batch,0,-,0.000,11,0.000
+#lib,Poisson,15000,20000,12,busy,ElementsPerHelper=1180,FloorHelpers=11,CallsOnP=50,RunnersOnP=12,MaxRunnersOnP=12,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0,WokenOnP=11,MaxWokenOnP=11,WokenOnE=0,MinWokenOnE=0,MaxWokenOnE=0
+Poisson,15000,20000,12,guided/F10r,5.573,4.767,8.887,50,1,busy,20000.0,batch,10,row,10.390,11,0.000
