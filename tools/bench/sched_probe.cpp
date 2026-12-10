@@ -51,7 +51,15 @@
 // SCHED_WAKE=loop|batch (E2 stage 1): how a B rule wakes its helpers. loop (the default, E1's
 // wake): one ThreadPool::submitVoid per helper, a queue lock, a push and a notify each. batch: one
 // ThreadPool::submitBatch for all of them, one lock and one wake. Rows report it in a Wake column
-// after GapAchievedUs.
+// after GapAchievedUs. chain (E4 follow-up, dev's PLAN.md, "Best-practice review of the pool",
+// gap 1): the caller submits one task; each helper, before it claims, submits the next with
+// submitVoid while helpers remain to be woken and elements remain to be claimed, so the caller
+// pays for one wake at any helper count.
+//
+// SCHED_LATE_CLAIM=<pct> (E4 follow-up; floor rules only, 0 or unset: off): a helper that arrives
+// when fewer than pct% of a floor's worth of elements (floor / cost per element) remain unclaimed
+// claims nothing and leaves; once it has claimed, it claims to the end. The caller never declines.
+// Rows report it in a LateClaimPct column after EKeyFrac.
 //
 // Floor rules (E2 stage 2): the suffix /F<us><r|t>[E] on a B rule, e.g. guidedJ/F25r (F > 0; the
 // rule without a suffix is floor 0, every helper). The rule wakes
@@ -178,6 +186,10 @@ bool g_sleepGap = false;
 
 // SCHED_WAKE=batch: a B rule wakes its helpers with one submitBatch (see the file header).
 bool g_batchWake = false;
+// SCHED_WAKE=chain: each helper wakes the next (see the file header).
+bool g_chainWake = false;
+// SCHED_LATE_CLAIM=<pct>: see the file header; 0 is off.
+long g_lateClaimPct = 0;
 
 // SCHED_JOIN_US=<us>: the bound on a J rule's wait for its first worker (unset: unbounded).
 // SCHED_JOIN_WAIT=cv|yield|spin: how the caller waits (default cv). See Job::waitFirstWorker.
@@ -416,6 +428,8 @@ struct Job {
     std::atomic<std::size_t> doneElems{0};  // the call is complete when this reaches n
     std::atomic<bool> workerIn{false};      // J: a worker has entered the job
     std::atomic<bool> held{false};          // SCHED_JOIN_HOLD: helpers wait while set
+    std::atomic<std::size_t> chainLeft{0};  // SCHED_WAKE=chain: helpers still to wake
+    std::size_t lateMin = 0;                // SCHED_LATE_CLAIM: a helper's arrival minimum
     std::mutex m;
     std::condition_variable cv;
 
@@ -454,6 +468,9 @@ struct Job {
             std::lock_guard<std::mutex> lk(m);
             cv.notify_all();
         }
+        if (runner != 0 && lateMin > 0 &&
+            n - std::min(n, next.load(std::memory_order_relaxed)) < lateMin)
+            return;
         std::size_t b, e;
         while (claim(b, e)) {
             const int c0 = trace ? cpuNow() : -1;
@@ -512,8 +529,19 @@ struct Job {
     }
 };
 
+// SCHED_WAKE=chain: one helper's task. It wakes the next helper, if one is still to be woken and
+// elements are still unclaimed, before it works.
+void chainTask(const std::shared_ptr<Job>& job) {
+    if (job->next.load(std::memory_order_relaxed) < job->n &&
+        job->chainLeft.fetch_sub(1, std::memory_order_acq_rel) > 1) {
+        stats::ParallelUtils::getGlobalThreadPool().submitVoid([job] { chainTask(job); });
+    }
+    job->work(workerRunner());
+}
+
 void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::size_t guideDiv,
-              bool callerJoins, bool joinLate, const Kernel& k, Trace* trace) {
+              bool callerJoins, bool joinLate, const Kernel& k, Trace* trace,
+              std::size_t lateMin = 0) {
     auto job = std::make_shared<Job>();
     job->guideDiv = guideDiv;
     job->trace = trace;
@@ -528,13 +556,19 @@ void runClaim(std::size_t n, std::size_t threads, std::size_t fixedPieces, std::
     job->n = n;
     job->threads = threads;
     job->fixedPieces = fixedPieces;
+    job->lateMin = lateMin;
     job->held.store(g_joinHold && callerJoins && joinLate, std::memory_order_relaxed);
     // Upper bound on pieces, so no more workers are woken than there are pieces.
     const std::size_t maxPieces = fixedPieces ? fixedPieces : std::max<std::size_t>(1, n / 256);
     const std::size_t runners = std::min(threads, maxPieces);
     const std::size_t helpers = callerJoins ? runners - 1 : runners;
     auto& pool = stats::ParallelUtils::getGlobalThreadPool();
-    if (g_batchWake) {
+    if (g_chainWake) {
+        if (helpers > 0) {
+            job->chainLeft.store(helpers, std::memory_order_relaxed);
+            pool.submitVoid([job] { chainTask(job); });
+        }
+    } else if (g_batchWake) {
         pool.submitBatch(helpers, [job] { job->work(workerRunner()); });
     } else {
         for (std::size_t h = 0; h < helpers; ++h)
@@ -702,9 +736,21 @@ int main(int argc, char** argv) {
     const std::string wakeEnv = envValue("SCHED_WAKE");
     if (wakeEnv == "batch") {
         g_batchWake = true;
+    } else if (wakeEnv == "chain") {
+        g_chainWake = true;
     } else if (!wakeEnv.empty() && wakeEnv != "loop") {
-        std::fprintf(stderr, "SCHED_WAKE must be loop or batch, not %s\n", wakeEnv.c_str());
+        std::fprintf(stderr, "SCHED_WAKE must be loop, batch or chain, not %s\n", wakeEnv.c_str());
         return 2;
+    }
+    const std::string lateEnv = envValue("SCHED_LATE_CLAIM");
+    if (!lateEnv.empty()) {
+        char* end = nullptr;
+        g_lateClaimPct = std::strtol(lateEnv.c_str(), &end, 10);
+        if (*end != '\0' || g_lateClaimPct < 0) {
+            std::fprintf(stderr, "SCHED_LATE_CLAIM must be a whole percentage, not %s\n",
+                         lateEnv.c_str());
+            return 2;
+        }
     }
     const std::string joinUsEnv = envValue("SCHED_JOIN_US");
     if (!joinUsEnv.empty()) {
@@ -813,7 +859,7 @@ int main(int argc, char** argv) {
 
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
-        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac\n");
+        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct\n");
     g_cpuTag = envValue("SCHED_CPU") == "1";
     const int eCpus = g_eCpus;
     if (g_cpuTag && eCpus <= 0) {
@@ -849,6 +895,7 @@ int main(int argc, char** argv) {
                     bool isB = false;
                     long helpersOut = 0;  // the Helpers column
                     double costNs = 0;
+                    std::size_t lateMin = 0;    // SCHED_LATE_CLAIM, in elements
                     std::size_t eKeyCalls = 0;  // E key: calls in which it fired (timed loop)
                     const bool eKey = sc.eKey && sc.floorUs > 0 && eCpus > 0;
                     const bool isLib = rule == "lib";
@@ -923,6 +970,10 @@ int main(int argc, char** argv) {
                                                       ? cap
                                                       : static_cast<std::size_t>(want);
                             threads = h == 0 ? 0 : (joins ? h + 1 : h);
+                            if (g_lateClaimPct > 0 && costNs > 0)
+                                lateMin = static_cast<std::size_t>(
+                                    static_cast<double>(sc.floorUs) * 1e3 *
+                                    static_cast<double>(g_lateClaimPct) / 100.0 / costNs);
                         }
                         const std::size_t p = guided ? 0 : std::min(k * threads, blocks);
                         isB = true;
@@ -934,7 +985,7 @@ int main(int argc, char** argv) {
                         if (eKey) {
                             // The key's full wake: floor 0's runners, as the rule without a floor.
                             const std::size_t pFull = guided ? 0 : std::min(k * T, blocks);
-                            call = [&, p, pFull, div, joins, late, threads, T] {
+                            call = [&, p, pFull, div, joins, late, threads, T, lateMin] {
                                 std::size_t th = threads, pcs = p;
                                 if (callerOnE()) {
                                     th = T;
@@ -945,14 +996,14 @@ int main(int argc, char** argv) {
                                     runAlone(n, kernel, tracing ? &trace : nullptr);
                                 else
                                     runClaim(n, th, pcs, div, joins, late, kernel,
-                                             tracing ? &trace : nullptr);
+                                             tracing ? &trace : nullptr, lateMin);
                             };
                         } else if (threads == 0) {
                             call = [&] { runAlone(n, kernel, tracing ? &trace : nullptr); };
                         } else {
-                            call = [&, p, div, joins, late, threads] {
+                            call = [&, p, div, joins, late, threads, lateMin] {
                                 runClaim(n, threads, p, div, joins, late, kernel,
-                                         tracing ? &trace : nullptr);
+                                         tracing ? &trace : nullptr, lateMin);
                             };
                         }
                     } else {
@@ -1062,15 +1113,17 @@ int main(int argc, char** argv) {
                         eKeyCalls = libRunE.size();
                     std::printf(
                         "%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s,%ld,%s,%.3f,%ld,"
-                        "%.3f\n",
+                        "%.3f,%ld\n",
                         row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
                         quantile(ns, 0.9), ns.size(), same ? 1 : 0, g_sleepGap ? "sleep" : "busy",
-                        quantile(gapsDone, 0.5), g_batchWake ? "batch" : "loop", sc.floorUs,
+                        quantile(gapsDone, 0.5),
+                        g_chainWake ? "chain" : (g_batchWake ? "batch" : "loop"), sc.floorUs,
                         sc.costSrc == 'r' ? "row" : (sc.costSrc == 't' ? "tier" : "-"), costNs,
                         helpersOut,
                         ns.empty()
                             ? 0.0
-                            : static_cast<double>(eKeyCalls) / static_cast<double>(ns.size()));
+                            : static_cast<double>(eKeyCalls) / static_cast<double>(ns.size()),
+                        sc.floorUs > 0 ? g_lateClaimPct : 0L);
                     if (isLib) {
                         const auto med = [](const std::vector<double>& v) {
                             return v.empty() ? 0.0 : quantile(v, 0.5);

@@ -30,11 +30,20 @@
 #           push and a notify_one); batch with one submitBatch (notify_all for two or more). The
 #           lib schedule always runs the library's own wake, so under both it is a control.
 #   -Timed, -Traced: the schedules of the timed and traced lines (defaults as above).
+#   -Combos: wake:late pairs, e.g. batch:0,loop:0,chain:100, in place of -Wakes. late is
+#           SCHED_LATE_CLAIM (0: off). Files are named r<k>_<wake>[_lc<late>]_<line>.csv.
+#           chain wakes the first helper, and each helper the next (sched_probe's header).
+#   -Rows, -TraceRows: the rows of the timed and traced lines (default LogNormal,Poisson).
 # Writes the CSVs, run.txt, environment.txt and build.txt beside itself, and DONE at the end.
 # About 5 minutes a round per wake plus the gates [estimate from the cell count: 1.5 s a cell].
-param([switch]$Smoke, [int]$Rounds = 2, [string[]]$Wakes = @("batch"),
+param([switch]$Smoke, [int]$Rounds = 2, [string[]]$Wakes = @("batch"), [string]$Combos = "",
+  [string]$Rows = "LogNormal,Poisson", [string]$TraceRows = "",
   [string]$Timed = "vec,lib,guided/F10r,guided/F25r", [string]$Traced = "vec,guided/F10r,guided/F25r")
 $Wakes = @($Wakes | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+if (-not $TraceRows) { $TraceRows = $Rows }
+$pairs = if ($Combos) {
+  @($Combos -split ',' | Where-Object { $_ } | ForEach-Object { $w, $lc = $_ -split ':'; @{ wake = $w; late = [int]$lc } })
+} else { @($Wakes | ForEach-Object { @{ wake = $_; late = 0 } }) }
 $ErrorActionPreference = "Continue"
 $runDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $runDir
@@ -45,7 +54,6 @@ $libFile = "$BuildDir\stats_static.lib"
 $probeExe = "$runDir\sched_probe.exe"
 $logFile = "$runDir\run.txt"
 $Delay = 180
-$Rows = "LogNormal,Poisson"
 $Sizes = "10000,15000"
 $GBusy = if ($Smoke) { "2000" } else { "0,2000,20000" }
 $GSleep = if ($Smoke) { "2000" } else { "2000,20000" }
@@ -88,14 +96,15 @@ function ClockProbe() {
   [math]::Round($best, 1)
 }
 # One probe process: gap mode, trace 0|1, the probe's four arguments, the file.
-function Invoke-Probe($gapMode, $traceOn, $wake, $argList, $outFile) {
+function Invoke-Probe($gapMode, $traceOn, $wake, $late, $argList, $outFile) {
   Mark "start $(Split-Path -Leaf $outFile) gate=$(Gate) probe_ms=$(ClockProbe)"
   $env:SCHED_GAP = $gapMode
   $env:SCHED_TRACE = "$traceOn"
   $env:SCHED_WAKE = $wake
+  $env:SCHED_LATE_CLAIM = "$late"
   $env:SCHED_JOIN_WAIT = "yield"
   $env:SCHED_JOIN_US = "50"
-  Mark ("  args: SCHED_GAP=$gapMode SCHED_TRACE=$traceOn SCHED_WAKE=$wake SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset " + ($argList -join " | "))
+  Mark ("  args: SCHED_GAP=$gapMode SCHED_TRACE=$traceOn SCHED_WAKE=$wake SCHED_LATE_CLAIM=$late SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset " + ($argList -join " | "))
   $tmpOut = "$runDir\_one.txt"
   $proc = Start-Process -FilePath $probeExe -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError "$tmpOut.err"
   Disable-PowerThrottling $proc | Out-Null
@@ -106,13 +115,14 @@ function Invoke-Probe($gapMode, $traceOn, $wake, $argList, $outFile) {
 $base = @(
   @{ gap = "busy"; trace = 0; args = @($Rows, $Sizes, $GBusy, $Timed); file = "busy.csv" },
   @{ gap = "sleep"; trace = 0; args = @($Rows, $Sizes, $GSleep, $Timed); file = "sleep.csv" },
-  @{ gap = "busy"; trace = 1; args = @($Rows, $Sizes, $GBusy, $Traced); file = "trace_busy.csv" },
-  @{ gap = "sleep"; trace = 1; args = @($Rows, $Sizes, $GSleep, $Traced); file = "trace_sleep.csv" }
+  @{ gap = "busy"; trace = 1; args = @($TraceRows, $Sizes, $GBusy, $Traced); file = "trace_busy.csv" },
+  @{ gap = "sleep"; trace = 1; args = @($TraceRows, $Sizes, $GSleep, $Traced); file = "trace_sleep.csv" }
 )
 $lines = foreach ($b in $base) {
-  foreach ($w in $Wakes) {
-    $name = if ($Wakes.Count -gt 1) { "${w}_$($b.file)" } else { $b.file }
-    @{ gap = $b.gap; trace = $b.trace; wake = $w; args = $b.args; file = $name }
+  foreach ($c in $pairs) {
+    $tag = if ($c.late -gt 0) { "$($c.wake)_lc$($c.late)" } else { $c.wake }
+    $name = if ($pairs.Count -gt 1) { "${tag}_$($b.file)" } else { $b.file }
+    @{ gap = $b.gap; trace = $b.trace; wake = $c.wake; late = $c.late; args = $b.args; file = $name }
   }
 }
 
@@ -124,16 +134,16 @@ $lines = foreach ($b in $base) {
   "PowerShell $($PSVersionTable.PSVersion); execution state held (previous 0x$('{0:X}' -f $prevState))"
 ) | Set-Content "$runDir\environment.txt"
 $startTime = Get-Date
-Mark "e4 trace start rows=$Rows sizes=$Sizes busy=$GBusy sleep=$GSleep wakes=$($Wakes -join ',') timed=$Timed traced=$Traced rounds=$Rounds smoke=$([int][bool]$Smoke)"
+Mark "e4 trace start rows=$Rows sizes=$Sizes busy=$GBusy sleep=$GSleep combos=$(($pairs | ForEach-Object { "$($_.wake):$($_.late)" }) -join ',') tracerows=$TraceRows timed=$Timed traced=$Traced rounds=$Rounds smoke=$([int][bool]$Smoke)"
 if (-not $Smoke) { Mark "waiting ${Delay}s"; Start-Sleep -Seconds $Delay }
 try {
   foreach ($round in 1..$Rounds) {
     $order = @($lines)
     if ($round % 2 -eq 0) { [array]::Reverse($order) }
-    foreach ($l in $order) { Invoke-Probe $l.gap $l.trace $l.wake $l.args "$runDir\r${round}_$($l.file)" }
+    foreach ($l in $order) { Invoke-Probe $l.gap $l.trace $l.wake $l.late $l.args "$runDir\r${round}_$($l.file)" }
   }
 } finally {
-  Remove-Item Env:SCHED_GAP, Env:SCHED_TRACE, Env:SCHED_WAKE, Env:SCHED_JOIN_WAIT, Env:SCHED_JOIN_US -ErrorAction SilentlyContinue
+  Remove-Item Env:SCHED_GAP, Env:SCHED_TRACE, Env:SCHED_WAKE, Env:SCHED_LATE_CLAIM, Env:SCHED_JOIN_WAIT, Env:SCHED_JOIN_US -ErrorAction SilentlyContinue
   $events = Get-StandbyEvents $startTime
   if ($events) { foreach ($ev in $events) { Mark ("MODERN STANDBY event {0} at {1}" -f $ev.Id, $ev.TimeCreated.ToString("HH:mm:ss")) } } else { Mark "no Modern Standby entry or exit during the run" }
   Mark "e4 trace DONE"
