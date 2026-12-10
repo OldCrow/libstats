@@ -1011,14 +1011,20 @@ one-element call).
    the rules, and are taken again where they do not.
 5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
-   `MIGRATION_GUIDE.md`, README and AGENTS status lines.
+   `MIGRATION_GUIDE.md`, README and AGENTS status lines. Also
+   [2026-12-09]: `docs/BUILD_SYSTEM_GUIDE.md` says
+   `LIBSTATS_MAX_SIMD_TIER` caps "arithmetic kernels only", but `exp`,
+   `log`, `pow`, `sin` and `cos` are libstats kernels and are capped;
+   only x86 `erf` and the special functions follow corvus's tier.
+   `docs/architecture-layers.svg` still shows the work-stealing pool,
+   and `libstats.h:15` says "Zero external dependencies" (#343).
 6. Release: PR to `main` closing every issue labelled
    `fixed-on-branch`; CI green; signed tag; GitHub release; close the
    milestone. Then pylibstats and libhmm (Cross-Repo).
 
 ## State of the v3.0.0 issues [DERIVED, 2026-11-24]
 
-Milestone #6: 33 open, 3 closed (#312; #266 and #272 as split). Issues stay open until this
+Milestone #6: 35 open, 3 closed (#312; #266 and #272 as split). Issues stay open until this
 branch reaches `main`; `fixed-on-branch` marks the ones that are fixed
 and guarded here, each with a status comment.
 
@@ -1054,6 +1060,39 @@ and guarded here, each with a status comment.
 - **Pool design, decided 2026-11-25, in progress on `proto/v3.0.0-pool-wake` (2):** #323 (slice
   arithmetic, corrected 2026-11-22) and #333 (no wake-up on submit; a
   timer tick on Windows). Both in v3.0.0.
+- **Include cleanup, filed 2026-12-09 [user], not started (2):** #343
+  and #344, from an outside read of the dependency graph, each item
+  checked here by removing the include in a scratch copy
+  (`c++ -fsyntax-only`, GCC, AVX; tests and tools not compiled).
+  - **#343**: `platform/simd.h` and `platform/parallel_execution.h` drop
+    `common/platform_common.h` (`simd.h` needs only `<limits>` from it;
+    five `src/` files lean on it transitively, and the AVX2, AVX-512 and
+    NEON kernels are to be checked on their own tiers); the OS headers
+    move to the `.cpp` files that call the OS; `thread_pool.h` and
+    `benchmark.h` drop an unused `core/math_utils.h`; `math_utils.cpp`
+    and eight foundation and infrastructure files stop including
+    `common/distribution_impl_common.h`; three installed std-only
+    `common/` headers that nothing includes are deleted (a "Breaking"
+    CHANGELOG line). It takes over one bullet each of #218 and #219
+    (patch milestone; strike them there when it lands) and touches #222,
+    #114 and #42 without closing anything in them; each has a comment.
+    Today `libstats.h` in either mode, `log_space_ops.h`,
+    `dispatch_utils.h` and `parallel_batch_fit.h` reach the OS headers;
+    a distribution header alone does not. On Windows that is
+    `<windows.h>` without `NOMINMAX` [not reproduced on Z].
+  - **#344**: `libstats_distributions_obj` leaves the corvus link loop
+    (`CMakeLists.txt:759-766`); only `math_utils.cpp` and
+    `simd_dispatch.cpp` include corvus.
+  - **When [proposed, user decides]**: with or right after the
+    WORK_STEALING removal, which edits the same headers, and before step
+    7's capture, whose L1 on every machine covers it. Include-only, so
+    the proof is a sweep with no row moved on one tier.
+  - **Left to the Post-v3 refactor**: directory layout (`core/` and
+    `platform/` each hold three layers; `common/` mixes leaf forward
+    declarations with umbrellas) and the goodness-of-fit statistics in
+    `math_utils.cpp` (#222). An include-layering check in CI (#114's
+    last bullet; #222's acceptance names `review/include_graph.py`,
+    which does not exist) is what would keep #343 from regressing.
 
 Kept in libstats and not on corvus, by decision: the Student-t tail
 kernels (`beta_continued_fraction`, `beta_i_large_a_half`) and
@@ -1212,8 +1251,8 @@ Standing:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-12-04. No open issue
-without a milestone; no open PRs.
+Last reconciled against live GitHub state: 2026-12-09. #342 has no
+milestone [OPEN]; no open PRs.
 - GitHub is the collaborator-facing source for issues and milestones;
   this file is the agent-facing state. When creating, closing, retitling
   or moving an issue or milestone, update this file in the same change.
@@ -1223,7 +1262,7 @@ without a milestone; no open PRs.
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (33 open, 3 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (35 open, 3 closed): itemized in "State
   of the v3.0.0 issues" above.
 - **#8 Accuracy, contracts & kernel hygiene patch** (33 open, 10 closed),
   v3.0.1:
