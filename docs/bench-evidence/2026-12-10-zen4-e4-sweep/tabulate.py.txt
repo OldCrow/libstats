@@ -1,0 +1,49 @@
+import csv, sys, os, glob, collections
+d = sys.argv[1]
+combos = ["batch_em0", "batch_em64", "loop"]
+timed = collections.defaultdict(dict)   # (combo,mode,size,gap) -> {round: ratio}
+tr = collections.defaultdict(dict)      # (combo,mode,size,gap) -> {round: (submit,lastend)}
+bad = 0
+for r in (1, 2):
+    for c in combos:
+        for mode in ("busy", "sleep"):
+            vec = {}
+            g = {}
+            for line in open(os.path.join(d, f"r{r}_{c}_{mode}.csv")):
+                if line.startswith("#") or line.startswith("Row,"):
+                    continue
+                f = line.strip().split(",")
+                if f[9] != "1":
+                    bad += 1
+                key = (int(f[1]), int(f[2]))
+                if f[4] == "vec": vec[key] = float(f[5])
+                if f[4] == "guided/F10r": g[key] = (float(f[5]), int(f[16]))
+            for k in g:
+                timed[(c, mode) + k][r] = (g[k][0] / vec[k], g[k][1])
+            for line in open(os.path.join(d, f"r{r}_{c}_trace_{mode}.csv")):
+                if line.startswith("#trace,") and not line.startswith("#trace,Row"):
+                    f = line.strip().split(",")
+                    if f[5] != "guided/F10r": continue
+                    tr[(c, mode, int(f[2]), int(f[3]))][r] = (float(f[6]), float(f[12]))
+                elif not line.startswith("#") and not line.startswith("Row,"):
+                    if line.split(",")[9] != "1": bad += 1
+print("non-identical rows:", bad)
+for mode, gaps in (("busy", (0, 2000, 20000)), ("sleep", (2000, 20000))):
+    for gap in gaps:
+        print(f"\n== {mode} gap {gap} us: guided/F10r / vec  (r1 r2)   | trace Submit/LastEnd us (mean of rounds)")
+        print("size  H  " + "  ".join(f"{c:>15}" for c in combos) + "  |  " + "  ".join(f"{c:>15}" for c in combos))
+        for size in range(2000, 12000, 1000):
+            row = []; h = None
+            for c in combos:
+                t = timed.get((c, mode, size, gap), {})
+                h = t.get(1, (0, 0))[1]
+                row.append(f"{t.get(1,(0,))[0]:6.2f} {t.get(2,(0,))[0]:6.2f}  ")
+            trs = []
+            for c in combos:
+                t = tr.get((c, mode, size, gap), {})
+                if t:
+                    s = sum(v[0] for v in t.values()) / len(t); e = sum(v[1] for v in t.values()) / len(t)
+                    trs.append(f"{s:6.1f}/{e:6.1f}  ")
+                else:
+                    trs.append(" " * 15)
+            print(f"{size:5d} {h:2d}  " + "  ".join(row) + "|  " + "  ".join(trs))

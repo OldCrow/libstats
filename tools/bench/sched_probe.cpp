@@ -61,6 +61,12 @@
 // claims nothing and leaves; once it has claimed, it claims to the end. The caller never declines.
 // Rows report it in a LateClaimPct column after EKeyFrac.
 //
+// SCHED_WAKE_EACH_MAX=<n> (E4 helper sweep): sets the global pool's submitBatch cut-off
+// (ThreadPool::setBatchWakeEachMax): batches of up to n copies get one notify_one each, larger
+// ones one notify_all. Unset: the library's default. It changes SCHED_WAKE=batch rules and the
+// lib rule, whose batches go through submitBatch. Rows report the pool's value in a WakeEachMax
+// column after LateClaimPct.
+//
 // Floor rules (E2 stage 2): the suffix /F<us><r|t>[E] on a B rule, e.g. guidedJ/F25r (F > 0; the
 // rule without a suffix is floor 0, every helper). The rule wakes
 // floor(N x cost per element / F) helpers, at most T-1 (T for an NC rule), and the call runs on
@@ -742,6 +748,18 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SCHED_WAKE must be loop, batch or chain, not %s\n", wakeEnv.c_str());
         return 2;
     }
+    const std::string eachEnv = envValue("SCHED_WAKE_EACH_MAX");
+    if (!eachEnv.empty()) {
+        char* end = nullptr;
+        const long each = std::strtol(eachEnv.c_str(), &end, 10);
+        if (*end != '\0' || each < 0) {
+            std::fprintf(stderr, "SCHED_WAKE_EACH_MAX must be a whole number, not %s\n",
+                         eachEnv.c_str());
+            return 2;
+        }
+        stats::ParallelUtils::getGlobalThreadPool().setBatchWakeEachMax(
+            static_cast<std::size_t>(each));
+    }
     const std::string lateEnv = envValue("SCHED_LATE_CLAIM");
     if (!lateEnv.empty()) {
         char* end = nullptr;
@@ -859,7 +877,7 @@ int main(int argc, char** argv) {
 
     std::printf(
         "Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,"
-        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct\n");
+        "GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct,WakeEachMax\n");
     g_cpuTag = envValue("SCHED_CPU") == "1";
     const int eCpus = g_eCpus;
     if (g_cpuTag && eCpus <= 0) {
@@ -1113,7 +1131,7 @@ int main(int argc, char** argv) {
                         eKeyCalls = libRunE.size();
                     std::printf(
                         "%s,%zu,%.0f,%zu,%s,%.3f,%.3f,%.3f,%zu,%d,%s,%.1f,%s,%ld,%s,%.3f,%ld,"
-                        "%.3f,%ld\n",
+                        "%.3f,%ld,%zu\n",
                         row.c_str(), n, g, T, s.c_str(), quantile(ns, 0.5), quantile(ns, 0.1),
                         quantile(ns, 0.9), ns.size(), same ? 1 : 0, g_sleepGap ? "sleep" : "busy",
                         quantile(gapsDone, 0.5),
@@ -1123,7 +1141,8 @@ int main(int argc, char** argv) {
                         ns.empty()
                             ? 0.0
                             : static_cast<double>(eKeyCalls) / static_cast<double>(ns.size()),
-                        sc.floorUs > 0 ? g_lateClaimPct : 0L);
+                        sc.floorUs > 0 ? g_lateClaimPct : 0L,
+                        stats::ParallelUtils::getGlobalThreadPool().getBatchWakeEachMax());
                     if (isLib) {
                         const auto med = [](const std::vector<double>& v) {
                             return v.empty() ? 0.0 : quantile(v, 0.5);

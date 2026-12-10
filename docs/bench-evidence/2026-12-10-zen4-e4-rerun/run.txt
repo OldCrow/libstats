@@ -1,0 +1,34 @@
+2026-12-10T11:05:14  e4 start sizes=4096,10000,15000,25000,50000,100000,200000 busy=0,2000,20000 sleep=2000,20000 trace=0,2000,20000 rounds=2 smoke=0
+2026-12-10T11:05:14  waiting 180s
+2026-12-10T11:08:39  start r1_gap_busy.csv gate=2.2,2.3 probe_ms=692.4
+2026-12-10T11:08:39    args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench.exe --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-10T11:11:38  end exit=0
+2026-12-10T11:12:32  start r1_gap_sleep.csv gate=4.9,1.5 probe_ms=694.6
+2026-12-10T11:12:32    args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench.exe --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-10T11:14:31  end exit=0
+2026-12-10T11:14:55  start r1_trace_gamma20000.csv gate=2.5,2 probe_ms=748.3
+2026-12-10T11:14:55    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe GammaCDF 20000 0,2000,20000
+2026-12-10T11:15:01  end exit=0
+2026-12-10T11:15:15  start r1_trace_gamma15000.csv gate=2.4,1.9 probe_ms=745.2
+2026-12-10T11:15:15    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe GammaCDF 15000 0,2000,20000
+2026-12-10T11:15:19  end exit=0
+2026-12-10T11:16:03  start r1_trace_lognormal10000.csv gate=4,2.4 probe_ms=749.9
+2026-12-10T11:16:03    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe LogNormal 10000 0,2000,20000
+2026-12-10T11:16:07  end exit=0
+2026-12-10T11:16:21  start r2_trace_lognormal10000.csv gate=3.5,3.1 probe_ms=689
+2026-12-10T11:16:21    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe LogNormal 10000 0,2000,20000
+2026-12-10T11:16:25  end exit=0
+2026-12-10T11:17:19  start r2_trace_gamma15000.csv gate=1.9,2.4 probe_ms=697.6
+2026-12-10T11:17:19    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe GammaCDF 15000 0,2000,20000
+2026-12-10T11:17:23  end exit=0
+2026-12-10T11:17:37  start r2_trace_gamma20000.csv gate=2.5,1.6 probe_ms=730.2
+2026-12-10T11:17:37    args: LIBSTATS_THREAD_COUNT=unset pool_trace.exe GammaCDF 20000 0,2000,20000
+2026-12-10T11:17:41  end exit=0
+2026-12-10T11:18:05  start r2_gap_sleep.csv gate=4.6,2.6 probe_ms=781.1
+2026-12-10T11:18:05    args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench.exe --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-10T11:20:05  end exit=0
+2026-12-10T11:20:19  start r2_gap_busy.csv gate=3.3,7.9 probe_ms=815.4
+2026-12-10T11:20:19    args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench.exe --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-10T11:23:17  end exit=0
+2026-12-10T11:23:17  no Modern Standby entry or exit during the run
+2026-12-10T11:23:17  e4 DONE

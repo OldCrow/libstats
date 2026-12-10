@@ -79,7 +79,7 @@ void ThreadPool::submitVoid(Task task) {
             throw std::runtime_error("Cannot submit task to stopped ThreadPool");
         }
 
-        tasks_.emplace(std::move(task));
+        tasks_.emplace_back(std::move(task));
         submitLocks_.fetch_add(1, std::memory_order_relaxed);
         submittedTasks_.fetch_add(1, std::memory_order_relaxed);
     }
@@ -98,18 +98,33 @@ void ThreadPool::submitBatch(std::size_t n, const Task& task) {
             throw std::runtime_error("Cannot submit task to stopped ThreadPool");
         }
 
-        for (std::size_t i = 0; i < n; ++i) {
-            tasks_.push(task);
+        // All or nothing: the lock is held throughout, so no worker has seen a copy;
+        // if a push throws, take back the ones already queued (pop_back does not
+        // throw). Without this a ParallelUtils batch whose caller unwound would leave
+        // helpers that call its kernel through a dead context.
+        std::size_t queued = 0;
+        try {
+            for (; queued < n; ++queued) {
+                tasks_.push_back(task);
+            }
+        } catch (...) {
+            for (; queued > 0; --queued) {
+                tasks_.pop_back();
+            }
+            throw;
         }
         submitLocks_.fetch_add(1, std::memory_order_relaxed);
         submittedTasks_.fetch_add(n, std::memory_order_relaxed);
     }
 
-    // One wake for the batch. notify_all wakes every idle worker; those beyond n find
-    // the queue empty and wait again. Whether that costs more than n notify_one calls
-    // is measured in E2 stage 2 (sched_probe's SCHED_WAKE), not assumed.
-    if (n == 1) {
-        condition_.notify_one();
+    // The wake (see the header): a notify_one per copy up to the cut-off, so no more
+    // workers wake than there are copies; above it one notify_all, whose cost to the
+    // caller does not grow with n. Workers beyond n that wake find the queue empty and
+    // wait again.
+    if (n <= wakeEachMax_.load(std::memory_order_relaxed) || n == 1) {
+        for (std::size_t i = 0; i < n; ++i) {
+            condition_.notify_one();
+        }
     } else {
         condition_.notify_all();
     }
@@ -143,7 +158,7 @@ void ThreadPool::workerLoop() {
             }
 
             task = std::move(tasks_.front());
-            tasks_.pop();
+            tasks_.pop_front();
             activeTasks_++;
         }
 

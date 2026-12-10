@@ -3,13 +3,13 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <deque>
 #include <exception>
 #include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <queue>
 #include <span>
 #include <string>
 #include <thread>
@@ -110,7 +110,7 @@ class ThreadPool {
                 throw std::runtime_error("Cannot submit task to stopped ThreadPool");
             }
 
-            tasks_.emplace([taskPtr]() { (*taskPtr)(); });
+            tasks_.emplace_back([taskPtr]() { (*taskPtr)(); });
             submitLocks_.fetch_add(1, std::memory_order_relaxed);
             submittedTasks_.fetch_add(1, std::memory_order_relaxed);
         }
@@ -124,16 +124,39 @@ class ThreadPool {
     void submitVoid(Task task);
 
     /// Submit `n` copies of one task in one operation: one queue lock for all of
-    /// them, then one wake (notify_all when n > 1). For waking the helpers of a
-    /// batch at once (step 5, E2 stage 1, dev's PLAN.md), where `n` submitVoid
-    /// calls take a lock, a push and a notify each.
+    /// them (step 5, E2 stage 1, dev's PLAN.md), where `n` submitVoid calls take a
+    /// lock, a push and a notify each. The wake depends on `n`: up to
+    /// getBatchWakeEachMax() copies get one notify_one each, after the lock, so only
+    /// as many workers wake as there are copies; a larger batch gets one notify_all.
+    /// One notify_all wakes every idle worker and holds the caller longest when only
+    /// a few are needed; a notify_one per copy costs the caller about 2 us each
+    /// (dev's PLAN.md, "Traced on Z" under the E4 runbook).
     ///
     /// All or nothing: after the pool has stopped it throws std::runtime_error and
-    /// queues none. `n == 0` does nothing. The copies run in FIFO order relative to
-    /// other submissions, as submitVoid's do, and contiguously: no task another
-    /// thread submits lands between them in the queue. A copy that throws is
-    /// reported as any task is and does not stop the others.
+    /// queues none; if queueing a copy throws (std::bad_alloc), the copies already
+    /// queued are removed before the exception leaves, so none runs. `n == 0` does
+    /// nothing. The copies run in FIFO order relative to other submissions, as
+    /// submitVoid's do, and contiguously: no task another thread submits lands
+    /// between them in the queue. A copy that throws is reported as any task is and
+    /// does not stop the others.
     void submitBatch(std::size_t n, const Task& task);
+
+    /// The default of getBatchWakeEachMax(): see submitBatch. Set by the
+    /// helper-count sweep on Z (2026-12-10, dev's PLAN.md, E4): up to 4 copies a
+    /// notify_one each is no worse than notify_all after any gap; at 5 it is mixed,
+    /// and from 6 it loses with no gap.
+    static constexpr std::size_t kDefaultBatchWakeEachMax = 4;
+
+    /// The largest batch submitBatch wakes with one notify_one per copy; a larger
+    /// one gets one notify_all. For benchmarks that compare the two wakes
+    /// (tools/bench/sched_probe's SCHED_WAKE_EACH_MAX); 0 gives every batch of two
+    /// or more one notify_all, as before the E4 change.
+    void setBatchWakeEachMax(std::size_t n) noexcept {
+        wakeEachMax_.store(n, std::memory_order_relaxed);
+    }
+    std::size_t getBatchWakeEachMax() const noexcept {
+        return wakeEachMax_.load(std::memory_order_relaxed);
+    }
 
     /// Queue-lock acquisitions made by submit, submitVoid and submitBatch since the
     /// pool was built (one per call). A statistic for tests: it shows a batch costs
@@ -182,8 +205,8 @@ class ThreadPool {
     /// Worker threads
     std::vector<std::thread> workers_;
 
-    /// Task queue
-    std::queue<Task> tasks_;
+    /// Task queue: FIFO, a deque so that submitBatch can take back its own copies
+    std::deque<Task> tasks_;
 
     /// Synchronization primitives
     mutable std::mutex queueMutex_;
@@ -199,6 +222,9 @@ class ThreadPool {
 
     /// Tasks queued by the submit functions (getSubmittedTaskCount)
     std::atomic<std::size_t> submittedTasks_{0};
+
+    /// submitBatch's wake cut-off (getBatchWakeEachMax)
+    std::atomic<std::size_t> wakeEachMax_{kDefaultBatchWakeEachMax};
 
     /// C++20 atomic notification support for better performance
     /// @note These improve upon traditional condition variables for simple state changes

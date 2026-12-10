@@ -302,6 +302,13 @@ if(TEST test_pool_nested_concurrent)
     set_tests_properties(test_pool_nested_concurrent PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
 
+# A batch that fails to queue runs nothing (E4, gap 2 of the pool review). Replaces the global
+# operator new in its own executable to inject std::bad_alloc.
+create_libstats_gtest(test_pool_submit_batch_rollback test_pool_submit_batch_rollback.cpp)
+if(TEST test_pool_submit_batch_rollback)
+    set_tests_properties(test_pool_submit_batch_rollback PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+endif()
+
 # =======================================================================
 # LEVEL 3 TESTS: Advanced Infrastructure
 # =======================================================================

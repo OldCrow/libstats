@@ -16,8 +16,10 @@ r<k>_trace_*.csv. Prints, as Markdown:
       machine's high thread count.
 
 Then the runbook's stop conditions on the gap tables: PARALLEL more than 1.25x slower than
-VECTORIZED at 25,000 or above (on the mean of the rounds), or more than 1.10x slower at any size in
-every round. A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
+VECTORIZED at 25,000 or above (on the mean of the rounds); at any size, more than 1.10x slower in
+every round back to back and after gaps up to 2 ms, or more than 1.25x slower on the mean after
+gaps of 20 ms or more (the long-gap condition, user 2026-12-10: the first wake after a long idle
+gap costs a cheap row up to about 25%, which the release documents state). A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
 condition holds, so a script can tell.
 """
 
@@ -40,7 +42,9 @@ BASELINES = {
 CROSSOVER = 1.25  # PARALLEL at least this much faster
 STOP_LARGE = 1.25  # P/V above this at STOP_LARGE_FROM or above, on the mean
 STOP_LARGE_FROM = 25000
-STOP_ANY = 1.10  # P/V above this at any size in every round
+STOP_ANY = 1.10  # P/V above this at any size in every round, gaps below STOP_LONG_GAP_US
+STOP_LONG_GAP_US = 20000  # from this gap on, the long-gap condition replaces STOP_ANY
+STOP_LONG = 1.25  # P/V above this at any size after a long gap, on the mean
 
 
 def read_gap(paths):
@@ -143,7 +147,10 @@ def main():
         for n in sizes:
             if n in m and n >= STOP_LARGE_FROM and m[n] > STOP_LARGE:
                 stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LARGE} (mean)")
-            if n in per and per[n] and len(per[n]) == rounds and all(r > STOP_ANY for r in per[n]):
+            if gap >= STOP_LONG_GAP_US:
+                if n in m and m[n] > STOP_LONG:
+                    stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LONG} (mean, long gap)")
+            elif n in per and per[n] and len(per[n]) == rounds and all(r > STOP_ANY for r in per[n]):
                 stops.append(f"{dist} {kind} {gap} us at {n}: P/V {', '.join(f'{r:.2f}' for r in per[n])} > {STOP_ANY} in every round")
 
     worst = max(((r, k, n) for k in run for n, r in ratios(run[k])[0].items()), default=None)
@@ -174,7 +181,8 @@ def main():
         for s in stops:
             print(f"- STOP: {s}")
         return 3
-    print(f"None: no P/V above {STOP_LARGE} at {STOP_LARGE_FROM:,} or above, none above {STOP_ANY} in every round.")
+    print(f"None: no P/V above {STOP_LARGE} at {STOP_LARGE_FROM:,} or above, none above {STOP_ANY} in every round "
+          f"below a {STOP_LONG_GAP_US / 1000:g} ms gap, none above {STOP_LONG} on the mean from it.")
     return 0
 
 

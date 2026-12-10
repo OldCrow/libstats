@@ -862,10 +862,14 @@ constexpr std::size_t none_parallel_threshold(DistributionType dist, OperationTy
 // the cost per element is the row's on the tier (ISA and core), so it sits here
 // beside the crossovers.
 //
-// kWakeFloorNs: macOS 25 us (Kaby Lake and M1), Windows 10 us (Zen 4), elsewhere
-// 25 us (Linux on Ivy Bridge reads 1.080 of the best rule at 10 us against 1.101
-// at 25; 25 wakes fewer helpers on the Linux machines not measured). A misjudged
-// floor costs 2-11% on a cheap row's worst state, never correctness.
+// kWakeFloorNs: 25 us on every platform. macOS (Kaby Lake and M1) and Linux (Ivy
+// Bridge reads 1.080 of the best rule at 10 us against 1.101 at 25; 25 wakes fewer
+// helpers on the Linux machines not measured) chose it in E2; Windows moved from
+// 10 us to 25 in E4 (dev's PLAN.md, 2026-12-10). A misjudged floor costs time,
+// never correctness: 2-11% on a cheap row's worst state on macOS and Linux, but
+// on Windows (Zen 4) 10 us costs 40-60% after a long idle gap (LogNormal PDF
+// 10,000 after a 20 ms gap reads 1.39-1.61 of VECTORIZED at 10 us, 1.00-1.13 at
+// 25; docs/bench-evidence/2026-12-09-zen4-e4-chain/).
 //
 // Row costs are VECTORIZED ns per element, back to back. PROVISIONAL: taken from
 // each tier's v3.0.0 dispatcher bundle, captured before the pool change, and
@@ -873,13 +877,7 @@ constexpr std::size_t none_parallel_threshold(DistributionType dist, OperationTy
 // floor (every helper); always give a new row a cost.
 // ============================================================================
 
-#if defined(__APPLE__)
 constexpr double kWakeFloorNs = 25000.0;
-#elif defined(_WIN32)
-constexpr double kWakeFloorNs = 10000.0;
-#else
-constexpr double kWakeFloorNs = 25000.0;
-#endif
 
 /**
  * @brief VECTORIZED cost per element, in ns, of one distribution's three batch operations.
