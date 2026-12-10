@@ -61,10 +61,14 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   stop condition (LogNormal PDF at 10,000–15,000 after a gap, PARALLEL
   up to 1.70× slower), traced the same day: the caller held in the
   helpers' `notify_all`, and after a long gap the wake itself; a chained
-  wake and a late-claim rule were tried and ruled out.
-  Next concrete step: the user's decision on the wake, the Windows floor
-  and the 1.10× condition after long gaps [OPEN]; K, M and I hold E4
-  until then, by the "E4 runbook" under E4**
+  wake and a late-claim rule were tried and ruled out. The user decided
+  the wake, the Windows floor (25 µs) and the long-gap condition
+  [2026-12-10]; the change is built and E4 rerun on Z the same day, with
+  one stop by 0.07 (LogNormal 15,000 after a 20 ms sleep) that a
+  six-round repeat of the cell and a repeat of the full E4 do not
+  reproduce (prototype `d7dd569`). Next concrete step: the user decides
+  whether E4 on Z is done on the repeat [OPEN]; K, M and I hold E4 until then, by the
+  "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3002,7 +3006,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
        The floor's value is keyed by OS, the cost by tier**: F = 25 µs on
        macOS, 10 µs on Windows, 25 µs on Linux (I reads 1.080 at 10
        against 1.101 at 25; 25 wakes fewer helpers on the unmeasured Linux
-       machines). The helpers woken are N ÷ (F[OS] ÷ cost[tier][row]),
+       machines). [Superseded for Windows, user, 2026-12-10: 25 µs, since
+       10 costs Z 40–60% on the cheapest row after a long gap; "E4 on Z"
+       under the E4 runbook. F is now 25 µs everywhere.] The helpers woken are N ÷ (F[OS] ÷ cost[tier][row]),
        capped at T−1. **(3) The cost source**: a per-tier table of each
        row's cost per element (or the elements per helper it implies),
        beside the crossovers in `dispatch_thresholds.h`, captured in step
@@ -3757,9 +3763,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
      hash; a scalar control that exits 0; a ThreadSanitizer warning; on
      M, `MinWokenOnE` below 7; FORCE_PARALLEL more than 1.25× slower
      than FORCE_VECTORIZED at 25,000 or above (the prototype sitting's
-     condition), or more than 1.10× slower at any size in both rounds
-     (the floor's purpose). A crossover that still moves with the gap
-     is a result, not a stop.
+     condition), or at any size more than 1.10× slower in both rounds
+     back to back and after gaps up to 2 ms (the floor's purpose), or
+     more than 1.25× slower on the mean after gaps of 20 ms or more
+     [amended, user, 2026-12-10: the first wake after a long idle gap
+     costs a cheap row up to about 25%, no wake or floor removes it on
+     Z, and the release documents state it; `e4_analyze.py` encodes
+     it]. A crossover that still moves with the gap is a result, not a
+     stop.
      *Order*: Z first (step 0 and the runbook, which tests the tools),
      then K, M and I concurrently; none needs another's result.
      **E4 on Z [2026-12-09; prototype `f579e3c`, evidence `fa023c5`,
@@ -3845,6 +3856,72 @@ From the four L7 results and Z's `pool_wake_bench` run.
      the loss at 10,000 (1.00–1.13) and costs Poisson part of its gain
      (15,000 busy 2 ms 0.36 → 0.45); (c) the 1.10× condition after a
      20 ms gap for a one-helper batch.
+     **Decided [user, 2026-12-10]**: (a) `submitBatch` wakes with a
+     `notify_one` per copy up to a cut-off and one `notify_all` above,
+     the cut-off from a helper-count sweep; (b) the Windows floor is
+     25 µs, and the floor comment states that 10 µs costs Z 40–60%
+     after a long gap (the old "2-11%" held for macOS and Linux only);
+     (c) the 1.10× condition stands back to back and after gaps up to
+     2 ms, and after gaps of 20 ms or more the condition is 1.25× on the
+     mean; the release documents state the first wake's cost after a
+     long idle gap (up to about 25% on a cheap row). The pool review's
+     gap 2 (`bad_alloc`) goes in the same change.
+     **The sweep [2026-12-10; evidence
+     `docs/bench-evidence/2026-12-10-zen4-e4-sweep/`, `d7dd569`]**:
+     Poisson 2,000–11,000 (2–11 helpers at 10 µs), `notify_all` against
+     a `notify_one` per copy under one lock and the probe's loop; gaps
+     busy 0, 2, 20 ms and sleep 2, 20 ms; two rounds, quiet. [DERIVED]
+     **The cut-off is 4**: at 2–4 helpers 14 of 15 cells read lower with
+     `notify_one` on the mean (the 15th, 2 helpers after a 2 ms sleep,
+     has one round at 1.49 inside the cell's spread), and it removes
+     `notify_all`'s worst cells (2 helpers after a 20 ms sleep 2.58,
+     2.48 → 0.86, 1.75); at 5 it is mixed; from 6 it loses with no gap
+     in both rounds (6: 0.42, 0.40 against 0.36, 0.37).
+     **E4 change [prototype `d7dd569`, 2026-12-10]**: `submitBatch`
+     wakes as decided with `kDefaultBatchWakeEachMax = 4`
+     (`ThreadPool::setBatchWakeEachMax` for benchmarks; `sched_probe`'s
+     `SCHED_WAKE_EACH_MAX`); a push that throws pops the copies already
+     queued, under the lock, then rethrows, so no copy runs (stronger
+     than the review's "set `next` to `count`"; the queue is now a
+     `std::deque`); `kWakeFloorNs` is 25 µs on every platform;
+     `e4_analyze.py` encodes the amended condition. New test
+     `test_pool_submit_batch_rollback` [result: fails on the unfixed
+     `submitBatch` on Z with clang-cl, copies of a batch that threw ran
+     or stayed queued at k = 3–8; passes fixed, 20/20]: it replaces
+     `operator new` to throw at the k-th allocation and is skipped under
+     sanitizers. An end-to-end variant through `parallelForSlices` was
+     dropped: the warm global queue never allocates during the pushes,
+     so it passed unfixed.
+     **E4 rerun on Z [2026-12-10; evidence
+     `docs/bench-evidence/2026-12-10-zen4-e4-rerun/`, `d7dd569`]: one
+     stop under the amended condition; K, M and I held [OPEN, user
+     decides].** Both compilers 0 warnings (incremental), 140/140 under
+     cl.exe, 156/156 every label under clang-cl, the new and nested
+     tests 20/20, identity `mismatched=0` and hash `8b24693940573814` at
+     12, 6 and 7 threads (scalar control exits 2), guards 5/5. Quiet run
+     11:05–11:23, every gate 7.9% or less. **The stop**: LogNormal PDF
+     15,000 after a 20 ms sleep, P ÷ V 1.32 on the mean (1.47, 1.19)
+     against 1.25; E4 read 1.05 there, with three helpers at 10 µs where
+     25 µs gives one. Everything else meets it; LogNormal 10,000 after
+     busy 2 / 20 ms and sleep 2 / 20 ms 1.36 / 1.70 / 1.51 / 1.47 →
+     1.00 / 0.95 / 1.01 / 1.02, 15,000 busy 20 ms 1.31 → 1.12. The floor
+     costs larger sizes part of their gain (LogNormal 50,000 back to
+     back 0.25 → 0.36, Poisson 10,000 busy 2 ms 0.43 → 0.63). **The
+     cell repeated** (same library and gate, LogNormal only, six
+     rounds): 15,000 after a 20 ms sleep 0.57–1.06, mean 0.90; nothing
+     above 1.15 at 10,000–25,000 after either 20 ms gap. The clock probe
+     read 625–655 ms there against 689–815 in the full run. [Inference,
+     untested] the full run's cell ran in a slower clock state or after
+     other rows in the same process; a one-helper batch is the most
+     sensitive to either. **The full E4 repeated [user, 2026-12-10;
+     `.../2026-12-10-zen4-e4-rerun/repeat/`]: no stop condition.**
+     18:03–18:21, same library, gates 5.9% or less. Worst P ÷ V 1.18,
+     LogNormal 10,000 after a 20 ms sleep (1.21, 1.15); the rerun's
+     stop cell reads 1.11, 1.06. [DERIVED] the cheapest row after a long
+     gap moves between about 1.0 and 1.5 from sitting to sitting on Z,
+     the first-wake cost the release documents state. Open [user
+     decides]: whether E4 on Z is done on the repeat, which lets K, M
+     and I run E4 on `d7dd569`.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3874,7 +3951,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    late join only on a full wake, at once otherwise and under the E key;
    the floor per OS (macOS 25 µs, Windows 10, Linux 25) and each row's
    cost per tier from a table; the E-cluster key on Apple silicon; yield
-   with a 50 µs bound. **The rule is in the prototype's library (Z,
+   with a 50 µs bound (Windows' floor moved to 25 µs in E4, user,
+   2026-12-10). **The rule is in the prototype's library (Z,
    2026-12-07, `0b8e3a7`; 138/138 under both Windows compilers, CI
    green). The native checks are done on K, M (2026-12-07) and I
    (2026-12-08) ("Native-checks runbook" under "Implementing the decided
@@ -3889,10 +3967,13 @@ From the four L7 results and Z's `pool_wake_bench` run.
    helper's piece holds the call after a long gap; one `notify_one` per
    helper removes the first ("Traced on Z" there). A crossed run that
    night ruled out a chained wake and a late-claim rule, and found the
-   loss after a long gap is the wake itself. Next concrete step:
-   the user's decision on the wake's cut-off, the Windows floor and the
-   1.10× condition after long gaps [OPEN]; K, M and I hold E4 until
-   then**.
+   loss after a long gap is the wake itself. The wake (a `notify_one`
+   per copy up to 4), the Windows floor (25 µs) and the long-gap
+   condition are decided (user, 2026-12-10), built, and E4 rerun on Z:
+   one stop by 0.07 that a six-round repeat of the cell and a repeat
+   of the full E4 do not reproduce ("E4 rerun on Z" under the E4
+   runbook). Next concrete step: the user decides whether E4 on Z is
+   done on the repeat [OPEN]; K, M and I hold E4 until then**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
@@ -3963,9 +4044,13 @@ hot path lands before step 7's capture.
    the open decision there). A candidate that entry does not name
    [OPEN, unmeasured]: a chained wake, where the caller wakes one helper
    and each helper wakes the next before it starts work, so the caller
-   pays for one wake at any helper count.
+   pays for one wake at any helper count. [Measured and ruled out on Z,
+   2026-12-09; the wake is now a `notify_one` per copy up to 4 copies
+   and one `notify_all` above, 2026-12-10, "E4 change" under the E4
+   runbook.]
 2. **A failed allocation in `submitBatch` can leave helpers with a dead
-   context** [DERIVED from the code; not reproduced]: the push loop can
+   context** [DERIVED from the code; reproduced and fixed on Z,
+   2026-12-10, see "E4 change" under the E4 runbook]: the push loop can
    throw `bad_alloc` after queueing some copies, against its "all or
    nothing" comment; `runSliceJob` unwinds, and the queued helpers later
    call the kernel through the caller's dangling context. Out of memory
