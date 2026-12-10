@@ -59,8 +59,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the nested and concurrent tests, n = 139, and the run scripts; CI
   green]. E4 on Z is done [2026-12-09, evidence `fa023c5`] with one
   stop condition (LogNormal PDF at 10,000–15,000 after a gap, PARALLEL
-  up to 1.70× slower). Next concrete step: the user's decision on it
-  [OPEN]; K, M and I hold E4 until then, by the "E4 runbook" under E4**
+  up to 1.70× slower), traced the same day: the caller held in the
+  helpers' `notify_all`, and after a long gap a late helper's piece.
+  Next concrete step: the user's decision on the wake, the Windows floor
+  and the 1.10× condition after long gaps [OPEN]; K, M and I hold E4
+  until then, by the "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3781,6 +3784,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
      the caller alone; after a gap they start late, each claims a piece,
      and the call waits for them, since the floor is priced on a
      back-to-back cost.
+     **Traced on Z [2026-12-09; user: trace before deciding]: two costs,
+     not late helpers alone.** (1) `sched_probe` (`e4_trace_z.ps1`,
+     evidence `d433686`, `2026-12-09-zen4-e4-trace/`): its copy of the
+     rule (`guided/F10r`) reproduces `lib` in every cell. With 2–3 helpers
+     `submitBatch` calls `notify_all`, waking all 11 idle workers, and the
+     caller reaches its first claim 13.7 µs into the call back to back,
+     18.5 after a busy 2 ms gap, 26.2 after 20 ms, 82.5 after a 20 ms
+     sleep; the call ends 1–3 µs later. A 25 µs floor (no helper at
+     10,000) removes the loss there after busy gaps (0.94–1.01) but leaves
+     15,000 at busy 20 ms at 1.11–1.18. (2) The wake compared
+     [user, 2026-12-09] (`-Wakes batch,loop`, evidence
+     `dd7cd50`, `2026-12-09-zen4-e4-wake/`): one `notify_one` per helper cuts the
+     caller's wake 3–5× (LogNormal 10,000: 13.8 → 2.8 µs back to back,
+     27.2 → 6.6 busy 20 ms, 84.8 → 23.4 sleep 20 ms). `guided/F10r` ÷
+     `vec`, batch → loop, LogNormal 10,000: back to back 0.82 → 0.66–0.69,
+     busy 2 ms 1.32–1.35 → 1.01, busy 20 ms 1.57–1.64 → 1.43, sleep
+     20 ms 1.65–1.94 → 1.21–1.49; 15,000 busy 20 ms unchanged (1.18–1.24).
+     Poisson, 10–11 helpers: loop costs a little back to back (10,000:
+     0.32 → 0.36–0.37; 15,000: 0.28 → 0.32), nothing consistent after 20 ms.
+     *Inference, untested*: the wake is one cost, which `notify_one` per
+     helper removes for a few helpers; the other, after a long gap, is a
+     late helper's claimed piece on a core just out of idle, which no wake
+     removes and only fewer helpers would. **Open [user decides]**: the
+     wake (`notify_one` per helper below some helper count, `notify_all`
+     above), the Windows floor (10 or 25 µs), and whether the 1.10×
+     condition stands after long gaps for the cheapest row, where neither
+     change nor both meet it at 15,000 after 20 ms (the (i)/(ii)
+     question).
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3820,8 +3851,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (2026-12-09, `f579e3c`, n = 139, CI green; "Step 0 done on Z" under
    the E4 runbook). E4 on Z is done (2026-12-09) with one stop
    condition: LogNormal PDF at 10,000–15,000 after a gap, PARALLEL up to
-   1.70× slower ("E4 on Z" under the E4 runbook). Next concrete step:
-   the user's decision on it [OPEN]; K, M and I hold E4 until then**.
+   1.70× slower ("E4 on Z" under the E4 runbook). Traced on Z the same
+   day: the caller is held in `submitBatch`'s `notify_all`, and a late
+   helper's piece holds the call after a long gap; one `notify_one` per
+   helper removes the first ("Traced on Z" there). Next concrete step:
+   the user's decision on the wake, the Windows floor and the 1.10×
+   condition after long gaps [OPEN]; K, M and I hold E4 until then**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
