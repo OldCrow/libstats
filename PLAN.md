@@ -1251,8 +1251,8 @@ Standing:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-12-09. #342 has no
-milestone [OPEN]; no open PRs.
+Last reconciled against live GitHub state: 2026-12-09. No open issue
+without a milestone; no open PRs.
 - GitHub is the collaborator-facing source for issues and milestones;
   this file is the agent-facing state. When creating, closing, retitling
   or moving an issue or milestone, update this file in the same change.
@@ -1275,14 +1275,16 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   - Contracts, API and docs: #220, #253, #269. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219.
   - Speed and the parallel layer: #178, #283, #284, #319, #321.
-- **#3 v3.1.0 — New Distributions (Extended)** (8 open): #58 GEV, #59
+- **#3 v3.1.0 — New Distributions (Extended)** (9 open): #58 GEV, #59
   LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
   BetaBinomial + Zipf, and #307 (the fixed 4,096-element gate in
   `parallelForSlices`). Settle #62's Zipf CDF design before planning; it
   scopes corvus work. Also #338 (a batch quantile for the corvus-backed
   inverses) and #339 (corvus scalar code paths; waits on corvus #110):
   #156's follow-ups, performance work and not new distributions, placed
-  here as the first release after v3.0.1.
+  here as the first release after v3.0.1. Also #342 (one large
+  VECTORIZED LogNormal PDF call 1.6× slower per element than the same
+  work in pieces; serial path, cause untested) [user, 2026-12-09].
 - **#4 Post-v3 — Architecture Refactor** (8 open): #40, #41, #42, #43,
   #128, #222, #282, #285. #282 (one slice callable per batch site behind
   one scheduling seam) is the first step of #43 and is wanted whatever
