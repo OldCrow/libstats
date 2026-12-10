@@ -55,8 +55,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the E cluster's size [user, 2026-12-08]; I 2026-12-08, no stop
   condition). E3 is done on Z [2026-12-08, prototype `3c5702e`: no
   regression at large sizes, no contention at the library's piece
-  sizes]. Next concrete step: Z's E4 preparation (the nested and
-  concurrent tests, the run scripts), then E4 on all four by the
+  sizes]. E4's step 0 is done on Z [2026-12-09, prototype `f579e3c`:
+  the nested and concurrent tests, n = 139, and the run scripts; CI
+  green]. Next concrete step: E4 on Z, then K, M and I, by the
   "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
@@ -3547,8 +3548,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      policy, showing no deadlock and that a pool thread always joins.
      **E4 runbook [Z, 2026-12-08; its choices accepted by the user,
      2026-12-08 (sleeping gaps added, seven sizes, the default thread
-     count only, the 1.10× stop condition); not yet run; step 0 is owed
-     by Z before any machine starts].** Two halves: correctness, which
+     count only, the 1.10× stop condition); step 0 done on Z
+     (2026-12-09, below); the runbook itself not yet run].** Two halves: correctness, which
      needs no quiet machine, and one quiet measurement of the rule as it
      ships. There is one caller policy now (E2 decided), so "under each
      caller policy" above reduces to: the caller is a user thread, or a
@@ -3588,6 +3589,29 @@ From the four L7 results and Z's `pool_wake_bench` run.
      unquiet; `pool_trace` calls the job without a floor). (3) Z writes
      the new test count and the head to pull into this runbook, then
      runs the runbook itself.
+     **Step 0 done on Z [2026-12-09; prototype `f579e3c`]: n = 139; pull
+     `f579e3c` or later.** The new file holds tests (i)–(vi) in that
+     order, each under a 60 s watchdog (ctest `TIMEOUT` 300 behind it),
+     serial; (ii) sizes its slow job at max(3 s, 20× the batches alone)
+     and passes if B returns within half of it while A still runs.
+     Shown to fail unfixed (built against `3e42948`, Z, clang-cl):
+     (iii), (iv) and (v) deadlock and the watchdog ends the process; (ii)
+     fails (B 2.9 s of A's 3 s job, 7 ms alone); (i) and (vi) pass on
+     both sides, as they pin behaviour, not a defect. 0 warnings and
+     139/139 under clang-cl and cl.exe; the new file 20/20 under each;
+     CI green on `f579e3c` (run 48430667557; ThreadSanitizer 139/139, no
+     warning). The library's arithmetic paths are unchanged, so step (e)
+     expects each machine's native-checks hash. Tools: `e4_z.ps1` builds
+     both benches with the flags of a library TU from `build-clangcl`'s
+     `build.ninja` (0 warnings) before its gate; `e4_run.sh` takes
+     `GAP=`, `TRACE=`, `LIB=`, `OUT=`, `MAX_LOAD=` and stops if either
+     binary is older than `LIB`; `e4_analyze.py <run dir> --machine
+     K|M|I|Z` prints tables A and B, the even-split baselines taken from
+     the four sittings above (traces: K's and Z's from their
+     `-pool-split/trace/`, I's and M's from `-pool-proto/trace/`, at the
+     high thread count), and the stop conditions, exiting 3 on one. Z's
+     smoke run (`-Smoke`, unquiet): five processes, exit 0, no standby
+     event; no stop condition.
      *Correctness, every machine (K, M, I, Z), in this order.* (a)
      Session start as `AGENTS.md` has it; in the prototype worktree
      `git fetch origin`, `git pull --rebase` to step 0's head or later;
@@ -3721,11 +3745,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (2026-12-08) ("Native-checks runbook" under "Implementing the decided
    rule — who and in what order"). E3 is done on Z (2026-12-08; no
    regression at large sizes, no contention at the library's piece
-   sizes; "E3 done on Z" under E3). Next concrete step: Z's E4
-   preparation (step 0 of the "E4 runbook" under E4: the nested and
-   concurrent tests, the run scripts), then E4 on all four; M reruns
-   the sleeping `lib` cells with the woken-helper count in that
-   sitting (`MinWokenOnE=7`)**.
+   sizes; "E3 done on Z" under E3). E4's step 0 is done on Z
+   (2026-12-09, `f579e3c`, n = 139, CI green; "Step 0 done on Z" under
+   the E4 runbook). Next concrete step: E4 on Z by the "E4 runbook",
+   then K, M and I concurrently; M reruns the sleeping `lib` cells with
+   the woken-helper count in that sitting (`MinWokenOnE=7`)**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
