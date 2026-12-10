@@ -70,6 +70,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   step 5's gates and the merge of the prototype: the dependency floors
   (step 6), the capture with L1 on every machine and L2 again on I, K
   and M (step 7; "Three accuracy blocks" below), then "After the legs".
+- **The pool was read against a list of general thread-pool practices
+  [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
+  the order of work ("Best-practice review of the pool" under "Pool
+  design — decided"). Two are decisions for step 5's gates [OPEN, user]:
+  the floating-point contract and the `FreeLibrary` test on Z.
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
   `cmake/FindOrFetchCorvus.cmake` (the fetched tag; the `find_package`
@@ -3908,6 +3913,84 @@ From the four L7 results and Z's `pool_wake_bench` run.
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
 8. #52, #291, #323 and #333 close with the release.
+
+### Best-practice review of the pool — gaps and when [I, 2026-12-09; scheduling user, 2026-12-09]
+
+The prototype (`8f459a0`) read against a general list of thread-pool
+practices for C++20 across operating systems and ISAs [user's list]. Read
+only: nothing built or run. No choice made so far is shown to be a bad
+one; the practices declined (work stealing, a worker spin, QoS, a count of
+performance cores only) were each declined on fleet measurements. Five
+gaps, none of which interrupts E4. Two rules place them: a library change
+before K, M and I run E4 saves them a rerun, and a change to the PARALLEL
+hot path lands before step 7's capture.
+
+1. **The wake wakes every idle worker** [DERIVED]: `submitBatch` calls
+   `notify_all` for two or more helpers (`src/thread_pool.cpp`, "One wake
+   for the batch"). The practice is to wake as many workers as there is
+   work. **When: now; it is E4** ("Traced on Z" under the E4 runbook, and
+   the open decision there). A candidate that entry does not name
+   [OPEN, unmeasured]: a chained wake, where the caller wakes one helper
+   and each helper wakes the next before it starts work, so the caller
+   pays for one wake at any helper count.
+2. **A failed allocation in `submitBatch` can leave helpers with a dead
+   context** [DERIVED from the code; not reproduced]: the push loop can
+   throw `bad_alloc` after queueing some copies, against its "all or
+   nothing" comment; `runSliceJob` unwinds, and the queued helpers later
+   call the kernel through the caller's dangling context. Out of memory
+   only. Fix: on a throw, set the job's `next` to `count`, then rethrow.
+   **When: in the change that fixes the wake**, which touches both
+   functions and which Z reruns for anyway.
+3. **Floating-point control state** [DERIVED from the code; OPEN, user
+   decides at step 5's gates]: nothing reads or sets MXCSR or FPCR. The
+   caller now runs pieces of its own batch, so a caller with a
+   non-default rounding mode or flush-to-zero computes its pieces under
+   one state and the workers theirs under another; which thread claims
+   which piece is a race, so for that caller the result can differ run to
+   run and PARALLEL need not equal VECTORIZED. Callers in the default
+   state are unaffected. How each operating system sets a new thread's
+   state is from memory, not checked. **Recommended [I]: v3.0.0 states
+   "default floating-point environment" as a batch contract in the
+   release documents; passing the caller's state to the helpers is a
+   v3.1.x candidate** (code per MXCSR, FPCR and MSVC, a test per tier,
+   and it sits on every helper's start, so it would precede a capture).
+4. **Shutdown and unloading** [DERIVED from the code; untested]: the
+   global pool is a function-local static whose destructor joins its
+   threads, there is no public shutdown, and the build has a shared
+   target. On Windows a host that unloads `stats.dll` with `FreeLibrary`
+   runs that join under the loader lock. **When: one test on Z before
+   the merge** (load the DLL, run a PARALLEL batch, `FreeLibrary`, with a
+   timeout). If it hangs, a public shutdown goes in v3.0.0, the breaking
+   release; if not, the result is stated and nothing changes.
+5. **Thread count under an affinity mask or a container quota**
+   [DERIVED from the code]: `computeOptimalThreadCount` is
+   `std::thread::hardware_concurrency()`, so a process limited to 2 CPUs
+   on a 64-CPU host starts 64 threads and a large batch wakes 63
+   helpers. No fleet machine is limited, so E4 and the capture are not
+   affected; nor has any machine above 12 threads been measured (the
+   wake, contention on the claim counter). **Recommended [I], in three
+   parts**: (a) v3.0.0 keeps `LIBSTATS_THREAD_COUNT` as a documented
+   interface, which closes that open point under "Order of work", step
+   3; (b) the Linux affinity mask is read in a change of its own after
+   the merge, with a guard run under `taskset` on I; (c) container
+   quotas are v3.1.x, since no fleet machine can validate them.
+
+**Smaller items.**
+- With the work-stealing removal, which rewrites `thread_pool.h` anyway:
+  the unused members `tasksAvailable_` and `allTasksComplete_`, the class
+  comment (it still describes hyperthreading adaptation and `Result<T>`),
+  and names for the worker threads, which the profilers and the traces
+  would show.
+- v3.1.x, with one line in v3.0.0's documentation that they must not be
+  nested inside pool tasks: `parallelFor`, `parallelReduce` and
+  `parallelStatOperation` block on futures. No library code calls them;
+  they are public. Also `gaussian.cpp`'s fit, which calls
+  `arch::safe_for_each`, a second executor beside the pool.
+- Not scheduled: `SliceJob`'s `next`, `done` and read-only fields share a
+  cache line. E3 found no contention at 12 threads; revisit only if a
+  machine with many more threads shows it.
+- The worker loop writes a raw task's exception to `std::cerr`. No batch
+  reaches it (the job catches its own); noted, no change proposed.
 
 ### Prototype sitting — runbook [user, 2026-11-28; the legs run concurrently]
 
