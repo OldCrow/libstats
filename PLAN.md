@@ -60,7 +60,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   green]. E4 on Z is done [2026-12-09, evidence `fa023c5`] with one
   stop condition (LogNormal PDF at 10,000–15,000 after a gap, PARALLEL
   up to 1.70× slower), traced the same day: the caller held in the
-  helpers' `notify_all`, and after a long gap a late helper's piece.
+  helpers' `notify_all`, and after a long gap the wake itself; a chained
+  wake and a late-claim rule were tried and ruled out.
   Next concrete step: the user's decision on the wake, the Windows floor
   and the 1.10× condition after long gaps [OPEN]; K, M and I hold E4
   until then, by the "E4 runbook" under E4**
@@ -3817,6 +3818,33 @@ From the four L7 results and Z's `pool_wake_bench` run.
      condition stands after long gaps for the cheapest row, where neither
      change nor both meet it at 15,000 after 20 ms (the (i)/(ii)
      question).
+     (3) Wake, floor and late claim crossed [user, 2026-12-09; probe
+     `7b7c951`, evidence `afcb806`, `2026-12-09-zen4-e4-chain/`]: pairs batch,
+     loop, chain (Ivy's gap 1), and loop and chain with a late claim at
+     100% of a floor; floors 10 and 25 µs; LogNormal, Poisson, Gamma CDF.
+     [DERIVED] **The chain is out**: its wakes run in series, so a wide
+     wake loses (Poisson 10,000 busy 2 ms 0.47 → 0.68, Gamma CDF 10,000
+     busy 20 ms 0.24 → 0.34). **The late claim is out**: no consistent
+     effect at 10 µs; at 25 µs it costs LogNormal 15,000 back to back
+     0.62 → 1.01–1.05. **`loop` beats `batch` for 2–3 helpers**
+     (LogNormal 10,000 busy 2 ms 1.32 → 0.99) **and loses a little for
+     10–11** (Poisson 10,000 busy 2 ms 0.47 → 0.52); the cut-off between
+     3 and 10 is unmeasured. After a busy 20 ms gap at 10,000 under
+     `loop` the caller does every element and the call still ends at
+     36 µs against `vec`'s 26–28: the loss there is the wake, not a late
+     helper's piece, which corrects (2)'s inference. No wake and floor
+     meets 1.10× everywhere: at 25 µs with `loop`, LogNormal 15,000 (one
+     helper, one `notify_one` under every pair) reads 1.18 and 1.26
+     after a 20 ms sleep. **Not taken overnight** [the user allowed the
+     library change and an E4 rerun if the result was definitive]: the
+     floor and the 1.10× condition are still the user's, and an E4
+     rerun with the best pair stops again on that cell. Open [user
+     decides]: (a) the wake, `loop` below a cut-off and `batch` above,
+     the cut-off measured (helpers 4–9: Poisson at 4,000–9,000 elements)
+     or set at a stated count; (b) the Windows floor, where 25 µs removes
+     the loss at 10,000 (1.00–1.13) and costs Poisson part of its gain
+     (15,000 busy 2 ms 0.36 → 0.45); (c) the 1.10× condition after a
+     20 ms gap for a one-helper batch.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3859,9 +3887,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
    1.70× slower ("E4 on Z" under the E4 runbook). Traced on Z the same
    day: the caller is held in `submitBatch`'s `notify_all`, and a late
    helper's piece holds the call after a long gap; one `notify_one` per
-   helper removes the first ("Traced on Z" there). Next concrete step:
-   the user's decision on the wake, the Windows floor and the 1.10×
-   condition after long gaps [OPEN]; K, M and I hold E4 until then**.
+   helper removes the first ("Traced on Z" there). A crossed run that
+   night ruled out a chained wake and a late-claim rule, and found the
+   loss after a long gap is the wake itself. Next concrete step:
+   the user's decision on the wake's cut-off, the Windows floor and the
+   1.10× condition after long gaps [OPEN]; K, M and I hold E4 until
+   then**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
