@@ -3941,7 +3941,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      **E4 on Z is done [decided, user, 2026-12-10] on the repeat**
      (`2026-12-10-zen4-e4-rerun/repeat/`), with the rerun's stop
      recorded beside it. `4466ec9` differs from the measured library
-     only in that test. K, M and I run E4 on `4466ec9`.
+     only in that test. K, M and I run E4 on `4466ec9`; their brief,
+     with this runbook's changes since 2026-12-08 and the commands, is
+     the prototype's `tools/bench/E4_BRIEF_KMI.md` [2026-12-10].
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
