@@ -1,0 +1,33 @@
+2026-12-11T03:05:43Z load=7.76 e4 start sizes=4096,10000,15000,25000,50000,100000,200000 busy=0,2000,20000 sleep=2000,20000 trace=0,2000,20000 rounds=2 smoke=0 max_load=2.0
+2026-12-11T03:05:43Z load=7.76 waiting 180s
+2026-12-11T03:08:43Z load=1.65 start r1_gap_busy.csv
+2026-12-11T03:08:43Z load=1.65   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:11:42Z load=2.80 end exit=0
+2026-12-11T03:12:27Z load=1.64 start r1_gap_sleep.csv
+2026-12-11T03:12:27Z load=1.64   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:14:27Z load=2.76 end exit=0
+2026-12-11T03:15:43Z load=1.89 start r1_trace_gamma20000.csv
+2026-12-11T03:15:43Z load=1.89   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:15:47Z load=1.89 end exit=0
+2026-12-11T03:15:47Z load=1.89 start r1_trace_gamma15000.csv
+2026-12-11T03:15:47Z load=1.89   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:15:51Z load=1.90 end exit=0
+2026-12-11T03:15:51Z load=1.90 start r1_trace_lognormal10000.csv
+2026-12-11T03:15:51Z load=1.90   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:15:56Z load=1.90 end exit=0
+2026-12-11T03:15:56Z load=1.90 start r2_trace_lognormal10000.csv
+2026-12-11T03:15:56Z load=1.90   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:16:00Z load=1.83 end exit=0
+2026-12-11T03:16:00Z load=1.83 start r2_trace_gamma15000.csv
+2026-12-11T03:16:00Z load=1.83   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:16:04Z load=2.32 end exit=0
+2026-12-11T03:16:19Z load=1.96 start r2_trace_gamma20000.csv
+2026-12-11T03:16:19Z load=1.96   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:16:24Z load=2.36 end exit=0
+2026-12-11T03:16:54Z load=1.82 start r2_gap_sleep.csv
+2026-12-11T03:16:54Z load=1.82   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:18:54Z load=2.73 end exit=0
+2026-12-11T03:19:39Z load=1.96 start r2_gap_busy.csv
+2026-12-11T03:19:39Z load=1.96   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:22:38Z load=3.83 end exit=0
+2026-12-11T03:22:38Z load=3.83 e4 DONE

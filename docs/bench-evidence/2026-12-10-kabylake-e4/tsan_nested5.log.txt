@@ -1,0 +1,15 @@
+Test project /Users/wolfman/Development/libstats-proto/build-tsan
+    Start 22: test_pool_nested_concurrent (run 1/5)
+    Test #22: test_pool_nested_concurrent ......   Passed    5.66 sec
+    Start 22: test_pool_nested_concurrent (run 2/5)
+    Test #22: test_pool_nested_concurrent ......   Passed    5.62 sec
+    Start 22: test_pool_nested_concurrent (run 3/5)
+    Test #22: test_pool_nested_concurrent ......   Passed    5.61 sec
+    Start 22: test_pool_nested_concurrent (run 4/5)
+    Test #22: test_pool_nested_concurrent ......   Passed    5.81 sec
+    Start 22: test_pool_nested_concurrent (run 5/5)
+1/1 Test #22: test_pool_nested_concurrent ......   Passed    5.72 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =  28.43 sec
