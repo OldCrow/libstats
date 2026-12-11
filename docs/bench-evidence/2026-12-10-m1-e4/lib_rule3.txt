@@ -1,0 +1,28 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct,WakeEachMax
+Poisson,10000,2000,8,vec,39.171,38.871,42.633,301,1,sleep,3023.6,loop,0,-,0.000,0,0.000,0,4
+Poisson,10000,2000,8,lib,16.617,13.875,24.571,318,1,sleep,3026.0,loop,0,-,0.000,3,1.000,0,4
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=318,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+Poisson,10000,20000,8,vec,39.337,39.163,41.383,38,1,sleep,26162.8,loop,0,-,0.000,0,0.000,0,4
+Poisson,10000,20000,8,lib,18.333,14.079,29.033,39,1,sleep,24649.2,loop,0,-,0.000,3,1.000,0,4
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=2545,FloorHelpers=3,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=39,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+Poisson,15000,2000,8,vec,39.111,38.847,42.428,283,1,sleep,3024.1,loop,0,-,0.000,0,0.000,0,4
+Poisson,15000,2000,8,lib,15.078,12.556,25.017,313,1,sleep,3025.5,loop,0,-,0.000,5,1.000,0,4
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=313,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+Poisson,15000,20000,8,vec,39.364,39.039,44.742,39,1,sleep,25276.1,loop,0,-,0.000,0,0.000,0,4
+Poisson,15000,20000,8,lib,17.211,12.864,31.439,40,1,sleep,26113.2,loop,0,-,0.000,5,1.000,0,4
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=2545,FloorHelpers=5,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=40,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+LogNormal,10000,2000,8,vec,15.983,15.537,17.100,325,1,sleep,3021.1,loop,0,-,0.000,0,0.000,0,4
+LogNormal,10000,2000,8,lib,9.933,8.267,13.912,333,1,sleep,3020.4,loop,0,-,0.000,1,1.000,0,4
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=333,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+LogNormal,10000,20000,8,vec,16.938,16.450,22.929,40,1,sleep,24724.1,loop,0,-,0.000,0,0.000,0,4
+LogNormal,10000,20000,8,lib,11.950,9.392,15.458,40,1,sleep,26222.3,loop,0,-,0.000,1,1.000,0,4
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=5980,FloorHelpers=1,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=40,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+LogNormal,15000,2000,8,vec,15.514,15.275,16.869,313,1,sleep,3018.9,loop,0,-,0.000,0,0.000,0,4
+LogNormal,15000,2000,8,lib,8.519,6.950,13.308,327,1,sleep,3024.0,loop,0,-,0.000,2,0.985,0,4
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=5,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=322,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=2,MaxWokenOnP=2,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+LogNormal,15000,20000,8,vec,16.206,15.886,17.028,39,1,sleep,26460.5,loop,0,-,0.000,0,0.000,0,4
+LogNormal,15000,20000,8,lib,9.722,8.069,14.611,40,1,sleep,25495.6,loop,0,-,0.000,2,1.000,0,4
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=5980,FloorHelpers=2,CallsOnP=0,RunnersOnP=0,MaxRunnersOnP=0,OverOnP=0,CallsOnE=40,RunnersOnE=4,MaxRunnersOnE=4,WokenOnP=0,MaxWokenOnP=0,WokenOnE=7,MinWokenOnE=7,MaxWokenOnE=7
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

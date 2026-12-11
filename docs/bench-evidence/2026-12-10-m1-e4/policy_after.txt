@@ -1,0 +1,14 @@
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by Claude, AddressBookSourceSync, caffeinate, caffeinate, caffeinate, caffeinate, runningboardd)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1

@@ -1,0 +1,129 @@
+date_utc:    2026-12-11T03-00-52Z
+proto:       d90f8e6dd4ed792225bfc2067c4a2251c879ad3a (proto/v3.0.0-pool-wake) dirty=0
+machine:     Macmini9,1 Apple M1, macOS 27.2.1 (26B131)
+kernel:      Darwin 27.2.0 arm64
+cores:       8 physical, 8 logical (4 performance, 4 efficiency)
+caches:      L1d 65536 L2 4194304
+compiler:    Apple clang version 21.0.0 (clang-2100.4.1.1)
+build_type:  Release
+corvus:      v1.2.1
+bench flags: -O3 -DNDEBUG -std=c++20 -Wall -Wextra -I/Users/wolfman/Development/libstats-proto-pool-wake/include -I/Users/wolfman/Development/libstats-proto-pool-wake/include/libstats -I/Users/wolfman/Development/libstats-proto-pool-wake/build-release/generated -isystem /Users/wolfman/Development/libstats-proto-pool-wake/build-release/_deps/corvus-src/include <src> /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a /Users/wolfman/Development/libstats-proto-pool-wake/build-release/_deps/corvus-build/libcorvus.a -L/opt/homebrew/lib -lhwy -lhwy_contrib -lpthread
+uptime:      22:12  up 2 days,  2:14, 1 user, load averages: 20.75 33.14 26.20
+LIBSTATS_THREAD_COUNT=unset SCHED_WAKE_EACH_MAX=unset
+gate:        ambient CPU < 8% in two consecutive 10 s windows before each bench process, noise processes suspended through it (m_gate.sh)
+suspended during the runs: 'mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper|biomesyncd|duetexpertd|AMPLibraryAgent|app_inkwell'
+binaries:
+af9e7ece6548e430b636d3651539bbfcb22f2cdd8ee96a04391e4eb149de3eba  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+6848d8c0d1ac1f1fdb220f3dcb89506ad37916de55846e7016e97ad222661ab0  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/_deps/corvus-build/libcorvus.a
+3f8439d9adf7955a9cdf1939a4614c149b0703e85707815fc1b1924b12c0a3c1  /Users/wolfman/Development/libstats-m-2026-12-10/bin/sched_probe
+2b0af117478a1e8d12e0ffb9fb0673357a8f06bb37632ab914dcf98b7c81068f  /Users/wolfman/Development/libstats-m-2026-12-10/bin/batch_gap_bench
+79851d7ab31223b965446abbdf43fdb1d45ee7e995a5e43d986dc34167eeeb16  /Users/wolfman/Development/libstats-m-2026-12-10/bin/pool_trace
+bac1b9dc74f5a3c67c0c06374100ddcb0ac985f04ba5f4e9c72855cf6ca810fd  /Users/wolfman/Development/libstats-m-2026-12-10/m_gate.sh
+1a0246202f0fd75714ffa5df1322ae58e15b18b664fe60b24d06df86679b930a  /Users/wolfman/Development/libstats-m-2026-12-10/m_e4.sh
+sleep check: 2.87 ms per 2 ms sleep
+
+clock policy (pmset -g):
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by caffeinate, caffeinate, Claude)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+
+assertions (pmset -g assertions):
+2026-12-10 22:12:04 -0500 
+Assertion status system-wide:
+   BackgroundTask                 0
+   ApplePushServiceTask           0
+   UserIsActive                   1
+   PreventUserIdleDisplaySleep    0
+   SoftwareUpdateTask             0
+   PreventSystemSleep             1
+   PreventSystemSleepSecurityIndicator 0
+   ExternalMedia                  1
+   PreventUserIdleSystemSleep     1
+   NetworkClientActive            0
+Listed by owning process:
+   pid 87419(caffeinate): [0x00028d580001871b] 00:11:11 PreventUserIdleSystemSleep named: "caffeinate command-line tool"  
+	Details: caffeinate asserting on behalf of Process ID 87403
+	Created for PID: 87403. 
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+   pid 87419(caffeinate): [0x00028d580007871c] 00:11:11 PreventSystemSleep named: "caffeinate command-line tool"  
+	Details: caffeinate asserting on behalf of Process ID 87403
+	Created for PID: 87403. 
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+   pid 76110(Claude): [0x000288ae0001831f] 00:31:05 NoIdleSleepAssertion named: "Electron"  
+   pid 524(WindowServer): [0x000287f6000981ea] 00:10:42 UserIsActive named: "com.apple.iohideventsystem.queue.tickle serviceID:100096c6a service:AppleHIDKeyboardEventDriverV2 product:Magic Keyboard with Numeric Keypad eventType:3"  
+	Timeout will fire in 2957 secs Action=TimeoutActionRelease
+   pid 467(powerd): [0x0000002b00088000] 50:13:17 ExternalMedia named: "com.apple.powermanagement.externalmediamounted"  
+   pid 73088(mds_stores): [0x00028ff6000b8775] 00:00:01 BackgroundTask named: "com.apple.metadata.mds_stores.power"  
+   pid 73089(mdsync): [0x000282dc000ba7d7] 00:55:55 BackgroundTask named: "com.apple.metadata.mds.scan"  
+Kernel Assertions: 0x104=USB,MAGICWAKE
+   id=537  level=255 0x4=USB creat=08/12/2026, 20:11 description=com.apple.usb.externaldevice.02600000 owner=USB3.0 Hub
+   id=542  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02610000 owner=Backup+ Hub
+   id=543  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02640000 owner=USB3.0 Hub
+   id=545  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02620000 owner=One Touch w/PW
+   id=550  level=255 0x4=USB creat=08/12/2026, 20:04 description=com.apple.usb.externaldevice.02611000 owner=Backup+ Hub BK
+   id=553  level=255 0x4=USB creat=08/12/2026, 20:07 description=com.apple.usb.externaldevice.00100000 owner=USB2.0 Hub
+   id=554  level=255 0x4=USB creat=08/12/2026, 20:07 description=com.apple.usb.externaldevice.00200000 owner=USB3.1 Hub
+   id=559  level=255 0x4=USB creat=08/12/2026, 20:01 description=com.apple.usb.externaldevice.00130000 owner=USB2.0 Hub
+   id=562  level=255 0x4=USB creat=08/12/2026, 20:03 description=com.apple.usb.externaldevice.00230000 owner=USB3.0 Hub
+   id=564  level=255 0x4=USB creat=08/12/2026, 20:08 description=com.apple.usb.externaldevice.00240000 owner=RTL9210B-CG
+   id=565  level=255 0x4=USB creat=08/12/2026, 20:13 description=com.apple.usb.externaldevice.00232000 owner=USB Storage
+   id=571  level=255 0x100=MAGICWAKE creat=08/12/2026, 20:15  mod=10/12/2026, 05:48 description=en1 owner=IOSkywalkNetworkBSDClient
+   id=705  level=255 0x4=USB creat=10/12/2026, 19:46 description=com.apple.usb.externaldevice.02200000 owner=USB2.0 Hub
+   id=707  level=255 0x4=USB creat=10/12/2026, 19:51 description=com.apple.usb.externaldevice.02210000 owner=Backup+ Hub
+   id=709  level=255 0x4=USB creat=10/12/2026, 19:52 description=com.apple.usb.externaldevice.02230000 owner=HD Pro Webcam C920
+   id=710  level=255 0x4=USB creat=10/12/2026, 19:53 description=com.apple.usb.externaldevice.02240000 owner=USB2.0 Hub
+   id=712  level=255 0x4=USB creat=10/12/2026, 19:55 description=com.apple.usb.externaldevice.02100000 owner=MacBook Air SuperDrive
+   id=713  level=255 0x4=USB creat=10/12/2026, 19:58 description=com.apple.usb.externaldevice.02243000 owner=Magic Keyboard with Numeric Keypad
+   id=714  level=255 0x4=USB creat=10/12/2026, 19:43 description=com.apple.usb.externaldevice.02244000 owner=Razer DeathAdder V2
+   id=716  level=255 0x4=USB creat=10/12/2026, 21:40 description=com.apple.usb.externaldevice.00110000 owner=YubiKey OTP+FIDO+CCID
+
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          8
+Hyperthreading:          Disabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                No        Advanced Vector Ext 2         
+AVX                 No        Advanced Vector Ext           
+SSE2                No        Streaming SIMD Ext 2          
+NEON                Yes       ARM SIMD instructions         
+FMA                 No        Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             64          64 bytes       
+L2             4096        64 bytes       
+L3             0           64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+Warning: L2 cache larger than L3 cache - may be normal on some systems
+System inspection completed successfully.

@@ -1,0 +1,53 @@
+2026-12-10 22:30:06 -0500 
+Assertion status system-wide:
+   BackgroundTask                 0
+   ApplePushServiceTask           0
+   UserIsActive                   1
+   PreventUserIdleDisplaySleep    0
+   SoftwareUpdateTask             0
+   PreventSystemSleep             1
+   PreventSystemSleepSecurityIndicator 0
+   ExternalMedia                  1
+   PreventUserIdleSystemSleep     1
+   NetworkClientActive            0
+Listed by owning process:
+   pid 467(powerd): [0x0000002b00088000] 50:31:19 ExternalMedia named: "com.apple.powermanagement.externalmediamounted"  
+   pid 76110(Claude): [0x000288ae0001831f] 00:49:07 NoIdleSleepAssertion named: "Electron"  
+   pid 92694(AddressBookSourceSync): [0x0002941d000187d4] 00:00:20 PreventUserIdleSystemSleep named: "Address Book Source Sync"  
+	Timeout will fire in 1779 secs Action=TimeoutActionTurnOff
+   pid 87419(caffeinate): [0x00028d580001871b] 00:29:13 PreventUserIdleSystemSleep named: "caffeinate command-line tool"  
+	Details: caffeinate asserting on behalf of Process ID 87403
+	Created for PID: 87403. 
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+   pid 87419(caffeinate): [0x00028d580007871c] 00:29:13 PreventSystemSleep named: "caffeinate command-line tool"  
+	Details: caffeinate asserting on behalf of Process ID 87403
+	Created for PID: 87403. 
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+   pid 73089(mdsync): [0x000282dc000ba7d7] 01:13:57 BackgroundTask named: "com.apple.metadata.mds.scan"  
+   pid 796(cloudd): [0x0002942e000c87e4] 00:00:02 SystemIsActive named: "NSURLSessionTask 12B7EDBD-7B13-4820-B106-2738A0725487"  
+	Timeout will fire in 10797 secs Action=TimeoutActionTurnOff
+   pid 527(runningboardd): [0x0002942d000187e1] 00:00:03 PreventUserIdleSystemSleep named: "osservice<com.apple.AddressBook.SourceSync(501)>527-92694-182870:Contacts shared filesystem lock"  
+	Created for PID: 92694. 
+   pid 524(WindowServer): [0x000287f6000981ea] 00:28:44 UserIsActive named: "com.apple.iohideventsystem.queue.tickle serviceID:100096c6a service:AppleHIDKeyboardEventDriverV2 product:Magic Keyboard with Numeric Keypad eventType:3"  
+	Timeout will fire in 1875 secs Action=TimeoutActionRelease
+Kernel Assertions: 0x104=USB,MAGICWAKE
+   id=537  level=255 0x4=USB creat=08/12/2026, 20:11 description=com.apple.usb.externaldevice.02600000 owner=USB3.0 Hub
+   id=542  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02610000 owner=Backup+ Hub
+   id=543  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02640000 owner=USB3.0 Hub
+   id=545  level=255 0x4=USB creat=08/12/2026, 20:02 description=com.apple.usb.externaldevice.02620000 owner=One Touch w/PW
+   id=550  level=255 0x4=USB creat=08/12/2026, 20:04 description=com.apple.usb.externaldevice.02611000 owner=Backup+ Hub BK
+   id=553  level=255 0x4=USB creat=08/12/2026, 20:07 description=com.apple.usb.externaldevice.00100000 owner=USB2.0 Hub
+   id=554  level=255 0x4=USB creat=08/12/2026, 20:07 description=com.apple.usb.externaldevice.00200000 owner=USB3.1 Hub
+   id=559  level=255 0x4=USB creat=08/12/2026, 20:01 description=com.apple.usb.externaldevice.00130000 owner=USB2.0 Hub
+   id=562  level=255 0x4=USB creat=08/12/2026, 20:03 description=com.apple.usb.externaldevice.00230000 owner=USB3.0 Hub
+   id=564  level=255 0x4=USB creat=08/12/2026, 20:08 description=com.apple.usb.externaldevice.00240000 owner=RTL9210B-CG
+   id=565  level=255 0x4=USB creat=08/12/2026, 20:13 description=com.apple.usb.externaldevice.00232000 owner=USB Storage
+   id=571  level=255 0x100=MAGICWAKE creat=08/12/2026, 20:15  mod=10/12/2026, 05:48 description=en1 owner=IOSkywalkNetworkBSDClient
+   id=705  level=255 0x4=USB creat=10/12/2026, 19:46 description=com.apple.usb.externaldevice.02200000 owner=USB2.0 Hub
+   id=707  level=255 0x4=USB creat=10/12/2026, 19:51 description=com.apple.usb.externaldevice.02210000 owner=Backup+ Hub
+   id=709  level=255 0x4=USB creat=10/12/2026, 19:52 description=com.apple.usb.externaldevice.02230000 owner=HD Pro Webcam C920
+   id=710  level=255 0x4=USB creat=10/12/2026, 19:53 description=com.apple.usb.externaldevice.02240000 owner=USB2.0 Hub
+   id=712  level=255 0x4=USB creat=10/12/2026, 19:55 description=com.apple.usb.externaldevice.02100000 owner=MacBook Air SuperDrive
+   id=713  level=255 0x4=USB creat=10/12/2026, 19:58 description=com.apple.usb.externaldevice.02243000 owner=Magic Keyboard with Numeric Keypad
+   id=714  level=255 0x4=USB creat=10/12/2026, 19:43 description=com.apple.usb.externaldevice.02244000 owner=Razer DeathAdder V2
+   id=716  level=255 0x4=USB creat=10/12/2026, 21:40 description=com.apple.usb.externaldevice.00110000 owner=YubiKey OTP+FIDO+CCID

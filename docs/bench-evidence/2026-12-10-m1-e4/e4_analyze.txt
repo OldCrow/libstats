@@ -1,0 +1,43 @@
+## (A) PARALLEL / VECTORIZED, mean of 2 round(s); crossover at 1.25x
+
+Even-split baseline: 2026-11-29-m1-pool-proto/r1_gap_t8.csv, 2026-11-29-m1-pool-proto/r2_gap_t8.csv
+
+| Row | Gap | 4,096 | 10,000 | 15,000 | 25,000 | 50,000 | 100,000 | 200,000 | Crossover | Even split |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| GammaCDF | busy 0 ms | 0.24 | 0.22 | 0.21 | 0.21 | 0.20 | 0.20 | 0.20 | 4,096 | 4,096 |
+| GammaCDF | busy 2 ms | 0.25 | 0.22 | 0.22 | 0.21 | 0.20 | 0.20 | 0.20 | 4,096 | 4,096 |
+| GammaCDF | busy 20 ms | 0.26 | 0.23 | 0.22 | 0.21 | 0.20 | 0.20 | 0.20 | 4,096 | 4,096 |
+| GammaCDF | sleep 2 ms | 0.88 | 0.72 | 0.47 | 0.28 | 0.21 | 0.21 | 0.20 | 10,000 | - |
+| GammaCDF | sleep 20 ms | 0.32 | 0.62 | 0.68 | 0.59 | 0.45 | 0.33 | 0.22 | 4,096 | - |
+| LogNormal | busy 0 ms | 1.00 | 0.75 | 0.63 | 0.69 | 0.43 | 0.34 | 0.27 | 10,000 | 20,000 |
+| LogNormal | busy 2 ms | 1.00 | 1.05 | 0.90 | 0.96 | 0.53 | 0.38 | 0.30 | 50,000 | 50,000 |
+| LogNormal | busy 20 ms | 1.00 | 1.07 | 0.90 | 1.03 | 0.62 | 0.41 | 0.32 | 50,000 | 50,000 |
+| LogNormal | sleep 2 ms | 0.70 | 0.46 | 0.39 | 0.34 | 0.30 | 0.39 | 0.62 | 4,096 | - |
+| LogNormal | sleep 20 ms | 0.83 | 0.51 | 0.43 | 0.36 | 0.32 | 0.29 | 0.30 | 10,000 | - |
+| Poisson | busy 0 ms | 0.72 | 0.57 | 0.49 | 0.41 | 0.33 | 0.27 | 0.24 | 4,096 | 10,000 |
+| Poisson | busy 2 ms | 1.01 | 0.68 | 0.63 | 0.46 | 0.34 | 0.28 | 0.25 | 10,000 | 12,500 |
+| Poisson | busy 20 ms | 1.03 | 0.67 | 0.76 | 0.50 | 0.37 | 0.30 | 0.26 | 10,000 | 20,000 |
+| Poisson | sleep 2 ms | 0.42 | 0.32 | 0.30 | 0.28 | 0.47 | 1.24 | 1.02 | none | - |
+| Poisson | sleep 20 ms | 0.47 | 0.34 | 0.31 | 0.29 | 0.27 | 0.34 | 0.57 | 4,096 | - |
+
+Worst P/V: 1.24, Poisson sleep 2 ms at 100,000.
+
+## (B) Trace cells, mean of the rounds; earlier trace at 8 threads
+
+Earlier trace: 2026-11-29-m1-pool-proto/trace/r1.txt, 2026-11-29-m1-pool-proto/trace/r2.txt
+
+| Cell | Gap | ns/elem | Workers | Last start us | Last end us | Earlier ns/elem | Earlier workers | Earlier last start | Earlier last end |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| GammaCDF 15,000 | 0 ms | 63.27 | 8.0 | 851 | 947 | 68.86 | 8.0 | 42 | 1030 |
+| GammaCDF 15,000 | 2 ms | 64.37 | 8.0 | 856 | 963 | 69.10 | 8.0 | 50 | 1034 |
+| GammaCDF 15,000 | 20 ms | 64.13 | 8.0 | 872 | 959 | 71.82 | 8.0 | 88 | 1075 |
+| GammaCDF 20,000 | 0 ms | 62.04 | 8.0 | 1142 | 1238 | 68.36 | 8.0 | 893 | 1363 |
+| GammaCDF 20,000 | 2 ms | 62.65 | 8.0 | 1118 | 1250 | 68.21 | 8.0 | 893 | 1360 |
+| GammaCDF 20,000 | 20 ms | 63.16 | 8.0 | 1143 | 1261 | 69.76 | 8.0 | 919 | 1390 |
+| LogNormal 10,000 | 0 ms | 4.63 | 6.0 | 31 | 42 | 4.92 | 4.0 | 28 | 44 |
+| LogNormal 10,000 | 2 ms | 7.21 | 7.0 | 48 | 66 | 6.99 | 5.0 | 37 | 66 |
+| LogNormal 10,000 | 20 ms | 8.96 | 7.0 | 50 | 84 | 9.80 | 5.0 | 61 | 94 |
+
+## Stop conditions
+
+- STOP: Poisson sleep 2000 us at 100000: P/V 1.25, 1.24 > 1.1 in every round

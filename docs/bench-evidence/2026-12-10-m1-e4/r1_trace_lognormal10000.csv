@@ -1,0 +1,8 @@
+# pool_trace LogNormal n=10000 threads_env=-
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,10000,0,4.642,6,10,4.5,30.7,41.8,9.850,0.432,9
+#   worker start/end us by start rank: 5/34 7/34 11/34 13/34 17/36 19/37 21/37 21/37
+LogNormal,10000,2000,7.158,7,13,10.6,47.8,64.9,17.229,0.350,9
+#   worker start/end us by start rank: 11/53 20/54 33/53 35/54 36/53 38/52 41/53 47/55
+LogNormal,10000,20000,9.267,7,17,9.0,51.0,87.5,17.850,0.339,9
+#   worker start/end us by start rank: 9/56 31/58 36/78 41/71 44/73 47/54 48/54 49/55

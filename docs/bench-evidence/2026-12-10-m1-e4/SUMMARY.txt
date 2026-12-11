@@ -1,0 +1,18 @@
+ok: build: 0 warnings (224 compile steps)
+ok: system_inspector: System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+NOTE: correctness: first pass failed [test_thread_pool ] (ctest.log, kept); alone until-fail:5 they pass (ctest_retry.log); RETRY_KNOWN=1 continues
+ok: test_pool_nested_concurrent until-fail:20: 100% tests passed out of 1
+ok: test_pool_submit_batch_rollback until-fail:20: 100% tests passed out of 1
+ok: identity threads=default: mismatched=0 hash=4f4cfc92e89b7c79
+ok: identity threads=4: mismatched=0 hash=4f4cfc92e89b7c79
+ok: identity threads=7: mismatched=0 hash=4f4cfc92e89b7c79
+ok: scalar control: exit 2, mismatched=1701
+ok: guards until-fail:5: 100% tests passed out of 2
+ok: sched_probe built, 0 warnings
+ok: batch_gap_bench built, 0 warnings
+ok: pool_trace built, 0 warnings
+ok: M adds: 24 #lib lines, MinWokenOnE >= 7 wherever a call started on E, every row bit-identical
+ok: quiet quiet: 10 processes exit 0
+STOP: e4_analyze.py: 1 stop(s), 0 of them long-gap only
+- STOP: Poisson sleep 2000 us at 100000: P/V 1.25, 1.24 > 1.1 in every round
+END stops=1 2026-12-11T03:30:06Z

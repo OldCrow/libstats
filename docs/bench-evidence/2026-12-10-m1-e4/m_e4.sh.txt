@@ -1,0 +1,276 @@
+#!/bin/bash
+# E4 on M (Apple M1, NEON): dev's PLAN.md "E4 runbook" under E4, with the prototype's
+# tools/bench/E4_BRIEF_KMI.md (2026-12-10). One detached launch, screen locked, for the whole
+# sitting:
+#   C  correctness: (1) clean Release build, 0 warnings, system_inspector NEON; (2) ctest
+#      -LE "timing|benchmark" -j 4, 140/140; (3) test_pool_nested_concurrent and
+#      test_pool_submit_batch_rollback, until-fail:20 each; (4) identity at the default, 4 and 7
+#      threads, mismatched=0 and hash 4f4cfc92e89b7c79, scalar control exits 2; (5) the guards,
+#      until-fail:5.
+#   M  M adds: sched_probe built at the head (-Wall -Wextra, after the library, no x86
+#      definitions), SCHED_GAP=sleep Poisson,LogNormal 10000,15000 2000,20000 vec,lib, three
+#      passes into lib_rule.txt, lib_rule2.txt, lib_rule3.txt; MinWokenOnE below 7 is a stop.
+#   Q  the quiet measurement: batch_gap_bench and pool_trace built after the library with the
+#      probe's flags; tools/bench/e4_run.sh unchanged, with GAP and TRACE pointing at copies of
+#      m_gate.sh (M's ambient-CPU gate, the 2026-12-07 method) and MAX_LOAD=1000; then
+#      tools/bench/e4_analyze.py --machine M. A stop on the long-gap condition alone runs the full
+#      E4 once more (the repeat rule, user 2026-12-10) into quiet-repeat/.
+# Any stop in C or M ends the sitting before Q (stop and report). Nothing is committed or pushed;
+# nothing under the repo is written except the build directory. Run OUTSIDE the Claude Code
+# sandbox (hw.*cachesize), detached, under caffeinate.
+# Environment: SMOKE=1 (incremental build, 2 repeats, 1 guard pass, 1 probe pass, e4_run.sh's
+# SMOKE, no gate, no delay; not a record). PART=all|correctness|quiet|madds-quiet (quiet: Q alone, after the
+# user overrides a C/M stop). START_DELAY seconds before anything (default 180: lock the screen).
+# RETRY_KNOWN=1: see step C (2).
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-12-10
+BIN=$M/bin
+SMOKE="${SMOKE:-0}"
+PART="${PART:-all}"
+START_DELAY="${START_DELAY:-180}"
+HASH=4f4cfc92e89b7c79
+NTESTS=140
+BASE=4466ec9
+FLAGS=(-O3 -DNDEBUG -std=c++20 -Wall -Wextra -I"$W/include" -I"$W/include/libstats" -I"$WB/generated"
+       -isystem "$WB/_deps/corvus-src/include")
+LIBS=("$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" -L/opt/homebrew/lib -lhwy -lhwy_contrib -lpthread)
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include cmake CMakeLists.txt tests tools)" ] \
+  || { echo "library, test or tool sources are dirty" >&2; exit 1; }
+git merge-base --is-ancestor "$BASE" HEAD || { echo "head is not $BASE or later" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/e4-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && { O="$M/smoke-e4-${stamp}_sha-${sha}"; START_DELAY=0; }
+C=$O/correctness
+mkdir -p "$C" "$BIN/gate"
+LOG=$O/run_m.txt
+SUM=$O/SUMMARY.txt
+caffeinate -is -w $$ &
+
+log() { echo "$(date -u '+%FT%TZ') load=$(sysctl -n vm.loadavg | awk '{print $2}') $*" | tee -a "$LOG"; }
+STOPS=0
+stop() { STOPS=$((STOPS+1)); log "STOP: $*"; echo "STOP: $*" >> "$SUM"; }
+note() { log "NOTE: $*"; echo "NOTE: $*" >> "$SUM"; }
+ok() { log "ok: $*"; echo "ok: $*" >> "$SUM"; }
+finish() { log "sitting end, stops=$STOPS"; echo "END stops=$STOPS $(date -u '+%FT%TZ')" >> "$SUM"; exit "$1"; }
+
+env_record() {  # env_record <file>
+  {
+    echo "date_utc:    $stamp"
+    echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+    echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+    echo "kernel:      $(uname -srm)"
+    echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+    echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+    echo "compiler:    $(c++ --version | head -1)"
+    echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+    echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+    echo "bench flags: ${FLAGS[*]} <src> ${LIBS[*]}"
+    echo "uptime:      $(uptime)"
+    echo "LIBSTATS_THREAD_COUNT=${LIBSTATS_THREAD_COUNT:-unset} SCHED_WAKE_EACH_MAX=${SCHED_WAKE_EACH_MAX:-unset}"
+    echo "gate:        ambient CPU < 8% in two consecutive 10 s windows before each bench process, noise processes suspended through it (m_gate.sh)"
+    echo "suspended during the runs: $(grep -m1 '^SUSPEND=' "$M/m_gate.sh" | cut -d= -f2-)"
+    echo "binaries:"
+    shasum -a 256 "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$BIN"/sched_probe "$BIN"/batch_gap_bench "$BIN"/pool_trace "$M/m_gate.sh" "$M/m_e4.sh" 2>&1
+    echo "sleep check: $(python3 -c 'import time;t=time.perf_counter();[time.sleep(0.002) for _ in range(200)];print(round((time.perf_counter()-t)/200*1e3,3),"ms per 2 ms sleep")')"
+    echo
+    echo "clock policy (pmset -g):"
+    pmset -g
+    echo
+    echo "assertions (pmset -g assertions):"
+    pmset -g assertions
+    echo
+    "$WB/tools/system_inspector" --quick
+  } > "$1" 2>&1
+}
+
+bench_build() {  # bench_build <name>: tools/bench/<name>.cpp -> $BIN/<name>, after the library
+  c++ "${FLAGS[@]}" "$W/tools/bench/$1.cpp" "${LIBS[@]}" -o "$BIN/$1" > "$C/$1_build.log" 2>&1
+  local rc=$? n; n=$(grep -c 'warning:' "$C/$1_build.log")
+  if [ $rc -ne 0 ]; then stop "$1 build exit $rc"; elif [ "$n" != 0 ]; then stop "$1 build: $n warnings"; else ok "$1 built, 0 warnings"; fi
+}
+
+ctest_pass() {  # ctest_pass <label> <log> <ctest args...>: exit 0 and "0 tests failed"
+  local label=$1 out=$2; shift 2
+  ctest --test-dir "$WB" "$@" > "$out" 2>&1
+  local rc=$?
+  local line; line=$(grep -E 'tests passed|tests failed' "$out" | tail -1)
+  if [ $rc -eq 0 ]; then ok "$label: $line"; else stop "$label: ctest exit $rc: $line"; fi
+}
+
+correctness() {
+  log "C (1) Release build at $sha"
+  if [ "$SMOKE" = 1 ]; then cmake --build "$WB" --parallel > "$C/build.log" 2>&1
+  else cmake --build "$WB" --parallel --clean-first > "$C/build.log" 2>&1; fi
+  local rc=$? n; n=$(grep -c 'warning:' "$C/build.log")
+  [ $rc -eq 0 ] || stop "build exit $rc"
+  [ "$n" = 0 ] && ok "build: 0 warnings ($(grep -c '\] Building' "$C/build.log") compile steps)" || stop "build: $n warnings"
+  "$WB/tools/system_inspector" --quick > "$C/system_inspector.txt" 2>&1
+  grep -q 'NEON SIMD' "$C/system_inspector.txt" && ok "system_inspector: $(grep -m1 'logical cores' "$C/system_inspector.txt")" \
+    || stop "system_inspector does not read NEON"
+  [ $STOPS -eq 0 ] || return
+
+  log "C (2) correctness suite, -j 4"
+  local before=$STOPS
+  ctest_pass "correctness -LE timing|benchmark" "$C/ctest.log" --output-on-failure -LE "timing|benchmark" -j 4
+  grep -q "out of $NTESTS\$" "$C/ctest.log" || stop "correctness: expected $NTESTS tests: $(grep -E 'out of' "$C/ctest.log" | tail -1)"
+  sed -n '/tests passed/,$p' "$C/ctest.log" > "$C/ctest_summary.txt"
+  # RETRY_KNOWN=1 (the user's choice, default off): failures confined to the two tests seen in the
+  # 2026-12-10 smoke (test_thread_pool's floor test on an E-core caller; the Poisson median gate's
+  # starvation watchdog under load) are rerun alone, until-fail:5; if those pass, the first failure
+  # is recorded as a NOTE (a finding for the morning) instead of a stop, and the sitting goes on.
+  if [ "${RETRY_KNOWN:-0}" = 1 ] && [ $STOPS -eq $((before+1)) ]; then
+    local failed; failed=$(sed -n '/The following tests FAILED/,$p' "$C/ctest.log" | grep -Eo ' - [A-Za-z0-9_]+' | sed 's/ - //' | sort -u | tr '\n' ' ')
+    local other; other=$(printf '%s\n' $failed | grep -Ev '^(test_thread_pool|test_concurrency_gates)$' | tr -d '\n')
+    if [ -n "$failed" ] && [ -z "$other" ]; then
+      local re; re=$(printf '^%s$|' $failed); re=${re%|}
+      ctest --test-dir "$WB" -R "$re" --repeat until-fail:5 --output-on-failure > "$C/ctest_retry.log" 2>&1
+      if [ $? -eq 0 ]; then
+        STOPS=$before; sed -i '' '$d' "$SUM"   # withdraw the stop line just written
+        note "correctness: first pass failed [$failed] (ctest.log, kept); alone until-fail:5 they pass (ctest_retry.log); RETRY_KNOWN=1 continues"
+      else
+        log "RETRY_KNOWN: [$failed] fail again alone (ctest_retry.log): the stop stands"
+      fi
+    fi
+  fi
+
+  local r=20; [ "$SMOKE" = 1 ] && r=2
+  log "C (3) repeats x$r"
+  ctest_pass "test_pool_nested_concurrent until-fail:$r" "$C/repeat_nested.log" -R test_pool_nested_concurrent --repeat until-fail:$r --output-on-failure
+  ctest_pass "test_pool_submit_batch_rollback until-fail:$r" "$C/repeat_rollback.log" -R test_pool_submit_batch_rollback --repeat until-fail:$r --output-on-failure
+
+  log "C (4) identity"
+  : > "$C/identity.txt"
+  local t line rc2 mm h hashes=""
+  for t in default 4 7; do
+    if [ $t = default ]; then line=$(env -u LIBSTATS_THREAD_COUNT "$WB/tools/accuracy_sweep" - --strategy-identity parallel 2>&1); rc2=$?
+    else line=$(LIBSTATS_THREAD_COUNT=$t "$WB/tools/accuracy_sweep" - --strategy-identity parallel 2>&1); rc2=$?; fi
+    printf '%s\nexit %s\n' "$line" "$rc2" >> "$C/identity.txt"
+    mm=$(printf '%s\n' "$line" | grep -o 'mismatched=[0-9]*' | head -1 | cut -d= -f2)
+    h=$(printf '%s\n' "$line" | grep -o 'hash=[0-9a-f]*' | head -1 | cut -d= -f2)
+    hashes="$hashes $h"
+    if [ $rc2 -eq 0 ] && [ "$mm" = 0 ] && [ "$h" = "$HASH" ]; then ok "identity threads=$t: mismatched=0 hash=$h"
+    else stop "identity threads=$t: exit $rc2 mismatched=$mm hash=$h (expected $HASH)"; fi
+  done
+  line=$(env -u LIBSTATS_THREAD_COUNT "$WB/tools/accuracy_sweep" - --strategy-identity scalar 2>&1); rc2=$?
+  printf '%s\nscalar control exit %s\n' "$line" "$rc2" >> "$C/identity.txt"
+  mm=$(printf '%s\n' "$line" | grep -o 'mismatched=[0-9]*' | head -1 | cut -d= -f2)
+  if [ $rc2 -eq 2 ] && [ "${mm:-0}" -gt 0 ]; then ok "scalar control: exit 2, mismatched=$mm"
+  else stop "scalar control: exit $rc2 mismatched=$mm (expected exit 2, mismatched > 0)"; fi
+
+  local g=5; [ "$SMOKE" = 1 ] && g=1
+  log "C (5) guards x$g"
+  ctest_pass "guards until-fail:$g" "$C/guards.log" -R "test_pool_idle_wake_guards|test_pool_slow_worker_guard" --repeat until-fail:$g --output-on-failure
+}
+
+m_adds() {
+  log "M builds: sched_probe, batch_gap_bench, pool_trace after the library"
+  local b
+  for b in sched_probe batch_gap_bench pool_trace; do bench_build $b; done
+  [ $STOPS -eq 0 ] || return
+  local passes="lib_rule.txt lib_rule2.txt lib_rule3.txt" f
+  [ "$SMOKE" = 1 ] && passes="lib_rule.txt"
+  log "M adds: the woken-helper rerun, SCHED_GAP=sleep"
+  for f in $passes; do
+    env -u LIBSTATS_THREAD_COUNT -u SCHED_WAKE_EACH_MAX SCHED_GAP=sleep "$BIN/sched_probe" \
+      Poisson,LogNormal 10000,15000 2000,20000 vec,lib > "$C/$f" 2>&1
+    log "  $f exit $?"
+  done
+  # Per #lib line: EKeyFrac = CallsOnE / calls; MinWokenOnE >= 7 where CallsOnE > 0 (stop
+  # otherwise); WokenOnP = FloorHelpers where CallsOnP > 0 (expected). BitIdentical=0 in a data row
+  # is a stop.
+  (cd "$C" && awk -F, '
+    FNR == 1 { bi = 0 }
+    /^Row,/ { for (i = 1; i <= NF; i++) if ($i == "BitIdentical") bi = i; next }
+    /^#lib/ {
+      delete v; for (i = 7; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+      n = v["CallsOnP"] + v["CallsOnE"]; ek = n ? v["CallsOnE"] / n : 0
+      printf "%s %s %s %s %s FloorHelpers=%s EKeyFrac=%.3f CallsOnP=%s WokenOnP=%s MaxWokenOnP=%s CallsOnE=%s WokenOnE=%s MinWokenOnE=%s MaxWokenOnE=%s RunnersOnE=%s",
+        FILENAME, $6, $2, $3, $4, v["FloorHelpers"], ek, v["CallsOnP"], v["WokenOnP"], v["MaxWokenOnP"],
+        v["CallsOnE"], v["WokenOnE"], v["MinWokenOnE"], v["MaxWokenOnE"], v["RunnersOnE"]
+      if (v["CallsOnE"] > 0 && v["MinWokenOnE"] < 7) printf " STOP:MinWokenOnE<7"
+      if (v["CallsOnE"] == 0) printf " NOTE:no-E-calls"
+      if (ek < 0.9) printf " NOTE:EKeyFrac<0.9"
+      if (v["CallsOnP"] > 0 && v["WokenOnP"] != v["FloorHelpers"]) printf " NOTE:WokenOnP!=FloorHelpers"
+      printf "\n"; next }
+    bi && /^(Poisson|LogNormal),/ && $bi != 1 { printf "%s %s STOP:BitIdentical=%s\n", FILENAME, $0, $bi }
+  ' $passes) > "$C/woken_helpers.txt"
+  local nlib; nlib=$(grep -c '^lib_rule' "$C/woken_helpers.txt")
+  [ "$nlib" -gt 0 ] || stop "M adds: no #lib lines (see $C/lib_rule.txt)"
+  local s; s=$(grep -c 'STOP:' "$C/woken_helpers.txt")
+  [ "$s" = 0 ] && ok "M adds: $nlib #lib lines, MinWokenOnE >= 7 wherever a call started on E, every row bit-identical" \
+    || stop "M adds: $s lines with a stop (woken_helpers.txt)"
+  grep -q 'NOTE:' "$C/woken_helpers.txt" && note "M adds: expectations missed on $(grep -c 'NOTE:' "$C/woken_helpers.txt") #lib lines (woken_helpers.txt)"
+  return 0
+}
+
+quiet_one() {  # quiet_one <out dir>: e4_run.sh behind M's gate, then e4_analyze.py
+  local q=$1 rc
+  mkdir -p "$q"
+  /bin/cp -f "$M/m_gate.sh" "$BIN/gate/batch_gap_bench"; /bin/cp -f "$M/m_gate.sh" "$BIN/gate/pool_trace"
+  chmod +x "$BIN/gate/batch_gap_bench" "$BIN/gate/pool_trace"
+  env_record "$q/environment_m.txt"
+  grep -Eq '^caches: +L1d [1-9][0-9]* L2 [1-9]' "$q/environment_m.txt" || { stop "cache sizes not visible: sandbox?"; return 1; }
+  log "Q e4_run.sh -> $q"
+  env -u LIBSTATS_THREAD_COUNT -u SCHED_WAKE_EACH_MAX GAP="$BIN/gate/batch_gap_bench" TRACE="$BIN/gate/pool_trace" \
+    LIB="$WB/libstats.a" OUT="$q" MAX_LOAD=1000 DELAY=30 SMOKE="$SMOKE" bash "$W/tools/bench/e4_run.sh"
+  rc=$?
+  log "Q e4_run.sh exit=$rc"
+  local want=10; [ "$SMOKE" = 1 ] && want=5
+  local ends; ends=$(grep -c 'end exit=0' "$q/run.txt")
+  [ $rc -eq 0 ] && [ "$ends" = "$want" ] && ok "quiet $(basename "$q"): $ends processes exit 0" \
+    || stop "quiet $(basename "$q"): e4_run.sh exit $rc, $ends of $want processes exit 0 (run.txt)"
+  python3 "$W/tools/bench/e4_analyze.py" "$q" --machine M --evidence "$W/docs/bench-evidence" > "$q/e4_analyze.txt" 2>&1
+  return $?
+}
+
+quiet() {
+  local b
+  for b in batch_gap_bench pool_trace; do
+    [ "$BIN/$b" -nt "$WB/libstats.a" ] || { stop "$b older than its library"; return; }
+    [ "$BIN/$b" -nt "$W/tools/bench/$b.cpp" ] || { stop "$b older than its source"; return; }
+  done
+  quiet_one "$O/quiet"; local rc=$?
+  [ $STOPS -eq 0 ] || return
+  if [ "$SMOKE" = 1 ]; then note "smoke: e4_analyze.py exit $rc (smoke sizes; not a record)"; return; fi
+  if [ $rc -eq 0 ]; then ok "e4_analyze.py: no stop condition"; return; fi
+  if [ $rc -ne 3 ]; then stop "e4_analyze.py exit $rc (quiet/e4_analyze.txt)"; return; fi
+  local all long
+  all=$(grep -c '^- STOP:' "$O/quiet/e4_analyze.txt"); long=$(grep -c '^- STOP:.*(mean, long gap)$' "$O/quiet/e4_analyze.txt")
+  if [ "$all" -gt 0 ] && [ "$all" = "$long" ]; then
+    note "first run: $all stop(s) on the long-gap condition alone; the repeat rule runs the full E4 once more"
+    grep '^- STOP:' "$O/quiet/e4_analyze.txt" >> "$SUM"
+    quiet_one "$O/quiet-repeat"; rc=$?
+    [ $STOPS -eq 0 ] || return
+    if [ $rc -eq 0 ]; then ok "repeat: e4_analyze.py no stop condition (done on the repeat)"
+    else stop "repeat: e4_analyze.py exit $rc"; grep '^- STOP:' "$O/quiet-repeat/e4_analyze.txt" >> "$SUM"; fi
+  else
+    stop "e4_analyze.py: $all stop(s), $long of them long-gap only"; grep '^- STOP:' "$O/quiet/e4_analyze.txt" >> "$SUM"
+  fi
+}
+
+log "E4 on M start sha=$sha smoke=$SMOKE part=$PART out=$O"
+env_record "$O/environment_start.txt"
+[ "$SMOKE" = 1 ] || grep -Eq '^caches: +L1d [1-9][0-9]* L2 [1-9]' "$O/environment_start.txt" \
+  || { stop "cache sizes not visible: sandbox?"; finish 1; }
+[ "$START_DELAY" -gt 0 ] && { log "waiting ${START_DELAY}s (lock the screen)"; sleep "$START_DELAY"; }
+case $PART in
+  all|correctness)
+    correctness
+    [ $STOPS -eq 0 ] && m_adds
+    [ $STOPS -eq 0 ] || { log "stop in correctness or M adds: the quiet measurement is not run"; finish 1; }
+    [ "$PART" = correctness ] && finish 0
+    quiet ;;
+  quiet) quiet ;;
+  madds-quiet)  # smoke testing of the later parts only
+    m_adds
+    [ $STOPS -eq 0 ] && quiet ;;
+  *) echo "PART must be all, correctness or quiet" >&2; exit 2 ;;
+esac
+pmset -g assertions > "$O/assertions_end.txt" 2>&1
+[ $STOPS -eq 0 ] && finish 0 || finish 1
