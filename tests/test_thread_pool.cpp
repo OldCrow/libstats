@@ -905,35 +905,58 @@ TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEveryElementInBlockAligne
 
 // A work floor above the batch wakes no helper: the caller makes one call over the whole batch,
 // as VECTORIZED does. A floor of one element is no bar, and the batch is still covered once.
+// On Apple silicon a caller on an efficiency core wakes every helper whatever the floor (the
+// E-cluster key, runSliceJob), so there the woken count decides which shape to check: none woken
+// is the floor's one call on the caller; all woken is the key's split, covered once. The test
+// cannot read the caller's cluster itself, since the thread can move between its read and the
+// library's. `taskpolicy -b` runs the process on the efficiency cores and takes the key's branch.
 TEST(ThreadPoolIntegration, ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCaller) {
     constexpr std::size_t slice = 1024;
     const std::size_t count =
         std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 20 * slice + 5);
+    auto& pool = stats::ParallelUtils::getGlobalThreadPool();
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    const std::size_t allHelpers = std::min(threads, count / 256) - 1;
     std::atomic<int> calls{0};
     std::atomic<std::size_t> elements{0};
+    std::mutex m;
+    std::size_t firstStart = count, firstLen = 0;
     std::thread::id ranOn;
+    const std::size_t submittedBefore = pool.getSubmittedTaskCount();
     stats::ParallelUtils::parallelForSlices(count, slice, count + 1,
                                             [&](std::size_t start, std::size_t len) {
-                                                EXPECT_EQ(start, 0u);
-                                                EXPECT_EQ(len, count);
-                                                ranOn = std::this_thread::get_id();
-                                                calls.fetch_add(1);
+                                                std::lock_guard<std::mutex> lock(m);
+                                                if (calls.fetch_add(1) == 0) {
+                                                    firstStart = start;
+                                                    firstLen = len;
+                                                    ranOn = std::this_thread::get_id();
+                                                }
+                                                elements.fetch_add(len);
                                             });
-    EXPECT_EQ(calls.load(), 1);
-    EXPECT_EQ(ranOn, std::this_thread::get_id());
+    const std::size_t woken = pool.getSubmittedTaskCount() - submittedBefore;
+    EXPECT_EQ(elements.load(), count) << "the batch is covered once";
+#if defined(__APPLE__) && defined(__aarch64__)
+    if (woken != 0) {
+        EXPECT_EQ(woken, allHelpers) << "the E-cluster key wakes every helper";
+    } else
+#endif
+    {
+        EXPECT_EQ(woken, 0u);
+        EXPECT_EQ(calls.load(), 1);
+        EXPECT_EQ(firstStart, 0u);
+        EXPECT_EQ(firstLen, count);
+        EXPECT_EQ(ranOn, std::this_thread::get_id());
+    }
 
     // The helpers woken are the floor's: none above, count / elementsPerHelper below, capped at
     // one per thread less the caller. On Apple silicon a caller on an efficiency core wakes them
     // all instead (the E-cluster key), so either count is right there.
-    auto& pool = stats::ParallelUtils::getGlobalThreadPool();
-    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
     const auto wokenBy = [&](std::size_t elementsPerHelper) {
         const std::size_t before = pool.getSubmittedTaskCount();
         stats::ParallelUtils::parallelForSlices(count, slice, elementsPerHelper,
                                                 [](std::size_t, std::size_t) {});
         return pool.getSubmittedTaskCount() - before;
     };
-    const std::size_t allHelpers = std::min(threads, count / 256) - 1;
 #if defined(__APPLE__) && defined(__aarch64__)
     const auto isFloorOrAll = [&](std::size_t woken, std::size_t floor) {
         return woken == floor || woken == allHelpers;
@@ -947,6 +970,7 @@ TEST(ThreadPoolIntegration, ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCal
     EXPECT_EQ(wokenBy(0), allHelpers) << "no floor";
 
     calls.store(0);
+    elements.store(0);
     stats::ParallelUtils::parallelForSlices(count, slice, std::size_t{1},
                                             [&](std::size_t, std::size_t len) {
                                                 calls.fetch_add(1);
