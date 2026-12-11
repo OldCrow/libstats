@@ -66,9 +66,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   [2026-12-10]; the change is built and E4 rerun on Z the same day, with
   one stop by 0.07 (LogNormal 15,000 after a 20 ms sleep) that a
   six-round repeat of the cell and a repeat of the full E4 do not
-  reproduce (prototype `d7dd569`). Next concrete step: the user decides
-  whether E4 on Z is done on the repeat [OPEN]; K, M and I hold E4 until then, by the
-  "E4 runbook" under E4**
+  reproduce (prototype `d7dd569`). E4 on Z is done on the repeat [user,
+  2026-12-10; CI green on `4466ec9`]. Next concrete step: E4 on K, M and
+  I, concurrently, on `4466ec9`, by the "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -3770,12 +3770,17 @@ From the four L7 results and Z's `pool_wake_bench` run.
      costs a cheap row up to about 25%, no wake or floor removes it on
      Z, and the release documents state it; `e4_analyze.py` encodes
      it]. A crossover that still moves with the gap is a result, not a
-     stop.
+     stop. **A stop on the long-gap condition alone** (no other
+     condition holds) is followed by one repeat of the full E4 on the
+     same library and conditions; if the repeat meets every condition,
+     the sitting is done on the repeat and both are recorded, the stop
+     as a result [user, 2026-12-10; Z's long-gap cell moved 1.05–1.47
+     between sittings]. Any other stop stays a stop.
      *Order*: Z first (step 0 and the runbook, which tests the tools),
      then K, M and I concurrently; none needs another's result.
      **E4 on Z [2026-12-09; prototype `f579e3c`, evidence `fa023c5`,
      `docs/bench-evidence/2026-12-09-zen4-e4/`]: one stop condition, as
-     written; K, M and I held [OPEN, user decides].** clang-cl Release,
+     written; superseded by the E4 change below.** clang-cl Release,
      12 threads (the default). Correctness: 0 compiler warnings on a
      clean build, 139/139, the new file 20/20, identity `mismatched=0`
      and hash `8b24693940573814` at 12, 6 and 7 threads (the scalar
@@ -3894,8 +3899,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
      so it passed unfixed.
      **E4 rerun on Z [2026-12-10; evidence
      `docs/bench-evidence/2026-12-10-zen4-e4-rerun/`, `d7dd569`]: one
-     stop under the amended condition; K, M and I held [OPEN, user
-     decides].** Both compilers 0 warnings (incremental), 140/140 under
+     stop under the amended condition, a result after the repeat below.** Both compilers 0 warnings (incremental), 140/140 under
      cl.exe, 156/156 every label under clang-cl, the new and nested
      tests 20/20, identity `mismatched=0` and hash `8b24693940573814` at
      12, 6 and 7 threads (scalar control exits 2), guards 5/5. Quiet run
@@ -3919,9 +3923,25 @@ From the four L7 results and Z's `pool_wake_bench` run.
      LogNormal 10,000 after a 20 ms sleep (1.21, 1.15); the rerun's
      stop cell reads 1.11, 1.06. [DERIVED] the cheapest row after a long
      gap moves between about 1.0 and 1.5 from sitting to sitting on Z,
-     the first-wake cost the release documents state. Open [user
-     decides]: whether E4 on Z is done on the repeat, which lets K, M
-     and I run E4 on `d7dd569`.
+     the first-wake cost the release documents state. Then open, decided below: whether E4 on Z is done on the repeat. **CI on `d7dd569` [run 48675681389,
+     2026-12-10]: red on the new test only.** ThreadSanitizer,
+     ASan/UBSan, FMA contraction, coverage and the five platform builds
+     pass. Strict warnings (GCC `-Werror`) fails on
+     `tests/test_pool_submit_batch_rollback.cpp:138`, `if (!threw)
+     EXPECT_EQ(...)` without braces (`-Wdangling-else`; gtest's macro
+     is an if/else), and pre-commit's clang-format would reformat that
+     file. Fix [not made; user decides]: braces there, clang-format the
+     file, rerun CI. **Fixed and green [user, 2026-12-10; prototype
+     `4466ec9`, test-only: braces and clang-format]**: CI run
+     48688523031 passes every job (ThreadSanitizer, ASan/UBSan, strict
+     warnings, pre-commit, five platform builds); clean rebuilds on Z
+     exit 0, clang-cl 0 warnings, cl.exe 0 compiler warnings (eight
+     D9025 command-line notices, all in Highway's own projects); the
+     test 5/5 under each.
+     **E4 on Z is done [decided, user, 2026-12-10] on the repeat**
+     (`2026-12-10-zen4-e4-rerun/repeat/`), with the rerun's stop
+     recorded beside it. `4466ec9` differs from the measured library
+     only in that test. K, M and I run E4 on `4466ec9`.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3972,8 +3992,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
    condition are decided (user, 2026-12-10), built, and E4 rerun on Z:
    one stop by 0.07 that a six-round repeat of the cell and a repeat
    of the full E4 do not reproduce ("E4 rerun on Z" under the E4
-   runbook). Next concrete step: the user decides whether E4 on Z is
-   done on the repeat [OPEN]; K, M and I hold E4 until then**.
+   runbook). E4 on Z is done on the repeat (user, 2026-12-10; CI green on
+   `4466ec9`). Next concrete step: E4 on K, M and I, concurrently, on
+   `4466ec9`**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
