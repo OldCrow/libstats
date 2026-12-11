@@ -67,8 +67,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   one stop by 0.07 (LogNormal 15,000 after a 20 ms sleep) that a
   six-round repeat of the cell and a repeat of the full E4 do not
   reproduce (prototype `d7dd569`). E4 on Z is done on the repeat [user,
-  2026-12-10; CI green on `4466ec9`]. Next concrete step: E4 on K, M and
-  I, concurrently, on `4466ec9`, by the "E4 runbook" under E4**
+  2026-12-10; CI green on `4466ec9`]. E4 on M ran 2026-12-10 and stopped
+  on one condition (Poisson 100,000 after a 2 ms sleep, 1.24; "E4 on M",
+  the user decides). Next concrete step: E4 on K and I on `4466ec9`, by
+  the "E4 runbook" under E4, and the user's decision on M's stop**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -505,8 +507,11 @@ design decision (all four machines' L7).
   caller does, so it is no replacement on M; the E-cluster key is confirmed
   and `guided/F50rE` fits every state within 1.02–1.13. **Native checks
   of the pool job done 2026-12-07** (step 5's "Native-checks runbook", M's
-  entry; `b29c824`). Owed on M next: E4, after E3 on Z, with the
-  sleep cells rerun once Z's probe counts woken helpers (same entry).
+  entry; `b29c824`). **E4 run 2026-12-10, stopped on one condition**
+  (Poisson 100,000 after a 2 ms sleep, P ÷ V 1.25, 1.24; "E4 on M" under
+  the E4 runbook; `docs/bench-evidence/2026-12-10-m1-e4/`); the woken-helper
+  rerun met every expectation. Owed on M next: the user's decision on
+  the stop.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -3944,6 +3949,51 @@ From the four L7 results and Z's `pool_wake_bench` run.
      only in that test. K, M and I run E4 on `4466ec9`; their brief,
      with this runbook's changes since 2026-12-08 and the commands, is
      the prototype's `tools/bench/E4_BRIEF_KMI.md` [2026-12-10].
+     **E4 on M [2026-12-10; prototype `d90f8e6` (`4466ec9` plus the
+     brief), evidence `cc18503`, `docs/bench-evidence/2026-12-10-m1-e4/`]: one stop
+     condition, as written; the user decides [OPEN].** AppleClang 21.0.0,
+     Release, 8 threads (the default). Correctness: 0 warnings on a clean
+     build (224 compile steps); 139/140 on the first pass,
+     `test_thread_pool`'s `ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCaller`
+     failing, 5/5 alone (below); nested and rollback tests 20/20 each;
+     identity `mismatched=0`, hash `4f4cfc92e89b7c79` at 8, 4 and 7
+     threads (scalar control exits 2, 1,701); guards 5/5. M's addition:
+     in every sleeping `lib` cell `EKeyFrac` 0.95–1.00, `MinWokenOnE=7`,
+     `WokenOnP` equal to the floor's helpers; all rows bit-identical.
+     Quiet run 03:12–03:30 UTC, screen locked, ten processes exit 0,
+     every gate at 4.5% or less. **The stop**: Poisson PDF at 100,000
+     after a 2 ms sleep, P ÷ V 1.25 and 1.24 (more than 1.10 in both
+     rounds after gaps up to 2 ms); the repeat rule does not apply.
+     Raw: VECTORIZED 13.6–14.0 ns per element against PARALLEL
+     17.0–17.3; at 25,000 and 50,000 V reads 82 and 47 and P 22–23.
+     [Reading, untraced] after a sleep the caller starts on the E
+     cluster; a lone VECTORIZED thread is moved to a P core within a
+     long call, while the batch, with every helper woken (the floor and
+     the key both give 7 at 100,000), runs at the E cluster's rate until
+     200,000 (1.02). No wake or floor rule acts on the cell; earlier M
+     sittings measured sleeping gaps only at 15,000–20,000. Otherwise:
+     worst P ÷ V after busy gaps 1.08 (LogNormal 10,000, 20 ms); nothing
+     above 1.25 at 25,000 or more on the mean. Crossovers (Gamma CDF,
+     LogNormal, Poisson): busy 2 ms 4,096, 50,000, 10,000; busy 20 ms
+     4,096, 50,000, 10,000 (even split at 8 threads: 4,096, 50,000,
+     12,500 and 4,096, 50,000, 20,000); 2 ms sleep 10,000, 4,096, none;
+     20 ms sleep 4,096, 10,000, 4,096. On M the busy crossover no longer
+     moves between 2 and 20 ms. Traces: Gamma CDF 7–11% faster per
+     element, the call ending 71–129 µs sooner, the last piece starting
+     87–132 µs before the end: the slowest worker no longer sets the
+     call's time. **Findings for the user [OPEN]**: (1) the stop; (2) the
+     floor test above asserts one call on the caller, but on Apple
+     silicon the E-cluster key ignores the floor when the caller is on
+     an efficiency core (`src/thread_pool.cpp:379–382`), so the test
+     fails when its thread starts on E (here under `ctest -j 4`, load
+     21–51); a test that does not allow for the key, not a pool defect
+     [reading]; (3) in the unquiet smoke pass the evening before,
+     `ConcurrencyGates.PoissonMedianUnderSetLambda` tripped its 60 s
+     watchdog (a writer that never pauses against 200,000 `getMedian`
+     reads; 3/3 alone in about 4 s; reader starvation under load
+     [inference, untested]); it did not recur in the run. The user chose
+     before the run that failures confined to (2) and (3) are rerun
+     alone and recorded, not stopped on.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -3995,8 +4045,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
    one stop by 0.07 that a six-round repeat of the cell and a repeat
    of the full E4 do not reproduce ("E4 rerun on Z" under the E4
    runbook). E4 on Z is done on the repeat (user, 2026-12-10; CI green on
-   `4466ec9`). Next concrete step: E4 on K, M and I, concurrently, on
-   `4466ec9`**.
+   `4466ec9`). E4 on M ran 2026-12-10 and stopped on one condition
+   ("E4 on M" under the E4 runbook). Next concrete step: E4 on K and I
+   on `4466ec9`, and the user's decision on M's stop**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
