@@ -35,15 +35,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <new>
 #include <thread>
-
-#include <gtest/gtest.h>
 
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
     #define POOL_ROLLBACK_SANITIZED 1
 #elif defined(__has_feature)
-    #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || \
+    #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) ||                     \
         __has_feature(memory_sanitizer)
         #define POOL_ROLLBACK_SANITIZED 1
     #endif
@@ -135,8 +134,9 @@ TEST(PoolSubmitBatchRollback, ASubmitBatchThatFailsToQueueRunsNothing) {
                 ++failedAfterAPush;
         }
         pool.waitForAll();
-        if (!threw)
+        if (!threw) {  // braced: EXPECT_EQ is an if/else (GCC -Wdangling-else)
             EXPECT_EQ(ran.load(), 200) << "k=" << k;
+        }
     }
     // 200 copies cross at least two of the queue's blocks on every standard library here, so some
     // k from 2 fails part-way through the pushes; otherwise the test checked nothing.
