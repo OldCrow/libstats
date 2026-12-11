@@ -69,10 +69,12 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   reproduce (prototype `d7dd569`). E4 on Z is done on the repeat [user,
   2026-12-10; CI green on `4466ec9`]. E4 on M ran 2026-12-10 and stopped
   on one condition (Poisson 100,000 after a 2 ms sleep, 1.24; "E4 on M",
-  the user decides). Next concrete step: E4 on K and I on `4466ec9`, by
-  the "E4 runbook" under E4, and on M the stop cell's repeat-and-trace
+  the user decides). E4 on K ran 2026-12-10 and stopped on four
+  LogNormal PDF cells at 4,096 and 10,000 after a gap (up to 1.67; "E4
+  on K", the user decides). Next concrete step: E4 on I on `4466ec9`, by
+  the "E4 runbook" under E4, on M the stop cell's repeat-and-trace
   run (prepared, "Decided on the findings" under "E4 on M"), before the
-  user decides M's stop**
+  user decides M's stop, and the user's decision on K's stop**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -715,8 +717,10 @@ design decision (all four machines' L7).
   #47's AppleClang validation and the Fisher-F row done (below and
   above). E2 stage 2 and its follow-ups are done (2026-12-06/07).
   **Native checks done 2026-12-07** (step 5's "Native-checks runbook",
-  K's entry; `efeebea`). Owed on K next: E4, after E3 on Z; L5, held on
-  the pool design. v2.5.1's legs on
+  K's entry; `efeebea`). **E4 run 2026-12-10 at `d90f8e6`: stopped**
+  (LogNormal PDF at 4,096 and 10,000 after a gap; "E4 on K" under the E4
+  runbook; evidence `97e75ae`). Owed on K next:
+  the user's decision on that stop; L5, held on the pool design. v2.5.1's legs on
   K are reported on `main` (#331).
 
 ### What every leg produces
@@ -4019,6 +4023,32 @@ From the four L7 results and Z's `pool_wake_bench` run.
      8 busy processes, took 104.5 s for 200,000 reads (progress in 103 of
      104 seconds, mean 1,923 reads/s, every median right); 2–4 s without
      load or at the default QoS. Fix proposed there, test only.
+     **E4 on K [2026-12-10; prototype `d90f8e6`, evidence `97e75ae`,
+     `docs/bench-evidence/2026-12-10-kabylake-e4/`]:
+     STOPPED on the quiet measurement; correctness clean.** [OPEN: the
+     user decides.] Apple clang 15.0.0, Release, 0 warnings; 140/140;
+     the nested and rollback tests 20/20 each; identity `mismatched=0`,
+     `adb0bb765d3e93d` at 8, 4 and 7 threads, the scalar control exit 2
+     (1,935); the guards 5/5 each; ThreadSanitizer 140/140 and the
+     nested test 5/5, no warning. Quiet run 22:05–22:22, display off,
+     gates 1.64–1.96, ten processes exit 0. **Stops, all LogNormal PDF
+     (P ÷ V per round)**: 4,096 busy 2 ms 1.42, 1.42; 4,096 sleep 2 ms
+     1.45, 1.46; 10,000 busy 2 ms 1.15, 1.20; 4,096 busy 20 ms 1.67 on
+     the mean (the worst P ÷ V). Three are not the long-gap condition,
+     so no repeat was run. Every Gamma CDF and Poisson cell and
+     LogNormal from 15,000 meet the conditions; worst at 25,000 or
+     above 0.72. Crossovers at back to back / busy 2 ms / busy 20 ms /
+     sleep 2 ms / sleep 20 ms: Gamma CDF 4,096 at each; Poisson 4,096 /
+     10,000 / 10,000 / 4,096 / 4,096; LogNormal 10,000 / 25,000 /
+     25,000 / 10,000 / 10,000 (even split 10,000 / 50,000 / 50,000).
+     [Inference, not traced]: `kAvx2Cost` gives LogNormal PDF 7.19 ns,
+     so the floor wakes one helper at 4,096 and two at 10,000; K
+     measures 5.86 ns back to back, which makes 4,096 24 µs of work,
+     under the floor. Z's cost (2.1 ns) wakes none at either size, so
+     Z's E4 did not run this cell. Not tested: these cells with the row
+     cost at the measured value. Two `STOP:` lines in K's script log
+     ("not 140/140") are the script's error: it matched ctest's older
+     summary wording.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
