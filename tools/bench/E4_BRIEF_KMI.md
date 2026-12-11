@@ -25,6 +25,12 @@ the report.
   pool's behaviour.
 - **The stop condition after gaps of 20 ms or more** is now 1.25× on
   the mean, not 1.10× in both rounds. `e4_analyze.py` encodes it.
+- **On Apple silicon (M), every sleeping gap** falls under the
+  long-gap condition, 1.25× on the mean [user, 2026-12-11]. After a
+  sleep the PARALLEL batch runs on the efficiency cluster while a lone
+  VECTORIZED thread often starts on a performance core, so P ÷ V after
+  a sleep varies between rounds and sittings. `e4_analyze.py --machine
+  M` encodes it. K, I and Z keep the rule above.
 - **The repeat rule.** If the only stop is the long-gap condition, run
   the full E4 once more on the same library and conditions. If the
   repeat meets every condition, the machine is done on the repeat;

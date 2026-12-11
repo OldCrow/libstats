@@ -134,6 +134,14 @@ cell: at 100,000 the floor already wakes every helper, and on E so does the key.
 Earlier M sittings measured sleeping gaps only at 15,000 and 20,000 (E2 stage 0), so
 this is the first reading above 25,000 after a sleep on M.
 
+**Corrected 2026-12-11** by the traced repeat (`2026-12-11-m1-e4-cell/`): after a
+2 ms sleep VECTORIZED starts on a performance core in 88–97% of calls, and only
+3–8% move mid-call; the batch stays on the efficiency cluster. The 1.24 here is a
+performance core near full clock beating four efficiency cores, and the repeat read
+0.56–0.64 in this cell. The mid-call move above holds after 20 ms sleeps (34–77% of
+calls). On these results the user amended the stop condition for Apple silicon;
+under it this run meets every condition.
+
 ### (B) Trace cells, mean of two rounds; earlier trace at 8 threads (`2026-11-29-m1-pool-proto/trace/`)
 
 | Cell | Gap | ns/elem | Workers | Last start µs | Last end µs | Earlier ns/elem | Earlier workers | Earlier last start | Earlier last end |

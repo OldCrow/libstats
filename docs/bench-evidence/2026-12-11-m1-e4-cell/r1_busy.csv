@@ -1,0 +1,42 @@
+# batch_gap_bench pool=plain gap=busy logical_cpus=8
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,busy,Poisson,PDF,25000,2000,VECTORIZED,9.152
+plain,busy,Poisson,PDF,25000,2000,PARALLEL,4.212
+plain,busy,Poisson,PDF,50000,2000,VECTORIZED,9.158
+plain,busy,Poisson,PDF,50000,2000,PARALLEL,3.104
+plain,busy,Poisson,PDF,75000,2000,VECTORIZED,9.173
+plain,busy,Poisson,PDF,75000,2000,PARALLEL,2.752
+plain,busy,Poisson,PDF,100000,2000,VECTORIZED,9.189
+plain,busy,Poisson,PDF,100000,2000,PARALLEL,2.545
+plain,busy,Poisson,PDF,150000,2000,VECTORIZED,9.188
+plain,busy,Poisson,PDF,150000,2000,PARALLEL,2.385
+plain,busy,Poisson,PDF,200000,2000,VECTORIZED,9.182
+plain,busy,Poisson,PDF,200000,2000,PARALLEL,2.296
+plain,busy,LogNormal,PDF,25000,2000,VECTORIZED,3.885
+plain,busy,LogNormal,PDF,25000,2000,PARALLEL,3.922
+plain,busy,LogNormal,PDF,50000,2000,VECTORIZED,3.853
+plain,busy,LogNormal,PDF,50000,2000,PARALLEL,2.094
+plain,busy,LogNormal,PDF,75000,2000,VECTORIZED,3.857
+plain,busy,LogNormal,PDF,75000,2000,PARALLEL,1.673
+plain,busy,LogNormal,PDF,100000,2000,VECTORIZED,3.849
+plain,busy,LogNormal,PDF,100000,2000,PARALLEL,1.475
+plain,busy,LogNormal,PDF,150000,2000,VECTORIZED,3.864
+plain,busy,LogNormal,PDF,150000,2000,PARALLEL,1.262
+plain,busy,LogNormal,PDF,200000,2000,VECTORIZED,3.895
+plain,busy,LogNormal,PDF,200000,2000,PARALLEL,1.162
+plain,busy,GammaCDF,CDF,25000,2000,VECTORIZED,291.815
+plain,busy,GammaCDF,CDF,25000,2000,PARALLEL,61.038
+plain,busy,GammaCDF,CDF,50000,2000,VECTORIZED,291.985
+plain,busy,GammaCDF,CDF,50000,2000,PARALLEL,59.401
+plain,busy,GammaCDF,CDF,75000,2000,VECTORIZED,292.105
+plain,busy,GammaCDF,CDF,75000,2000,PARALLEL,58.952
+plain,busy,GammaCDF,CDF,100000,2000,VECTORIZED,292.270
+plain,busy,GammaCDF,CDF,100000,2000,PARALLEL,58.720
+plain,busy,GammaCDF,CDF,150000,2000,VECTORIZED,292.509
+plain,busy,GammaCDF,CDF,150000,2000,PARALLEL,58.416
+plain,busy,GammaCDF,CDF,200000,2000,VECTORIZED,292.561
+plain,busy,GammaCDF,CDF,200000,2000,PARALLEL,58.407
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# GammaCDF gap   2000 us: P/V 0.21 0.20 0.20 0.20 0.20 0.20  crossover 25000
+# LogNormal gap   2000 us: P/V 1.01 0.54 0.43 0.38 0.33 0.30  crossover 50000
+# Poisson  gap   2000 us: P/V 0.46 0.34 0.30 0.28 0.26 0.25  crossover 25000

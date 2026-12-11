@@ -1,0 +1,20 @@
+2026-12-11T13:05:13Z load=9.95 gate passed (<8%) ambient=3.30% top: 5.7%locationd 2.3%airportd 0.9%python3 
+2026-12-11T13:06:58Z load=4.34 batch_gap_bench exit=0 top: 60.9%biomesyncd 31.6%spotlightknowledged.updater 27.9%it.murus.VallumES.VES 
+2026-12-11T13:07:41Z load=2.88 gate passed (<8%) ambient=2.77% top: 2.2%iPulse 2.0%opendirectoryd 1.5%airportd 
+2026-12-11T13:08:32Z load=3.03 batch_gap_bench exit=0 top: 62.4%mediaanalysisd 28.0%it.murus.VallumES.VES 13.6%trustd 
+2026-12-11T13:09:14Z load=2.47 gate passed (<8%) ambient=2.90% top: 1.3%bluetoothd 1.0%python3 0.9%Application 
+2026-12-11T13:10:59Z load=2.29 batch_gap_bench exit=0 top: 55.1%mediaanalysisd 28.7%spotlightknowledged.updater 26.9%it.murus.VallumES.VES 
+2026-12-11T13:11:41Z load=2.60 gate passed (<8%) ambient=5.09% top: 19.3%mdworker_shared 6.5%exchangesyncd 2.3%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-11T13:13:26Z load=3.44 batch_gap_bench exit=0 top: 62.3%mediaanalysisd 32.1%it.murus.VallumES.VES 13.3%trustd 
+2026-12-11T13:14:19Z load=2.31 gate passed (<8%) ambient=2.84% top: 3.1%locationd 1.4%airportd 1.1%python3 
+2026-12-11T13:16:04Z load=2.16 batch_gap_bench exit=0 top: 49.7%mediaanalysisd 27.9%it.murus.VallumES.VES 25.2%mdworker_shared 
+2026-12-11T13:16:47Z load=1.85 gate passed (<8%) ambient=2.53% top: 3.1%locationd 1.8%iPulse 0.6%airportd 
+2026-12-11T13:18:31Z load=2.72 batch_gap_bench exit=0 top: 59.6%corespotlightd 43.1%spotlightknowledged.updater 36.3%mediaanalysisd 
+2026-12-11T13:19:14Z load=6.74 gate passed (<8%) ambient=2.56% top: 1.9%locationd 1.1%iPulse 0.6%airportd 
+2026-12-11T13:20:58Z load=3.06 batch_gap_bench exit=0 top: 216.8%corespotlightd 28.3%it.murus.VallumES.VES 13.4%trustd 
+2026-12-11T13:21:41Z load=9.08 gate passed (<8%) ambient=3.30% top: 2.7%locationd 1.6%opendirectoryd 0.9%iPulse 
+2026-12-11T13:22:32Z load=6.04 batch_gap_bench exit=0 top: 213.9%corespotlightd 30.1%it.murus.VallumES.VES 17.4%Bartender 
+2026-12-11T13:23:14Z load=8.95 gate passed (<8%) ambient=2.46% top: 1.2%bluetoothd 0.9%Application 0.4%python3 
+2026-12-11T13:24:33Z load=3.87 sched_probe exit=0 top: 78.0%corespotlightd 29.9%spotlightknowledged.updater 29.2%TGOnDeviceInferenceProviderService 
+2026-12-11T13:25:16Z load=11.70 gate passed (<8%) ambient=3.27% top: 4.1%locationd 3.1%socketfilterfw 3.0%Claude 
+2026-12-11T13:26:35Z load=4.21 sched_probe exit=0 top: 228.6%corespotlightd 28.8%it.murus.VallumES.VES 13.6%Bartender 

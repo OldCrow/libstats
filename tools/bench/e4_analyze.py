@@ -19,7 +19,10 @@ Then the runbook's stop conditions on the gap tables: PARALLEL more than 1.25x s
 VECTORIZED at 25,000 or above (on the mean of the rounds); at any size, more than 1.10x slower in
 every round back to back and after gaps up to 2 ms, or more than 1.25x slower on the mean after
 gaps of 20 ms or more (the long-gap condition, user 2026-12-10: the first wake after a long idle
-gap costs a cheap row up to about 25%, which the release documents state). A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
+gap costs a cheap row up to about 25%, which the release documents state). On Apple silicon (M) the long-gap condition also holds after
+every sleeping gap (user 2026-12-11): after a sleep the PARALLEL batch runs on the efficiency
+cluster while a lone VECTORIZED thread often starts on a performance core, so P/V after a sleep
+varies between rounds and sittings and no library change can remove it. A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
 condition holds, so a script can tell.
 """
 
@@ -45,6 +48,7 @@ STOP_LARGE_FROM = 25000
 STOP_ANY = 1.10  # P/V above this at any size in every round, gaps below STOP_LONG_GAP_US
 STOP_LONG_GAP_US = 20000  # from this gap on, the long-gap condition replaces STOP_ANY
 STOP_LONG = 1.25  # P/V above this at any size after a long gap, on the mean
+APPLE_SILICON = {"M"}  # machines where every sleeping gap falls under the long-gap condition
 
 
 def read_gap(paths):
@@ -147,9 +151,11 @@ def main():
         for n in sizes:
             if n in m and n >= STOP_LARGE_FROM and m[n] > STOP_LARGE:
                 stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LARGE} (mean)")
-            if gap >= STOP_LONG_GAP_US:
+            sleep_as = kind == "sleep" and a.machine in APPLE_SILICON
+            if gap >= STOP_LONG_GAP_US or sleep_as:
+                why = "long gap" if gap >= STOP_LONG_GAP_US else "sleep on Apple silicon"
                 if n in m and m[n] > STOP_LONG:
-                    stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LONG} (mean, long gap)")
+                    stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LONG} (mean, {why})")
             elif n in per and per[n] and len(per[n]) == rounds and all(r > STOP_ANY for r in per[n]):
                 stops.append(f"{dist} {kind} {gap} us at {n}: P/V {', '.join(f'{r:.2f}' for r in per[n])} > {STOP_ANY} in every round")
 
@@ -182,7 +188,8 @@ def main():
             print(f"- STOP: {s}")
         return 3
     print(f"None: no P/V above {STOP_LARGE} at {STOP_LARGE_FROM:,} or above, none above {STOP_ANY} in every round "
-          f"below a {STOP_LONG_GAP_US / 1000:g} ms gap, none above {STOP_LONG} on the mean from it.")
+          f"below a {STOP_LONG_GAP_US / 1000:g} ms gap, none above {STOP_LONG} on the mean from it"
+          + (" or after any sleep." if a.machine in APPLE_SILICON else "."))
     return 0
 
 

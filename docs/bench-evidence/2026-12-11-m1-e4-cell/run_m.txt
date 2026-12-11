@@ -1,0 +1,27 @@
+2026-12-11T13:01:47Z load=8.77 E4 cell repeat-and-trace on M start sha=73557b1 smoke=0 out=/Users/wolfman/Development/libstats-m-2026-12-11/cell-2026-12-11T13-01-47Z_sha-73557b1
+2026-12-11T13:01:47Z load=8.77 build: batch_gap_bench and sched_probe after the library
+2026-12-11T13:01:49Z load=8.39   batch_gap_bench built, 0 warnings
+2026-12-11T13:01:50Z load=8.39   sched_probe built, 0 warnings
+2026-12-11T13:01:51Z load=8.39 waiting 180s (lock the screen)
+2026-12-11T13:04:51Z load=14.50 start r1_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:07:19Z load=3.75 end exit=0
+2026-12-11T13:07:19Z load=3.75 start r1_busy.csv: batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000
+2026-12-11T13:08:52Z load=3.23 end exit=0
+2026-12-11T13:08:52Z load=3.23 start r2_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:11:20Z load=3.45 end exit=0
+2026-12-11T13:11:20Z load=3.45 start r3_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:13:47Z load=2.87 end exit=0
+2026-12-11T13:13:47Z load=2.87 start r4_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:16:25Z load=2.25 end exit=0
+2026-12-11T13:16:25Z load=2.25 start r5_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:18:52Z load=9.13 end exit=0
+2026-12-11T13:18:52Z load=9.13 start r6_sleep.csv: batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000,20000
+2026-12-11T13:21:19Z load=12.08 end exit=0
+2026-12-11T13:21:19Z load=12.08 start r6_busy.csv: batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 25000,50000,75000,100000,150000,200000 --gaps 2000
+2026-12-11T13:22:52Z load=12.11 end exit=0
+2026-12-11T13:22:52Z load=12.11 start t1_cpu.txt: sched_probe Poisson,LogNormal,GammaCDF 50000,100000,200000 2000,20000 vec,lib,guided
+2026-12-11T13:24:54Z load=15.83 end exit=0
+2026-12-11T13:24:54Z load=15.83 start t2_cpu.txt: sched_probe Poisson,LogNormal,GammaCDF 50000,100000,200000 2000,20000 vec,lib,guided
+2026-12-11T13:26:55Z load=8.76 end exit=0
+2026-12-11T13:26:55Z load=8.76 analysis exit=0 (/Users/wolfman/Development/libstats-m-2026-12-11/cell-2026-12-11T13-01-47Z_sha-73557b1/analysis.txt)
+2026-12-11T13:26:55Z load=8.76 sitting end, stops=0
