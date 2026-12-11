@@ -70,7 +70,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   2026-12-10; CI green on `4466ec9`]. E4 on M ran 2026-12-10 and stopped
   on one condition (Poisson 100,000 after a 2 ms sleep, 1.24; "E4 on M",
   the user decides). Next concrete step: E4 on K and I on `4466ec9`, by
-  the "E4 runbook" under E4, and the user's decision on M's stop**
+  the "E4 runbook" under E4, and on M the stop cell's repeat-and-trace
+  run (prepared, "Decided on the findings" under "E4 on M"), before the
+  user decides M's stop**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -510,7 +512,8 @@ design decision (all four machines' L7).
   entry; `b29c824`). **E4 run 2026-12-10, stopped on one condition**
   (Poisson 100,000 after a 2 ms sleep, P ÷ V 1.25, 1.24; "E4 on M" under
   the E4 runbook; `docs/bench-evidence/2026-12-10-m1-e4/`); the woken-helper
-  rerun met every expectation. Owed on M next: the user's decision on
+  rerun met every expectation. Owed on M next: the stop cell's
+  repeat-and-trace run (prepared 2026-12-11), then the user's decision on
   the stop.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
@@ -3994,6 +3997,28 @@ From the four L7 results and Z's `pool_wake_bench` run.
      [inference, untested]); it did not recur in the run. The user chose
      before the run that failures confined to (2) and (3) are rerun
      alone and recorded, not stopped on.
+     **Decided on the findings [user, 2026-12-11]**: (1) before deciding
+     the stop, a repeat-and-trace run of the cell on M: six rounds of
+     the sleeping gaps (2 and 20 ms) on the three rows at 25,000–200,000,
+     a busy 2 ms control, and two `sched_probe` passes with `SCHED_CPU=1`
+     (`guided` with `SCHED_WAKE=batch` standing in for `lib`'s placement,
+     since `lib` cells print no `#cpu` line), to test the reading that a
+     lone VECTORIZED thread moves to a P core within the call while the
+     batch stays on E. Prepared and smoke-tested on M, not yet run [OPEN].
+     (2) **The floor test is fixed [prototype `73557b1`, test only]**: it
+     counts the helpers woken and checks the floor's one call where none
+     is woken, the key's split (covered once, Apple silicon only) where
+     all are. Shown on M: under `taskpolicy -b` (efficiency cores) the old
+     test fails 5/5 and the new passes 10/10; both pass at the default
+     policy; the file 24/24 either way; strict flags clean under
+     AppleClang. CI run 48787743910 dispatched [result OPEN]. No machine
+     reruns anything for it. (3) **Not a deadlock: the reader starves
+     [filed #345, v3.0.0]**: no path holds the lock across another
+     acquisition; a probe of the test's loops with a read counter, the
+     reader at background QoS against a writer that never pauses and
+     8 busy processes, took 104.5 s for 200,000 reads (progress in 103 of
+     104 seconds, mean 1,923 reads/s, every median right); 2–4 s without
+     load or at the default QoS. Fix proposed there, test only.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
