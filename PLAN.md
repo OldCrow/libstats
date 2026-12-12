@@ -78,8 +78,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   I is done on the repeat** [2026-12-12]: one stop on LogNormal 4,096
   (two helpers) at 1.254 on the mean, not seen in the repeat (1.23)
   ("E4 on I"). **E4 is closed, the 2 ms table kept** [user, 2026-12-12;
-  "E4 across all four"]. Next concrete step: step 5's
-  gate (6), the user's decisions before the merge**
+  "E4 across all four"]. **Gate (6) decided** [user, 2026-12-12;
+  step 5's entry]. Next concrete step: the `FreeLibrary` test on Z,
+  then the merge of the prototype into dev**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -89,8 +90,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
   the order of work ("Best-practice review of the pool" under "Pool
-  design — decided"). Two are decisions for step 5's gates [OPEN, user]:
-  the floating-point contract and the `FreeLibrary` test on Z.
+  design — decided"). Its two gate items are decided [user, 2026-12-12]:
+  the release documents state the default floating-point environment as
+  a batch contract, and the `FreeLibrary` test runs on Z before the merge.
 - **corvus v1.2.1 is the pin [user, 2026-11-27; K, `ba1463f`]** (released 2026-11-27, tag on corvus `77bd92b`; one value
   through the span API; no result moves). Changed:
   `cmake/FindOrFetchCorvus.cmake` (the fetched tag; the `find_package`
@@ -1500,13 +1502,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
    - Single slow wake-ups on the fixed pool: one trial in 25 read 35 ms
      against a 22 µs median (Z, machine in use). Unverified guess: the
      woken worker is pinned to a busy core. Needs a quiet run.
-   - `LIBSTATS_THREAD_COUNT` is read by the shipped library. Keep it
-     documented, or remove it once the thread count is decided.
+   - `LIBSTATS_THREAD_COUNT` is read by the shipped library. **Kept,
+     documented** [user, 2026-12-12; gate (6)].
    - No batch call reaches WORK_STEALING now: the 27 cross-waiting
      stress tests skip on every machine and the profiler's
      WORK_STEALING column repeats PARALLEL. Keep, force by hint, or
      remove the path.
-     **Proposed: remove it in v3.0.0 [Z, 2026-12-01; user decides].**
+     **Proposed: remove it in v3.0.0 [Z, 2026-12-01]. Decided: removed
+     [user, 2026-12-12; gate (6)].**
      (1) **Nothing planned can make it viable again.** Its purpose was
      load balancing, so a slow or late worker does not hold up a call.
      B does that for a flat batch more cheaply (claims from one counter;
@@ -1539,7 +1542,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      pool thread could wait on helpers that never come; whatever gate is
      chosen, a pool thread always joins.
    - The 1.25× margin is not implemented; it belongs in
-     `scripts/derive_threshold_rows.py`.
+     `scripts/derive_threshold_rows.py` [user, 2026-12-12; gate (6): on
+     dev after the merge, before step 7].
    - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
    - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,
      2026-11-28; `thread_pool.h` `parallelForSlices` and the 2026-11-28
@@ -1666,8 +1670,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      30–36 µs, worst 25 ms, 74 over 1 ms, 10 over 10 ms; unpinned,
      median 29–36 µs, worst 0.14 ms, none over 1 ms. An earlier
      indicative note here said unpinned was also quicker at the median;
-     the quiet run does not show that. Whether the pool should pin at
-     all on Windows is a design question [OPEN].
+     the quiet run does not show that. **Decided: no pinning** [user,
+     2026-12-12; gate (6)]; only `WorkStealingPool` pins, and it goes.
 4. **Measurements on the prototype**, one quiet sitting per machine,
    run concurrently: "Prototype sitting — runbook" below has what each
    machine runs, how and what it reports.
@@ -1740,7 +1744,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
      (i) and (ii) together is the v3.1.x thresholds-by-pool-state work,
      where the pool's own recent history, not the governor, is read.
    - **Per-OS levers outside the tables.** Windows worker pinning
-     [OPEN, Z]; macOS worker QoS class, which decides the cluster the
+     (decided: none, gate (6)); macOS worker QoS class, which decides the cluster the
      scheduler offers a worker, and so E-core avoidance (new from M's
      sitting, untested); Linux has only the governor, which a caller
      cannot change.
@@ -3092,7 +3096,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        before the merge**: WORK_STEALING removal (proposed as its own
        change after B lands), Windows worker pinning,
        `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
-       `derive_threshold_rows.py`. (7) **Merge the prototype into dev**
+
        by PR; then step 6 (dependency floors), step 7 (the capture:
        crossovers, the cost tables, the floor spot-check, L1 everywhere),
        the release docs.
@@ -4299,10 +4303,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    M" under the E4 runbook). E4 on K is done (user, 2026-12-12) under
    the condition for cells with one or two helpers after a gap, its
    LogNormal 4,096 judged at the measured cost ("E4 on K"). E4 on I is
-   done on the repeat (2026-12-12; "E4 on I"). No library change since
+   done on the repeat (2026-12-12; "E4 on I"). Gate (6) decided (user,
+   2026-12-12). No library change since
    `4466ec9`. E4 is closed, the 2 ms table kept (user, 2026-12-12). Next
-   concrete step: gate (6), the
-   user's decisions before the merge**.
+   concrete step: the `FreeLibrary` test on Z, then the merge**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
@@ -4394,7 +4398,8 @@ hot path lands before step 7's capture.
    which piece is a race, so for that caller the result can differ run to
    run and PARALLEL need not equal VECTORIZED. Callers in the default
    state are unaffected. How each operating system sets a new thread's
-   state is from memory, not checked. **Recommended [I]: v3.0.0 states
+   state is from memory, not checked. **Decided [user, 2026-12-12; gate
+   (6)], as recommended [I]: v3.0.0 states
    "default floating-point environment" as a batch contract in the
    release documents; passing the caller's state to the helpers is a
    v3.1.x candidate** (code per MXCSR, FPCR and MSVC, a test per tier,
@@ -4404,7 +4409,7 @@ hot path lands before step 7's capture.
    threads, there is no public shutdown, and the build has a shared
    target. On Windows a host that unloads `stats.dll` with `FreeLibrary`
    runs that join under the loader lock. **When: one test on Z before
-   the merge** (load the DLL, run a PARALLEL batch, `FreeLibrary`, with a
+   the merge** [user, 2026-12-12; gate (6)] (load the DLL, run a PARALLEL batch, `FreeLibrary`, with a
    timeout). If it hangs, a public shutdown goes in v3.0.0, the breaking
    release; if not, the result is stated and nothing changes.
 5. **Thread count under an affinity mask or a container quota**
@@ -4414,7 +4419,7 @@ hot path lands before step 7's capture.
    helpers. No fleet machine is limited, so E4 and the capture are not
    affected; nor has any machine above 12 threads been measured (the
    wake, contention on the claim counter). **Recommended [I], in three
-   parts**: (a) v3.0.0 keeps `LIBSTATS_THREAD_COUNT` as a documented
+   parts; (a) decided [user, 2026-12-12; gate (6)]**: (a) v3.0.0 keeps `LIBSTATS_THREAD_COUNT` as a documented
    interface, which closes that open point under "Order of work", step
    3; (b) the Linux affinity mask is read in a change of its own after
    the merge, with a guard run under `taskset` on I; (c) container
