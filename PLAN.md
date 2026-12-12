@@ -70,13 +70,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   2026-12-10; CI green on `4466ec9`]. **E4 on M passes, provisionally**
   [user, 2026-12-11]: its one stop (Poisson 100,000 after a 2 ms sleep,
   1.24) did not reproduce in a six-round traced repeat, and on Apple
-  silicon every sleeping gap now falls under the long-gap condition; M
-  runs E4 again if the decision on K's stop changes library code ("E4
-  on M"). E4 on K ran 2026-12-10 and stopped on four LogNormal PDF
-  cells at 4,096 and 10,000 after a gap (up to 1.67; "E4 on K", the
-  user decides). Next concrete step: the user's decision on K's stop,
-  and E4 on I by the "E4 runbook" under E4 [OPEN: recommended after
-  K's decision, so that a library change does not cost I a rerun]**
+  silicon every sleeping gap now falls under the long-gap condition
+  ("E4 on M"); no library change followed, so M's pass stands. **E4 on
+  K is done** [user, 2026-12-12]: a cell where the floor wakes one or
+  two helpers now takes the long-gap condition after any gap, and K's
+  LogNormal 4,096 is judged at its measured cost ("E4 on K"). Next
+  concrete step: E4 on I, by the brief (prototype
+  `tools/bench/E4_BRIEF_KMI.md`) and the "E4 runbook" under E4**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -520,8 +520,8 @@ design decision (all four machines' L7).
   traced repeat of 2026-12-11 (0.56–0.64 in six rounds;
   `docs/bench-evidence/2026-12-11-m1-e4-cell/`), and the user amended the
   stop condition for sleeping gaps on Apple silicon: **E4 passes,
-  provisionally** [user, 2026-12-11]. Owed on M next: E4 again only if
-  the decision on K's stop changes library code.
+  provisionally** [user, 2026-12-11]; K's decision changed no library
+  code, so it stands. Owed on M next: nothing for E4.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -724,8 +724,8 @@ design decision (all four machines' L7).
   **Native checks done 2026-12-07** (step 5's "Native-checks runbook",
   K's entry; `efeebea`). **E4 run 2026-12-10 at `d90f8e6`: stopped**
   (LogNormal PDF at 4,096 and 10,000 after a gap; "E4 on K" under the E4
-  runbook; evidence `97e75ae`). Owed on K next:
-  the user's decision on that stop; L5, held on the pool design. v2.5.1's legs on
+  runbook; evidence `97e75ae`). **E4 done** [user, 2026-12-12; "E4 on K"]. Owed on K next:
+  L5, held on the pool design. v2.5.1's legs on
   K are reported on `main` (#331).
 
 ### What every leg produces
@@ -4067,8 +4067,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      thread that gets a performance core can beat it by about 1.3×.
      **E4 on K [2026-12-10; prototype `d90f8e6`, evidence `97e75ae`,
      `docs/bench-evidence/2026-12-10-kabylake-e4/`]:
-     STOPPED on the quiet measurement; correctness clean.** [OPEN: the
-     user decides.] Apple clang 15.0.0, Release, 0 warnings; 140/140;
+     stopped on the quiet measurement, done under the condition decided
+     2026-12-12 (below); correctness clean.** Apple clang 15.0.0, Release, 0 warnings; 140/140;
      the nested and rollback tests 20/20 each; identity `mismatched=0`,
      `adb0bb765d3e93d` at 8, 4 and 7 threads, the scalar control exit 2
      (1,935); the guards 5/5 each; ThreadSanitizer 140/140 and the
@@ -4142,6 +4142,18 @@ From the four L7 results and Z's `pool_wake_bench` run.
      machine reruns. (c) A per-tier floor (E2's option 2b): only kAvx
      and kAvx2 change, so only K reruns and I runs once, but I's own
      E2 data favours a lower floor there, not a higher one.
+     **Decided [user, 2026-12-12]: (a).** On every machine a cell where
+     the floor wakes one or two helpers falls under the long-gap
+     condition (1.25× on the mean) after any gap, busy or sleeping;
+     back to back keeps 1.10× in both rounds. The release documents
+     state the one- and two-helper cost after a gap [OPEN, with the
+     other release-document items]. `e4_analyze.py` (prototype `4583501`) computes each cell's helpers as `runSliceJob` does from
+     the tier's table cost. Re-read: K stops only on LogNormal 4,096
+     (1.42 busy 2 ms, 1.46 sleep 2 ms, 1.67 busy 20 ms), which the
+     decision judges at K's measured cost: the row-cost A/B wakes no
+     helper there and reads 1.00–1.02. **E4 on K is done** on that
+     basis. M passes (worst 1.24); Z's repeat passes (worst 1.18). No
+     library change, so no machine reruns; I runs E4 once.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -4195,9 +4207,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    runbook). E4 on Z is done on the repeat (user, 2026-12-10; CI green on
    `4466ec9`). E4 on M passes, provisionally, under the condition
    amended for sleeping gaps on Apple silicon (user, 2026-12-11; "E4 on
-   M" under the E4 runbook). E4 on K stopped on four LogNormal PDF
-   cells ("E4 on K"). Next concrete step: the user's decision on K's
-   stop, and E4 on I, recommended after it [OPEN]**.
+   M" under the E4 runbook). E4 on K is done (user, 2026-12-12) under
+   the condition for cells with one or two helpers after a gap, its
+   LogNormal 4,096 judged at the measured cost ("E4 on K"). No library
+   change since `4466ec9`. Next concrete step: E4 on I**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
