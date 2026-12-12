@@ -4087,10 +4087,27 @@ From the four L7 results and Z's `pool_wake_bench` run.
      so the floor wakes one helper at 4,096 and two at 10,000; K
      measures 5.86 ns back to back, which makes 4,096 24 µs of work,
      under the floor. Z's cost (2.1 ns) wakes none at either size, so
-     Z's E4 did not run this cell. Not tested: these cells with the row
-     cost at the measured value. Two `STOP:` lines in K's script log
+     Z's E4 did not run this cell. Tested 2026-12-11: the row-cost A/B
+     below. Two `STOP:` lines in K's script log
      ("not 140/140") are the script's error: it matched ctest's older
      summary wording.
+     **Row-cost A/B on K [2026-12-11; prototype `a89d2cb`,
+     `docs/bench-evidence/2026-12-10-kabylake-e4/rowcost-ab/`]: the
+     inference holds for 4,096 only.** The measured library (7.19 ns)
+     against a scratch build at `d90f8e6` with that one constant at
+     5.86, four passes each, display off, gates 1.27–1.98. At 5.86 no
+     helper is woken at 4,096 and P ÷ V reads 1.00–1.02 in every state
+     (one pass 1.09), against 1.39–1.68 after busy gaps and 1.03–1.46
+     after sleeps at 7.19; back to back the one helper's 6–21% is given
+     up. 10,000 (two helpers under both) is unchanged: 0.98–1.21 at
+     busy 2 ms, 0.98–1.37 at 20 ms, above 1.10 in three passes of four.
+     6,000 (one helper under both, not an E4 size) reads 1.12–1.30 at
+     busy 2 ms in every pass and 1.07–1.37 at 20 ms, the cell K's E2
+     stage 2 named as the 25 µs floor's worst. So three of K's four
+     stops go with the release capture's costs; the one- and two-helper
+     cost after a busy gap stays. [OPEN, user]: accept it and amend the
+     condition for cells where the floor wakes one or two helpers, or
+     change the rule (all four machines rerun).
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
