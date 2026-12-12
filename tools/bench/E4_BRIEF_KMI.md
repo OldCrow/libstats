@@ -31,6 +31,17 @@ the report.
   VECTORIZED thread often starts on a performance core, so P ÷ V after
   a sleep varies between rounds and sittings. `e4_analyze.py --machine
   M` encodes it. K, I and Z keep the rule above.
+- **On every machine, a cell where the floor wakes one or two
+  helpers** falls under the long-gap condition after any gap, busy or
+  sleeping (not back to back) [user, 2026-12-12]. A helper woken after
+  a gap does little of its 25 µs share, most on Intel; E2 chose that
+  trade for the back-to-back gain, and the release documents state it.
+  `e4_analyze.py` computes each cell's helpers from the tier's table
+  cost and marks the condition as "N helper(s) after a gap". On I
+  (kAvx) this is LogNormal PDF at 4,096 (2 helpers); I's E2 data
+  predicts a loss there, now judged at 1.25× on the mean. K's E4 is
+  done on this condition and its row-cost A/B (dev's PLAN.md, "E4 on
+  K").
 - **The repeat rule.** If the only stop is the long-gap condition, run
   the full E4 once more on the same library and conditions. If the
   repeat meets every condition, the machine is done on the repeat;

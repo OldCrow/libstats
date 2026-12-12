@@ -22,7 +22,11 @@ gaps of 20 ms or more (the long-gap condition, user 2026-12-10: the first wake a
 gap costs a cheap row up to about 25%, which the release documents state). On Apple silicon (M) the long-gap condition also holds after
 every sleeping gap (user 2026-12-11): after a sleep the PARALLEL batch runs on the efficiency
 cluster while a lone VECTORIZED thread often starts on a performance core, so P/V after a sleep
-varies between rounds and sittings and no library change can remove it. A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
+varies between rounds and sittings and no library change can remove it. On every machine the
+long-gap condition also holds after any gap (busy or sleeping, not back to back) in a cell where
+the floor wakes one or two helpers (user 2026-12-12: a helper woken after a gap does little of a
+25 us share, most on Intel; E2 chose that trade for the back-to-back gain); the helper count is
+the library's, from the tier's table cost below. A crossover that moves with the gap is a result, not a stop. Exit status 3 when a stop
 condition holds, so a script can tell.
 """
 
@@ -49,6 +53,26 @@ STOP_ANY = 1.10  # P/V above this at any size in every round, gaps below STOP_LO
 STOP_LONG_GAP_US = 20000  # from this gap on, the long-gap condition replaces STOP_ANY
 STOP_LONG = 1.25  # P/V above this at any size after a long gap, on the mean
 APPLE_SILICON = {"M"}  # machines where every sleeping gap falls under the long-gap condition
+# The floor's helper count, as ParallelUtils::runSliceJob computes it: min(min(T, n / 256) - 1,
+# n / floor(25000 / cost)), the cost from include/libstats/core/dispatch_thresholds.h on the
+# machine's tier (PDF for Poisson and LogNormal, CDF for Gamma). Keep in step with that table.
+WAKE_FLOOR_NS = 25000.0
+MIN_PIECE = 256
+FEW_HELPERS = (1, 2)  # cells with this many helpers take the long-gap condition after any gap
+TIER_COST = {  # machine: (threads, {row: ns per element})
+    "K": (8, {"Poisson": 24.9, "LogNormal": 7.19, "GammaCDF": 323.0}),  # kAvx2
+    "I": (8, {"Poisson": 38.0, "LogNormal": 13.8, "GammaCDF": 863.0}),  # kAvx
+    "M": (8, {"Poisson": 9.82, "LogNormal": 4.18, "GammaCDF": 314.0}),  # kNeon
+    "Z": (12, {"Poisson": 8.47, "LogNormal": 2.1, "GammaCDF": 105.0}),  # kAvx512
+}
+
+
+def floor_helpers(machine, dist, n):
+    """Helpers the floor wakes for n elements of dist on machine (a caller on a performance core)."""
+    threads, costs = TIER_COST[machine]
+    all_helpers = min(threads, max(1, n // MIN_PIECE)) - 1
+    per_helper = max(1, int(WAKE_FLOOR_NS / costs[dist]))
+    return min(all_helpers, n // per_helper)
 
 
 def read_gap(paths):
@@ -152,8 +176,10 @@ def main():
             if n in m and n >= STOP_LARGE_FROM and m[n] > STOP_LARGE:
                 stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LARGE} (mean)")
             sleep_as = kind == "sleep" and a.machine in APPLE_SILICON
-            if gap >= STOP_LONG_GAP_US or sleep_as:
-                why = "long gap" if gap >= STOP_LONG_GAP_US else "sleep on Apple silicon"
+            few = gap > 0 and dist in TIER_COST[a.machine][1] and floor_helpers(a.machine, dist, n) in FEW_HELPERS
+            if gap >= STOP_LONG_GAP_US or sleep_as or few:
+                why = ("long gap" if gap >= STOP_LONG_GAP_US else "sleep on Apple silicon" if sleep_as
+                       else f"{floor_helpers(a.machine, dist, n)} helper(s) after a gap")
                 if n in m and m[n] > STOP_LONG:
                     stops.append(f"{dist} {kind} {gap} us at {n}: P/V {m[n]:.2f} > {STOP_LONG} (mean, {why})")
             elif n in per and per[n] and len(per[n]) == rounds and all(r > STOP_ANY for r in per[n]):
@@ -189,7 +215,8 @@ def main():
         return 3
     print(f"None: no P/V above {STOP_LARGE} at {STOP_LARGE_FROM:,} or above, none above {STOP_ANY} in every round "
           f"below a {STOP_LONG_GAP_US / 1000:g} ms gap, none above {STOP_LONG} on the mean from it"
-          + (" or after any sleep." if a.machine in APPLE_SILICON else "."))
+          + (" or after any sleep" if a.machine in APPLE_SILICON else "")
+          + f", or after any gap where the floor wakes {FEW_HELPERS[0]}-{FEW_HELPERS[-1]} helpers.")
     return 0
 
 
