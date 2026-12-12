@@ -74,9 +74,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   ("E4 on M"); no library change followed, so M's pass stands. **E4 on
   K is done** [user, 2026-12-12]: a cell where the floor wakes one or
   two helpers now takes the long-gap condition after any gap, and K's
-  LogNormal 4,096 is judged at its measured cost ("E4 on K"). Next
-  concrete step: E4 on I, by the brief (prototype
-  `tools/bench/E4_BRIEF_KMI.md`) and the "E4 runbook" under E4**
+  LogNormal 4,096 is judged at its measured cost ("E4 on K"). **E4 on
+  I is done on the repeat** [2026-12-12]: one stop on LogNormal 4,096
+  (two helpers) at 1.254 on the mean, not seen in the repeat (1.23)
+  ("E4 on I"). E4 is done on all four. Next concrete step: step 5's
+  gate (6), the user's decisions before the merge**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -358,8 +360,9 @@ design decision (all four machines' L7).
   and what each machine needs"). **Native checks done 2026-12-08**
   (step 5's "Native-checks runbook", I's entry; prototype branch,
   `docs/bench-evidence/2026-12-08-ivybridge-native-checks/`, `433b1f0`):
-  no stop condition. Still owed on I: E4, then the kAvx re-capture
-  (step 7).
+  no stop condition. **E4 done 2026-12-12 on the repeat** ("E4 on I"
+  under the E4 runbook; prototype `cd74f88`). Still owed on I: the kAvx
+  re-capture (step 7).
 - **M — M1, NEON, macOS 27.2.1, AppleClang 21.0.0**: L1 done 2026-11-21
   at `cfbb992`, again 2026-11-22 at `c6ae2b9` and 2026-11-24 at
   `0f57256` (with #324, #325, #326): Release build
@@ -4154,6 +4157,36 @@ From the four L7 results and Z's `pool_wake_bench` run.
      helper there and reads 1.00–1.02. **E4 on K is done** on that
      basis. M passes (worst 1.24); Z's repeat passes (worst 1.18). No
      library change, so no machine reruns; I runs E4 once.
+     **E4 on I [2026-12-12; prototype `4583501`, evidence `cd74f88`,
+     `docs/bench-evidence/2026-12-12-ivybridge-e4/`]: done on the
+     repeat.** GCC 13.3, Release, 8 threads (the default), `schedutil`
+     before and after each run. Correctness: 0 warnings (library and
+     both benches), 140/140, the nested and rollback tests 20/20 each,
+     identity `mismatched=0` and `2bbe58c1e650ecc5` at 8, 4 and 7
+     threads (scalar control exit 2, 1,926), the guards 10/10. The
+     driver's one `STOP:` line ("not 140/140") is its own error: ctest
+     4.4 prints `100% tests passed out of 140`, as K's script found.
+     Quiet runs, screen locked, gates 0.02–0.29, ten processes exit 0
+     in each: **the first run (21:40–22:03 UTC) stopped once**,
+     LogNormal PDF at 4,096 after a busy 2 ms gap, P ÷ V 1.22 and 1.29,
+     1.254 on the mean (the floor wakes two helpers on kAvx, so 1.25× on
+     the mean applies). Only the long-gap condition held, so the full E4
+     was repeated (22:03–22:28 UTC): **no stop**, worst 1.23 at the same
+     cell (1.21, 1.24). That cell reads 1.00–1.29 per round after every
+     gap in both runs and 0.63–0.68 back to back; the condition before
+     2026-12-12 would have stopped at busy and sleep 2 ms, as
+     predicted. No other cell above 1.0; at 25,000 or above the worst is
+     0.44. Crossovers (Gamma CDF, LogNormal, Poisson), the same in both
+     runs: back to back 4,096 each; busy 2 ms 4,096, 10,000, 4,096; busy
+     20 ms 4,096, 15,000, 4,096; after a 2 or 20 ms sleep 4,096, 10,000,
+     4,096 (even split at 8 threads: busy 2 ms 4,096, 100,000, 25,000;
+     busy 20 ms 4,096, 200,000, 50,000). So on I under `schedutil` the
+     crossover moves with the gap by one size on LogNormal only, and the
+     even split's 25,000 stop (LogNormal 1.19×) is gone (0.40–0.44).
+     Traces: every cell uses all 8 workers; Gamma CDF after a 20 ms gap
+     ends at 2.6–3.0 ms against 8.9–9.1, LogNormal 10,000 after a gap
+     runs at 9.6–10.2 ns per element against 19–21: the late eighth
+     worker no longer sets the call's time. **E4 is done on all four.**
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -4209,8 +4242,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
    amended for sleeping gaps on Apple silicon (user, 2026-12-11; "E4 on
    M" under the E4 runbook). E4 on K is done (user, 2026-12-12) under
    the condition for cells with one or two helpers after a gap, its
-   LogNormal 4,096 judged at the measured cost ("E4 on K"). No library
-   change since `4466ec9`. Next concrete step: E4 on I**.
+   LogNormal 4,096 judged at the measured cost ("E4 on K"). E4 on I is
+   done on the repeat (2026-12-12; "E4 on I"). No library change since
+   `4466ec9`. E4 is done on all four. Next concrete step: gate (6), the
+   user's decisions before the merge**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
