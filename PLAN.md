@@ -77,7 +77,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   LogNormal 4,096 is judged at its measured cost ("E4 on K"). **E4 on
   I is done on the repeat** [2026-12-12]: one stop on LogNormal 4,096
   (two helpers) at 1.254 on the mean, not seen in the repeat (1.23)
-  ("E4 on I"). E4 is done on all four. Next concrete step: step 5's
+  ("E4 on I"). **E4 is closed, the 2 ms table kept** [user, 2026-12-12;
+  "E4 across all four"]. Next concrete step: step 5's
   gate (6), the user's decisions before the merge**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
@@ -1719,6 +1720,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      (default policy, one table per tier); what remains to analyze is
      whether the gates must be keyed to the worst gap on the machines
      where (i) bites, or 2 ms is kept and the shortfall stated.
+     **Decided [user, 2026-12-12, on E4's data]: 2 ms is kept and the
+     shortfall stated.** At each machine's 2 ms crossover a 20 ms or
+     sleeping caller reads at most 0.88 (a 1.14× gain, never a loss);
+     I's `schedutil` loss is gone ("E4 across all four" under E4).
      Both are the same quantity seen from the pool, how cold the workers
      are, which is why the v3.1.x pool-state thresholds answer both and
      a per-policy table answers only (ii).
@@ -4223,16 +4228,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
      on I; Z and M in their own E4 entries). *Crossovers* still move with the gap on
      LogNormal (K 10,000 → 25,000, I 10,000 → 15,000, Z 15,000 → 50,000),
      not on Poisson or Gamma CDF, and not on M after busy gaps.
-     **To close E4, the user decides [OPEN]**: (A) E4 closed on these
+     **E4 closed, the 2 ms table kept [user, 2026-12-12]**: (A) E4 closed on these
      results (Z and I on their repeats, K under the one- and two-helper
      condition with its A/B, M under the Apple-silicon sleep condition);
      (B) the (i)/(ii) question: keep the 2 ms table and state the
-     shortfall (worst 0.88 after a sparser gap) [recommended, Z], or key
+     shortfall (worst 0.88 after a sparser gap) [chosen], or key
      the gates to the worst gap (fewer PARALLEL sizes on LogNormal).
      **Carried, not E4 decisions**: step 7 must replace the provisional
      cost tables (K's pass rests on its measured cost), and its floor
      spot-check re-reads K's and I's LogNormal 4,096 at the captured
-     costs; the release documents state four costs: the first wake
+     costs; the release documents state four costs: the 2 ms table's shortfall for a sparser caller (worst 0.88), the first wake
      after a long idle gap, one or two helpers after a gap (forced
      PARALLEL), and a sleeping caller on Apple silicon; #345 (reader
      starvation). Next after E4: gate (6) and the pool review's two gate
@@ -4295,7 +4300,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    the condition for cells with one or two helpers after a gap, its
    LogNormal 4,096 judged at the measured cost ("E4 on K"). E4 on I is
    done on the repeat (2026-12-12; "E4 on I"). No library change since
-   `4466ec9`. E4 is done on all four. Next concrete step: gate (6), the
+   `4466ec9`. E4 is closed, the 2 ms table kept (user, 2026-12-12). Next
+   concrete step: gate (6), the
    user's decisions before the merge**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
