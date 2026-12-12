@@ -4108,6 +4108,40 @@ From the four L7 results and Z's `pool_wake_bench` run.
      cost after a busy gap stays. [OPEN, user]: accept it and amend the
      condition for cells where the floor wakes one or two helpers, or
      change the rule (all four machines rerun).
+     **Scope of K's stop across the fleet [DERIVED, Z, 2026-12-12; user
+     asked before I runs].** The loss is a batch the floor gives one or
+     two helpers, after a gap; it is not macOS's, and not Intel macOS's
+     alone. LogNormal PDF, helpers at the table's cost (25 µs ÷ cost):
+     K (7.19 ns) 1 at 4,096, 2 at 10,000; I (13.8) 2 at 4,096; M (4.18)
+     1 at 10,000; Z (2.1) 1 at 15,000. After a busy gap: K 1.15–1.67
+     (4,096 and 10,000; 6,000 1.12–1.30 in the A/B); I's E2 stage 2
+     read LogNormal 4,096–6,000 1.08–1.55× of `vec` after a gap under
+     every parallel rule (Linux, before the hybrid wake); Z 0.81–1.06
+     at 2 ms and 1.12–1.16 at 20 ms (15,000, two sittings); M at most
+     1.08. One kind of cell, a size that varies by machine (Intel
+     largest, Z milder, M least). [Inference, untraced] the loss scales
+     with how long a helper woken after a gap takes to do useful work,
+     against a 25 µs share. **E2 chose this trade knowingly**: no single
+     floor fits back to back and after a gap (I and K, stage 2), and
+     F25's worst cheap-row states were 1.10 I, 1.14 K, 1.19 M, 1.37 Z.
+     E4's 1.10× bound at gaps up to 2 ms is stricter than that rule can
+     meet on Intel, so I's E4 is expected to stop on LogNormal 4,096
+     the same way [prediction]. K's 4,096 stop is mostly the
+     provisional cost (the A/B: 1.00–1.02 at K's measured 5.86 ns),
+     which step 7's capture replaces on every tier. **Recommendation
+     [Z]**: decide this before I runs, on the data already in hand; I's
+     E4 would confirm the prediction but not change the choice. (a)
+     Amend the condition: where the floor wakes one or two helpers,
+     after any gap the bound is 1.25× on the mean, and K's 4,096 is
+     judged at its measured cost (the A/B), not the provisional table;
+     the release documents state the one- and two-helper cost. No
+     library change, no rerun; I runs E4 once. (b) Change the rule
+     (first helper only from two floors of work, or a higher floor):
+     removes the loss and gives up the back-to-back gain (I LogNormal
+     4,096 0.65 of `vec`; K 6–21%); untested on I, K and Z; every
+     machine reruns. (c) A per-tier floor (E2's option 2b): only kAvx
+     and kAvx2 change, so only K reruns and I runs once, but I's own
+     E2 data favours a lower floor there, not a higher one.
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
