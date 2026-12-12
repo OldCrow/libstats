@@ -67,11 +67,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   one stop by 0.07 (LogNormal 15,000 after a 20 ms sleep) that a
   six-round repeat of the cell and a repeat of the full E4 do not
   reproduce (prototype `d7dd569`). E4 on Z is done on the repeat [user,
-  2026-12-10; CI green on `4466ec9`]. **E4 on M passes, provisionally**
-  [user, 2026-12-11]: its one stop (Poisson 100,000 after a 2 ms sleep,
+  2026-12-10; CI green on `4466ec9`]. **E4 on M passes** [user,
+  2026-12-11; no longer provisional, since no library change followed]: its one stop (Poisson 100,000 after a 2 ms sleep,
   1.24) did not reproduce in a six-round traced repeat, and on Apple
   silicon every sleeping gap now falls under the long-gap condition
-  ("E4 on M"); no library change followed, so M's pass stands. **E4 on
+  ("E4 on M"). **E4 on
   K is done** [user, 2026-12-12]: a cell where the floor wakes one or
   two helpers now takes the long-gap condition after any gap, and K's
   LogNormal 4,096 is judged at its measured cost ("E4 on K"). **E4 on
@@ -522,9 +522,9 @@ design decision (all four machines' L7).
   rerun met every expectation. **The stop did not reproduce** in the
   traced repeat of 2026-12-11 (0.56–0.64 in six rounds;
   `docs/bench-evidence/2026-12-11-m1-e4-cell/`), and the user amended the
-  stop condition for sleeping gaps on Apple silicon: **E4 passes,
-  provisionally** [user, 2026-12-11]; K's decision changed no library
-  code, so it stands. Owed on M next: nothing for E4.
+  stop condition for sleeping gaps on Apple silicon: **E4 passes** [user,
+  2026-12-11; final, since K's decision changed no library code]. Owed on
+  M next: nothing for E4.
 - **Z — Zen 4, AVX-512, Windows 11, clang-cl 22.1.3 and cl.exe 19.52**:
   **L1 done 2026-11-23** at `164cbce` (code `e4026b3`): 135/135 under
   both, backend `std::execution`; `test_concurrency_stress` passes
@@ -3062,7 +3062,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        caller taking part; the join (late only on a full wake, the yield
        wait bounded at 50 µs; at once otherwise and under the E key); a
        pool thread never waits; the first exception rethrown in piece
-       order; the floor F[OS] (macOS 25 µs, Windows 10, Linux 25) and a
+       order; the floor F[OS] (macOS 25 µs, Windows 10, Linux 25; Windows
+       25 since E4, user 2026-12-10) and a
        per-tier table of each row's cost per element. **Provisional
        costs** come from each tier's v3.0.0 dispatcher bundle
        (`data/profiles/dispatcher/<stamp>/strategy_profile_run*.csv`,
@@ -3627,7 +3628,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
      **E4 runbook [Z, 2026-12-08; its choices accepted by the user,
      2026-12-08 (sleeping gaps added, seven sizes, the default thread
      count only, the 1.10× stop condition); step 0 done on Z
-     (2026-12-09, below); the runbook itself not yet run].** Two halves: correctness, which
+     (2026-12-09, below); run on all four, 2026-12-10 to 12-12, below].** Two halves: correctness, which
      needs no quiet machine, and one quiet measurement of the rule as it
      ships. There is one caller policy now (E2 decided), so "under each
      caller policy" above reduces to: the caller is a user thread, or a
@@ -3972,8 +3973,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      the prototype's `tools/bench/E4_BRIEF_KMI.md` [2026-12-10].
      **E4 on M [2026-12-10; prototype `d90f8e6` (`4466ec9` plus the
      brief), evidence `cc18503`, `docs/bench-evidence/2026-12-10-m1-e4/`]: one stop
-     condition as then written; passes under the amended condition,
-     provisionally [user, 2026-12-11; below].** AppleClang 21.0.0,
+     condition as then written; passes under the amended condition [user,
+     2026-12-11; below; final, no library change followed].** AppleClang 21.0.0,
      Release, 8 threads (the default). Correctness: 0 warnings on a clean
      build (224 compile steps); 139/140 on the first pass,
      `test_thread_pool`'s `ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCaller`
@@ -4063,8 +4064,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      falls under the long-gap condition (the runbook's stop conditions;
      prototype `d2400cd` amends `e4_analyze.py` and the brief, which now
      pass E4's 2026-12-10 run on M, mean 1.245, and still give K's four
-     stops). **E4 on M passes, provisionally**: if the decision on K's
-     stop changes library code, M runs E4 again at that commit. The
+     stops). **E4 on M passes**, provisionally until K's decision; that decision
+     (2026-12-12) changed no library code, so the pass is final. The
      release documents are to state the cost [OPEN]: after the caller sleeps on Apple
      silicon a PARALLEL batch runs on the efficiency cluster, and one
      thread that gets a performance core can beat it by about 1.3×.
@@ -4187,6 +4188,56 @@ From the four L7 results and Z's `pool_wake_bench` run.
      ends at 2.6–3.0 ms against 8.9–9.1, LogNormal 10,000 after a gap
      runs at 9.6–10.2 ns per element against 19–21: the late eighth
      worker no longer sets the call's time. **E4 is done on all four.**
+     **E4 across all four — closing assessment [DERIVED, Z, 2026-12-12;
+     every run re-read with `e4_analyze.py` at `4583501`].** One library
+     throughout: no `src/` or `include/` change since `d7dd569`; the two
+     test files changed since (`4466ec9`, `73557b1`) pass on every
+     machine and in CI. *Correctness*: clean on all four (0 warnings,
+     140/140, nested and rollback 20/20, each machine's native-checks
+     identity hash at three thread counts, guards, ThreadSanitizer on
+     macOS and in CI). *What E4 asked*: (1) **PARALLEL can still lose to
+     VECTORIZED in three kinds of cell, all the cost of waking, none
+     correctness**: a batch the floor gives one or two helpers, after a
+     gap (K LogNormal 4,096 at the provisional cost; I LogNormal 4,096
+     at 1.21–1.29 per round, steady at the limit; Z LogNormal 15,000 at
+     20 ms 1.12–1.16; M at most 1.08); the first wake after a long idle
+     gap (up to about 25% on a cheap row, decided 2026-12-10); and on Apple silicon a sleeping
+     caller's batch on the E cluster (M Poisson 100,000, 1.24 once). The
+     one- and two-helper cells all lie below their tier's PARALLEL
+     threshold in today's tables (LogNormal PDF: kAvx2 25,000, kAvx
+     6,144, kAvx512 25,000, kNeon 25,000), so only FORCE_PARALLEL reaches
+     them; the one such cell under a threshold, M's Poisson 4,096 (one
+     helper), reads 1.01–1.03 after busy gaps. Step 7's capture sets
+     thresholds where PARALLEL wins by 1.25× at 2 ms, so it keeps them
+     out by construction. M's sleep cell (100,000) is above its
+     threshold and is reachable. (2) **The (i)/(ii) question is
+     answered**: at each machine's 2 ms crossover (1.25×), P ÷ V after a
+     busy 20 ms gap or a 2 or 20 ms sleep is at most 0.88 (Z LogNormal
+     25,000 busy 20 ms; M Gamma CDF 4,096 after a 2 ms sleep); every
+     other row and machine 0.20–0.80. A 2 ms table is never a loss for a
+     sparser caller, at worst a smaller gain (1.14× for the 1.25× asked).
+     I's even-split stop under `schedutil` (LogNormal 25,000, 1.19×) is
+     gone (0.40–0.44), so the clock-policy half needs nothing more. (3)
+     **The straggler is gone on all four** (Gamma CDF's last range ends at
+     874–1,225 µs against 971–1,528 on K and 2.6–3.0 ms against 8.9–9.1
+     on I; Z and M in their own E4 entries). *Crossovers* still move with the gap on
+     LogNormal (K 10,000 → 25,000, I 10,000 → 15,000, Z 15,000 → 50,000),
+     not on Poisson or Gamma CDF, and not on M after busy gaps.
+     **To close E4, the user decides [OPEN]**: (A) E4 closed on these
+     results (Z and I on their repeats, K under the one- and two-helper
+     condition with its A/B, M under the Apple-silicon sleep condition);
+     (B) the (i)/(ii) question: keep the 2 ms table and state the
+     shortfall (worst 0.88 after a sparser gap) [recommended, Z], or key
+     the gates to the worst gap (fewer PARALLEL sizes on LogNormal).
+     **Carried, not E4 decisions**: step 7 must replace the provisional
+     cost tables (K's pass rests on its measured cost), and its floor
+     spot-check re-reads K's and I's LogNormal 4,096 at the captured
+     costs; the release documents state four costs: the first wake
+     after a long idle gap, one or two helpers after a gap (forced
+     PARALLEL), and a sleeping caller on Apple silicon; #345 (reader
+     starvation). Next after E4: gate (6) and the pool review's two gate
+     decisions (the floating-point contract, the `FreeLibrary` test on
+     Z).
    Gates, then merge, only after E4. **E1 is done on all four and decided
    (2026-12-01; "E1 decided" above). E2 stage 0 is done on all four
    (2026-12-02; "Stage 0 across all four" under E2): gate (c) is out, (a)
@@ -4238,7 +4289,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
    one stop by 0.07 that a six-round repeat of the cell and a repeat
    of the full E4 do not reproduce ("E4 rerun on Z" under the E4
    runbook). E4 on Z is done on the repeat (user, 2026-12-10; CI green on
-   `4466ec9`). E4 on M passes, provisionally, under the condition
+   `4466ec9`). E4 on M passes under the condition
    amended for sleeping gaps on Apple silicon (user, 2026-12-11; "E4 on
    M" under the E4 runbook). E4 on K is done (user, 2026-12-12) under
    the condition for cells with one or two helpers after a gap, its
