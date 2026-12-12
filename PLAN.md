@@ -3096,7 +3096,34 @@ From the four L7 results and Z's `pool_wake_bench` run.
        before the merge**: WORK_STEALING removal (proposed as its own
        change after B lands), Windows worker pinning,
        `LIBSTATS_THREAD_COUNT` kept or removed, the 1.25× margin in
-
+       `derive_threshold_rows.py`. **Gate (6) decided [user, 2026-12-12]**:
+       (a) **WORK_STEALING is removed** in v3.0.0, the whole path
+       (`Strategy::WORK_STEALING`, every distribution's work-stealing
+       lambdas, `WorkStealingPool` and its tests, stale comments), as its
+       own change after the merge, with the `thread_pool.h` clean-up
+       under "Smaller items"; a "Breaking" entry in `CHANGELOG.md` and a
+       line in `MIGRATION_GUIDE.md`; no hint for users. (b) **No worker
+       pinning on any OS**: only `src/work_stealing_pool.cpp` pins
+       (`SetThreadAffinityMask`, `pthread_setaffinity_np`); the new
+       `ThreadPool` does not, and (a) removes the rest. Z's data: pinning
+       leaves the median wake at 30–36 µs and adds a tail to 25 ms.
+       (c) **`LIBSTATS_THREAD_COUNT` stays**, a documented interface: the
+       only remedy under an affinity mask or a container quota until the
+       library reads them (the pool review's gap 5). (d) **The 1.25×
+       margin goes into `scripts/derive_threshold_rows.py`** (or the
+       `analyze_crossovers.py` crossover it uses, today the smallest size
+       where PARALLEL < VECTORIZED at it and every larger size): the
+       smallest size where PARALLEL × 1.25 ≤ VECTORIZED at it and every
+       larger size, on profiles taken with `--spaced` (2 ms). On dev after
+       the merge, before step 7's capture. (e) **v3.0.0 states "default
+       floating-point environment"** as a batch contract in the release
+       documents (the fifth stated cost); passing the caller's MXCSR or
+       FPCR state to the helpers is a v3.1.x candidate. (f) **The
+       `FreeLibrary` test runs on Z before the merge**: if it hangs, a
+       public shutdown goes into v3.0.0; if not, the result is stated.
+       Order: (f) before the merge; after it, (a) with (b), then (d)
+       before step 7; (c) and (e) are release-document text.
+       (7) **Merge the prototype into dev**
        by PR; then step 6 (dependency floors), step 7 (the capture:
        crossovers, the cost tables, the floor spot-check, L1 everywhere),
        the release docs.
