@@ -1,0 +1,9 @@
+head: 4583501c6c962ebe125199cd431d86f070fbb70f
+e541ad90472e6ee131ecd42a130bf5cb78b0261f672a3cdf615bd42a39b20639  /home/wolfman/Development/libstats/build-ivb-proto/e4/batch_gap_bench
+9a5fe58fee9a0cd50a9f87efe2dd9b3aae7d94b361f432fe0c6ded06ec6b5138  /home/wolfman/Development/libstats/build-ivb-proto/e4/pool_trace
+e01c9d6ce74fd33851ca9739492a2a2a2954e5f827acfdb72d4997ee1d280a70  /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/libstats.a
+logical CPUs: 8; LIBSTATS_THREAD_COUNT unset
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver: intel_cpufreq
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: schedutil
+/sys/devices/system/cpu/intel_pstate/status: passive
+ 17:03:11 up 3 days, 16:50,  1 user,  load average: 3.29, 1.61, 0.92
