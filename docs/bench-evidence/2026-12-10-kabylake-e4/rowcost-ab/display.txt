@@ -1,0 +1,4 @@
+2026-12-11 08:35:20 -0500 Notification        	Display is turned on                                                       	          
+2026-12-11 08:39:19 -0500 Notification        	Display is turned off                                                      	          
+2026-12-11 15:43:32 -0500 Notification        	Display is turned on                                                       	          
+2026-12-11 15:49:23 -0500 Notification        	Display is turned off                                                      	          

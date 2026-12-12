@@ -1,0 +1,30 @@
+# batch_gap_bench pool=plain gap=busy logical_cpus=8
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,busy,LogNormal,PDF,4096,0,VECTORIZED,6.185
+plain,busy,LogNormal,PDF,4096,0,PARALLEL,6.295
+plain,busy,LogNormal,PDF,6000,0,VECTORIZED,6.462
+plain,busy,LogNormal,PDF,6000,0,PARALLEL,4.378
+plain,busy,LogNormal,PDF,10000,0,VECTORIZED,6.029
+plain,busy,LogNormal,PDF,10000,0,PARALLEL,3.421
+plain,busy,LogNormal,PDF,15000,0,VECTORIZED,6.083
+plain,busy,LogNormal,PDF,15000,0,PARALLEL,2.653
+plain,busy,LogNormal,PDF,4096,2000,VECTORIZED,8.275
+plain,busy,LogNormal,PDF,4096,2000,PARALLEL,8.281
+plain,busy,LogNormal,PDF,6000,2000,VECTORIZED,7.936
+plain,busy,LogNormal,PDF,6000,2000,PARALLEL,10.254
+plain,busy,LogNormal,PDF,10000,2000,VECTORIZED,7.331
+plain,busy,LogNormal,PDF,10000,2000,PARALLEL,8.701
+plain,busy,LogNormal,PDF,15000,2000,VECTORIZED,6.885
+plain,busy,LogNormal,PDF,15000,2000,PARALLEL,6.619
+plain,busy,LogNormal,PDF,4096,20000,VECTORIZED,9.204
+plain,busy,LogNormal,PDF,4096,20000,PARALLEL,10.077
+plain,busy,LogNormal,PDF,6000,20000,VECTORIZED,9.449
+plain,busy,LogNormal,PDF,6000,20000,PARALLEL,10.897
+plain,busy,LogNormal,PDF,10000,20000,VECTORIZED,7.821
+plain,busy,LogNormal,PDF,10000,20000,PARALLEL,8.498
+plain,busy,LogNormal,PDF,15000,20000,VECTORIZED,8.062
+plain,busy,LogNormal,PDF,15000,20000,PARALLEL,5.562
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# LogNormal gap      0 us: P/V 1.02 0.68 0.57 0.44  crossover 6000
+# LogNormal gap   2000 us: P/V 1.00 1.29 1.19 0.96  crossover 15000
+# LogNormal gap  20000 us: P/V 1.09 1.15 1.09 0.69  crossover 15000

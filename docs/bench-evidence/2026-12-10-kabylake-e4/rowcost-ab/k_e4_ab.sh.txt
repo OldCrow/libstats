@@ -1,0 +1,107 @@
+#!/bin/sh
+# K, E4 follow-up: A/B of LogNormal PDF's AVX2 row cost on the E4 stop cells.
+#   A = the library E4 measured (libstats-proto/build-release, d90f8e6, cost 7.19 ns)
+#   B = a scratch worktree at d90f8e6 with that one constant at 5.86 ns (K's back-to-back reading)
+# The same bench source and flags against each library. Run OUTSIDE the Claude Code sandbox.
+# Commits nothing; the scratch worktree is detached and is not pushed.
+# Usage: k_e4_ab.sh build|run|all      SMOKE=1: no delay, no gate, one pass, 4,096 only
+set -u
+ROOT=/Users/wolfman/Development/libstats-proto
+W=/Users/wolfman/Development/libstats-kleg/e4
+S=$W/ab-src
+SB=$S/build-release
+OUT=$W/ab
+MAX_LOAD=${MAX_LOAD:-2.0}
+WAIT_MIN=${WAIT_MIN:-90}
+DELAY=${DELAY:-180}
+SMOKE=${SMOKE:-0}
+SIZES=4096,6000,10000,15000
+[ "$SMOKE" = 1 ] && { SIZES=4096; OUT=$W/ab-smoke; }
+PART=${1:?usage: k_e4_ab.sh build|run|all}
+mkdir -p "$OUT"
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*"; }
+
+bench() { # bench <tree> <build dir> <output>
+    ( cd "$1" && c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX2=1 -DLIBSTATS_HAS_AVX=1 \
+        -DLIBSTATS_HAS_SSE2=1 -Iinclude -Iinclude/libstats -I"$2/generated" \
+        -isystem "$ROOT/build-release/_deps/corvus-src/include" "$ROOT/tools/bench/batch_gap_bench.cpp" \
+        "$2/libstats.a" "$ROOT/build-release/_deps/corvus-build/libcorvus.a" -L/usr/local/lib \
+        -lhwy -lhwy_contrib -lpthread -o "$3" ) >"$3_build.log" 2>&1
+    echo "$(basename "$3") build exit $?, warnings: $(grep -c 'warning:' "$3_build.log")"
+}
+
+build() {
+    mark "scratch tree: $(git -C "$S" rev-parse --short HEAD), diff:"
+    git -C "$S" diff | grep '^[+-] '
+    # The same corvus pin as build-release: reuse its source, no network fetch.
+    cmake -S "$S" -B "$SB" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DFETCHCONTENT_SOURCE_DIR_CORVUS="$ROOT/build-release/_deps/corvus-src" >"$W/ab_configure.log" 2>&1
+    echo "configure exit $?"
+    cmake --build "$SB" --parallel 4 --target libstats_static >"$W/ab_build.log" 2>&1
+    echo "build exit $?, warnings: $(grep -c 'warning:' "$W/ab_build.log")"
+    # Both benches now, from the one source, each against its own library and headers.
+    bench "$ROOT" "$ROOT/build-release" "$W/gap_A"
+    bench "$S" "$SB" "$W/gap_B"
+    shasum -a 256 "$ROOT/build-release/libstats.a" "$SB/libstats.a" "$W/gap_A" "$W/gap_B"
+}
+
+wait_quiet() {
+    [ "$SMOKE" = 1 ] && return 0
+    for _ in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0
+        sleep 15
+    done
+    mark "ABORT: load did not settle in $WAIT_MIN min; an unquiet run is not a record"
+    exit 2
+}
+
+one() { # one <A|B> <pass> <busy|sleep>
+    wait_quiet
+    if [ "$3" = busy ]; then
+        set -- "$1" "$2" "$3" --gaps 0,2000,20000
+    else
+        set -- "$1" "$2" "$3" --sleep --gaps 2000,20000
+    fi
+    lib=$1 pass=$2 kind=$3
+    shift 3
+    mark "start $lib pass $pass $kind"
+    env -u LIBSTATS_THREAD_COUNT "$W/gap_$lib" --dist LogNormal --sizes "$SIZES" "$@" \
+        >"$OUT/${lib}${pass}_gap_$kind.csv" 2>&1
+    mark "end exit=$?"
+}
+
+run() {
+    caffeinate -i -m -s -w $$ &
+    CAF=$!; trap 'kill "$CAF" 2>/dev/null' EXIT
+    for b in gap_A gap_B; do
+        [ -x "$W/$b" ] || { mark "missing $b"; exit 1; }
+    done
+    [ "$W/gap_B" -nt "$SB/libstats.a" ] || { mark "gap_B older than its library"; exit 1; }
+    { git -C "$S" rev-parse HEAD; git -C "$S" diff | grep '^[+-] '
+      shasum -a 256 "$ROOT/build-release/libstats.a" "$SB/libstats.a" "$W/gap_A" "$W/gap_B"
+      pmset -g; uptime; } >"$OUT/environment.txt" 2>&1
+    mark "ab start sizes=$SIZES smoke=$SMOKE max_load=$MAX_LOAD"
+    if [ "$SMOKE" = 1 ]; then
+        for l in A B; do one $l 1 busy; one $l 1 sleep; done
+    else
+        mark "waiting ${DELAY}s"
+        sleep "$DELAY"
+        # A B B A, then B A A B: each library first and last once per gap kind.
+        for k in busy sleep; do one A 1 $k; one B 1 $k; one B 2 $k; one A 2 $k; done
+        for k in busy sleep; do one B 3 $k; one A 3 $k; one A 4 $k; one B 4 $k; done
+    fi
+    pmset -g log | grep -E 'Display is turned (on|off)' | tail -4 >"$OUT/display.txt" 2>&1
+    mark "ab DONE"
+    kill "$CAF" 2>/dev/null
+}
+
+{
+    case $PART in
+        build) build ;;
+        run) run ;;
+        all) build; run ;;
+        *) echo "usage: $0 build|run|all"; exit 2 ;;
+    esac
+} 2>&1 | tee -a "$OUT/run.txt"

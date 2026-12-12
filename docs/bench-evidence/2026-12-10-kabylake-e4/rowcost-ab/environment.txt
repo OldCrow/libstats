@@ -1,0 +1,33 @@
+d90f8e6dd4ed792225bfc2067c4a2251c879ad3a
+-    /* LOG_NORMAL(9)            */ {7.19, 5.06, 16.2},
++    /* LOG_NORMAL(9)            */ {5.86, 5.06, 16.2},
+42319bd0117154ed357226503f9662b934f81f270edbd72b69ae325c085e0fe7  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+5033879afa44947e64820b76e7f17cf3b1205a97c923230d12d6f2280e6dc2d3  /Users/wolfman/Development/libstats-kleg/e4/ab-src/build-release/libstats.a
+1f98f09f1145209a46fce8db8e3918f3fb9326bcedc774be8b205bcc45f977ab  /Users/wolfman/Development/libstats-kleg/e4/gap_A
+ca1806cbf3a5932e5104f7c3c7d896e6fabcf8f0da3a39f44aef00332102c74a  /Users/wolfman/Development/libstats-kleg/e4/gap_B
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by caffeinate, caffeinate, Claude)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+15:53  up 12 days, 19:10, 1 user, load averages: 3.67 4.16 2.90
