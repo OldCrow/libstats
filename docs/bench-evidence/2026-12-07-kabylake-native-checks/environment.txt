@@ -1,0 +1,6 @@
+head: 3e96f7728b1d31234aa300784ff1c1aedcf03a49
+machine: K, Kaby Lake (MacBook Pro 2017), 4C/8T, AVX2+FMA, macOS 13.7.8
+Apple clang version 15.0.0 (clang-1500.1.0.2.5)
+corvus: v1.2.1 (fetched, build-release/_deps)
+highway: ../Cellar/highway/1.4.0/lib/libhwy.dylib
+unfixed tree: 3e42948 + tests/test_pool_slow_worker_guard.cpp from 3e96f77, Release, Ninja

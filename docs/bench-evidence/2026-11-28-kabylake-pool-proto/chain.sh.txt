@@ -1,0 +1,6 @@
+#!/bin/bash
+# Wait for the ThreadSanitizer run to end, then start the quiet prototype measurement.
+while pgrep -f "build-tsan" >/dev/null; do sleep 30; done
+echo "$(date -u +%FT%TZ) TSan processes gone; starting k_proto_run.sh"
+sleep 60
+exec /Users/wolfman/Development/libstats-kleg/k_proto_run.sh

@@ -1,0 +1,318 @@
+[0/1] Re-running CMake...
+CMake Warning (deprecated) at build-release/_deps/highway-src/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- corvus: fetched Highway 1.4.0 via FetchContent
+-- corvus: Highway was fetched, not found — 'install' target disabled
+-- libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='GNU' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Runtime avx2 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX2 disabled (runtime check failed)
+-- SIMDDetection: Checking AVX-512 support...
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: FALSE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- Release build (GNU): Optimized for performance
+-- SIMD: SSE2, AVX enabled (runtime-dispatched)
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1
+-- GTest not found locally - fetching via FetchContent
+-- Test infrastructure enabled
+-- SIMD dev tools disabled (LIBSTATS_BUILD_SIMD_DEV_TOOLS=OFF)
+-- Tools enabled:
+--   - system_inspector: Consolidated system analysis tool with multiple modes (--constants, --performance, --quick, --full)
+--   - cpp20_features_inspector: Comprehensive C++20 compiler and standard library feature detection with detailed functionality tests
+--   - parallel_batch_fitting_benchmark: Comprehensive parallel batch fitting performance analysis across all distributions with scalability testing
+--   - strategy_profile: Canonical forced-strategy profiler for dispatcher threshold tuning across distributions, operations, and batch sizes
+--   - simd_verification: Architecture-agnostic SIMD operations correctness verification across all distributions and edge cases
+--   - parallel_correctness_verification: Platform-aware parallel execution correctness validation across different threading systems (GCD, OpenMP, ThreadPool)
+--   - toctou_validator: Concurrent writer/reader race stress test for TOCTOU cache inconsistency detection across all 19 distributions
+--   - copy_move_stress: Concurrent copy/move throughput stress test across all 19 distributions (replaces test_copy_move_stress)
+--   - accuracy_sweep: Issue #46 deterministic bit-exact scalar/batch pdf/logpdf/cdf/quantile sweep across all 27 distributions for the mpmath oracle comparison
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Enabled
+--   GTest: Available
+-- Configuring done (5.0s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release
+[1/258] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/distribution_cache.cpp.o
+[2/258] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/system_capabilities.cpp.o
+[3/258] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/cpu_vendor_detection.cpp.o
+[4/258] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/performance_dispatcher.cpp.o
+[5/258] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/libstats_init.cpp.o
+[6/258] Building CXX object CMakeFiles/libstats_platform_obj.dir/src/thread_pool.cpp.o
+[7/258] Building CXX object CMakeFiles/libstats_core_utilities_obj.dir/src/safety.cpp.o
+[8/258] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/simd_policy.cpp.o
+[9/258] Building CXX object CMakeFiles/libstats_core_utilities_obj.dir/src/math_utils.cpp.o
+[10/258] Building CXX object CMakeFiles/libstats_framework_obj.dir/src/distribution_base.cpp.o
+[11/258] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/benchmark.cpp.o
+[12/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/chi_squared.cpp.o
+[13/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential.cpp.o
+[14/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson.cpp.o
+[15/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian.cpp.o
+[16/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/uniform.cpp.o
+[17/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
+[18/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
+[19/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/student_t.cpp.o
+[20/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
+[21/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o
+[22/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/pareto.cpp.o
+[23/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial.cpp.o
+[24/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/weibull.cpp.o
+[25/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/geometric.cpp.o
+[26/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/rayleigh.cpp.o
+[27/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/von_mises.cpp.o
+[28/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/laplace.cpp.o
+[29/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/cauchy.cpp.o
+[30/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/logistic.cpp.o
+[31/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gumbel.cpp.o
+[32/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/negative_binomial.cpp.o
+[33/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/half_normal.cpp.o
+[34/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/bernoulli.cpp.o
+[35/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian_analysis.cpp.o
+[36/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/erlang.cpp.o
+[37/258] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/erf_data.cpp.o
+[38/258] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/exp_dd_data.cpp.o
+[39/258] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/log_dd_data.cpp.o
+[40/258] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/trig_ph_data.cpp.o
+[41/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson_analysis.cpp.o
+[42/258] Linking CXX static library _deps/corvus-build/libcorvus.a
+[43/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential_analysis.cpp.o
+[44/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/fisher_f.cpp.o
+[45/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma_analysis.cpp.o
+[46/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/inverse_gamma.cpp.o
+[47/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial_analysis.cpp.o
+[48/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete_analysis.cpp.o
+[49/258] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/truncated_normal.cpp.o
+[50/258] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_dispatch.cpp.o
+[51/258] Linking CXX static library libstats.a
+[52/258] Linking CXX shared library libstats.so.2.5.1
+[53/258] Creating library symlink libstats.so.2 libstats.so
+[54/258] Linking CXX executable tests/Release/test_constants
+[55/258] Linking CXX executable tests/Release/test_cpu_detection
+[56/258] Linking CXX executable tests/Release/test_simd_comprehensive
+[57/258] Linking CXX executable tests/Release/test_platform_optimizations
+[58/258] Linking CXX executable tests/Release/test_simd_policy
+[59/258] Linking CXX executable tests/Release/test_simd_dispatch_gates
+[60/258] Linking CXX executable tests/Release/test_simd_neon_exp_accuracy
+[61/258] Linking CXX executable tests/Release/test_simd_neon_log_accuracy
+[62/258] Linking CXX executable tests/Release/test_simd_neon_cos_accuracy
+[63/258] Linking CXX executable tests/Release/benchmark_simd_all
+[64/258] Linking CXX executable tests/Release/test_numerical_safety
+[65/258] Linking CXX executable tests/Release/test_math_comprehensive
+[66/258] Building CXX object tests/CMakeFiles/test_pool_slow_worker_guard.dir/test_pool_slow_worker_guard.cpp.o
+[67/258] Linking CXX executable tests/Release/test_statistical_utilities
+[68/258] Linking CXX executable tests/Release/test_discrete_analysis
+[69/258] Linking CXX executable tests/Release/test_work_stealing_pool
+[70/258] Linking CXX executable tests/Release/test_parallel_backend_selection
+[71/258] Linking CXX executable tests/Release/test_pool_slow_worker_guard
+[72/258] Linking CXX executable tests/Release/test_benchmark_basic
+[73/258] Linking CXX executable tests/Release/test_benchmark
+[74/258] Building CXX object tests/CMakeFiles/test_error_handling_comprehensive.dir/test_error_handling_comprehensive.cpp.o
+[75/258] Linking CXX executable tests/Release/test_error_handling_comprehensive
+[76/258] Building CXX object tests/CMakeFiles/test_pool_idle_wake_guards.dir/test_pool_idle_wake_guards.cpp.o
+[77/258] Linking CXX executable tests/Release/test_pool_idle_wake_guards
+[78/258] Building CXX object tests/CMakeFiles/test_pool_submit_batch_rollback.dir/test_pool_submit_batch_rollback.cpp.o
+[79/258] Linking CXX executable tests/Release/test_pool_submit_batch_rollback
+[80/258] Linking CXX executable tests/Release/test_gaussian_basic
+[81/258] Linking CXX executable tests/Release/test_gaussian_analysis
+[82/258] Linking CXX executable tests/Release/test_poisson_analysis
+[83/258] Linking CXX executable tests/Release/test_distribution_analysis
+[84/258] Linking CXX executable tests/Release/test_batch_math_regressions
+[85/258] Linking CXX executable tests/Release/test_exponential_basic
+[86/258] Linking CXX executable tests/Release/test_exponential_enhanced
+[87/258] Linking CXX executable tests/Release/test_discrete_basic
+[88/258] Building CXX object tests/CMakeFiles/test_goodness_of_fit.dir/test_goodness_of_fit.cpp.o
+[89/258] Linking CXX executable tests/Release/test_discrete_enhanced
+[90/258] Linking CXX executable tests/Release/test_goodness_of_fit
+[91/258] Linking CXX executable tests/Release/test_atomic_parameters
+[92/258] Building CXX object tests/CMakeFiles/test_pool_nested_concurrent.dir/test_pool_nested_concurrent.cpp.o
+[93/258] Linking CXX executable tests/Release/test_uniform_basic
+[94/258] Linking CXX executable tests/Release/test_uniform_enhanced
+[95/258] Linking CXX executable tests/Release/test_pool_nested_concurrent
+[96/258] Linking CXX executable tests/Release/test_poisson_basic
+[97/258] Linking CXX executable tests/Release/test_poisson_enhanced
+[98/258] Linking CXX executable tests/Release/test_gamma_basic
+[99/258] Linking CXX executable tests/Release/test_gamma_enhanced
+[100/258] Linking CXX executable tests/Release/test_chi_squared_basic
+[101/258] Linking CXX executable tests/Release/test_chi_squared_enhanced
+[102/258] Linking CXX executable tests/Release/test_student_t_basic
+[103/258] Linking CXX executable tests/Release/test_beta_basic
+[104/258] Linking CXX executable tests/Release/test_student_t_enhanced
+[105/258] Linking CXX executable tests/Release/test_beta_enhanced
+[106/258] Linking CXX executable tests/Release/test_lognormal_basic
+[107/258] Linking CXX executable tests/Release/test_lognormal_enhanced
+[108/258] Linking CXX executable tests/Release/test_pareto_basic
+[109/258] Linking CXX executable tests/Release/test_weibull_basic
+[110/258] Linking CXX executable tests/Release/test_pareto_enhanced
+[111/258] Building CXX object tests/CMakeFiles/test_system_capabilities.dir/test_system_capabilities.cpp.o
+[112/258] Linking CXX executable tests/Release/test_weibull_enhanced
+[113/258] Linking CXX executable tests/Release/test_rayleigh_enhanced
+[114/258] Building CXX object tests/CMakeFiles/test_performance_dispatcher.dir/test_performance_dispatcher.cpp.o
+[115/258] Linking CXX executable tests/Release/test_rayleigh_basic
+[116/258] Linking CXX executable tests/Release/test_system_capabilities
+[117/258] Linking CXX executable tests/Release/test_von_mises_basic
+[118/258] Linking CXX executable tests/Release/test_von_mises_enhanced
+[119/258] Linking CXX executable tests/Release/test_performance_dispatcher
+[120/258] Linking CXX executable tests/Release/test_trig_ulp_gates
+[121/258] Linking CXX executable tests/Release/test_bessel
+[122/258] Linking CXX executable tests/Release/test_log_special_gates
+[123/258] Linking CXX executable tests/Release/test_portable_fma
+[124/258] Building CXX object tests/CMakeFiles/test_parallel_execution_comprehensive.dir/test_parallel_execution_comprehensive.cpp.o
+[125/258] Linking CXX executable tests/Release/test_parallel_execution_comprehensive
+[126/258] Building CXX object tests/CMakeFiles/test_parallel_execution_integration.dir/test_parallel_execution_integration.cpp.o
+[127/258] Linking CXX executable tests/Release/test_parallel_execution_integration
+[128/258] Building CXX object tests/CMakeFiles/test_performance_initialization.dir/test_performance_initialization.cpp.o
+[129/258] Linking CXX executable tests/Release/test_performance_initialization
+[130/258] Building CXX object tests/CMakeFiles/test_thread_pool.dir/test_thread_pool.cpp.o
+[131/258] Linking CXX executable tests/Release/test_thread_pool
+[132/258] Building CXX object tests/CMakeFiles/test_probit_accuracy.dir/test_probit_accuracy.cpp.o
+[133/258] Linking CXX executable tests/Release/test_probit_accuracy
+[134/258] Building CXX object tests/CMakeFiles/test_gamma_quantile_accuracy.dir/test_gamma_quantile_accuracy.cpp.o
+[135/258] Linking CXX executable tests/Release/test_gamma_quantile_accuracy
+[136/258] Building CXX object tests/CMakeFiles/test_corvus_adoption_guards.dir/test_corvus_adoption_guards.cpp.o
+[137/258] Linking CXX executable tests/Release/test_corvus_adoption_guards
+[138/258] Building CXX object tests/CMakeFiles/test_incomplete_gamma_beta_accuracy.dir/test_incomplete_gamma_beta_accuracy.cpp.o
+[139/258] Linking CXX executable tests/Release/test_incomplete_gamma_beta_accuracy
+[140/258] Linking CXX executable tests/Release/test_vector_log1p
+[141/258] Linking CXX executable tests/Release/test_vector_expm1
+[142/258] Linking CXX executable tests/Release/test_log1p_density_batches
+[143/258] Building CXX object tests/CMakeFiles/test_beta_quantile_accuracy.dir/test_beta_quantile_accuracy.cpp.o
+[144/258] Linking CXX executable tests/Release/test_beta_quantile_accuracy
+[145/258] Building CXX object tests/CMakeFiles/test_support_boundary_gates.dir/test_support_boundary_gates.cpp.o
+[146/258] Linking CXX executable tests/Release/test_support_boundary_gates
+[147/258] Building CXX object tests/CMakeFiles/test_student_t_tails.dir/test_student_t_tails.cpp.o
+[148/258] Linking CXX executable tests/Release/test_student_t_tails
+[149/258] Building CXX object tests/CMakeFiles/test_batch_nan_gates.dir/test_batch_nan_gates.cpp.o
+[150/258] Linking CXX executable tests/Release/test_batch_nan_gates
+[151/258] Building CXX object tests/CMakeFiles/test_gaussian_enhanced.dir/test_gaussian_enhanced.cpp.o
+[152/258] Linking CXX executable tests/Release/test_gaussian_enhanced
+[153/258] Building CXX object tests/CMakeFiles/test_log_beta_and_pvalues.dir/test_log_beta_and_pvalues.cpp.o
+[154/258] Linking CXX executable tests/Release/test_log_beta_and_pvalues
+[155/258] Building CXX object tests/CMakeFiles/test_copy_move_cache.dir/test_copy_move_cache.cpp.o
+[156/258] Building CXX object tests/CMakeFiles/test_tail_and_tie_accuracy.dir/test_tail_and_tie_accuracy.cpp.o
+[157/258] Linking CXX executable tests/Release/test_copy_move_cache
+[158/258] Linking CXX executable tests/Release/test_tail_and_tie_accuracy
+[159/258] Building CXX object tests/CMakeFiles/test_gamma_density_accuracy.dir/test_gamma_density_accuracy.cpp.o
+[160/258] Linking CXX executable tests/Release/test_gamma_density_accuracy
+[161/258] Linking CXX executable tests/Release/test_vonmises_cdf_accuracy
+[162/258] Building CXX object tests/CMakeFiles/test_discrete_pmf_accuracy.dir/test_discrete_pmf_accuracy.cpp.o
+[163/258] Linking CXX executable tests/Release/test_discrete_pmf_accuracy
+[164/258] Linking CXX executable tests/Release/test_lognormal_cdf_accuracy
+[165/258] Linking CXX executable tests/Release/test_gaussian_cdf_accuracy
+[166/258] Building CXX object tests/CMakeFiles/test_snapshot_consistency.dir/test_snapshot_consistency.cpp.o
+[167/258] Linking CXX executable tests/Release/test_snapshot_consistency
+[168/258] Building CXX object tests/CMakeFiles/test_parallel_batch_gates.dir/test_parallel_batch_gates.cpp.o
+[169/258] Linking CXX executable tests/Release/test_binomial_basic
+[170/258] Linking CXX executable tests/Release/test_parallel_batch_gates
+[171/258] Linking CXX executable tests/Release/test_binomial_enhanced
+[172/258] Linking CXX executable tests/Release/test_negative_binomial_basic
+[173/258] Linking CXX executable tests/Release/test_negative_binomial_enhanced
+[174/258] Linking CXX executable tests/Release/test_geometric_basic
+[175/258] Linking CXX executable tests/Release/test_geometric_enhanced
+[176/258] Linking CXX executable tests/Release/test_discrete_quantile_bounds
+[177/258] Linking CXX executable tests/Release/test_laplace_basic
+[178/258] Linking CXX executable tests/Release/test_laplace_enhanced
+[179/258] Building CXX object tests/CMakeFiles/test_concurrency_gates.dir/test_concurrency_gates.cpp.o
+[180/258] Linking CXX executable tests/Release/test_cauchy_basic
+[181/258] Linking CXX executable tests/Release/test_cauchy_enhanced
+[182/258] Linking CXX executable tests/Release/test_concurrency_gates
+[183/258] Linking CXX executable tests/Release/test_half_normal_enhanced
+[184/258] Linking CXX executable tests/Release/test_half_normal_basic
+[185/258] Linking CXX executable tests/Release/test_truncated_normal_enhanced
+[186/258] Linking CXX executable tests/Release/test_truncated_normal_basic
+[187/258] Linking CXX executable tests/Release/test_bernoulli_basic
+[188/258] Linking CXX executable tests/Release/test_erlang_basic
+[189/258] Linking CXX executable tests/Release/test_bernoulli_enhanced
+[190/258] Linking CXX executable tests/Release/test_fisher_f_basic
+[191/258] Linking CXX executable tests/Release/test_erlang_enhanced
+[192/258] Linking CXX executable tests/Release/test_fisher_f_enhanced
+[193/258] Linking CXX executable tests/Release/test_inverse_gamma_enhanced
+[194/258] Linking CXX executable tests/Release/test_inverse_gamma_basic
+[195/258] Linking CXX executable tests/Release/test_logistic_basic
+[196/258] Linking CXX executable tests/Release/test_gumbel_basic
+[197/258] Linking CXX executable tests/Release/test_logistic_enhanced
+[198/258] Building CXX object tests/CMakeFiles/test_survival_tails.dir/test_survival_tails.cpp.o
+[199/258] Linking CXX executable tests/Release/test_copy_move_fix
+[200/258] Linking CXX executable tests/Release/test_survival_tails
+[201/258] Linking CXX executable tests/Release/test_gumbel_enhanced
+[202/258] Linking CXX executable tests/Release/test_dynamic_linking
+[203/258] Linking CXX executable tests/Release/test_exponential_basic_dynamic
+[204/258] Linking CXX executable tests/Release/test_gaussian_basic_dynamic
+[205/258] Building CXX object tests/CMakeFiles/test_von_mises_tails.dir/test_von_mises_tails.cpp.o
+[206/258] Linking CXX executable tests/Release/test_von_mises_tails
+[207/258] Building CXX object tests/CMakeFiles/test_parallel_exception_propagation.dir/test_parallel_exception_propagation.cpp.o
+[208/258] Linking CXX executable tests/Release/test_parallel_exception_propagation
+[209/258] Building CXX object tools/CMakeFiles/system_inspector.dir/system_inspector.cpp.o
+[210/258] Linking CXX executable tools/system_inspector
+[211/258] Building CXX object tools/CMakeFiles/cpp20_features_inspector.dir/cpp20_features_inspector.cpp.o
+[212/258] Linking CXX executable tools/cpp20_features_inspector
+[213/258] Building CXX object tests/CMakeFiles/test_integration_workflow.dir/test_integration_workflow.cpp.o
+[214/258] Linking CXX executable tests/Release/test_integration_workflow
+[215/258] Building CXX object tools/CMakeFiles/parallel_batch_fitting_benchmark.dir/parallel_batch_fitting_benchmark.cpp.o
+[216/258] Linking CXX executable tools/parallel_batch_fitting_benchmark
+[217/258] Building CXX object tools/CMakeFiles/simd_verification.dir/simd_verification.cpp.o
+[218/258] Linking CXX executable tools/simd_verification
+[219/258] Building CXX object tools/CMakeFiles/strategy_profile.dir/strategy_profile.cpp.o
+[220/258] Linking CXX executable tools/strategy_profile
+[221/258] Building CXX object tools/CMakeFiles/quantile_accuracy.dir/quantile_accuracy.cpp.o
+[222/258] Linking CXX executable tools/quantile_accuracy
+[223/258] Building CXX object tools/CMakeFiles/parameter_recovery_benchmark.dir/parameter_recovery_benchmark.cpp.o
+[224/258] Linking CXX executable tools/parameter_recovery_benchmark
+[225/258] Building CXX object tools/CMakeFiles/threshold_validator.dir/threshold_validator.cpp.o
+[226/258] Linking CXX executable tools/threshold_validator
+[227/258] Building CXX object tests/CMakeFiles/test_contract_gates.dir/test_contract_gates.cpp.o
+[228/258] Linking CXX executable tests/Release/test_contract_gates
+[229/258] Building CXX object examples/CMakeFiles/basic_usage.dir/basic_usage.cpp.o
+[230/258] Linking CXX executable examples/basic_usage
+[231/258] Building CXX object examples/CMakeFiles/quick_start_tutorial.dir/quick_start_tutorial.cpp.o
+[232/258] Linking CXX executable examples/quick_start_tutorial
+[233/258] Building CXX object tools/CMakeFiles/parallel_correctness_verification.dir/parallel_correctness_verification.cpp.o
+[234/258] Linking CXX executable tools/parallel_correctness_verification
+[235/258] Building CXX object tools/CMakeFiles/toctou_validator.dir/toctou_validator.cpp.o
+[236/258] Linking CXX executable tools/toctou_validator
+[237/258] Building CXX object examples/CMakeFiles/logpdf_and_likelihood_demo.dir/logpdf_and_likelihood_demo.cpp.o
+[238/258] Linking CXX executable examples/logpdf_and_likelihood_demo
+[239/258] Building CXX object tools/CMakeFiles/copy_move_stress.dir/copy_move_stress.cpp.o
+[240/258] Building CXX object examples/CMakeFiles/statistical_validation_demo.dir/statistical_validation_demo.cpp.o
+[241/258] Building CXX object examples/CMakeFiles/distribution_families_demo.dir/distribution_families_demo.cpp.o
+[242/258] Linking CXX executable examples/statistical_validation_demo
+[243/258] Linking CXX executable examples/distribution_families_demo
+[244/258] Linking CXX executable tools/copy_move_stress
+[245/258] Building CXX object examples/CMakeFiles/error_handling_demo.dir/error_handling_demo.cpp.o
+[246/258] Linking CXX executable examples/error_handling_demo
+[247/258] Building CXX object examples/CMakeFiles/performance_dispatch_demo.dir/performance_dispatch_demo.cpp.o
+[248/258] Linking CXX executable examples/performance_dispatch_demo
+[249/258] Building CXX object examples/CMakeFiles/parallel_execution_demo.dir/parallel_execution_demo.cpp.o
+[250/258] Building CXX object tests/CMakeFiles/test_io_fit_fuzz.dir/test_io_fit_fuzz.cpp.o
+[251/258] Linking CXX executable examples/parallel_execution_demo
+[252/258] Linking CXX executable tests/Release/test_io_fit_fuzz
+[253/258] Building CXX object tools/CMakeFiles/accuracy_sweep.dir/accuracy_sweep.cpp.o
+[254/258] Linking CXX executable tools/accuracy_sweep
+[255/258] Building CXX object tests/CMakeFiles/test_distribution_identities.dir/test_distribution_identities.cpp.o
+[256/258] Linking CXX executable tests/Release/test_distribution_identities
+[257/258] Building CXX object tests/CMakeFiles/test_concurrency_stress.dir/test_concurrency_stress.cpp.o
+[258/258] Linking CXX executable tests/Release/test_concurrency_stress

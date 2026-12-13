@@ -1,0 +1,36 @@
+2026-11-29T22:55:57Z load=7.70 sitting start sha=06bc3f1 smoke=0
+2026-11-29T23:01:01Z load=3.10 C round 1 threads 4: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-11-29T23:04:17Z load=2.84 C round 1 threads 4: gate passed (<8%) ambient=6.71% top: 6.9%locationd 5.2%com.apple.DriverKit-AppleBCMWLAN 3.5%diskimagesiod 
+2026-11-29T23:04:17Z load=2.84 C round 1 threads 4 start LIBSTATS_THREAD_COUNT=4
+2026-11-29T23:08:06Z load=2.50 C round 1 threads 4 end exit=0 top: 5.5%diskimagesiod 4.2%com.apple.DriverKit-AppleBCMWLAN 2.3%Application 
+2026-11-29T23:08:28Z load=2.18 C round 1 threads 8: gate passed (<8%) ambient=6.88% top: 5.2%iTerm2 3.4%com.apple.DriverKit-AppleBCMWLAN 1.7%fileproviderd 
+2026-11-29T23:08:28Z load=2.18 C round 1 threads 8 start LIBSTATS_THREAD_COUNT=8
+2026-11-29T23:12:17Z load=3.48 C round 1 threads 8 end exit=0 top: 8.9%bzfilelist 5.7%locationd 3.6%airportd 
+2026-11-29T23:13:00Z load=3.14 C round 2 threads 4: gate passed (<8%) ambient=4.65% top: 13.2%loginwindow 6.6%bzfilelist 4.4%iTerm2 
+2026-11-29T23:13:00Z load=3.14 C round 2 threads 4 start LIBSTATS_THREAD_COUNT=4
+2026-11-29T23:16:49Z load=2.04 C round 2 threads 4 end exit=0 top: 5.5%bzfilelist 4.6%python3 2.9%iTerm2 
+2026-11-29T23:17:32Z load=1.43 C round 2 threads 8: gate passed (<8%) ambient=4.35% top: 4.3%bzfilelist 2.9%iTerm2 2.1%powermetrics 
+2026-11-29T23:17:32Z load=1.43 C round 2 threads 8 start LIBSTATS_THREAD_COUNT=8
+2026-11-29T23:21:21Z load=3.57 C round 2 threads 8 end exit=0 top: 9.4%locationd 5.3%com.apple.DriverKit-AppleBCMWLAN 2.9%airportd 
+2026-11-29T23:22:15Z load=2.38 D t=8 GammaCDF 20000: gate passed (<8%) ambient=7.68% top: 6.1%locationd 4.3%com.apple.DriverKit-AppleBCMWLAN 3.0%Application 
+2026-11-29T23:27:31Z load=1.84 D t=8 GammaCDF 15000: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-11-29T23:33:18Z load=1.63 D t=8 GammaCDF 15000: gate passed (<8%) ambient=7.21% top: 22.2%backupd 11.7%bzfilelist 7.5%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:34:36Z load=1.61 D t=4 GammaCDF 20000: gate passed (<8%) ambient=6.70% top: 10.2%bzfilelist 5.5%iTerm2 3.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:35:24Z load=1.61 D t=7 GammaCDF 20000: gate passed (<8%) ambient=5.30% top: 5.3%bzfilelist 2.0%iTerm2 1.8%locationd 
+2026-11-29T23:35:50Z load=1.82 D t=4 LogNormal 10000: gate passed (<8%) ambient=4.08% top: 3.6%bzfilelist 2.0%powermetrics 1.6%iTerm2 
+2026-11-29T23:36:16Z load=1.71 D t=5 LogNormal 10000: gate passed (<8%) ambient=5.08% top: 10.0%bzfilelist 0.6%airportd 0.6%locationd 
+2026-11-29T23:36:42Z load=1.49 D t=6 LogNormal 10000: gate passed (<8%) ambient=5.46% top: 17.7%sysmond 8.5%runningboardd 7.8%locationd 
+2026-11-29T23:37:09Z load=1.77 D t=7 LogNormal 10000: gate passed (<8%) ambient=4.82% top: 11.4%bzfilelist 6.4%locationd 2.9%iPulse 
+2026-11-29T23:37:35Z load=1.50 D t=8 LogNormal 10000: gate passed (<8%) ambient=5.03% top: 12.6%dasd 10.7%bzfilelist 3.1%locationd 
+2026-11-29T23:38:01Z load=1.39 D t=8 GammaCDF 20000: gate passed (<8%) ambient=5.78% top: 10.4%loginwindow 7.1%bzfilelist 3.6%WindowServer 
+2026-11-29T23:38:35Z load=1.50 D t=8 GammaCDF 15000: gate passed (<8%) ambient=6.65% top: 16.2%bzfilelist 12.4%launchd 9.6%locationd 
+2026-11-29T23:43:52Z load=1.75 D t=4 GammaCDF 20000: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-11-29T23:50:56Z load=11.81 D t=4 GammaCDF 20000: no window in 5 min with the processes suspended; resumed, retry in 2 min
+2026-11-29T23:54:23Z load=4.71 D t=4 GammaCDF 20000: gate passed (<8%) ambient=4.29% top: 2.9%iTerm2 2.7%com.apple.DriverKit-AppleBCMWLAN 2.1%diskimagesiod 
+2026-11-29T23:54:49Z load=3.51 D t=7 GammaCDF 20000: gate passed (<8%) ambient=4.30% top: 4.5%dasd 3.1%com.apple.DriverKit-AppleBCMWLAN 2.1%diskimagesiod 
+2026-11-29T23:55:15Z load=3.04 D t=4 LogNormal 10000: gate passed (<8%) ambient=3.84% top: 15.0%locationd 5.2%airportd 3.9%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:55:41Z load=2.40 D t=5 LogNormal 10000: gate passed (<8%) ambient=3.78% top: 6.1%locationd 3.3%com.apple.DriverKit-AppleBCMWLAN 2.4%airportd 
+2026-11-29T23:56:08Z load=2.04 D t=6 LogNormal 10000: gate passed (<8%) ambient=4.80% top: 9.5%locationd 7.7%iTerm2 5.8%sandboxd 
+2026-11-29T23:56:34Z load=1.92 D t=7 LogNormal 10000: gate passed (<8%) ambient=6.60% top: 4.6%iTerm2 3.4%locationd 3.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-11-29T23:57:11Z load=1.93 D t=8 LogNormal 10000: gate passed (<8%) ambient=4.83% top: 3.2%it.murus.VallumES.VES 2.6%com.apple.DriverKit-AppleBCMWLAN 2.2%iTerm2 
+2026-11-29T23:57:15Z load=1.86 DONE

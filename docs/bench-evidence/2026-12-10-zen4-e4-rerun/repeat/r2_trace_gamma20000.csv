@@ -1,0 +1,8 @@
+# pool_trace GammaCDF n=20000 threads_env=-
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+GammaCDF,20000,0,18.970,12,6,5.8,317.4,372.8,200.820,0.895,13
+#   worker start/end us by start rank: 6/343 9/368 10/369 11/369 12/362 13/359 16/360 18/366 18/360 20/367 22/357 23/356
+GammaCDF,20000,2000,20.120,12,7,8.0,364.4,400.9,216.775,0.898,13
+#   worker start/end us by start rank: 8/384 11/385 13/386 15/392 17/390 19/386 21/386 23/386 34/386 36/384 37/386 38/385
+GammaCDF,20000,20000,22.125,12,7,16.6,391.0,431.4,217.065,0.842,13
+#   worker start/end us by start rank: 17/417 21/420 27/409 32/411 34/406 36/404 37/405 39/404 40/404 42/401 44/400 49/400

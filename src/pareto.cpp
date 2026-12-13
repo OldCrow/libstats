@@ -499,7 +499,9 @@ void ParetoDistribution::getProbability(std::span<const double> values, std::spa
                 lnc = d.logNormConst_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     scale, neg_ap1, lnc);
                 });
@@ -552,7 +554,9 @@ void ParetoDistribution::getLogProbability(std::span<const double> values,
                 lnc = d.logNormConst_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        scale, neg_ap1, lnc);
                 });
@@ -606,7 +610,9 @@ void ParetoDistribution::getCumulativeProbability(std::span<const double> values
                 neg_alpha = d.negAlpha_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, scale, log_scale, neg_alpha);
                 });

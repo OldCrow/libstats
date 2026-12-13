@@ -1,0 +1,7 @@
+head: 1ce48d9cc2ad31b2f0ca86eb56c822c58c9aa6d9
+30ef9b7e070dc0632ef3658a613bfbacb2fa42f5487e9d7bf4665a1aaf4ab3fc  ../sched_probe
+8181163e920fef2b125b099bac2de6feaa10ade9a645212f4ef264fb544ef0f8  build-release/libstats.a
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver: intel_cpufreq
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: schedutil
+/sys/devices/system/cpu/intel_pstate/status: passive
+ 23:49:02 up  3:51,  1 user,  load average: 0.40, 0.16, 0.08

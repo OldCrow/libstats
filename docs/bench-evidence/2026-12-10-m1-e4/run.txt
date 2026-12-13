@@ -1,0 +1,53 @@
+2026-12-11T03:12:04Z load=20.13 e4 start sizes=4096,10000,15000,25000,50000,100000,200000 busy=0,2000,20000 sleep=2000,20000 trace=0,2000,20000 rounds=2 smoke=0 max_load=1000
+2026-12-11T03:12:04Z load=20.13 waiting 30s
+2026-12-11T03:12:34Z load=15.38 start r1_gap_busy.csv
+2026-12-11T03:12:34Z load=15.38   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:12:56Z load=11.45 gate passed (<8%) ambient=3.80% top: 12.0%BiomeAgent 6.1%IntelligencePlatformComputeService 5.2%searchpartyd 
+2026-12-11T03:15:55Z load=3.71 batch_gap_bench exit=0 top: 69.4%corespotlightd 24.3%mediaanalysisd 24.1%it.murus.VallumES.VES 
+2026-12-11T03:16:15Z load=5.44 end exit=0
+2026-12-11T03:16:15Z load=5.44 start r1_gap_sleep.csv
+2026-12-11T03:16:15Z load=5.44   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:16:37Z load=4.24 gate passed (<8%) ambient=3.69% top: 11.9%locationd 4.6%com.apple.DriverKit-AppleBCMWLAN 4.6%airportd 
+2026-12-11T03:18:38Z load=2.83 batch_gap_bench exit=0 top: 223.7%corespotlightd 29.3%it.murus.VallumES.VES 14.2%trustd 
+2026-12-11T03:18:59Z load=5.18 end exit=0
+2026-12-11T03:18:59Z load=5.18 start r1_trace_gamma20000.csv
+2026-12-11T03:18:59Z load=5.18   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:19:21Z load=4.05 gate passed (<8%) ambient=3.65% top: 3.9%com.apple.DriverKit-AppleBCMWLAN 2.7%bluetoothd 2.5%diskimagesiod 
+2026-12-11T03:19:25Z load=4.44 pool_trace exit=0 top: 134.7%corespotlightd 39.2%mediaanalysisd 25.9%it.murus.VallumES.VES 
+2026-12-11T03:19:46Z load=8.24 end exit=0
+2026-12-11T03:19:46Z load=8.24 start r1_trace_gamma15000.csv
+2026-12-11T03:19:46Z load=8.24   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:20:08Z load=5.97 gate passed (<8%) ambient=4.33% top: 3.4%com.apple.DriverKit-AppleBCMWLAN 2.3%diskimagesiod 2.1%locationd 
+2026-12-11T03:20:12Z load=5.57 pool_trace exit=0 top: 64.6%corespotlightd 53.2%mediaanalysisd 27.3%it.murus.VallumES.VES 
+2026-12-11T03:20:33Z load=6.82 end exit=0
+2026-12-11T03:20:33Z load=6.82 start r1_trace_lognormal10000.csv
+2026-12-11T03:20:33Z load=6.82   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:20:55Z load=5.03 gate passed (<8%) ambient=3.16% top: 2.7%com.apple.DriverKit-AppleBCMWLAN 2.4%diskimagesiod 0.3%bluetoothd 
+2026-12-11T03:20:59Z load=4.79 pool_trace exit=0 top: 82.8%spotlightknowledged.updater 30.4%it.murus.VallumES.VES 16.2%mds_stores 
+2026-12-11T03:21:20Z load=5.70 end exit=0
+2026-12-11T03:21:20Z load=5.70 start r2_trace_lognormal10000.csv
+2026-12-11T03:21:20Z load=5.70   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:21:42Z load=4.38 gate passed (<8%) ambient=4.49% top: 14.6%sandboxd 7.2%airportd 7.1%locationd 
+2026-12-11T03:21:46Z load=4.75 pool_trace exit=0 top: 70.7%spotlightknowledged.updater 35.7%contactsd 28.8%it.murus.VallumES.VES 
+2026-12-11T03:22:07Z load=14.04 end exit=0
+2026-12-11T03:22:07Z load=14.04 start r2_trace_gamma15000.csv
+2026-12-11T03:22:07Z load=14.04   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:22:29Z load=9.92 gate passed (<8%) ambient=4.22% top: 2.7%com.apple.DriverKit-AppleBCMWLAN 2.6%launchd 1.9%diskimagesiod 
+2026-12-11T03:22:33Z load=9.21 pool_trace exit=0 top: 89.3%spotlightknowledged.updater 35.6%mediaanalysisd 25.8%it.murus.VallumES.VES 
+2026-12-11T03:22:54Z load=9.27 end exit=0
+2026-12-11T03:22:54Z load=9.27 start r2_trace_gamma20000.csv
+2026-12-11T03:22:54Z load=9.27   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:23:16Z load=6.93 gate passed (<8%) ambient=3.20% top: 2.7%com.apple.DriverKit-AppleBCMWLAN 2.7%locationd 1.8%diskimagesiod 
+2026-12-11T03:23:20Z load=6.85 pool_trace exit=0 top: 75.4%mediaanalysisd 46.9%spotlightknowledged.updater 28.2%it.murus.VallumES.VES 
+2026-12-11T03:23:41Z load=10.36 end exit=0
+2026-12-11T03:23:41Z load=10.36 start r2_gap_sleep.csv
+2026-12-11T03:23:41Z load=10.36   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:24:03Z load=7.84 gate passed (<8%) ambient=3.90% top: 2.9%com.apple.DriverKit-AppleBCMWLAN 2.3%python3 1.5%diskimagesiod 
+2026-12-11T03:26:04Z load=2.99 batch_gap_bench exit=0 top: 61.3%corespotlightd 39.1%mediaanalysisd 27.3%it.murus.VallumES.VES 
+2026-12-11T03:26:24Z load=9.97 end exit=0
+2026-12-11T03:26:24Z load=9.97 start r2_gap_busy.csv
+2026-12-11T03:26:24Z load=9.97   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:26:46Z load=7.48 gate passed (<8%) ambient=3.73% top: 5.8%locationd 3.3%com.apple.DriverKit-AppleBCMWLAN 2.4%diskimagesiod 
+2026-12-11T03:29:45Z load=3.31 batch_gap_bench exit=0 top: 44.4%corespotlightd 32.1%mediaanalysisd 25.2%it.murus.VallumES.VES 
+2026-12-11T03:30:05Z load=14.35 end exit=0
+2026-12-11T03:30:05Z load=14.35 e4 DONE

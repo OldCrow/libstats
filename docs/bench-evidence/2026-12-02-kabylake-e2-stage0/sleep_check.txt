@@ -1,0 +1,7 @@
+# sleep_check.py.txt on K after the run (2026-12-02 ~04:14 UTC), screen locked, display asleep,
+# load 1.70. time.sleep(), 60 calls of 2 ms and 30 of 20 ms per line; ms.
+plain:                          2 ms median 3.184 p10 2.434 p90 3.194 | 20 ms median 30.190 p10 24.532 p90 30.214
+caffeinate -i -m -s (the run's): 2 ms median 3.184 p10 3.172 p90 3.188 | 20 ms median 30.198 p10 21.051 p90 30.200
+caffeinate -d -i -m -s:          2 ms median 3.185 p10 3.170 p90 3.189 | 20 ms median 24.519 p10 21.613 p90 30.211
+caffeinate -u -t 30 -d -i -m -s: 2 ms median 2.604 p10 2.125 p90 2.686 | 20 ms median 20.947 p10 20.072 p90 23.734
+Smoke run before locking (load 6.8): sched_probe's 2 ms sleeps 2.24-2.57 ms.

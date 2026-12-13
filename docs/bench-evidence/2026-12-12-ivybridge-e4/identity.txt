@@ -1,0 +1,8 @@
+accuracy_sweep --strategy-identity: isa=AVX threads=8 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=4 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=7 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=8 calls=4779 mismatched=1926 hash=b7d902640176a934
+exit 2

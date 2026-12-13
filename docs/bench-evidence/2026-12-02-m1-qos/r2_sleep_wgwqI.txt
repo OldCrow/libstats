@@ -1,0 +1,54 @@
+# qos worker_asked=interactive caller_asked=- caller_reads=interactive workgroup=1
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners
+#cpu,Row,Size,Gap_us,Threads,Schedule,ECpus,ElemsOnE,CallerElemsOnE,PiecesMovedCpu,PiecesMovedCluster,PNsPerElem,ENsPerElem,ERunners,CallStartOnE,LastEndOnE
+GammaCDF,20000,0,8,vec,294.421,292.635,296.627,170,1,sleep,0.0
+GammaCDF,20000,0,8,guided,62.125,61.529,65.971,792,1,sleep,0.0
+#trace,GammaCDF,20000,0,8,guided,4.8,0.182,315.0,497.4,13.8,1146.2,1239.7,1019.2,8
+#cpu,GammaCDF,20000,0,8,guided,4,0.280,0.000,0.095,0.095,314.9,843.5,4,0.000,0.000
+GammaCDF,20000,0,8,guidedNC,61.990,61.469,64.008,799,1,sleep,0.0
+#trace,GammaCDF,20000,0,8,guidedNC,5.5,0.000,0.0,463.8,6.7,1145.5,1237.2,1020.5,8
+#cpu,GammaCDF,20000,0,8,guidedNC,4,0.277,0.000,0.095,0.095,314.7,850.5,4,0.000,0.000
+GammaCDF,20000,2000,8,vec,344.906,338.010,350.429,102,1,sleep,3009.1
+GammaCDF,20000,2000,8,guided,131.317,120.127,158.902,175,1,sleep,3016.8
+#trace,GammaCDF,20000,2000,8,guided,18.8,0.125,897.0,943.8,15.0,2394.4,2614.7,1093.0,8
+#cpu,GammaCDF,20000,2000,8,guided,4,0.498,0.000,0.095,0.048,892.1,911.6,4,0.011,0.000
+GammaCDF,20000,2000,8,guidedNC,125.871,120.154,138.162,179,1,sleep,3017.4
+#trace,GammaCDF,20000,2000,8,guidedNC,23.9,0.000,0.0,930.2,15.0,2277.8,2511.1,1110.8,8
+#cpu,GammaCDF,20000,2000,8,guidedNC,4,0.510,0.000,0.095,0.048,894.0,905.1,4,0.000,0.000
+GammaCDF,20000,20000,8,vec,817.058,421.019,882.612,23,1,sleep,30024.6
+GammaCDF,20000,20000,8,guided,343.238,243.592,466.879,28,1,sleep,30034.1
+#trace,GammaCDF,20000,20000,8,guided,39.0,0.243,1405.3,1379.5,32.5,6586.1,6850.2,2211.3,4
+#cpu,GammaCDF,20000,20000,8,guided,4,1.000,1.000,0.143,0.048,1144.9,1407.2,4,0.929,0.393
+GammaCDF,20000,20000,8,guidedNC,313.542,221.200,453.867,29,1,sleep,30033.9
+#trace,GammaCDF,20000,20000,8,guidedNC,46.1,0.000,0.0,1317.0,33.9,6043.2,6256.8,1833.3,4
+#cpu,GammaCDF,20000,20000,8,guidedNC,4,1.000,0.000,0.143,0.048,1142.2,1322.2,4,0.897,0.345
+# qos end caller_reads=interactive workers=8 worker_reads=interactive|interactive|interactive|interactive|interactive|interactive|interactive|interactive workgroup_join_failures=0
+# qos worker_asked=interactive caller_asked=- caller_reads=interactive workgroup=1
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners
+#cpu,Row,Size,Gap_us,Threads,Schedule,ECpus,ElemsOnE,CallerElemsOnE,PiecesMovedCpu,PiecesMovedCluster,PNsPerElem,ENsPerElem,ERunners,CallStartOnE,LastEndOnE
+LogNormal,10000,0,8,vec,3.913,3.888,3.950,25448,1,sleep,0.0
+LogNormal,10000,0,8,guided,4.088,2.508,6.787,22249,1,sleep,0.0
+#trace,LogNormal,10000,0,8,guided,6.0,0.282,5.5,6.8,4.0,25.1,31.7,6.0,4
+#cpu,LogNormal,10000,0,8,guided,4,0.046,0.000,0.000,0.000,5.6,22.5,1,0.001,0.327
+LogNormal,10000,0,8,guidedNC,4.287,2.708,6.963,21186,1,sleep,0.0
+#trace,LogNormal,10000,0,8,guidedNC,7.4,0.000,0.0,6.5,4.0,26.4,32.5,6.0,4
+#cpu,LogNormal,10000,0,8,guidedNC,4,0.051,0.000,0.000,0.000,5.5,21.5,1,0.002,0.345
+LogNormal,10000,2000,8,vec,31.996,17.529,32.896,303,1,sleep,3026.7
+LogNormal,10000,2000,8,guided,14.829,8.562,19.583,309,1,sleep,3026.8
+#trace,LogNormal,10000,2000,8,guided,27.9,0.264,37.5,37.9,24.7,122.0,131.4,24.2,4
+#cpu,LogNormal,10000,2000,8,guided,4,1.000,1.000,0.000,0.000,5.6,38.1,4,0.896,0.922
+LogNormal,10000,2000,8,guidedNC,15.542,11.125,21.154,320,1,sleep,3026.9
+#trace,LogNormal,10000,2000,8,guidedNC,31.3,0.000,0.0,38.1,26.0,128.3,137.2,24.3,4
+#cpu,LogNormal,10000,2000,8,guidedNC,4,1.000,0.000,0.000,0.000,0.0,38.1,4,1.000,1.000
+LogNormal,10000,20000,8,vec,32.792,24.250,34.038,38,1,sleep,27006.7
+LogNormal,10000,20000,8,guided,17.663,15.925,23.663,37,1,sleep,28295.3
+#trace,LogNormal,10000,20000,8,guided,40.5,0.262,39.1,40.4,34.2,146.1,156.4,31.8,4
+#cpu,LogNormal,10000,20000,8,guided,4,1.000,1.000,0.000,0.000,0.0,40.6,4,1.000,1.000
+LogNormal,10000,20000,8,guidedNC,19.438,12.121,24.675,37,1,sleep,28050.7
+#trace,LogNormal,10000,20000,8,guidedNC,40.4,0.000,0.0,40.5,33.7,159.2,173.5,31.5,4
+#cpu,LogNormal,10000,20000,8,guidedNC,4,1.000,0.000,0.000,0.000,0.0,40.5,4,1.000,1.000
+# qos end caller_reads=interactive workers=8 worker_reads=interactive|interactive|interactive|interactive|interactive|interactive|interactive|interactive workgroup_join_failures=0

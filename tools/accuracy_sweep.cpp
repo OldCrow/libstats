@@ -25,11 +25,13 @@
  *   # skipped_quantile <dist> <n>          (only emitted when n > 0)
  *
  * Usage: accuracy_sweep <output.csv>
+ *        accuracy_sweep - --strategy-identity parallel|scalar   (no file; see StrategyIdentity)
  */
 
 // Use tool_utils.h for the consolidated (LIBSTATS_FULL_INTERFACE) libstats.h include,
 // which pulls in all 27 distribution headers.
 #include "libstats/platform/simd_policy.h"
+#include "libstats/platform/thread_pool.h"
 #include "tool_utils.h"
 
 #include <algorithm>
@@ -455,6 +457,53 @@ std::vector<double> buildDiscreteKGrid(Dist& dist) {
 // Generic row emission (identical method surface across all 19 distributions)
 //==============================================================================
 
+// --strategy-identity: instead of emitting rows, each instance's pdf, logpdf and cdf grid is
+// tiled to the sizes below and run under FORCE_VECTORIZED and under the strategy asked for; a
+// call counts as mismatched when the two outputs differ in any bit. PARALLEL must match at every
+// size (its pieces start on 64-element blocks and end where a VECTORIZED call does, so every
+// element takes the same kernel path); SCALAR is the control that shows the check can fail.
+// The hash folds every output of the strategy asked for, for comparing two builds or thread counts.
+struct StrategyIdentity {
+    bool active = false;
+    stats::detail::PerformanceHint::PreferredStrategy strategy =
+        stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
+    std::size_t calls = 0;
+    std::size_t mismatched = 0;
+    std::uint64_t hash = 1469598103934665603ULL;  // FNV-1a
+    std::map<std::string, std::size_t> mismatchedBy;
+
+    static constexpr std::array<std::size_t, 9> kSizes = {4096,  5000,  8192,  10000, 15000,
+                                                          20480, 25000, 50000, 100003};
+
+    template <typename Dist, typename BatchFn>
+    void check(Dist& dist, BatchFn fn, const std::string& label, const std::vector<double>& xs) {
+        if (xs.empty())
+            return;
+        stats::detail::PerformanceHint vec, other;
+        vec.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
+        other.strategy = strategy;
+        for (const std::size_t n : kSizes) {
+            std::vector<double> in(n), ref(n, 0.0), out(n, 0.0);
+            for (std::size_t i = 0; i < n; ++i)
+                in[i] = xs[i % xs.size()];
+            (dist.*fn)(std::span<const double>(in), std::span<double>(ref), vec);
+            (dist.*fn)(std::span<const double>(in), std::span<double>(out), other);
+            ++calls;
+            if (std::memcmp(ref.data(), out.data(), n * sizeof(double)) != 0) {
+                ++mismatched;
+                ++mismatchedBy[label];
+            }
+            const auto* bytes = reinterpret_cast<const unsigned char*>(out.data());
+            for (std::size_t i = 0; i < n * sizeof(double); ++i)
+                hash = (hash ^ bytes[i]) * 1099511628211ULL;
+        }
+    }
+};
+StrategyIdentity& strategyIdentity() {
+    static StrategyIdentity s;
+    return s;
+}
+
 template <typename Dist>
 void emitPdfLogpdfCdfRows(Dist& dist, const std::string& distName, double p1, double p2, bool hasP2,
                           std::vector<double> xs, bool includeSpecials, Sink& sink) {
@@ -491,6 +540,12 @@ void emitPdfLogpdfCdfRows(Dist& dist, const std::string& distName, double p1, do
         Method{"cdf", static_cast<ScalarFn>(&Dist::getCumulativeProbability),
                static_cast<BatchFn>(&Dist::getCumulativeProbability)},
     };
+
+    if (strategyIdentity().active) {
+        for (const auto& m : methods)
+            strategyIdentity().check(dist, m.batchFn, distName + " " + m.name, xs);
+        return;
+    }
 
     stats::detail::PerformanceHint hint;
     hint.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
@@ -1640,7 +1695,10 @@ std::string getDateStamp() {
 int main(int argc, char** argv) {
     const char* usage =
         "Usage: accuracy_sweep <output.csv> [--grid-from <previous.csv>]\n"
-        "                                   [--offgrid [--seed N] [--instances N]]\n";
+        "                                   [--offgrid [--seed N] [--instances N]]\n"
+        "       accuracy_sweep - --strategy-identity parallel|scalar\n"
+        "           no file: checks that the strategy's batch output is bit-identical to\n"
+        "           FORCE_VECTORIZED's on every instance at nine sizes; exit 2 if not\n";
     if (argc < 2) {
         std::cerr << usage;
         return 1;
@@ -1655,6 +1713,17 @@ int main(int argc, char** argv) {
             offgrid = true;
         } else if (arg == "--grid-from" && i + 1 < argc) {
             gridFrom = argv[++i];
+        } else if (arg == "--strategy-identity" && i + 1 < argc) {
+            const std::string which = argv[++i];
+            if (which != "parallel" && which != "scalar") {
+                std::cerr << usage;
+                return 1;
+            }
+            strategyIdentity().active = true;
+            strategyIdentity().strategy =
+                which == "parallel"
+                    ? stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL
+                    : stats::detail::PerformanceHint::PreferredStrategy::FORCE_SCALAR;
         } else if (arg == "--seed" && i + 1 < argc) {
             offgridOptions.seed = std::strtoull(argv[++i], nullptr, 10);
         } else if (arg == "--instances" && i + 1 < argc) {
@@ -1676,6 +1745,19 @@ int main(int argc, char** argv) {
         sweepOffGrid(offgridOptions, sink);
     } else {
         sweepAll(sink);
+    }
+
+    if (strategyIdentity().active) {
+        const StrategyIdentity& id = strategyIdentity();
+        std::cout << "accuracy_sweep --strategy-identity: isa="
+                  << stats::arch::simd::SIMDPolicy::getLevelString()
+                  << " threads=" << stats::ThreadPool::getOptimalThreadCount()
+                  << " calls=" << id.calls << " mismatched=" << id.mismatched
+                  << " hash=" << std::hex << id.hash << std::dec << "\n";
+        for (const auto& [label, n] : id.mismatchedBy)
+            std::cout << "  mismatched: " << label << " (" << n << " of "
+                      << StrategyIdentity::kSizes.size() << " sizes)\n";
+        return id.mismatched == 0 ? 0 : 2;
     }
 
     std::ofstream out(outPath, std::ios::binary | std::ios::trunc);

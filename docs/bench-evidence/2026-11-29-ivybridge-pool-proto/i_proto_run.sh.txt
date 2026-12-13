@@ -1,0 +1,120 @@
+#!/bin/bash
+# Ivy Bridge (AVX, Linux) sitting on the pool prototype (libstats PLAN.md on dev, "Prototype sitting —
+# runbook"): part C, batch_gap_bench on Poisson PDF, LogNormal PDF and Gamma CDF at
+# LIBSTATS_THREAD_COUNT 4 and 8, gaps 0, 2 ms, 20 ms, two rounds, under whichever governor is
+# active when it starts; then, under schedutil only, part D (tools/bench/pool_trace_run.sh).
+# Run it once under schedutil and once under performance; the user switches the governor.
+# Launch from a terminal with Claude closed and the screen locked. Nothing is committed or pushed.
+# Results land in build-ivb-proto/run-<UTC>_<governor>_sha-<sha>/.
+#
+# Environment: MAX_LOAD=0.30  WAIT_MIN=60 (per item)  SMOKE=1 (check, measure nothing)
+#              PARTS=CD|C|D (default: CD under schedutil, C otherwise)
+set -u
+ROOT=/home/wolfman/Development/libstats/build-ivb-proto
+W=$ROOT/wt
+WB=$W/build-release
+G=$ROOT/bench/batch_gap_bench
+P=$ROOT/bench/pool_trace
+MAX_LOAD="${MAX_LOAD:-0.30}"
+WAIT_MIN="${WAIT_MIN:-60}"
+SMOKE="${SMOKE:-0}"
+D=Poisson,LogNormal,GammaCDF
+S=4096,10000,12500,15000,20000,25000,50000,100000,200000
+GAPS=0,2000,20000
+CPUFREQ=/sys/devices/system/cpu/cpu0/cpufreq
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include tools cmake CMakeLists.txt)" ] || { echo "prototype sources are dirty" >&2; exit 1; }
+gov="$(cat $CPUFREQ/scaling_governor)"
+PARTS="${PARTS:-$([ "$gov" = schedutil ] && echo CD || echo C)}"
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+OUT="$ROOT/run-${stamp}_${gov}_sha-${sha}"
+[ "$SMOKE" = 1 ] && OUT="$ROOT/smoke-${stamp}_${gov}_sha-${sha}"
+mkdir -p "$OUT"
+RUNLOG="$OUT/run.txt"
+load1() { awk '{print $1}' /proc/loadavg; }
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) gov=$(cat $CPUFREQ/scaling_governor) $*" | tee -a "$RUNLOG"; }
+mark "sitting start sha=$sha parts=$PARTS smoke=$SMOKE max_load=$MAX_LOAD"
+
+if ! cmake --build "$WB" --parallel 4 >"$OUT/build.txt" 2>&1; then mark "build FAILED"; exit 1; fi
+mark "build ok: $(tail -1 "$OUT/build.txt" | cut -c1-80)"
+for b in "$G" "$P"; do
+    [ -x "$b" ] || { mark "missing $b"; exit 1; }
+    [ "$b" -nt "$WB/libstats.a" ] || { mark "$b older than its library"; exit 1; }
+done
+[ "$G" -nt "$W/tools/bench/batch_gap_bench.cpp" ] || { mark "bench older than its source"; exit 1; }
+[ "$P" -nt "$W/tools/bench/pool_trace.cpp" ] || { mark "trace older than its source"; exit 1; }
+
+{
+    echo "date_utc:    $stamp"
+    echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current))"
+    echo "os:          $(. /etc/os-release && echo "$PRETTY_NAME")"
+    echo "kernel:      $(uname -srm)"
+    echo "cpu:         $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')"
+    echo "cores:       $(lscpu -p=CORE | grep -v '^#' | sort -u | wc -l) physical, $(nproc) logical"
+    echo "compiler:    $(c++ --version | head -1)"
+    echo "glibc:       $(ldd --version | head -1)"
+    echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+    echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+    echo "uptime:      $(uptime)"
+    echo "power:       $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1) (1 = on AC)"
+    echo "binaries:"
+    sha256sum "$WB/libstats.a" "$G" "$P"
+    echo
+    echo "clock policy:"
+    for f in scaling_driver scaling_governor energy_performance_preference scaling_min_freq scaling_max_freq; do
+        [ -r "$CPUFREQ/$f" ] && echo "  $f: $(cat "$CPUFREQ/$f")"
+    done
+    echo "  intel_pstate/status: $(cat /sys/devices/system/cpu/intel_pstate/status 2>/dev/null)"
+    echo "  intel_pstate/no_turbo: $(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null)"
+    echo "  governors on all CPUs: $(cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor | sort | uniq -c | tr '\n' ' ')"
+    echo
+    "$WB/tools/system_inspector" --quick
+} >"$OUT/environment.txt" 2>&1
+mark "system_inspector: $(grep -m1 '^System:' "$OUT/environment.txt")"
+grep -q 'AVX SIMD' "$OUT/environment.txt" || { mark "tier is not AVX: ABORT"; exit 1; }
+
+wait_quiet() {
+    local what="$1" i
+    [ "$SMOKE" = 1 ] && { mark "$what (smoke: not waiting, not running)"; return 1; }
+    mark "$what waiting for load < $MAX_LOAD"
+    for i in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0
+        sleep 15
+    done
+    mark "$what load did not settle in $WAIT_MIN min; top consumers:"
+    ps -eo pcpu,comm --sort=-pcpu | head -6 | tee -a "$RUNLOG"
+    mark "ABORT: an unquiet run is not a record"; exit 2
+}
+
+case "$PARTS" in *C*)
+    for round in 1 2; do
+        for t in 4 8; do
+            f="$OUT/r${round}_gap_t${t}_${gov}.csv"
+            if wait_quiet "C round $round threads $t"; then
+                mark "C round $round threads $t start"
+                LIBSTATS_THREAD_COUNT=$t "$G" --dist "$D" --sizes "$S" --gaps "$GAPS" >"$f" 2>"$f.err"
+                mark "C round $round threads $t end exit=$?"
+                [ -s "$f.err" ] || rm -f "$f.err"
+            fi
+        done
+    done
+    [ "$(cat $CPUFREQ/scaling_governor)" = "$gov" ] || mark "WARNING: governor changed during C"
+    ;;
+esac
+
+case "$PARTS" in *D*)
+    if [ "$gov" != schedutil ]; then
+        mark "D skipped: the runbook asks for it under schedutil only"
+    else
+        mark "D start (pool_trace_run.sh)"
+        PROBE="$P" LIB="$WB/libstats.a" OUT="$OUT/trace" T_LOW=4 T_HIGH=8 MAX_LOAD="$MAX_LOAD" \
+            WAIT_MIN="$WAIT_MIN" SMOKE="$SMOKE" "$W/tools/bench/pool_trace_run.sh"
+        mark "D end exit=$?"
+    fi
+    ;;
+esac
+echo "end: proto $(git rev-parse HEAD) dirty=$(git status --porcelain --untracked-files=no | wc -l) governor=$(cat $CPUFREQ/scaling_governor)" >>"$OUT/environment.txt"
+mark "sitting DONE"

@@ -1,0 +1,18 @@
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=0
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+GammaCDF,15000,2000,8,vec,458.751,340.204,465.429,106,1,sleep,3171.8,batch,0,-,0.000,0,0.000
+GammaCDF,15000,2000,8,guided,117.734,71.337,133.774,215,1,sleep,3186.1,batch,0,-,0.000,7,0.000
+GammaCDF,15000,2000,8,guidedNC,116.747,61.456,127.361,216,1,sleep,3184.5,batch,0,-,0.000,8,0.000
+GammaCDF,15000,2000,8,guidedJ,119.490,87.072,126.605,211,1,sleep,3185.5,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,vec,510.169,337.370,517.674,31,1,sleep,26576.7,batch,0,-,0.000,0,0.000
+GammaCDF,15000,20000,8,guided,121.044,112.861,140.999,36,1,sleep,27426.1,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,guidedNC,120.990,116.964,135.886,36,1,sleep,27274.8,batch,0,-,0.000,8,0.000
+GammaCDF,15000,20000,8,guidedJ,120.896,115.634,133.011,36,1,sleep,27791.1,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,vec,410.292,342.580,460.939,89,1,sleep,3172.0,batch,0,-,0.000,0,0.000
+GammaCDF,20000,2000,8,guided,109.196,58.926,146.750,197,1,sleep,3172.2,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,guidedNC,114.590,78.901,118.401,192,1,sleep,3190.0,batch,0,-,0.000,8,0.000
+GammaCDF,20000,2000,8,guidedJ,71.050,60.789,116.987,227,1,sleep,3034.1,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,vec,483.236,480.499,492.771,28,1,sleep,26725.5,batch,0,-,0.000,0,0.000
+GammaCDF,20000,20000,8,guided,118.614,113.617,137.631,34,1,sleep,28047.8,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,guidedNC,115.573,114.107,118.842,36,1,sleep,26173.2,batch,0,-,0.000,8,0.000
+GammaCDF,20000,20000,8,guidedJ,115.256,108.376,122.011,37,1,sleep,24916.5,batch,0,-,0.000,7,0.000

@@ -1,0 +1,15 @@
+# The commands the user ran from a terminal, 2026-12-05 ~23:45 EST; Claude closed, screen then locked.
+# Library: build-release/ (Release, Ninja, GCC 13.3) rebuilt at 1ce48d9 (library code 731e039),
+# corvus v1.2.1 fetched, 0 compiler warnings; ctest -LE "timing|benchmark" 137/137; ThreadPoolSubmitBatch.* 5/5.
+# Probe built after it from tools/bench/sched_probe.cpp at 1ce48d9:
+#   g++ 13.3 -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1
+#   -Iinclude -Iinclude/libstats -Ibuild-release/generated -isystem build-release/_deps/corvus-src/include
+#   tools/bench/sched_probe.cpp build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a
+#   -Lbuild-release/_deps/highway-build -lhwy -lhwy_contrib -lpthread -o ../sched_probe   (0 warnings)
+# Smoke (SMOKE=1 JOIN_ALT=100, unquiet just after the build): 210 rows, every row BitIdentical=1,
+# no sleeping gap over 1.5x, 28 schedules per full cell; e2_floor_analyze.py read it.
+cd /home/wolfman/Development/libstats/build-ivb-proto/wt
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # schedutil
+while pgrep -x aide >/dev/null; do sleep 30; done; JOIN_ALT=100 PROBE=../sched_probe LIB=build-release/libstats.a OUT=docs/bench-evidence/$(date +%F)-ivybridge-e2-stage2 T=8 MAX_LOAD=0.30 nohup tools/bench/e2_floor_run.sh > /home/wolfman/Development/libstats/build-ivb-proto/e2floor_nohup.log 2>&1 &
+# Afterwards:
+python3 tools/bench/e2_floor_analyze.py docs/bench-evidence/2026-12-05-ivybridge-e2-stage2 > docs/bench-evidence/2026-12-05-ivybridge-e2-stage2/tables.md

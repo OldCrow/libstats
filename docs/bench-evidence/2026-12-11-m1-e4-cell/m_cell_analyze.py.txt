@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Tables for m_cell.sh's run (E4 on M, the stop cell's repeat and trace, 2026-12-11).
+
+usage: m_cell_analyze.py <run dir>
+
+(R) From r<k>_sleep.csv and r<k>_busy.csv (batch_gap_bench): per row, gap mode, gap and size,
+P / V in every round, their mean, min and max, and the rounds above 1.10 and above 1.25; then the
+median ns per element of V and P over the rounds.
+(T) From t<k>_cpu.txt (sched_probe, SCHED_CPU=1, SCHED_GAP=sleep): per row, size and gap, for
+vec and lib, the median ns per element, the fraction of calls that started on an efficiency core
+(CallStartOnE), the elements run on E (ElemsOnE), the pieces that changed cluster between start
+and end (a vec call is one piece: 1.0 means the caller moved), the ns per element of pieces on P
+and on E, and the E runners.
+"""
+import glob
+import os
+import re
+import sys
+from collections import defaultdict
+from statistics import mean, median
+
+
+def read_gap(run):
+    cells = defaultdict(dict)  # (dist, kind, gap, size) -> {round: {strategy: ns}}
+    for path in sorted(glob.glob(os.path.join(run, "r*_*.csv"))):
+        mt = re.match(r"r(\d+)_", os.path.basename(path))
+        if not mt:
+            continue
+        rnd = int(mt.group(1))
+        for line in open(path):
+            f = line.strip().split(",")
+            if len(f) != 8 or f[0] != "plain":
+                continue
+            key = (f[2], f[1], int(f[5]), int(f[4]))
+            cells[key].setdefault(rnd, {})[f[6]] = float(f[7])
+    return cells
+
+
+def read_trace(run):
+    data = defaultdict(lambda: defaultdict(list))  # (row,size,gap,sched) -> field -> [values]
+    for path in sorted(glob.glob(os.path.join(run, "t*_cpu.txt"))):
+        header = None
+        for line in open(path):
+            f = line.strip().split(",")
+            if f[0] == "Row":
+                header = f
+            elif f[0] == "#cpu" and f[1] != "Row":
+                key = (f[1], int(f[2]), int(float(f[3])), f[5])
+                names = ["ECpus", "ElemsOnE", "CallerElemsOnE", "PiecesMovedCpu",
+                         "PiecesMovedCluster", "PNsPerElem", "ENsPerElem", "ERunners",
+                         "CallStartOnE", "LastEndOnE"]
+                for n, v in zip(names, f[6:]):
+                    data[key][n].append(float(v))
+            elif header and not f[0].startswith("#") and len(f) >= 6 and f[0] != "Row":
+                rec = dict(zip(header, f))
+                try:
+                    key = (rec["Row"], int(rec["Size"]), int(float(rec["Gap_us"])), rec["Schedule"])
+                    data[key]["MedianNsPerElement"].append(float(rec["MedianNsPerElement"]))
+                except (KeyError, ValueError):
+                    pass
+    return data
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    run = sys.argv[1]
+    cells = read_gap(run)
+    print("## (R) P / V per round (batch_gap_bench, FORCE_PARALLEL / FORCE_VECTORIZED)\n")
+    print("| Row | Gap | Size | P/V by round | Mean | Min | Max | >1.10 | >1.25 | V ns (median) | P ns (median) |")
+    print("|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|")
+    worst = []
+    for key in sorted(cells, key=lambda k: (k[1] != "sleep", k[0], k[2], k[3])):
+        dist, kind, gap, size = key
+        rounds = sorted(cells[key])
+        ratios = [cells[key][r]["PARALLEL"] / cells[key][r]["VECTORIZED"] for r in rounds
+                  if "PARALLEL" in cells[key][r] and "VECTORIZED" in cells[key][r]]
+        if not ratios:
+            continue
+        v = median(cells[key][r]["VECTORIZED"] for r in rounds)
+        p = median(cells[key][r]["PARALLEL"] for r in rounds)
+        print(f"| {dist} | {kind} {gap / 1000:g} ms | {size:,} | {', '.join(f'{x:.2f}' for x in ratios)} | "
+              f"{mean(ratios):.2f} | {min(ratios):.2f} | {max(ratios):.2f} | "
+              f"{sum(x > 1.10 for x in ratios)}/{len(ratios)} | {sum(x > 1.25 for x in ratios)}/{len(ratios)} | "
+              f"{v:.2f} | {p:.2f} |")
+        worst.append((mean(ratios), key))
+    if worst:
+        w = max(worst)
+        print(f"\nWorst mean P/V: {w[0]:.2f}, {w[1][0]} {w[1][1]} {w[1][2] / 1000:g} ms at {w[1][3]:,}.")
+
+    data = read_trace(run)
+    print("\n## (T) Placement (sched_probe, SCHED_CPU=1, sleeping gaps), mean of the passes\n")
+    print("CallStartOnE and LastEndOnE are means over the calls; the others are medians. For vec (one")
+    print("piece, the caller's) CallStartOnE - LastEndOnE is the share of calls that started on E and")
+    print("ended on P (no call moves P to E in these cells if it is never negative): the E->P column.\n")
+    print("| Row | Size | Gap | Schedule | ns/elem | CallStartOnE | LastEndOnE | E->P | ElemsOnE | P ns/elem | E ns/elem | E runners |")
+    print("|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for key in sorted(data):
+        row, size, gap, sched = key
+        d = data[key]
+        m = lambda n: (f"{mean(d[n]):.2f}" if d.get(n) else "-")
+        ep = (f"{mean(d['CallStartOnE']) - mean(d['LastEndOnE']):.2f}"
+              if sched == "vec" and d.get("CallStartOnE") else "-")
+        print(f"| {row} | {size:,} | {gap / 1000:g} ms | {sched} | {m('MedianNsPerElement')} | "
+              f"{m('CallStartOnE')} | {m('LastEndOnE')} | {ep} | {m('ElemsOnE')} | {m('PNsPerElem')} | "
+              f"{m('ENsPerElem')} | {m('ERunners')} |")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

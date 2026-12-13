@@ -3,20 +3,23 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
+#include <deque>
 #include <exception>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <optional>
-#include <queue>
 #include <span>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 // Platform headers needed for template implementations
 #include "simd.h"
+#include "slice_ranges.h"
 
 // Level 1 infrastructure
 #include "libstats/core/math_utils.h"
@@ -107,7 +110,9 @@ class ThreadPool {
                 throw std::runtime_error("Cannot submit task to stopped ThreadPool");
             }
 
-            tasks_.emplace([taskPtr]() { (*taskPtr)(); });
+            tasks_.emplace_back([taskPtr]() { (*taskPtr)(); });
+            submitLocks_.fetch_add(1, std::memory_order_relaxed);
+            submittedTasks_.fetch_add(1, std::memory_order_relaxed);
         }
 
         condition_.notify_one();
@@ -117,6 +122,56 @@ class ThreadPool {
     /// Submit a task without return value
     /// @param task Task to execute
     void submitVoid(Task task);
+
+    /// Submit `n` copies of one task in one operation: one queue lock for all of
+    /// them (step 5, E2 stage 1, dev's PLAN.md), where `n` submitVoid calls take a
+    /// lock, a push and a notify each. The wake depends on `n`: up to
+    /// getBatchWakeEachMax() copies get one notify_one each, after the lock, so only
+    /// as many workers wake as there are copies; a larger batch gets one notify_all.
+    /// One notify_all wakes every idle worker and holds the caller longest when only
+    /// a few are needed; a notify_one per copy costs the caller about 2 us each
+    /// (dev's PLAN.md, "Traced on Z" under the E4 runbook).
+    ///
+    /// All or nothing: after the pool has stopped it throws std::runtime_error and
+    /// queues none; if queueing a copy throws (std::bad_alloc), the copies already
+    /// queued are removed before the exception leaves, so none runs. `n == 0` does
+    /// nothing. The copies run in FIFO order relative to other submissions, as
+    /// submitVoid's do, and contiguously: no task another thread submits lands
+    /// between them in the queue. A copy that throws is reported as any task is and
+    /// does not stop the others.
+    void submitBatch(std::size_t n, const Task& task);
+
+    /// The default of getBatchWakeEachMax(): see submitBatch. Set by the
+    /// helper-count sweep on Z (2026-12-10, dev's PLAN.md, E4): up to 4 copies a
+    /// notify_one each is no worse than notify_all after any gap; at 5 it is mixed,
+    /// and from 6 it loses with no gap.
+    static constexpr std::size_t kDefaultBatchWakeEachMax = 4;
+
+    /// The largest batch submitBatch wakes with one notify_one per copy; a larger
+    /// one gets one notify_all. For benchmarks that compare the two wakes
+    /// (tools/bench/sched_probe's SCHED_WAKE_EACH_MAX); 0 gives every batch of two
+    /// or more one notify_all, as before the E4 change.
+    void setBatchWakeEachMax(std::size_t n) noexcept {
+        wakeEachMax_.store(n, std::memory_order_relaxed);
+    }
+    std::size_t getBatchWakeEachMax() const noexcept {
+        return wakeEachMax_.load(std::memory_order_relaxed);
+    }
+
+    /// Queue-lock acquisitions made by submit, submitVoid and submitBatch since the
+    /// pool was built (one per call). A statistic for tests: it shows a batch costs
+    /// one lock where a loop of submitVoid costs one per task.
+    std::size_t getSubmitLockCount() const noexcept {
+        return submitLocks_.load(std::memory_order_relaxed);
+    }
+
+    /// Tasks queued by submit, submitVoid and submitBatch since the pool was built
+    /// (submitBatch counts n). A statistic for tests and probes: the difference
+    /// across a ParallelUtils::parallelForSlices call on a pool no one else is
+    /// using is the helpers that call woke.
+    std::size_t getSubmittedTaskCount() const noexcept {
+        return submittedTasks_.load(std::memory_order_relaxed);
+    }
 
     /// Get number of worker threads
     /// @return Number of threads in the pool
@@ -129,16 +184,29 @@ class ThreadPool {
     /// Wait for all current tasks to complete
     void waitForAll();
 
+    /// True on a worker thread of any ThreadPool. A batch called from one joins
+    /// its job at once and never waits for a helper (ParallelUtils::parallelForSlices).
+    static bool onWorkerThread() noexcept;
+
     /// Get optimal number of threads for this system
-    /// @return Recommended thread count
+    /// @return Recommended thread count: one per logical CPU
+    ///         (hardware_concurrency(); 4 where that reads 0). Since v3.0.0;
+    ///         before, physical cores where the CPU has simultaneous
+    ///         multithreading.
+    ///
+    /// Computed once per process. The environment variable
+    /// LIBSTATS_THREAD_COUNT (an integer from 1 to 1024), read at that first
+    /// call, replaces the value; anything else is ignored. It exists for the
+    /// v3.0.0 thread-count measurements and sizes the global pool and
+    /// ParallelUtils' task counts. It is not a tuning interface and may go.
     static std::size_t getOptimalThreadCount() noexcept;
 
    private:
     /// Worker threads
     std::vector<std::thread> workers_;
 
-    /// Task queue
-    std::queue<Task> tasks_;
+    /// Task queue: FIFO, a deque so that submitBatch can take back its own copies
+    std::deque<Task> tasks_;
 
     /// Synchronization primitives
     mutable std::mutex queueMutex_;
@@ -148,6 +216,15 @@ class ThreadPool {
     /// Stop flag and active task counter with C++20 atomic enhancements
     std::atomic<bool> stop_;
     std::atomic<std::size_t> activeTasks_;
+
+    /// Queue-lock acquisitions by the submit functions (getSubmitLockCount)
+    std::atomic<std::size_t> submitLocks_{0};
+
+    /// Tasks queued by the submit functions (getSubmittedTaskCount)
+    std::atomic<std::size_t> submittedTasks_{0};
+
+    /// submitBatch's wake cut-off (getBatchWakeEachMax)
+    std::atomic<std::size_t> wakeEachMax_{kDefaultBatchWakeEachMax};
 
     /// C++20 atomic notification support for better performance
     /// @note These improve upon traditional condition variables for simple state changes
@@ -270,14 +347,42 @@ class ParallelUtils {
     /// size). Below the gate the whole range is handed to task as ONE slice,
     /// preserving the single SIMD-pipeline call of the old serial branches.
     ///
-    /// A partial final slice is folded into the one before it, so every slice
-    /// starts at a multiple of `slice` and none is shorter than `slice`. A
-    /// remainder below a kernel's SIMD minimum would otherwise run that
-    /// kernel's scalar fallback, and one call would mix two kernels (#191).
+    /// One job per batch (v3.0.0, the pool design's step 5). The caller and up
+    /// to T − 1 pool workers (T = ThreadPool::getOptimalThreadCount()) claim
+    /// pieces from one atomic index until none is left. A claim takes
+    /// max(256, remaining / (2 × runners)) elements, rounded down to a block
+    /// of detail::kSliceRangeAlign (64), a remainder below one block folded
+    /// in; so pieces shrink as the batch runs out and a slow or late thread
+    /// holds one piece, not a fixed share. Each piece is handed to `task` in
+    /// calls of `slice`, its remainder folded into the last (#191): a call
+    /// starts on a block, is below 2·slice long, is never below 64 elements,
+    /// and the only sub-vector tail is the one ending at `count`, as in a
+    /// single VECTORIZED call.
     ///
-    /// Exception contract: identical to parallelFor (#118) on both branches.
+    /// `elementsPerHelper` is the work floor: the elements that pay for waking
+    /// one helper (detail::elementsPerHelper in dispatch_thresholds.h, the
+    /// operating system's wake floor over the row's cost per element). The
+    /// call wakes min(T − 1, count / elementsPerHelper) helpers in one
+    /// ThreadPool::submitBatch; with none, the caller makes one call,
+    /// task(0, count). 0 means no floor: every helper.
+    ///
+    /// The caller always takes part. When the call wakes all T − 1 helpers it
+    /// first yields until one of them enters the job, for at most 50 µs (a
+    /// caller that keeps its CPU delays the workers it has just woken);
+    /// otherwise it starts at once. It also starts at once on a pool worker
+    /// thread, so a nested batch never waits for helpers that may not come,
+    /// and on an efficiency core of Apple silicon, where it wakes every
+    /// helper whatever the floor.
+    ///
+    /// Exception contract (#118): every claimed piece is waited for, then the
+    /// exception of the lowest-starting piece that threw is rethrown, which is
+    /// the one thrown for the lowest element that throws, whatever the piece
+    /// boundaries. A piece that throws skips its own remaining calls; every
+    /// other piece still runs. Below the gate the exception propagates
+    /// directly.
     template <typename Func>
-    static void parallelForSlices(std::size_t count, std::size_t slice, Func&& task) {
+    static void parallelForSlices(std::size_t count, std::size_t slice,
+                                  std::size_t elementsPerHelper, Func&& task) {
         if (count == 0)
             return;
         if (slice == 0)
@@ -286,20 +391,33 @@ class ParallelUtils {
             task(std::size_t{0}, count);
             return;
         }
-        const std::size_t num_slices = std::max<std::size_t>(1, count / slice);
-        parallelForUngated(
-            std::size_t{0}, num_slices,
-            [&task, slice, count, num_slices](std::size_t ci) {
-                const std::size_t begin = ci * slice;
-                task(begin, ci + 1 == num_slices ? count - begin : slice);
+        using Kernel = std::remove_reference_t<Func>;
+        runSliceJob(
+            count, slice, elementsPerHelper,
+            [](void* context, std::size_t start, std::size_t len) {
+                (*static_cast<Kernel*>(context))(start, len);
             },
-            std::size_t{1});
+            const_cast<void*>(static_cast<const void*>(std::addressof(task))));
+    }
+
+    /// The same without a work floor: every helper is woken.
+    template <typename Func>
+    static void parallelForSlices(std::size_t count, std::size_t slice, Func&& task) {
+        parallelForSlices(count, slice, std::size_t{0}, std::forward<Func>(task));
     }
 
    private:
-    /// Shared parallel body of parallelFor/parallelForSlices: grain sizing,
-    /// submission, the wait-all-then-harvest exception contract (#118). The
-    /// serial-fallback gates live in the public wrappers, in their own units.
+    /// parallelForSlices' kernel with its type erased: kernel(context, start, len).
+    using SliceKernel = void (*)(void* context, std::size_t start, std::size_t len);
+
+    /// The job behind parallelForSlices (thread_pool.cpp): wakes the helpers,
+    /// joins, waits for every claimed piece and rethrows per #118.
+    static void runSliceJob(std::size_t count, std::size_t slice, std::size_t elementsPerHelper,
+                            SliceKernel kernel, void* context);
+
+    /// The parallel body of parallelFor: grain sizing, submission, the
+    /// wait-all-then-harvest exception contract (#118). The serial-fallback
+    /// gate lives in the public wrapper.
     template <typename Func>
     static void parallelForUngated(std::size_t start, std::size_t end, Func&& task,
                                    std::size_t grainSize) {

@@ -1,0 +1,45 @@
+Test project C:/Users/gdwol/Development/libstats-proto-pool-wake/build-clangcl
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.56 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.56 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.60 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.52 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.56 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.54 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.59 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.57 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.57 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.54 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.57 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.60 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.55 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.56 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.56 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.59 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.61 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.61 sec
+    Start 22: test_pool_nested_concurrent
+    Test #22: test_pool_nested_concurrent ......   Passed    3.60 sec
+    Start 22: test_pool_nested_concurrent
+1/1 Test #22: test_pool_nested_concurrent ......   Passed    3.55 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =  71.42 sec

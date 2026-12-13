@@ -1,0 +1,50 @@
+2026-12-01T23:00:52Z load=2.63 e1 start sha=39a964f smoke=0 t_low=4 t_high=8 spin=2
+2026-12-01T23:02:20Z load=2.00 r1 quiet t=8: gate passed (<8%) ambient=7.79% top: 25.1%syspolicyd 23.1%XprotectService 7.4%locationd 
+2026-12-01T23:02:20Z load=2.00 start t=8 quiet r1_t8_quiet.csv
+2026-12-01T23:04:35Z load=2.55 end exit=0 top: 2.8%com.apple.DriverKit-AppleBCMWLAN 1.6%locationd 1.3%airportd 
+2026-12-01T23:05:18Z load=3.39 r1 quiet t=7: gate passed (<8%) ambient=5.17% top: 13.3%locationd 11.1%bzserv 6.2%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-01T23:05:18Z load=3.39 start t=7 quiet r1_t7_quiet.csv
+2026-12-01T23:07:33Z load=3.00 end exit=0 top: 5.0%Dropbox 2.5%com.apple.DriverKit-AppleBCMWLAN 2.3%iTerm2 
+2026-12-01T23:08:16Z load=5.07 r1 quiet t=4: gate passed (<8%) ambient=4.50% top: 2.6%com.apple.DriverKit-AppleBCMWLAN 2.3%locationd 2.1%powermetrics 
+2026-12-01T23:08:16Z load=5.07 start t=4 quiet r1_t4_quiet.csv
+2026-12-01T23:10:31Z load=2.81 end exit=0 top: 64.4%spotlightknowledged.updater 2.1%locationd 1.1%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-01T23:11:13Z load=3.37 r1 trace t=8: gate passed (<8%) ambient=4.16% top: 6.2%locationd 4.1%com.apple.DriverKit-AppleBCMWLAN 2.2%airportd 
+2026-12-01T23:11:13Z load=3.37 start trace t=8 trace_r1_t8.txt
+2026-12-01T23:11:56Z load=3.49 end exit=0 top: 2.2%locationd 2.0%com.apple.DriverKit-AppleBCMWLAN 0.9%iPulse 
+2026-12-01T23:12:38Z load=3.35 r1 trace t=7: gate passed (<8%) ambient=4.39% top: 8.1%iTerm2 8.0%locationd 3.3%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-01T23:12:38Z load=3.35 start trace t=7 trace_r1_t7.txt
+2026-12-01T23:13:21Z load=3.66 end exit=0 top: 20.5%Carbon 10.2%locationd 3.2%com.bombich.ccc.helper 
+2026-12-01T23:14:03Z load=2.88 r1 spin2: gate passed (<8%) ambient=5.89% top: 3.7%diskimagesiod 3.5%com.apple.DriverKit-AppleBCMWLAN 3.4%iTerm2 
+2026-12-01T23:14:03Z load=2.88 spinners 63770 63771
+2026-12-01T23:14:03Z load=2.88 start t=8 spin2 r1_t8_spin2.csv
+2026-12-01T23:16:18Z load=5.26 end exit=0 top: 100.0%sh 99.0%sh 8.5%locationd 
+2026-12-01T23:16:18Z load=5.26 start t=7 spin2 r1_t7_spin2.csv
+2026-12-01T23:18:33Z load=5.61 end exit=0 top: 100.0%sh 100.0%sh 21.5%mdworker_shared 
+2026-12-01T23:18:33Z load=5.61 start t=4 spin2 r1_t4_spin2.csv
+2026-12-01T23:20:48Z load=4.64 end exit=0 top: 100.0%sh 99.5%sh 4.8%iTerm2 
+2026-12-01T23:20:48Z load=4.64 spinners stopped
+2026-12-01T23:21:31Z load=4.82 r2 quiet t=8: gate passed (<8%) ambient=4.90% top: 3.2%iTerm2 2.7%com.apple.DriverKit-AppleBCMWLAN 1.3%locationd 
+2026-12-01T23:21:31Z load=4.82 start t=8 quiet r2_t8_quiet.csv
+2026-12-01T23:23:46Z load=3.21 end exit=0 top: 16.7%locationd 6.0%airportd 3.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-01T23:24:29Z load=4.04 r2 quiet t=7: gate passed (<8%) ambient=5.19% top: 3.9%iTerm2 2.5%com.apple.DriverKit-AppleBCMWLAN 2.3%locationd 
+2026-12-01T23:24:29Z load=4.04 start t=7 quiet r2_t7_quiet.csv
+2026-12-01T23:26:44Z load=3.84 end exit=0 top: 3.4%iTerm2 2.9%com.apple.DriverKit-AppleBCMWLAN 0.8%locationd 
+2026-12-01T23:27:38Z load=3.20 r2 quiet t=4: gate passed (<8%) ambient=4.49% top: 4.1%locationd 4.0%Application 3.8%com.apple.DriverKit-AppleBCMWLAN 
+2026-12-01T23:27:38Z load=3.20 start t=4 quiet r2_t4_quiet.csv
+2026-12-01T23:29:53Z load=2.50 end exit=0 top: 4.6%locationd 1.5%airportd 1.3%iTerm2 
+2026-12-01T23:30:35Z load=2.48 r2 trace t=8: gate passed (<8%) ambient=5.08% top: 3.6%com.apple.DriverKit-AppleBCMWLAN 2.0%Application 1.5%diskimagesiod 
+2026-12-01T23:30:35Z load=2.48 start trace t=8 trace_r2_t8.txt
+2026-12-01T23:31:18Z load=3.45 end exit=0 top: 4.8%locationd 4.1%com.apple.DriverKit-AppleBCMWLAN 2.1%DropboxFileProvider 
+2026-12-01T23:32:00Z load=3.07 r2 trace t=7: gate passed (<8%) ambient=4.20% top: 13.8%locationd 12.7%loginwindow 4.3%airportd 
+2026-12-01T23:32:00Z load=3.07 start trace t=7 trace_r2_t7.txt
+2026-12-01T23:32:42Z load=2.63 end exit=0 top: 6.6%iTerm2 5.4%locationd 4.4%airportd 
+2026-12-01T23:33:25Z load=2.69 r2 spin2: gate passed (<8%) ambient=4.30% top: 2.3%com.apple.DriverKit-AppleBCMWLAN 2.0%iTerm2 1.7%locationd 
+2026-12-01T23:33:25Z load=2.69 spinners 66088 66089
+2026-12-01T23:33:25Z load=2.69 start t=8 spin2 r2_t8_spin2.csv
+2026-12-01T23:35:40Z load=5.46 end exit=0 top: 98.7%sh 98.1%sh 4.5%iTerm2 
+2026-12-01T23:35:40Z load=5.46 start t=7 spin2 r2_t7_spin2.csv
+2026-12-01T23:37:55Z load=4.92 end exit=0 top: 99.0%sh 98.5%sh 5.2%Claude 
+2026-12-01T23:37:55Z load=4.92 start t=4 spin2 r2_t4_spin2.csv
+2026-12-01T23:40:10Z load=4.15 end exit=0 top: 100.0%sh 100.0%sh 9.7%locationd 
+2026-12-01T23:40:10Z load=4.15 spinners stopped
+2026-12-01T23:40:31Z load=3.69 e1 DONE

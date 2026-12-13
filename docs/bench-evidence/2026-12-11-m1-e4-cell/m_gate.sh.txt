@@ -1,0 +1,51 @@
+#!/bin/bash
+# M's quiet gate in front of one bench process (the E4 stop cell's repeat-and-trace, 2026-12-11;
+# the 2026-12-10 E4 gate with its own bin directory). m_cell.sh runs each process through a copy
+# of this script named after the real binary. Before each process: ambient CPU = 100 - top's idle
+# %, two consecutive 10 s windows below 8%, with the user's noise processes (SUSPEND; approved per
+# sitting) stopped before each sample and kept stopped through the process, resumed after it. Then
+# runs $BIN/<this script's name> with the same arguments and returns its exit code. stdout is the
+# bench's output, so the gate writes only to $OUT/run.txt and $OUT/gate_samples.txt. OUT and SMOKE
+# come from the caller's environment. SMOKE=1: no gate, no rest.
+set -u
+BIN=/Users/wolfman/Development/libstats-m-2026-12-11/bin
+REAL="$BIN/$(basename "$0")"
+OUT="${OUT:?}"
+SMOKE="${SMOKE:-0}"
+MAXAMB=8; WIN=10; TRIES=24   # 24 retries of a 5 min window + 2 min rest: about 2.8 h at most
+SUSPEND='mediaanalysisd|corespotlightd|spotlightknowledged|spotlightknowledged.updater|mdworker_shared|storeuid|CGPDFService|VTEncoderXPCService|VTDecoderXPCService|photolibraryd|photoanalysisd|OneDrive|contactsd|AddressBookSourceSync|Bartender 7|FollowUpUI|Siri AI|Siri|Grammarly Desktop Helper|biomesyncd|duetexpertd|AMPLibraryAgent|app_inkwell'
+
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+ambient() { /usr/bin/top -l 2 -s $WIN -n 0 2>/dev/null | grep 'CPU usage' | tail -1 \
+              | sed -E 's/.* ([0-9.]+)% idle.*/\1/' | awk '{printf "%.2f", 100-$1}'; }
+top3() { /bin/ps -Ao pcpu,comm -r | sed -n '2,4p' | awk '{n=$2; sub(/.*\//,"",n); printf "%s%%%s ", $1, n}'; }
+log() { echo "$(date -u '+%FT%TZ') load=$(load1) $*" >> "$OUT/run.txt"; }
+hold() { local IFS='|'; for d in $SUSPEND; do pkill "-$1" -u "$(id -u)" -x "$d"; done; }
+trap 'hold CONT' EXIT
+trap 'exit 1' INT TERM
+gate() {  # processes suspended on return 0
+  local q a t0 n
+  [ "$SMOKE" = 1 ] && { log "gate: smoke, none"; return 0; }
+  for n in $(seq 1 $TRIES); do
+    hold STOP; q=0; t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 300 ]; do
+      hold STOP; a=$(ambient)   # again before each sample: mds spawns fresh mdworker_shared within a window
+      if awk -v a="$a" -v m="$MAXAMB" 'BEGIN{exit !(a<m)}'; then
+        q=$((q+1)); [ $q -ge 2 ] && { log "gate passed (<${MAXAMB}%) ambient=${a}% top: $(top3)"; return 0; }
+      else
+        q=0; echo "$(date -u '+%FT%TZ') ambient=${a}% top: $(top3)" >> "$OUT/gate_samples.txt"
+      fi
+    done
+    hold CONT; log "gate: no window in 5 min with the processes suspended (try $n/$TRIES); resumed, retry in 2 min"; sleep 120
+  done
+  log "gate never passed: process SKIPPED"
+  return 1
+}
+[ -x "$REAL" ] || { log "missing $REAL"; exit 1; }
+gate || exit 3
+"$REAL" "$@"
+rc=$?
+hold CONT
+log "$(basename "$REAL") exit=$rc top: $(top3)"
+[ "$SMOKE" = 1 ] || sleep 20
+exit $rc

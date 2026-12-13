@@ -1,0 +1,52 @@
+2026-12-09T21:59:57  e4 trace start rows=LogNormal,Poisson sizes=10000,15000 busy=0,2000,20000 sleep=2000,20000 wakes=batch,loop timed=vec,lib,guided/F10r traced=vec,guided/F10r rounds=2 smoke=0
+2026-12-09T21:59:57  waiting 180s
+2026-12-09T22:03:12  start r1_batch_busy.csv gate=5.9,4.5 probe_ms=701
+2026-12-09T22:03:12    args: SCHED_GAP=busy SCHED_TRACE=0 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:04:06  end exit=0
+2026-12-09T22:04:19  start r1_loop_busy.csv gate=6.2,3.2 probe_ms=693.4
+2026-12-09T22:04:19    args: SCHED_GAP=busy SCHED_TRACE=0 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:05:12  end exit=0
+2026-12-09T22:05:25  start r1_batch_sleep.csv gate=6.3,5.1 probe_ms=712
+2026-12-09T22:05:25    args: SCHED_GAP=sleep SCHED_TRACE=0 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:06:01  end exit=0
+2026-12-09T22:06:15  start r1_loop_sleep.csv gate=4.3,7.1 probe_ms=714.1
+2026-12-09T22:06:15    args: SCHED_GAP=sleep SCHED_TRACE=0 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:06:50  end exit=0
+2026-12-09T22:07:04  start r1_batch_trace_busy.csv gate=3.9,3.6 probe_ms=711.6
+2026-12-09T22:07:04    args: SCHED_GAP=busy SCHED_TRACE=1 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,guided/F10r
+2026-12-09T22:07:40  end exit=0
+2026-12-09T22:07:53  start r1_loop_trace_busy.csv gate=3.9,2.9 probe_ms=658.4
+2026-12-09T22:07:53    args: SCHED_GAP=busy SCHED_TRACE=1 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,guided/F10r
+2026-12-09T22:08:29  end exit=0
+2026-12-09T22:08:42  start r1_batch_trace_sleep.csv gate=3.1,3.5 probe_ms=664.2
+2026-12-09T22:08:42    args: SCHED_GAP=sleep SCHED_TRACE=1 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,guided/F10r
+2026-12-09T22:09:07  end exit=0
+2026-12-09T22:09:20  start r1_loop_trace_sleep.csv gate=3.8,3.3 probe_ms=659.1
+2026-12-09T22:09:20    args: SCHED_GAP=sleep SCHED_TRACE=1 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,guided/F10r
+2026-12-09T22:09:44  end exit=0
+2026-12-09T22:09:58  start r2_loop_trace_sleep.csv gate=4.5,6.3 probe_ms=669.3
+2026-12-09T22:09:58    args: SCHED_GAP=sleep SCHED_TRACE=1 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,guided/F10r
+2026-12-09T22:10:22  end exit=0
+2026-12-09T22:10:36  start r2_batch_trace_sleep.csv gate=4.9,4 probe_ms=660.9
+2026-12-09T22:10:36    args: SCHED_GAP=sleep SCHED_TRACE=1 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,guided/F10r
+2026-12-09T22:11:00  end exit=0
+2026-12-09T22:11:14  start r2_loop_trace_busy.csv gate=4.3,5.9 probe_ms=662.9
+2026-12-09T22:11:14    args: SCHED_GAP=busy SCHED_TRACE=1 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,guided/F10r
+2026-12-09T22:11:49  end exit=0
+2026-12-09T22:12:02  start r2_batch_trace_busy.csv gate=4.7,4.1 probe_ms=665
+2026-12-09T22:12:02    args: SCHED_GAP=busy SCHED_TRACE=1 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,guided/F10r
+2026-12-09T22:12:38  end exit=0
+2026-12-09T22:12:51  start r2_loop_sleep.csv gate=4.7,3.6 probe_ms=671.2
+2026-12-09T22:12:51    args: SCHED_GAP=sleep SCHED_TRACE=0 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:13:27  end exit=0
+2026-12-09T22:13:41  start r2_batch_sleep.csv gate=3.6,3.3 probe_ms=677.9
+2026-12-09T22:13:41    args: SCHED_GAP=sleep SCHED_TRACE=0 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:14:17  end exit=0
+2026-12-09T22:14:30  start r2_loop_busy.csv gate=3.4,3.4 probe_ms=676.3
+2026-12-09T22:14:30    args: SCHED_GAP=busy SCHED_TRACE=0 SCHED_WAKE=loop SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:15:22  end exit=0
+2026-12-09T22:15:36  start r2_batch_busy.csv gate=4.4,5.2 probe_ms=677.8
+2026-12-09T22:15:36    args: SCHED_GAP=busy SCHED_TRACE=0 SCHED_WAKE=batch SCHED_JOIN_WAIT=yield SCHED_JOIN_US=50 LIBSTATS_THREAD_COUNT=unset LogNormal,Poisson | 10000,15000 | 0,2000,20000 | vec,lib,guided/F10r
+2026-12-09T22:16:28  end exit=0
+2026-12-09T22:16:28  no Modern Standby entry or exit during the run
+2026-12-09T22:16:28  e4 trace DONE

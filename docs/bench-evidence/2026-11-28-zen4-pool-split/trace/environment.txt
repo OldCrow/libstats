@@ -1,0 +1,5 @@
+head: 927e98dc5052da4edad9c73538d2f25a494e9b9b
+b2da093c9eb145f5ecd8c56294b86e3eebfb4437712fbc1d8a6997de11c98347  C:\Users\gdwol\Development\libstats-quiet-2026-11-29-trace\pool_trace.exe
+7e1f85e2c26fec4d6d5c0158b5b2a64f869bef94185846a2c6df22a4809ce058  C:\Users\gdwol\Development\libstats-proto-pool-wake\build-clangcl\stats_static.lib
+power plan: Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+PowerShell 7.6.10; execution state held (previous 0x80000000)

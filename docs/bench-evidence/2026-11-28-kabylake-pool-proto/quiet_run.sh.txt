@@ -1,0 +1,89 @@
+#!/bin/bash
+# Kaby Lake (AVX2) quiet measurement on the pool prototype (libstats PLAN.md, "Prototype sitting —
+# runbook", part C): batch_gap_bench on Poisson PDF, LogNormal PDF and Gamma CDF at
+# LIBSTATS_THREAD_COUNT 4 and 8, gaps 0, 2 ms, 20 ms, two rounds.
+# Launch detached, outside the Claude Code sandbox, screen locked. Nothing is committed or pushed.
+# Results land in libstats-kleg/proto-<UTC>_sha-<sha>/.
+#
+# Environment: MAX_LOAD=2.0  WAIT_MIN=60 (per item)  SMOKE=1 (check, measure nothing)
+set -u
+W=/Users/wolfman/Development/libstats-proto
+WB=$W/build-release
+KLEG=/Users/wolfman/Development/libstats-kleg
+G=$KLEG/bench/batch_gap_proto
+MAX_LOAD="${MAX_LOAD:-2.0}"
+WAIT_MIN="${WAIT_MIN:-60}"
+SMOKE="${SMOKE:-0}"
+D=Poisson,LogNormal,GammaCDF
+S=4096,10000,12500,15000,20000,25000,50000,100000,200000
+GAPS=0,2000,20000
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include tools cmake CMakeLists.txt)" ] || { echo "prototype sources are dirty" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+OUT="$KLEG/proto-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && OUT="$KLEG/smoke-proto-${stamp}_sha-${sha}"
+mkdir -p "$OUT"
+RUNLOG="$OUT/run.txt"
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*" | tee -a "$RUNLOG"; }
+caffeinate -i -m -s -w $$ &
+mark "proto start sha=$sha smoke=$SMOKE max_load=$MAX_LOAD"
+
+if ! cmake --build "$WB" --parallel 4 >"$OUT/build.txt" 2>&1; then mark "build FAILED"; exit 1; fi
+mark "build ok: $(tail -1 "$OUT/build.txt" | cut -c1-80)"
+[ -x "$G" ] || { mark "missing $G"; exit 1; }
+[ "$G" -nt "$WB/libstats.a" ] || { mark "bench older than its library"; exit 1; }
+[ "$G" -nt "$W/tools/bench/batch_gap_bench.cpp" ] || { mark "bench older than its source"; exit 1; }
+
+{
+    echo "date_utc:    $stamp"
+    echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current))"
+    echo "os:          $(sw_vers -productName) $(sw_vers -productVersion) $(sw_vers -buildVersion)"
+    echo "kernel:      $(uname -srm)"
+    echo "cpu:         $(sysctl -n machdep.cpu.brand_string)"
+    echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical"
+    echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize) L3 $(sysctl -n hw.l3cachesize)"
+    echo "compiler:    $(c++ --version | head -1)"
+    echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+    echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+    echo "uptime:      $(uptime)"
+    echo "binaries:"
+    shasum -a 256 "$WB/libstats.a" "$G"
+    echo
+    echo "clock policy (pmset -g):"
+    pmset -g
+    echo
+    "$WB/tools/system_inspector" --quick
+} >"$OUT/environment.txt" 2>&1
+mark "system_inspector: $(grep -m1 '^System:' "$OUT/environment.txt")"
+grep -q '8192 KB L3' "$OUT/environment.txt" || { mark "cache sizes not visible: sandbox? ABORT"; exit 1; }
+
+wait_quiet() {
+    local what="$1" i
+    [ "$SMOKE" = 1 ] && { mark "$what (smoke: not waiting, not running)"; return 1; }
+    mark "$what waiting for load < $MAX_LOAD"
+    for i in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0
+        sleep 15
+    done
+    mark "$what load did not settle in $WAIT_MIN min; top consumers:"
+    ps -Ao pcpu,comm -r | head -6 | tee -a "$RUNLOG"
+    mark "ABORT: an unquiet run is not a record"; exit 2
+}
+
+for round in 1 2; do
+    for t in 4 8; do
+        f="$OUT/r${round}_gap_t${t}.csv"
+        if wait_quiet "round $round threads $t"; then
+            mark "round $round threads $t start"
+            LIBSTATS_THREAD_COUNT=$t "$G" --dist "$D" --sizes "$S" --gaps "$GAPS" >"$f" 2>"$f.err"
+            mark "round $round threads $t end exit=$?"
+            [ -s "$f.err" ] || /bin/rm -f "$f.err"
+        fi
+    done
+done
+echo "end: proto $(git rev-parse HEAD) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')" >>"$OUT/environment.txt"
+mark "proto DONE"

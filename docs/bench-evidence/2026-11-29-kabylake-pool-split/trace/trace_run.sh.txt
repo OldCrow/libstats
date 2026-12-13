@@ -1,0 +1,44 @@
+#!/bin/bash
+# Kaby Lake trace of two readings from the split re-run (libstats PLAN.md, K's C on the split):
+# Gamma CDF at 8 threads after a 2 ms gap runs at the 4-thread rate; LogNormal PDF at 8 threads is
+# slower at 10,000. trace/pool_trace records, per call, which worker ran each piece and when.
+# Launch detached, outside the Claude Code sandbox, screen locked. Nothing is committed or pushed.
+# Results land in libstats-kleg/trace-<UTC>_sha-<sha>/.   Environment: MAX_LOAD=2.0 WAIT_MIN=60 SMOKE=1
+set -u
+W=/Users/wolfman/Development/libstats-proto
+KLEG=/Users/wolfman/Development/libstats-kleg
+P=$KLEG/trace/pool_trace
+MAX_LOAD="${MAX_LOAD:-2.0}"; WAIT_MIN="${WAIT_MIN:-60}"; SMOKE="${SMOKE:-0}"
+cd "$W" || exit 1
+sha="$(git rev-parse --short HEAD)"; stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+OUT="$KLEG/trace-${stamp}_sha-${sha}"; [ "$SMOKE" = 1 ] && OUT="$KLEG/smoke-trace-${stamp}_sha-${sha}"
+mkdir -p "$OUT"; RUNLOG="$OUT/run.txt"
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*" | tee -a "$RUNLOG"; }
+caffeinate -i -m -s -w $$ &
+[ "$P" -nt "$W/build-release/libstats.a" ] || { mark "probe older than its library"; exit 1; }
+{ echo "proto: $(git rev-parse HEAD)"; shasum -a 256 "$P" "$W/build-release/libstats.a"; pmset -g; uptime; } >"$OUT/environment.txt" 2>&1
+mark "trace start sha=$sha smoke=$SMOKE"
+wait_quiet() {
+    [ "$SMOKE" = 1 ] && return 0
+    local i; for i in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0; sleep 15; done
+    mark "load did not settle in $WAIT_MIN min"; ps -Ao pcpu,comm -r | head -6 | tee -a "$RUNLOG"
+    mark "ABORT: an unquiet run is not a record"; exit 2
+}
+one() {  # threads row size gaps file
+    wait_quiet; mark "start t=$1 $2 $3 gaps=$4"
+    LIBSTATS_THREAD_COUNT=$1 "$P" "$2" "$3" "$4" >>"$5" 2>&1; mark "end exit=$?"
+}
+GG=0,250,500,1000,2000,3000,5000,10000,20000
+[ "$SMOKE" = 1 ] && GG=0,2000
+for r in 1 2; do
+    f="$OUT/r${r}.txt"
+    one 8 GammaCDF 20000 "$GG" "$f"
+    one 8 GammaCDF 15000 "$GG" "$f"
+    one 4 GammaCDF 20000 0,2000,20000 "$f"
+    one 7 GammaCDF 20000 0,2000,20000 "$f"
+    for t in 4 5 6 8; do one $t LogNormal 10000 0,2000,20000 "$f"; done
+    [ "$SMOKE" = 1 ] && break
+done
+mark "trace DONE"

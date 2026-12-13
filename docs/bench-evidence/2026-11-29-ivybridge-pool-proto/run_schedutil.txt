@@ -1,0 +1,18 @@
+2026-11-29T19:54:03Z load=1.03 gov=schedutil sitting start sha=06bc3f1 parts=CD smoke=0 max_load=0.30
+2026-11-29T19:54:03Z load=1.03 gov=schedutil build ok: ninja: no work to do.
+2026-11-29T19:54:03Z load=1.03 gov=schedutil system_inspector: System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+2026-11-29T19:54:03Z load=1.03 gov=schedutil C round 1 threads 4 waiting for load < 0.30
+2026-11-29T19:55:48Z load=0.25 gov=schedutil C round 1 threads 4 start
+2026-11-29T19:59:47Z load=1.60 gov=schedutil C round 1 threads 4 end exit=0
+2026-11-29T19:59:47Z load=1.60 gov=schedutil C round 1 threads 8 waiting for load < 0.30
+2026-11-29T20:01:32Z load=0.27 gov=schedutil C round 1 threads 8 start
+2026-11-29T20:05:30Z load=2.72 gov=schedutil C round 1 threads 8 end exit=0
+2026-11-29T20:05:30Z load=2.72 gov=schedutil C round 2 threads 4 waiting for load < 0.30
+2026-11-29T20:07:45Z load=0.28 gov=schedutil C round 2 threads 4 start
+2026-11-29T20:11:44Z load=1.60 gov=schedutil C round 2 threads 4 end exit=0
+2026-11-29T20:11:44Z load=1.60 gov=schedutil C round 2 threads 8 waiting for load < 0.30
+2026-11-29T20:13:29Z load=0.27 gov=schedutil C round 2 threads 8 start
+2026-11-29T20:17:27Z load=1.92 gov=schedutil C round 2 threads 8 end exit=0
+2026-11-29T20:17:27Z load=1.92 gov=schedutil D start (pool_trace_run.sh)
+2026-11-29T20:35:03Z load=0.35 gov=schedutil D end exit=0
+2026-11-29T20:35:03Z load=0.35 gov=schedutil sitting DONE

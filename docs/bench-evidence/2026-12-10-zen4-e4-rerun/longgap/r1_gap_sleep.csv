@@ -1,0 +1,10 @@
+# batch_gap_bench pool=plain gap=sleep logical_cpus=12
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,sleep,LogNormal,PDF,10000,20000,VECTORIZED,8.400
+plain,sleep,LogNormal,PDF,10000,20000,PARALLEL,6.630
+plain,sleep,LogNormal,PDF,15000,20000,VECTORIZED,5.460
+plain,sleep,LogNormal,PDF,15000,20000,PARALLEL,4.727
+plain,sleep,LogNormal,PDF,25000,20000,VECTORIZED,4.992
+plain,sleep,LogNormal,PDF,25000,20000,PARALLEL,3.464
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# LogNormal gap  20000 us: P/V 0.79 0.87 0.69  crossover 10000

@@ -801,9 +801,12 @@ void InverseGammaDistribution::getCumulativeProbability(std::span<const double> 
                 b = dist.beta_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                cdfKernel(vals.data() + start, res.data() + start, len, a, b);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
+                    cdfKernel(vals.data() + start, res.data() + start, len, a, b);
+                });
         },
         [](const InverseGammaDistribution& dist, std::span<const double> vals,
            std::span<double> res, WorkStealingPool& pool) {

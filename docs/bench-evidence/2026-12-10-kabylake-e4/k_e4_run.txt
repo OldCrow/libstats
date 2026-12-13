@@ -1,0 +1,178 @@
+
+=== 2026-12-10 21:37:15  head and load
+d90f8e6dd4ed792225bfc2067c4a2251c879ad3a E4 brief for K, M and I
+21:37  up 12 days, 54 mins, 1 user, load averages: 2.22 2.61 2.33
+
+=== 2026-12-10 21:37:15  1. Release build, --parallel 4
+build exit 0, warnings: 0
+
+=== 2026-12-10 21:46:04  system_inspector --quick (expect AVX2)
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, AVX2 SIMD, 8192 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          4
+Hyperthreading:          Enabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                Yes       Advanced Vector Ext 2         
+AVX                 Yes       Advanced Vector Ext           
+SSE2                Yes       Streaming SIMD Ext 2          
+NEON                No        ARM SIMD instructions         
+FMA                 Yes       Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             32          64 bytes       
+L2             256         64 bytes       
+L3             8192        64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+System inspection completed successfully.
+
+=== 2026-12-10 21:46:04  ThreadSanitizer configure and build, --parallel 4
+configure exit 0
+tsan build exit 0, warnings: 0
+
+=== 2026-12-10 21:53:12  the benches, after the library
+batch_gap_bench build exit 0, warnings: 0
+pool_trace build exit 0, warnings: 0
+
+=== 2026-12-10 21:53:20  e4_run.sh SMOKE=1 (unquiet; a check of the tools, not a record)
+2026-12-11T02:53:20Z load=2.86 e4 start sizes=4096,25000 busy=0 sleep=2000 trace=0 rounds=1 smoke=1 max_load=2.0
+2026-12-11T02:53:20Z load=2.86 start r1_gap_busy.csv
+2026-12-11T02:53:20Z load=2.86   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,25000 --gaps 0
+2026-12-11T02:53:38Z load=2.77 end exit=0
+2026-12-11T02:53:38Z load=2.77 start r1_gap_sleep.csv
+2026-12-11T02:53:38Z load=2.77   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,25000 --gaps 2000
+2026-12-11T02:53:55Z load=2.31 end exit=0
+2026-12-11T02:53:55Z load=2.31 start r1_trace_gamma20000.csv
+2026-12-11T02:53:55Z load=2.31   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0
+2026-12-11T02:53:57Z load=2.31 end exit=0
+2026-12-11T02:53:57Z load=2.31 start r1_trace_gamma15000.csv
+2026-12-11T02:53:57Z load=2.31   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0
+2026-12-11T02:53:58Z load=2.85 end exit=0
+2026-12-11T02:53:58Z load=2.85 start r1_trace_lognormal10000.csv
+2026-12-11T02:53:58Z load=2.85   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0
+2026-12-11T02:54:00Z load=2.85 end exit=0
+2026-12-11T02:54:00Z load=2.85 e4 DONE
+smoke exit 0
+smoke analyze exit 3 (0 or 3: the tool ran; its numbers are not a record)
+| LogNormal 10,000 | 0 ms | 4.97 | 8.0 | 36 | 43 | 5.33 | 6.0 | 31 | 46 |
+
+## Stop conditions
+
+- STOP: LogNormal sleep 2000 us at 4096: P/V 1.46 > 1.1 in every round
+
+=== 2026-12-10 21:54:21  head and load
+d90f8e6dd4ed792225bfc2067c4a2251c879ad3a E4 brief for K, M and I
+21:54  up 12 days,  1:11, 1 user, load averages: 2.24 3.20 3.28
+
+=== 2026-12-10 21:54:21  2. correctness, -j 4 (expect 140/140)
+ctest exit 0
+
+100% tests passed out of 140
+
+Total Test time (real) = 221.91 sec
+STOP: correctness is not 140/140
+
+=== 2026-12-10 21:58:03  3. repeats x20
+test_pool_nested_concurrent x20 exit 0
+100% tests passed out of 1
+test_pool_submit_batch_rollback x20 exit 0
+100% tests passed out of 1
+
+=== 2026-12-10 21:59:35  4. identity at default, 4 and 7 threads (mismatched=0, hash adb0bb765d3e93d), then the scalar control
+accuracy_sweep --strategy-identity: isa=AVX2 threads=8 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=4 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=7 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=8 calls=4779 mismatched=1935 hash=f0d903c113487ead
+exit 2
+
+=== 2026-12-10 22:01:42  5. guards x5
+test_pool_idle_wake_guards|test_pool_slow_worker_guard x5 exit 0
+100% tests passed out of 2
+
+=== 2026-12-10 22:01:58  K adds: the correctness set under ThreadSanitizer, --parallel 2
+22:01  up 12 days,  1:18, 1 user, load averages: 3.07 4.20 3.83
+tsan ctest exit 0
+        Start  23: test_pool_submit_batch_rollback
+140/140 Test  #23: test_pool_submit_batch_rollback ................   Passed    0.97 sec
+
+100% tests passed out of 140
+
+Total Test time (real) = 195.98 sec
+STOP: TSan correctness is not 140/140
+
+=== 2026-12-10 22:05:14  K adds: test_pool_nested_concurrent x5 under ThreadSanitizer
+tsan nested x5 exit 0
+100% tests passed out of 1
+ThreadSanitizer warnings: 0
+
+=== 2026-12-10 22:05:42  quiet run into /Users/wolfman/Development/libstats-kleg/e4/run1 (180 s delay, gate 2.0, two rounds)
+2026-12-11T03:05:43Z load=7.76 e4 start sizes=4096,10000,15000,25000,50000,100000,200000 busy=0,2000,20000 sleep=2000,20000 trace=0,2000,20000 rounds=2 smoke=0 max_load=2.0
+2026-12-11T03:05:43Z load=7.76 waiting 180s
+2026-12-11T03:08:43Z load=1.65 start r1_gap_busy.csv
+2026-12-11T03:08:43Z load=1.65   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:11:42Z load=2.80 end exit=0
+2026-12-11T03:12:27Z load=1.64 start r1_gap_sleep.csv
+2026-12-11T03:12:27Z load=1.64   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:14:27Z load=2.76 end exit=0
+2026-12-11T03:15:43Z load=1.89 start r1_trace_gamma20000.csv
+2026-12-11T03:15:43Z load=1.89   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:15:47Z load=1.89 end exit=0
+2026-12-11T03:15:47Z load=1.89 start r1_trace_gamma15000.csv
+2026-12-11T03:15:47Z load=1.89   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:15:51Z load=1.90 end exit=0
+2026-12-11T03:15:51Z load=1.90 start r1_trace_lognormal10000.csv
+2026-12-11T03:15:51Z load=1.90   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:15:56Z load=1.90 end exit=0
+2026-12-11T03:15:56Z load=1.90 start r2_trace_lognormal10000.csv
+2026-12-11T03:15:56Z load=1.90   args: LIBSTATS_THREAD_COUNT=unset pool_trace LogNormal 10000 0,2000,20000
+2026-12-11T03:16:00Z load=1.83 end exit=0
+2026-12-11T03:16:00Z load=1.83 start r2_trace_gamma15000.csv
+2026-12-11T03:16:00Z load=1.83   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 15000 0,2000,20000
+2026-12-11T03:16:04Z load=2.32 end exit=0
+2026-12-11T03:16:19Z load=1.96 start r2_trace_gamma20000.csv
+2026-12-11T03:16:19Z load=1.96   args: LIBSTATS_THREAD_COUNT=unset pool_trace GammaCDF 20000 0,2000,20000
+2026-12-11T03:16:24Z load=2.36 end exit=0
+2026-12-11T03:16:54Z load=1.82 start r2_gap_sleep.csv
+2026-12-11T03:16:54Z load=1.82   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --sleep --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 2000,20000
+2026-12-11T03:18:54Z load=2.73 end exit=0
+2026-12-11T03:19:39Z load=1.96 start r2_gap_busy.csv
+2026-12-11T03:19:39Z load=1.96   args: LIBSTATS_THREAD_COUNT=unset batch_gap_bench --dist Poisson,LogNormal,GammaCDF --sizes 4096,10000,15000,25000,50000,100000,200000 --gaps 0,2000,20000
+2026-12-11T03:22:38Z load=3.83 end exit=0
+2026-12-11T03:22:38Z load=3.83 e4 DONE
+e4_run exit 0
+processes: 10 of 10 exit 0
+e4_analyze exit 3
+Worst P/V: 1.67, LogNormal busy 20 ms at 4,096.
+## Stop conditions
+
+- STOP: LogNormal busy 2000 us at 4096: P/V 1.42, 1.42 > 1.1 in every round
+- STOP: LogNormal busy 2000 us at 10000: P/V 1.15, 1.20 > 1.1 in every round
+- STOP: LogNormal busy 20000 us at 4096: P/V 1.67 > 1.25 (mean, long gap)
+- STOP: LogNormal sleep 2000 us at 4096: P/V 1.45, 1.46 > 1.1 in every round
+STOP: run1 holds a stop other than the long-gap condition; no repeat
+
+=== 2026-12-10 22:22:38  night DONE
+22:22  up 12 days,  1:39, 1 user, load averages: 3.83 2.78 2.98

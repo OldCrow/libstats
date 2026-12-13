@@ -57,6 +57,67 @@ label the run INDICATIVE otherwise.
   Runs: plain, `--init`, `--init --ws`; about two minutes each. Read the
   result with `scripts/fit_gap_model.py`, which fits the same two models to
   `batch_gap_bench` CSVs.
+- `pool_trace.cpp` — a per-piece timeline of the PARALLEL path of Gamma CDF
+  and LogNormal PDF (`parallelForSlices`, slice 1,024, the global pool): per
+  call, which worker ran each range and when it started and ended, with
+  `batch_gap_bench`'s gap and timing loop. Shows a range left waiting for a
+  CPU and how late workers wake. `pool_trace_run.sh` runs the matrix of
+  runbook part D (dev's `PLAN.md`) on Linux or macOS. First record:
+  `docs/bench-evidence/2026-11-29-kabylake-pool-split/trace/`.
+- `sched_probe.cpp` — step 5 experiment E1: one PARALLEL batch timed under
+  several scheduling rules on the global pool, with no library change (more
+  ranges than threads, one future each; pieces claimed from an atomic index,
+  fixed or guided, with or without the caller taking part). Since the decided
+  rule is in the library, `even` runs the library's job without a floor, and
+  `lib` runs it as a distribution does, with the row's elements per helper: a
+  `#lib` line per cell counts the calls that started on a performance and on an
+  efficiency core, the threads that ran each and the helpers each woke
+  (`WokenOnP`, `WokenOnE`: the difference in `ThreadPool::getSubmittedTaskCount`
+  across the call), the native check of the E-cluster key on Apple silicon.
+  `libq` is `lib` without the counters, for timing. `e3_z.ps1` runs step 5's
+  E3 on Z (the cost of a claimed piece from 1 to 12 threads; the job against
+  the even split, `ranges1`, from 50,000 to 200,000) and `e3_analyze.py <run
+  dir>` prints its tables. Step 5's E4 measures the rule as it ships, at the
+  default thread count: `e4_run.sh` (Linux, macOS) and `e4_z.ps1` (Z, which
+  also builds the two benches with the library's flags) run `batch_gap_bench`
+  with busy and sleeping gaps and three `pool_trace` cells, two rounds behind
+  each machine's gate, and `e4_analyze.py <run dir> --machine K|M|I|Z` prints
+  P ÷ V with the crossovers beside the even-split sitting's, the trace cells
+  beside the earlier trace's, and the runbook's stop conditions.
+  Each thread calls its own copy of the distribution (`SCHED_SHARED=1` shares
+  one); `SCHED_TRACE=1` records who ran each piece and when. `sched_probe_run.sh`
+  runs the E1 matrix on Linux or macOS, quiet and with busy-looping processes,
+  with a traced pass. K's records: `docs/bench-evidence/2026-12-01-kabylake-e1-sched/`
+  and `.../2026-12-01-kabylake-e1-followup/`. `SCHED_GAP=sleep` (E2 stage 0)
+  makes the caller block for the gap instead of spinning (Windows: a
+  high-resolution waitable timer), and every row reports `GapMode` and the
+  median `GapAchievedUs`. `e2_stage0_run.sh` runs stage 0 on Linux or macOS:
+  Gamma CDF, `vec`, `even`, `guided` and `guidedNC`, busy against sleeping gaps,
+  with a traced pass; Z runs the same matrix through its PowerShell launcher.
+  `SCHED_WAKE=batch` (E2 stage 1) wakes a B rule's helpers with one
+  `submitBatch`. The suffix `J` on a B rule (E2 stage 2) makes the caller block
+  until its first helper enters the job, then claim. `e2_join_run.sh` runs
+  `guided`, `guidedNC` and `guidedJ` under both wakes on Linux or macOS; K's
+  record: `docs/bench-evidence/2026-12-04-kabylake-e2-join/`.
+  `SCHED_JOIN_US` bounds the late join's wait and `SCHED_JOIN_WAIT=cv|yield`
+  picks how it waits (stage 2 runs `yield`). The floor rules (E2 stage 2): the
+  suffix `/F<us>r` or `/F<us>t` on a B rule (e.g. `guidedJ/F25r`) wakes
+  floor(N × cost per element ÷ F) helpers, none meaning the caller runs the
+  batch alone; the cost is the row's own (`r`) or the tier's (`t`, the
+  geometric mean of Poisson's and LogNormal's), both measured in the process as
+  a back-to-back `vec` call of 10,000 and printed as `# cost` lines. Rows gain
+  `Floor_us`, `CostSrc`, `CostNs` and `Helpers`. `e2_floor_run.sh` runs stage
+  2's matrix on Linux or macOS (`JOIN_ALT=100` on K and I), `e2_floor_z.ps1`
+  on Z, and `e2_floor_analyze.py <run dir>` prints its tables.
+  `e2_join_by_helpers.py <stage-2 dirs>` reads those records across machines:
+  `guidedJ` ÷ `guided` per round-cell, bucketed by the helpers the floor woke
+  (the late join loses only with one helper). Stage 2 follow-ups:
+  `SCHED_JOIN_WAIT=spin` is a bounded spin that keeps the caller's CPU, so the
+  bound can fire on macOS; the floor suffix `E` (e.g. `guided/F50rE`) is the
+  E-cluster key, every helper when the caller starts on an efficiency core and
+  the floor otherwise, with `EKeyFrac` as the last column and `ecpus` in the
+  header. `e2_followup_run.sh` runs both experiments (`PART=both|wait|ekey`) on
+  M and K and `e2_followup_analyze.py <run dir>` prints their tables.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
 `table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least

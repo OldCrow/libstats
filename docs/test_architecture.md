@@ -77,6 +77,23 @@ It runs serially (`RUN_SERIAL`), as does `test_concurrency_gates`. The
 environment variable `LIBSTATS_STRESS_SCALE` (default 1) multiplies its
 rounds and loop time; CI's ThreadSanitizer leg sets 0.1.
 
+## Pool tests
+
+`test_thread_pool` covers the PARALLEL job's call shape (block-aligned calls
+that cover every element once), the work floor's caller-alone case and the
+exception contract. `test_pool_idle_wake_guards` holds the idle-CPU and wake
+guards. `test_pool_slow_worker_guard` makes the first helper to enter the
+kernel slow and requires that it ran at most three quarters of an even share
+and that the call finished in under 0.75 of the even split's time; it fails
+on the even split (shown on Zen 4 under both compilers). It measures time but
+is a correctness test (`RUN_SERIAL`, not `timing`), so CI runs it.
+
+`accuracy_sweep - --strategy-identity parallel` compares `FORCE_PARALLEL`
+with `FORCE_VECTORIZED` bit for bit: every instance's PDF, LogPDF and CDF
+grid tiled to nine sizes from 4,096 to 100,003. It prints the calls, the
+mismatched calls and a hash of the output (per ISA), and exits 2 on a
+mismatch. `scalar` in place of `parallel` is the control: it must mismatch.
+
 ## Analysis tests
 
 Generic analysis coverage:

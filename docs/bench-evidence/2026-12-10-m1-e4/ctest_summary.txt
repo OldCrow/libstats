@@ -1,0 +1,7 @@
+99% tests passed, 1 tests failed out of 140
+
+Total Test time (real) = 111.37 sec
+
+The following tests FAILED:
+	 17 - test_thread_pool (Failed)
+Errors while running CTest

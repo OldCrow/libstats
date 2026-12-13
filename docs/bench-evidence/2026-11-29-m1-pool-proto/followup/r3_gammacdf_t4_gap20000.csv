@@ -1,0 +1,10 @@
+# batch_gap_bench pool=plain gap=busy logical_cpus=8
+Pool,GapKind,Distribution,Operation,BatchSize,Gap_us,Strategy,MedianNsPerElement
+plain,busy,GammaCDF,CDF,15000,20000,VECTORIZED,294.314
+plain,busy,GammaCDF,CDF,15000,20000,PARALLEL,84.408
+plain,busy,GammaCDF,CDF,20000,20000,VECTORIZED,300.710
+plain,busy,GammaCDF,CDF,20000,20000,PARALLEL,82.456
+plain,busy,GammaCDF,CDF,25000,20000,VECTORIZED,294.132
+plain,busy,GammaCDF,CDF,25000,20000,PARALLEL,81.710
+# PARALLEL/VECTORIZED by size, and the sustained crossover
+# GammaCDF gap  20000 us: P/V 0.29 0.27 0.28  crossover 15000

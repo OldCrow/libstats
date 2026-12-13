@@ -1,0 +1,25 @@
+Test project C:/Users/gdwol/Development/libstats-proto-pool-wake/build-clangcl
+    Start 20: test_pool_idle_wake_guards
+    Test #20: test_pool_idle_wake_guards .......   Passed    2.53 sec
+    Start 20: test_pool_idle_wake_guards
+    Test #20: test_pool_idle_wake_guards .......   Passed    2.51 sec
+    Start 20: test_pool_idle_wake_guards
+    Test #20: test_pool_idle_wake_guards .......   Passed    2.79 sec
+    Start 20: test_pool_idle_wake_guards
+    Test #20: test_pool_idle_wake_guards .......   Passed    2.52 sec
+    Start 20: test_pool_idle_wake_guards
+1/2 Test #20: test_pool_idle_wake_guards .......   Passed    2.52 sec
+    Start 21: test_pool_slow_worker_guard
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Start 21: test_pool_slow_worker_guard
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.41 sec
+    Start 21: test_pool_slow_worker_guard
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Start 21: test_pool_slow_worker_guard
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Start 21: test_pool_slow_worker_guard
+2/2 Test #21: test_pool_slow_worker_guard ......   Passed    0.41 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =  14.97 sec

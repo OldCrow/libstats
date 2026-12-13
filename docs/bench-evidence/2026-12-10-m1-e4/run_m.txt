@@ -1,0 +1,32 @@
+2026-12-11T03:00:52Z load=16.86 E4 on M start sha=d90f8e6 smoke=0 part=all out=/Users/wolfman/Development/libstats-m-2026-12-10/e4-2026-12-11T03-00-52Z_sha-d90f8e6
+2026-12-11T03:00:53Z load=16.86 waiting 180s (lock the screen)
+2026-12-11T03:03:53Z load=13.05 C (1) Release build at d90f8e6
+2026-12-11T03:05:38Z load=50.79 ok: build: 0 warnings (224 compile steps)
+2026-12-11T03:05:38Z load=50.79 ok: system_inspector: System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+2026-12-11T03:05:38Z load=50.79 C (2) correctness suite, -j 4
+2026-12-11T03:07:29Z load=21.03 STOP: correctness -LE timing|benchmark: ctest exit 8: 99% tests passed, 1 tests failed out of 140
+2026-12-11T03:07:30Z load=21.03 NOTE: correctness: first pass failed [test_thread_pool ] (ctest.log, kept); alone until-fail:5 they pass (ctest_retry.log); RETRY_KNOWN=1 continues
+2026-12-11T03:07:30Z load=21.03 C (3) repeats x20
+2026-12-11T03:08:57Z load=102.29 ok: test_pool_nested_concurrent until-fail:20: 100% tests passed out of 1
+2026-12-11T03:09:02Z load=99.39 ok: test_pool_submit_batch_rollback until-fail:20: 100% tests passed out of 1
+2026-12-11T03:09:02Z load=99.39 C (4) identity
+2026-12-11T03:09:20Z load=79.59 ok: identity threads=default: mismatched=0 hash=4f4cfc92e89b7c79
+2026-12-11T03:09:37Z load=62.90 ok: identity threads=4: mismatched=0 hash=4f4cfc92e89b7c79
+2026-12-11T03:09:55Z load=49.02 ok: identity threads=7: mismatched=0 hash=4f4cfc92e89b7c79
+2026-12-11T03:10:35Z load=28.55 ok: scalar control: exit 2, mismatched=1701
+2026-12-11T03:10:35Z load=28.55 C (5) guards x5
+2026-12-11T03:10:50Z load=26.53 ok: guards until-fail:5: 100% tests passed out of 2
+2026-12-11T03:10:50Z load=26.53 M builds: sched_probe, batch_gap_bench, pool_trace after the library
+2026-12-11T03:10:52Z load=26.53 ok: sched_probe built, 0 warnings
+2026-12-11T03:10:53Z load=26.00 ok: batch_gap_bench built, 0 warnings
+2026-12-11T03:10:55Z load=26.00 ok: pool_trace built, 0 warnings
+2026-12-11T03:10:55Z load=26.00 M adds: the woken-helper rerun, SCHED_GAP=sleep
+2026-12-11T03:11:17Z load=23.18   lib_rule.txt exit 0
+2026-12-11T03:11:40Z load=22.07   lib_rule2.txt exit 0
+2026-12-11T03:12:03Z load=20.75   lib_rule3.txt exit 0
+2026-12-11T03:12:03Z load=20.75 ok: M adds: 24 #lib lines, MinWokenOnE >= 7 wherever a call started on E, every row bit-identical
+2026-12-11T03:12:04Z load=20.13 Q e4_run.sh -> /Users/wolfman/Development/libstats-m-2026-12-10/e4-2026-12-11T03-00-52Z_sha-d90f8e6/quiet
+2026-12-11T03:30:05Z load=14.35 Q e4_run.sh exit=0
+2026-12-11T03:30:05Z load=14.35 ok: quiet quiet: 10 processes exit 0
+2026-12-11T03:30:06Z load=14.35 STOP: e4_analyze.py: 1 stop(s), 0 of them long-gap only
+2026-12-11T03:30:06Z load=14.35 sitting end, stops=1

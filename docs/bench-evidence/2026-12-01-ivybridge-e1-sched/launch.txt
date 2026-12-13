@@ -1,0 +1,8 @@
+# The command handed to the user, run from a terminal in the worktree root, 2026-12-01 ~20:12 EST; screen then locked.
+# The leading loop waits for the daily AIDE scan (dailyaidecheck.service, started 19:57) to exit.
+# Probe built from tools/bench/sched_probe.cpp at b2d5f29 (library code 71f527a):
+#   g++ 13.3 -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1
+#   -Iinclude -Iinclude/libstats -Ibuild-release/generated -isystem build-release/_deps/corvus-src/include
+#   tools/bench/sched_probe.cpp build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a
+#   -Lbuild-release/_deps/highway-build -lhwy -lhwy_contrib -lpthread -o ../sched_probe   (0 warnings)
+while pgrep -x aide >/dev/null; do sleep 30; done; PROBE=../sched_probe LIB=build-release/libstats.a OUT=docs/bench-evidence/$(date +%F)-ivybridge-e1-sched T_LOW=4 T_HIGH=8 MAX_LOAD=0.30 nohup tools/bench/sched_probe_run.sh > ../e1_nohup.log 2>&1 &

@@ -1,0 +1,42 @@
+# sched_probe T=12 shared_dist=0 threads_env=- gap=busy wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=0
+# cost row=Poisson n=10000 ns_per_element=10.390
+# cost row=LogNormal n=10000 ns_per_element=2.080
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=4.649
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners,JoinWaitUs,JoinTimeoutFrac,JoinWaitP90Us,JoinWaitMaxUs
+LogNormal,10000,0,12,vec,2.080,2.070,2.090,47729,1,busy,0.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,0,12,guided/F10r,1.770,1.580,2.140,53389,1,busy,0.0,batch,10,row,2.080,2,0.000
+#trace,LogNormal,10000,0,12,guided/F10r,13.7,0.083,3.8,3.4,0.6,16.1,17.2,5.2,3,0.0,0.000,0.0,0.0
+LogNormal,10000,2000,12,vec,2.130,2.090,2.530,495,1,busy,2000.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,2000,12,guided/F10r,2.830,2.610,3.540,493,1,busy,2000.0,batch,10,row,2.080,2,0.000
+#trace,LogNormal,10000,2000,12,guided/F10r,18.3,0.232,3.3,4.6,8.2,26.2,27.7,7.3,3,0.0,0.000,0.0,0.0
+LogNormal,10000,20000,12,vec,2.730,2.260,3.890,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+LogNormal,10000,20000,12,guided/F10r,4.420,3.610,5.720,50,1,busy,20000.0,batch,10,row,2.080,2,0.000
+#trace,LogNormal,10000,20000,12,guided/F10r,28.1,0.211,4.8,5.1,16.7,40.2,41.8,9.3,3,0.0,0.000,0.0,0.0
+LogNormal,15000,0,12,vec,2.073,2.060,2.093,31856,1,busy,0.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,0,12,guided/F10r,1.293,1.173,1.527,47782,1,busy,0.0,batch,10,row,2.080,3,0.000
+#trace,LogNormal,15000,0,12,guided/F10r,13.6,0.081,3.9,3.7,0.6,17.7,18.8,6.4,4,0.0,0.000,0.0,0.0
+LogNormal,15000,2000,12,vec,2.100,2.080,2.500,492,1,busy,2000.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,2000,12,guided/F10r,1.993,1.867,2.513,492,1,busy,2000.0,batch,10,row,2.080,3,0.000
+#trace,LogNormal,15000,2000,12,guided/F10r,18.9,0.168,3.4,4.6,7.7,27.8,29.2,8.0,4,0.0,0.000,0.0,0.0
+LogNormal,15000,20000,12,vec,2.547,2.260,3.613,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+LogNormal,15000,20000,12,guided/F10r,3.287,2.693,4.327,50,1,busy,20000.0,batch,10,row,2.080,3,0.000
+#trace,LogNormal,15000,20000,12,guided/F10r,25.3,0.215,5.0,5.8,14.9,45.7,47.5,10.8,4,0.0,0.000,0.0,0.0
+Poisson,10000,0,12,vec,10.390,10.360,10.410,9564,1,busy,0.0,batch,0,-,0.000,0,0.000
+Poisson,10000,0,12,guided/F10r,3.450,3.010,4.210,26996,1,busy,0.0,batch,10,row,10.390,10,0.000
+#trace,Poisson,10000,0,12,guided/F10r,17.0,0.077,17.8,21.4,0.8,26.9,32.6,9.2,11,0.0,0.000,0.0,0.0
+Poisson,10000,2000,12,vec,10.440,10.410,12.140,475,1,busy,2000.0,batch,0,-,0.000,0,0.000
+Poisson,10000,2000,12,guided/F10r,4.590,4.010,6.110,488,1,busy,2000.0,batch,10,row,10.390,10,0.000
+#trace,Poisson,10000,2000,12,guided/F10r,18.5,0.102,18.4,25.3,8.1,34.3,40.8,11.2,11,0.0,0.000,0.0,0.0
+Poisson,10000,20000,12,vec,11.810,10.910,12.870,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+Poisson,10000,20000,12,guided/F10r,6.830,6.070,9.610,50,1,busy,20000.0,batch,10,row,10.390,10,0.000
+#trace,Poisson,10000,20000,12,guided/F10r,24.8,0.147,19.1,26.3,15.2,55.0,62.0,12.5,11,0.0,0.000,0.0,0.0
+Poisson,15000,0,12,vec,10.380,10.373,10.500,6378,1,busy,0.0,batch,0,-,0.000,0,0.000
+Poisson,15000,0,12,guided/F10r,3.080,2.673,3.547,20538,1,busy,0.0,batch,10,row,10.390,11,0.000
+#trace,Poisson,15000,0,12,guided/F10r,18.8,0.077,17.7,21.9,1.0,36.7,43.0,13.1,12,0.0,0.000,0.0,0.0
+Poisson,15000,2000,12,vec,11.027,10.413,12.440,461,1,busy,2000.0,batch,0,-,0.000,0,0.000
+Poisson,15000,2000,12,guided/F10r,4.020,3.327,5.380,484,1,busy,2000.0,batch,10,row,10.390,11,0.000
+#trace,Poisson,15000,2000,12,guided/F10r,19.5,0.102,18.5,25.7,8.5,47.0,53.6,15.7,12,0.0,0.000,0.0,0.0
+Poisson,15000,20000,12,vec,12.547,12.047,13.080,50,1,busy,20000.0,batch,0,-,0.000,0,0.000
+Poisson,15000,20000,12,guided/F10r,5.567,4.820,8.300,50,1,busy,20000.0,batch,10,row,10.390,11,0.000
+#trace,Poisson,15000,20000,12,guided/F10r,44.9,0.117,19.4,25.9,16.4,67.6,74.6,16.6,11,0.0,0.000,0.0,0.0

@@ -1,0 +1,207 @@
+#!/bin/sh
+# K's E4: prototype tools/bench/E4_BRIEF_KMI.md and dev PLAN.md, "E4 runbook".
+# Run OUTSIDE the Claude Code sandbox (hw.*cachesize). Nothing here commits or changes the repo.
+# Usage: k_e4.sh prep|correct|tsan|quiet|night
+#   prep    brief step 1 (Release build, 0 warnings, tier), the TSan build, the two benches,
+#           and e4_run.sh's SMOKE=1 pass (unquiet, not a record)
+#   correct brief steps 2-5 on build-release
+#   tsan    "K adds": the correctness set under ThreadSanitizer, then the nested test 5 more times
+#   quiet   e4_run.sh behind the load gate (2.0), e4_analyze.py, and the repeat rule
+#   night   correct, tsan, quiet, in that order; every part runs whatever the earlier ones found,
+#           and each finding is a line "STOP: ..." in run.txt
+set -u
+ROOT=/Users/wolfman/Development/libstats-proto
+B=$ROOT/build-release
+T=$ROOT/build-tsan
+W=/Users/wolfman/Development/libstats-kleg/e4
+HASH=adb0bb765d3e93d
+N=140
+PART=${1:?usage: k_e4.sh prep|correct|tsan|quiet|night}
+mkdir -p "$W"
+cd "$ROOT" || exit 1
+
+step() { printf '\n=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+stop() { printf 'STOP: %s\n' "$*"; }
+count() { grep -c "$1" "$2"; } # prints 0 and exits 1 on no match; the 0 is what is wanted
+
+bench() { # bench <name>: built after the library, with its flags and tier definitions
+    c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX2=1 -DLIBSTATS_HAS_AVX=1 \
+        -DLIBSTATS_HAS_SSE2=1 -Iinclude -Iinclude/libstats -Ibuild-release/generated \
+        -isystem build-release/_deps/corvus-src/include "tools/bench/$1.cpp" \
+        build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a -L/usr/local/lib \
+        -lhwy -lhwy_contrib -lpthread -o "$W/$1" >"$W/$1_build.log" 2>&1
+    rc=$?
+    w=$(count 'warning:' "$W/$1_build.log")
+    echo "$1 build exit $rc, warnings: $w"
+    [ "$rc" = 0 ] && [ "$w" = 0 ] || stop "$1 build exit $rc, $w warnings"
+}
+
+prep() {
+    step "head and load"
+    git log -1 --format='%H %s'
+    uptime
+    step "1. Release build, --parallel 4"
+    cmake --build "$B" --parallel 4 >"$W/build.log" 2>&1
+    rc=$?
+    w=$(count 'warning:' "$W/build.log")
+    echo "build exit $rc, warnings: $w"
+    [ "$rc" = 0 ] && [ "$w" = 0 ] || stop "Release build exit $rc, $w warnings"
+    step "system_inspector --quick (expect AVX2)"
+    "$B/tools/system_inspector" --quick
+    step "ThreadSanitizer configure and build, --parallel 4"
+    cmake -B "$T" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIBSTATS_BUILD_TOOLS=OFF \
+        -DLIBSTATS_BUILD_EXAMPLES=OFF "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" \
+        -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread \
+        >"$W/tsan_configure.log" 2>&1
+    echo "configure exit $?"
+    cmake --build "$T" --parallel 4 >"$W/tsan_build.log" 2>&1
+    rc=$?
+    w=$(count 'warning:' "$W/tsan_build.log")
+    echo "tsan build exit $rc, warnings: $w"
+    [ "$rc" = 0 ] && [ "$w" = 0 ] || stop "TSan build exit $rc, $w warnings"
+    step "the benches, after the library"
+    bench batch_gap_bench
+    bench pool_trace
+    step "e4_run.sh SMOKE=1 (unquiet; a check of the tools, not a record)"
+    /bin/rm -rf "$W/smoke"
+    SMOKE=1 GAP="$W/batch_gap_bench" TRACE="$W/pool_trace" LIB="$B/libstats.a" OUT="$W/smoke" \
+        MAX_LOAD=2.0 tools/bench/e4_run.sh
+    echo "smoke exit $?"
+    python3 tools/bench/e4_analyze.py "$W/smoke" --machine K --evidence docs/bench-evidence \
+        >"$W/smoke/analysis.md" 2>&1
+    echo "smoke analyze exit $? (0 or 3: the tool ran; its numbers are not a record)"
+    tail -5 "$W/smoke/analysis.md"
+}
+
+identity() { # identity <label> <expected exit> [env assignment]
+    out=$(env -u LIBSTATS_THREAD_COUNT ${3:+"$3"} "$B/tools/accuracy_sweep" - --strategy-identity "$1" 2>&1)
+    rc=$?
+    printf '%s\n' "$out" | head -1
+    echo "exit $rc"
+    line=$(printf '%s\n' "$out" | head -1)
+    if [ "$1" = parallel ]; then
+        case $line in
+            *"mismatched=0 hash=$HASH") [ "$rc" = 0 ] || stop "identity ${3:-default} exit $rc" ;;
+            *) stop "identity ${3:-default}: $line" ;;
+        esac
+    else
+        case $line in
+            *"mismatched=0 "*) stop "scalar control compares nothing: $line" ;;
+        esac
+        [ "$rc" = 2 ] || stop "scalar control exit $rc, expected 2"
+    fi
+}
+
+repeat() { # repeat <log> <regex> <count>
+    ctest --test-dir "$B" -R "$2" --repeat "until-fail:$3" --output-on-failure >"$W/$1" 2>&1
+    rc=$?
+    echo "$2 x$3 exit $rc"
+    grep -E 'tests passed|tests failed|Timeout|\*\*\*Failed' "$W/$1" | tail -4
+    [ "$rc" = 0 ] || stop "$2 x$3 exit $rc"
+}
+
+correct() {
+    step "head and load"
+    git log -1 --format='%H %s'
+    uptime
+    [ "$B/libstats.a" -nt "$W/build.log" ] && stop "libstats.a is newer than build.log: rebuild with prep"
+    step "2. correctness, -j 4 (expect $N/$N)"
+    ctest --test-dir "$B" --output-on-failure -LE "timing|benchmark" -j 4 >"$W/ctest.log" 2>&1
+    rc=$?
+    echo "ctest exit $rc"
+    tail -4 "$W/ctest.log"
+    grep -q "100% tests passed, 0 tests failed out of $N" "$W/ctest.log" || stop "correctness is not $N/$N"
+    step "3. repeats x20"
+    repeat nested20.log test_pool_nested_concurrent 20
+    repeat rollback20.log test_pool_submit_batch_rollback 20
+    step "4. identity at default, 4 and 7 threads (mismatched=0, hash $HASH), then the scalar control"
+    identity parallel 0
+    identity parallel 0 LIBSTATS_THREAD_COUNT=4
+    identity parallel 0 LIBSTATS_THREAD_COUNT=7
+    identity scalar 2
+    step "5. guards x5"
+    repeat guards5.log "test_pool_idle_wake_guards|test_pool_slow_worker_guard" 5
+}
+
+tsan() {
+    step "K adds: the correctness set under ThreadSanitizer, --parallel 2"
+    uptime
+    LIBSTATS_STRESS_SCALE=0.1 \
+        TSAN_OPTIONS="halt_on_error=1:second_deadlock_stack=1:suppressions=$ROOT/tests/tsan.supp" \
+        ctest --test-dir "$T" --output-on-failure -LE "timing|benchmark" --parallel 2 >"$W/tsan_ctest.log" 2>&1
+    rc=$?
+    echo "tsan ctest exit $rc"
+    tail -6 "$W/tsan_ctest.log"
+    grep -q "100% tests passed, 0 tests failed out of $N" "$W/tsan_ctest.log" || stop "TSan correctness is not $N/$N"
+    grep -n -E 'Skipped|Not Run' "$W/tsan_ctest.log" | head -5
+    step "K adds: test_pool_nested_concurrent x5 under ThreadSanitizer"
+    LIBSTATS_STRESS_SCALE=0.1 \
+        TSAN_OPTIONS="halt_on_error=1:second_deadlock_stack=1:suppressions=$ROOT/tests/tsan.supp" \
+        ctest --test-dir "$T" -R test_pool_nested_concurrent --repeat until-fail:5 --output-on-failure \
+        >"$W/tsan_nested5.log" 2>&1
+    rc=$?
+    echo "tsan nested x5 exit $rc"
+    grep -E 'tests passed|tests failed' "$W/tsan_nested5.log" | tail -2
+    [ "$rc" = 0 ] || stop "TSan nested x5 exit $rc"
+    w=$(cat "$W/tsan_ctest.log" "$W/tsan_nested5.log" | grep -c 'WARNING: ThreadSanitizer')
+    echo "ThreadSanitizer warnings: $w"
+    [ "$w" = 0 ] || stop "$w ThreadSanitizer warnings"
+}
+
+measure() { # measure <dir>: one full E4 and its analysis; returns the analyzer's exit, or 9
+    step "quiet run into $1 (180 s delay, gate 2.0, two rounds)"
+    GAP="$W/batch_gap_bench" TRACE="$W/pool_trace" LIB="$B/libstats.a" OUT="$1" MAX_LOAD=2.0 \
+        tools/bench/e4_run.sh
+    rc=$?
+    echo "e4_run exit $rc"
+    [ "$rc" = 0 ] || { stop "e4_run.sh exit $rc in $1"; return 9; }
+    bad=$(grep -c 'end exit=' "$1/run.txt")
+    ok=$(grep -c 'end exit=0' "$1/run.txt")
+    echo "processes: $ok of $bad exit 0"
+    [ "$ok" = "$bad" ] || stop "a bench process exited nonzero in $1"
+    python3 tools/bench/e4_analyze.py "$1" --machine K --evidence docs/bench-evidence >"$1/analysis.md" 2>&1
+    rc=$?
+    echo "e4_analyze exit $rc"
+    sed -n '/^Worst P\/V/p;/^## Stop conditions/,$p' "$1/analysis.md"
+    return $rc
+}
+
+quiet() {
+    measure "$W/run1"
+    rc=$?
+    [ "$rc" = 0 ] && { echo "E4 quiet run: no stop condition"; return; }
+    [ "$rc" = 3 ] || { stop "e4_analyze.py exit $rc on run1"; return; }
+    if grep '^- STOP:' "$W/run1/analysis.md" | grep -v -q 'long gap'; then
+        stop "run1 holds a stop other than the long-gap condition; no repeat"
+        return
+    fi
+    echo "run1 stopped on the long-gap condition alone: the repeat rule applies"
+    measure "$W/run2"
+    rc=$?
+    if [ "$rc" = 0 ]; then
+        echo "E4 quiet run: done on the repeat; run1's long-gap stop is a result"
+    else
+        stop "the repeat (run2) did not meet every condition (exit $rc)"
+    fi
+}
+
+{
+    case $PART in
+        prep) prep ;;
+        correct) correct ;;
+        tsan) tsan ;;
+        quiet) quiet ;;
+        night)
+            caffeinate -i -m -s -w $$ &
+            correct
+            tsan
+            quiet
+            step "night DONE"
+            uptime
+            ;;
+        *)
+            echo "usage: $0 prep|correct|tsan|quiet|night"
+            exit 2
+            ;;
+    esac
+} 2>&1 | tee -a "$W/run.txt"

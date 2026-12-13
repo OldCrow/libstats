@@ -1,0 +1,20 @@
+head: d90f8e6dd4ed792225bfc2067c4a2251c879ad3a
+bac1b9dc74f5a3c67c0c06374100ddcb0ac985f04ba5f4e9c72855cf6ca810fd  /Users/wolfman/Development/libstats-m-2026-12-10/bin/gate/batch_gap_bench
+bac1b9dc74f5a3c67c0c06374100ddcb0ac985f04ba5f4e9c72855cf6ca810fd  /Users/wolfman/Development/libstats-m-2026-12-10/bin/gate/pool_trace
+af9e7ece6548e430b636d3651539bbfcb22f2cdd8ee96a04391e4eb149de3eba  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+logical CPUs: 8; LIBSTATS_THREAD_COUNT unset
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by caffeinate, caffeinate, Claude, caffeinate, caffeinate)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+22:12  up 2 days,  2:14, 1 user, load averages: 20.13 32.80 26.12

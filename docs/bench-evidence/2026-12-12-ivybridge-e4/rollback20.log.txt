@@ -1,0 +1,45 @@
+Test project /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback
+1/1 Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   8.17 sec

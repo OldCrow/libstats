@@ -1,0 +1,18 @@
+head: 06bc3f1395c6df8422db40cc1c76b50028f2dcac
+24e611df25705725cef8bb80bdbe4a85266f330d3f6db6d72ef4648bb53cec22  /Users/wolfman/Development/libstats-m-2026-11-29/bin/pool_trace
+b597cce7b29b78ab62e2bb485f185c8e4756715c97a93bcacae966f215028e69  /Users/wolfman/Development/libstats-proto-pool-wake/build-release/libstats.a
+System-wide power settings:
+Currently in use:
+ standby              0
+ Sleep On Power Button 1
+ autorestartatconnect 0
+ autorestart          1
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by Claude, backupd, caffeinate, caffeinate, dasd, runningboardd, backupd-helper)
+ ttyskeepawake        1
+ displaysleep         60
+ tcpkeepalive         1
+ womp                 1
+18:21  up 3 days,  1:12, 3 users, load averages: 3.05 3.06 3.91

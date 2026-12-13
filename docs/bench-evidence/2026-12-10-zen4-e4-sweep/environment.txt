@@ -1,0 +1,6 @@
+head: afcb8067767d56e4efc9e95380977c6cf8575582
+b0b8fcc170ab80cde31731861894783b29993bd3c3abc7033890258582c8d821  C:\Users\gdwol\Development\libstats-quiet-2026-12-10-e4-sweep\sched_probe.exe
+db6d06fb7bdced892d8c386946fda5ea27d0fdffbc015fb81de4e484e18f7403  C:\Users\gdwol\Development\libstats-proto-pool-wake\build-clangcl\stats_static.lib
+power plan: Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+logical CPUs: 12; LIBSTATS_THREAD_COUNT unset
+PowerShell 7.7.1; execution state held (previous 0x80000000)

@@ -950,7 +950,7 @@ back to back, which is what the pool design waits on.
   on Z from external media (`amd_pstate` status, EPP `performance`
   against `balance_power`, `perf sched`, `turbostat`); not planned.
 - **K**: the only hyper-threaded macOS machine, so the only one where
-  AUTO reaches WORK_STEALING. #47's AppleClang validation applies here
+  AUTO reached WORK_STEALING (before `6c31612` on this branch). #47's AppleClang validation applies here
   too. **Done on K 2026-11-24** at `164cbce`, 996 points against mpmath:
   pdf and logpdf are bit-identical to `main`'s (v2.5.0's `8672a3a` had
   already taken the density off the Tier 2 normaliser); what the branch

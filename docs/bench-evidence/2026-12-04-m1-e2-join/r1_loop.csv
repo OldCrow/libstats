@@ -1,0 +1,14 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy wake=loop
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake
+GammaCDF,15000,0,8,vec,294.269,292.817,297.000,226,1,busy,0.0,loop
+GammaCDF,15000,0,8,even,72.822,69.517,79.992,904,1,busy,0.0,loop
+GammaCDF,15000,0,8,guided,65.528,62.000,76.056,989,1,busy,0.0,loop
+GammaCDF,15000,0,8,guidedNC,63.697,61.567,69.906,1027,1,busy,0.0,loop
+GammaCDF,15000,0,8,guidedJ,64.786,61.844,73.733,1004,1,busy,0.0,loop
+GammaCDF,20000,0,8,vec,294.635,293.817,295.913,170,1,busy,0.0,loop
+GammaCDF,20000,0,8,even,70.675,67.296,77.502,697,1,busy,0.0,loop
+GammaCDF,20000,0,8,guided,62.471,61.523,69.190,778,1,busy,0.0,loop
+GammaCDF,20000,0,8,guidedNC,63.025,61.760,67.960,780,1,busy,0.0,loop
+GammaCDF,20000,0,8,guidedJ,62.094,61.519,68.723,783,1,busy,0.0,loop
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

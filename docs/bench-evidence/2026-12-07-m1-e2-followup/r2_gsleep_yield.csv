@@ -1,0 +1,20 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+GammaCDF,15000,2000,8,vec,333.458,302.367,361.353,125,1,sleep,3008.8,batch,0,-,0.000,0,0.000
+GammaCDF,15000,2000,8,guided,135.439,65.697,232.036,190,1,sleep,3018.5,batch,0,-,0.000,7,0.000
+GammaCDF,15000,2000,8,guidedNC,133.883,63.456,229.833,196,1,sleep,3016.8,batch,0,-,0.000,8,0.000
+GammaCDF,15000,2000,8,guidedJ,97.039,64.761,221.167,213,1,sleep,3013.2,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,vec,602.861,408.139,876.575,28,1,sleep,30016.8,batch,0,-,0.000,0,0.000
+GammaCDF,15000,20000,8,guided,354.958,79.547,475.828,31,1,sleep,30017.4,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,guidedNC,303.350,65.389,403.419,32,1,sleep,30022.6,batch,0,-,0.000,8,0.000
+GammaCDF,15000,20000,8,guidedJ,361.286,229.981,476.392,30,1,sleep,30016.9,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,vec,330.658,305.000,345.467,105,1,sleep,3008.8,batch,0,-,0.000,0,0.000
+GammaCDF,20000,2000,8,guided,128.521,62.096,199.204,184,1,sleep,3016.8,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,guidedNC,127.931,63.198,182.823,183,1,sleep,3017.3,batch,0,-,0.000,8,0.000
+GammaCDF,20000,2000,8,guidedJ,127.162,62.625,203.379,185,1,sleep,3017.1,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,vec,648.173,394.417,808.631,24,1,sleep,30018.4,batch,0,-,0.000,0,0.000
+GammaCDF,20000,20000,8,guided,285.875,89.631,469.015,29,1,sleep,30025.7,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,guidedNC,275.090,106.117,469.462,30,1,sleep,30010.4,batch,0,-,0.000,8,0.000
+GammaCDF,20000,20000,8,guidedJ,317.562,79.960,482.275,29,1,sleep,30025.4,batch,0,-,0.000,7,0.000
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

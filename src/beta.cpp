@@ -739,10 +739,13 @@ void BetaDistribution::getProbability(std::span<const double> values, std::span<
                 bm1 = dist.betaMinus1_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   lnc, am1, bm1);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
+                    dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
+                                                       lnc, am1, bm1);
+                });
         },
         [](const BetaDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -792,10 +795,13 @@ void BetaDistribution::getLogProbability(std::span<const double> values, std::sp
                 bm1 = dist.betaMinus1_;
             });
             constexpr std::size_t CHUNK = 1024;
-            ParallelUtils::parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                      lnc, am1, bm1);
-            });
+            ParallelUtils::parallelForSlices(
+                count, CHUNK,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
+                    dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
+                                                          len, lnc, am1, bm1);
+                });
         },
         [](const BetaDistribution& dist, std::span<const double> vals, std::span<double> res,
            WorkStealingPool& pool) {
@@ -842,7 +848,9 @@ void BetaDistribution::getCumulativeProbability(std::span<const double> values,
             const double a = dist.alpha_, b = dist.beta_;
             lock.unlock();
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                                  res.data() + start, len, a, b);
                 });

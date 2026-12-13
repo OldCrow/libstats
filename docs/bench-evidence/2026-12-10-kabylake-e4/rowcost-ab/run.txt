@@ -1,0 +1,46 @@
+2026-12-11T20:49:51Z load=7.05 scratch tree: d90f8e6, diff:
+-    /* LOG_NORMAL(9)            */ {7.19, 5.06, 16.2},
++    /* LOG_NORMAL(9)            */ {5.86, 5.06, 16.2},
+configure exit 0
+build exit 0, warnings: 0
+gap_A build exit 0, warnings: 0
+gap_B build exit 0, warnings: 0
+42319bd0117154ed357226503f9662b934f81f270edbd72b69ae325c085e0fe7  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+5033879afa44947e64820b76e7f17cf3b1205a97c923230d12d6f2280e6dc2d3  /Users/wolfman/Development/libstats-kleg/e4/ab-src/build-release/libstats.a
+1f98f09f1145209a46fce8db8e3918f3fb9326bcedc774be8b205bcc45f977ab  /Users/wolfman/Development/libstats-kleg/e4/gap_A
+ca1806cbf3a5932e5104f7c3c7d896e6fabcf8f0da3a39f44aef00332102c74a  /Users/wolfman/Development/libstats-kleg/e4/gap_B
+2026-12-11T20:53:39Z load=3.67 ab start sizes=4096,6000,10000,15000 smoke=0 max_load=2.0
+2026-12-11T20:53:39Z load=3.67 waiting 180s
+2026-12-11T20:56:39Z load=1.95 start A pass 1 busy
+2026-12-11T20:57:13Z load=2.09 end exit=0
+2026-12-11T20:57:28Z load=1.98 start B pass 1 busy
+2026-12-11T20:58:01Z load=2.09 end exit=0
+2026-12-11T20:59:32Z load=1.93 start B pass 2 busy
+2026-12-11T21:00:05Z load=1.93 end exit=0
+2026-12-11T21:00:05Z load=1.93 start A pass 2 busy
+2026-12-11T21:00:39Z load=2.51 end exit=0
+2026-12-11T21:01:54Z load=1.90 start A pass 1 sleep
+2026-12-11T21:02:17Z load=1.71 end exit=0
+2026-12-11T21:02:17Z load=1.71 start B pass 1 sleep
+2026-12-11T21:02:40Z load=2.01 end exit=0
+2026-12-11T21:03:55Z load=1.96 start B pass 2 sleep
+2026-12-11T21:04:17Z load=2.02 end exit=0
+2026-12-11T21:04:32Z load=1.94 start A pass 2 sleep
+2026-12-11T21:04:55Z load=2.30 end exit=0
+2026-12-11T21:05:55Z load=1.86 start B pass 3 busy
+2026-12-11T21:06:29Z load=2.57 end exit=0
+2026-12-11T21:08:44Z load=1.79 start A pass 3 busy
+2026-12-11T21:09:18Z load=2.94 end exit=0
+2026-12-11T21:10:33Z load=1.72 start A pass 4 busy
+2026-12-11T21:11:07Z load=1.71 end exit=0
+2026-12-11T21:11:07Z load=1.71 start B pass 4 busy
+2026-12-11T21:11:40Z load=1.63 end exit=0
+2026-12-11T21:11:40Z load=1.63 start B pass 3 sleep
+2026-12-11T21:12:03Z load=1.59 end exit=0
+2026-12-11T21:12:03Z load=1.59 start A pass 3 sleep
+2026-12-11T21:12:26Z load=1.29 end exit=0
+2026-12-11T21:12:26Z load=1.29 start A pass 4 sleep
+2026-12-11T21:12:49Z load=1.27 end exit=0
+2026-12-11T21:12:49Z load=1.27 start B pass 4 sleep
+2026-12-11T21:13:11Z load=1.38 end exit=0
+2026-12-11T21:13:13Z load=1.38 ab DONE

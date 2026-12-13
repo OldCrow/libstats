@@ -1,0 +1,12 @@
+# The commands the user ran from a terminal, 2026-12-03 ~22:30 EST; Claude closed, screen then locked.
+# Library: build-release/ (Release, Ninja, GCC 13.3) rebuilt at c9687ce with submitBatch, 0 warnings;
+# ctest -LE "timing|benchmark" 137/137; ThreadPoolSubmitBatch.* 5/5.
+# Probe built after it from tools/bench/sched_probe.cpp at c9687ce:
+#   g++ 13.3 -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1
+#   -Iinclude -Iinclude/libstats -Ibuild-release/generated -isystem build-release/_deps/corvus-src/include
+#   tools/bench/sched_probe.cpp build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a
+#   -Lbuild-release/_deps/highway-build -lhwy -lhwy_contrib -lpthread -o ../sched_probe   (0 warnings)
+# Smoke (SMOKE=1, G=0,2000,20000, unquiet just after the build): every row BitIdentical=1, the wake named.
+cd /home/wolfman/Development/libstats/build-ivb-proto/wt
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # schedutil
+while pgrep -x aide >/dev/null; do sleep 30; done; G=0,2000,20000 PROBE=../sched_probe LIB=build-release/libstats.a OUT=docs/bench-evidence/$(date +%F)-ivybridge-e2-join T=8 MAX_LOAD=0.30 nohup tools/bench/e2_join_run.sh > /home/wolfman/Development/libstats/build-ivb-proto/e2join_nohup.log 2>&1 &

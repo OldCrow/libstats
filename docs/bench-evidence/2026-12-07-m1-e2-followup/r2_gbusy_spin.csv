@@ -1,0 +1,12 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy wake=batch join_us=50 join_wait=spin join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+GammaCDF,15000,0,8,vec,292.669,292.314,293.867,228,1,busy,0.0,batch,0,-,0.000,0,0.000
+GammaCDF,15000,0,8,guided,62.972,61.461,69.069,1032,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,15000,0,8,guidedNC,63.181,61.481,76.231,879,1,busy,0.0,batch,0,-,0.000,8,0.000
+GammaCDF,15000,0,8,guidedJ,62.864,61.419,65.683,1048,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,20000,0,8,vec,292.708,292.323,295.681,171,1,busy,0.0,batch,0,-,0.000,0,0.000
+GammaCDF,20000,0,8,guided,62.069,61.531,70.112,783,1,busy,0.0,batch,0,-,0.000,7,0.000
+GammaCDF,20000,0,8,guidedNC,61.954,61.496,62.987,802,1,busy,0.0,batch,0,-,0.000,8,0.000
+GammaCDF,20000,0,8,guidedJ,62.031,61.483,64.767,798,1,busy,0.0,batch,0,-,0.000,7,0.000
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

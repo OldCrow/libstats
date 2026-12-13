@@ -1,0 +1,239 @@
+
+=== 2026-12-07 21:17:24  head and load
+3e96f7728b1d31234aa300784ff1c1aedcf03a49 sched_probe: the lib rule; docs and AGENTS.md describe the pool job
+21:17  up 9 days, 34 mins, 1 user, load averages: 1.67 2.27 1.82
+
+=== 2026-12-07 21:17:24  (b) Release build, --parallel 4 (K's job cap)
+build exit 0
+warnings: 0
+
+=== 2026-12-07 21:23:13  (a) system_inspector --quick (expect AVX2)
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, AVX2 SIMD, 8192 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          4
+Hyperthreading:          Enabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                Yes       Advanced Vector Ext 2         
+AVX                 Yes       Advanced Vector Ext           
+SSE2                Yes       Streaming SIMD Ext 2          
+NEON                No        ARM SIMD instructions         
+FMA                 Yes       Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             32          64 bytes       
+L2             256         64 bytes       
+L3             8192        64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+System inspection completed successfully.
+
+=== 2026-12-07 21:23:14  (c) correctness, -j 4 (expect 138/138)
+ctest exit 0
+
+100% tests passed out of 138
+
+Total Test time (real) = 216.08 sec
+
+=== 2026-12-07 21:26:50  (d) identity at default, 4 and 7 threads (exit 0, mismatched=0, one hash)
+accuracy_sweep --strategy-identity: isa=AVX2 threads=8 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=4 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=7 calls=4779 mismatched=0 hash=adb0bb765d3e93d
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX2 threads=8 calls=4779 mismatched=1935 hash=f0d903c113487ead
+  mismatched: beta logpdf (108 of 9 sizes)
+  mismatched: beta pdf (108 of 9 sizes)
+  mismatched: cauchy logpdf (27 of 9 sizes)
+  mismatched: chi_squared logpdf (99 of 9 sizes)
+  mismatched: chi_squared pdf (99 of 9 sizes)
+  mismatched: discrete cdf (18 of 9 sizes)
+  mismatched: erlang logpdf (63 of 9 sizes)
+  mismatched: erlang pdf (81 of 9 sizes)
+  mismatched: exponential cdf (18 of 9 sizes)
+  mismatched: exponential logpdf (9 of 9 sizes)
+  mismatched: exponential pdf (27 of 9 sizes)
+  mismatched: gamma logpdf (153 of 9 sizes)
+  mismatched: gamma pdf (162 of 9 sizes)
+  mismatched: gaussian cdf (27 of 9 sizes)
+  mismatched: gaussian logpdf (18 of 9 sizes)
+  mismatched: gaussian pdf (27 of 9 sizes)
+  mismatched: gumbel cdf (27 of 9 sizes)
+  mismatched: gumbel logpdf (18 of 9 sizes)
+  mismatched: gumbel pdf (27 of 9 sizes)
+  mismatched: half_normal cdf (27 of 9 sizes)
+  mismatched: half_normal pdf (27 of 9 sizes)
+  mismatched: inverse_gamma logpdf (9 of 9 sizes)
+  mismatched: inverse_gamma pdf (9 of 9 sizes)
+  mismatched: laplace cdf (18 of 9 sizes)
+  mismatched: laplace pdf (27 of 9 sizes)
+  mismatched: logistic cdf (27 of 9 sizes)
+  mismatched: logistic logpdf (18 of 9 sizes)
+  mismatched: logistic pdf (27 of 9 sizes)
+  mismatched: lognormal cdf (27 of 9 sizes)
+  mismatched: lognormal logpdf (27 of 9 sizes)
+  mismatched: lognormal pdf (27 of 9 sizes)
+  mismatched: pareto cdf (27 of 9 sizes)
+  mismatched: pareto logpdf (27 of 9 sizes)
+  mismatched: pareto pdf (27 of 9 sizes)
+  mismatched: rayleigh cdf (27 of 9 sizes)
+  mismatched: rayleigh logpdf (27 of 9 sizes)
+  mismatched: rayleigh pdf (27 of 9 sizes)
+  mismatched: student_t logpdf (45 of 9 sizes)
+  mismatched: student_t pdf (45 of 9 sizes)
+  mismatched: truncated_normal cdf (27 of 9 sizes)
+  mismatched: truncated_normal pdf (72 of 9 sizes)
+  mismatched: uniform logpdf (9 of 9 sizes)
+  mismatched: von_mises logpdf (27 of 9 sizes)
+  mismatched: von_mises pdf (81 of 9 sizes)
+  mismatched: weibull cdf (27 of 9 sizes)
+  mismatched: weibull logpdf (27 of 9 sizes)
+  mismatched: weibull pdf (27 of 9 sizes)
+scalar control exit 2 (expect 2, mismatched > 0)
+
+=== 2026-12-07 21:28:56  (e) slow-worker guard x5
+guard exit 0
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.49 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.48 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.49 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.49 sec
+1/1 Test #21: test_pool_slow_worker_guard ......   Passed    0.48 sec
+100% tests passed out of 1
+
+=== 2026-12-07 21:28:59  (f) probe build after the library
+probe build exit 0
+probe warnings: 0
+
+=== 2026-12-07 21:29:04  (f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)
+21:29  up 9 days, 46 mins, 1 user, load averages: 2.08 2.95 2.65
+lib_rule exit 0
+21:29  up 9 days, 46 mins, 1 user, load averages: 2.47 2.98 2.68
+lib_rule2 exit 0
+21:30  up 9 days, 47 mins, 1 user, load averages: 2.13 2.85 2.64
+lib_rule3 exit 0
+BitIdentical=0 rows: 0
+BitIdentical=1 rows: 0
+   3 # sched_probe T=8 shared_dist=0 threads_env=- gap=busy wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=0
+   3 # sched_probe T=8 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=470,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=463,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=475,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=50,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=474,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=317,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=40,RunnersOnP=7,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=296,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=38,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=304,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=38,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=312,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=40,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=470,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=464,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=476,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=50,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=474,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=298,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=40,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=317,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=37,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=303,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=39,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=317,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=36,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=469,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=463,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=50,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=475,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=50,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=474,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=316,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=40,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=299,RunnersOnP=8,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=1004,FloorHelpers=7,CallsOnP=40,RunnersOnP=7,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=338,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=2,CallsOnP=39,RunnersOnP=3,MaxRunnersOnP=3,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=317,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=3477,FloorHelpers=4,CallsOnP=41,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+
+=== 2026-12-07 21:31:21  K adds (1): ThreadSanitizer configure and build
+configure exit 0
+build exit 0
+tsan build warnings: 0
+
+=== 2026-12-07 21:40:51  TSan correctness set
+tsan ctest exit 0
+        Start  85: test_concurrency_gates
+138/138 Test  #85: test_concurrency_gates .........................   Passed    9.76 sec
+
+100% tests passed out of 138
+
+Total Test time (real) = 185.08 sec
+ThreadSanitizer warnings: 0
+
+=== 2026-12-07 21:43:56  K adds (2): the guard on the even split (3e42948); expect both checks to FAIL
+Preparing worktree (detached HEAD 3e42948)
+
+HEAD is now at 3e42948 bench-evidence: Zen 4 E2 stage 2, the back-to-back loss is the wake
+configure exit 0
+build exit 0
+binary: /Users/wolfman/Development/libstats-guard-unfixed/build-release/tests/Release/test_pool_slow_worker_guard
+unfixed guard exit 1 (expect nonzero: both checks fail)
+Running main() from googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 160.483 ms, slow thread ran 16384 of 65536 elements
+  trial 1: 160.395 ms, slow thread ran 16384 of 65536 elements
+  trial 2: 160.409 ms, slow thread ran 16384 of 65536 elements
+  trial 3: 160.405 ms, slow thread ran 16384 of 65536 elements
+  trial 4: 160.448 ms, slow thread ran 16384 of 65536 elements
+  even share 16384 elements, 160 ms on the slow thread; 4 threads
+/Users/wolfman/Development/libstats-guard-unfixed/tests/test_pool_slow_worker_guard.cpp:118: Failure
+Expected: (mostSlowElements) <= (share * 3 / 4), actual: 16384 vs 12288
+the slow thread ran 16384 elements in one call; an even share is 16384: it holds a fixed share of the batch, not one claimed piece
+
+/Users/wolfman/Development/libstats-guard-unfixed/tests/test_pool_slow_worker_guard.cpp:121: Failure
+Expected: (fastestMs) < (0.75 * shareMs), actual: 160.39487500000001 vs 120
+the fastest call took 160.39487500000001 ms; the slow thread needs 160 ms for an even share: a slow worker sets the call's time
+
+[  FAILED  ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (818 ms)
+[----------] 1 test from PoolSlowWorkerGuard (818 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (818 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+
+ 1 FAILED TEST
+worktree left at /Users/wolfman/Development/libstats-guard-unfixed; remove after reading: git worktree remove --force /Users/wolfman/Development/libstats-guard-unfixed

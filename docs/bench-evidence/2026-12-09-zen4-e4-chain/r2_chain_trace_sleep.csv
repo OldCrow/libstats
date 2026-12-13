@@ -1,0 +1,46 @@
+# sched_probe T=12 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=50 join_wait=yield join_hold=0 ecpus=0
+# cost row=Poisson n=10000 ns_per_element=10.390
+# cost row=LogNormal n=10000 ns_per_element=2.060
+# cost tier=geomean(Poisson,LogNormal) ns_per_element=4.626
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac,LateClaimPct
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners,JoinWaitUs,JoinTimeoutFrac,JoinWaitP90Us,JoinWaitMaxUs
+LogNormal,10000,2000,12,vec,5.000,3.540,7.950,330,1,sleep,3117.7,chain,0,-,0.000,0,0.000,0
+LogNormal,10000,2000,12,guided/F10r,5.180,3.600,9.930,356,1,sleep,2562.4,chain,10,row,2.060,2,0.000,0
+#trace,LogNormal,10000,2000,12,guided/F10r,7.4,0.974,4.9,8.0,37.4,42.3,49.7,9.8,2,0.0,0.000,0.0,0.0
+LogNormal,10000,2000,12,guided/F25r,5.000,3.630,6.700,329,1,sleep,3113.6,chain,25,row,2.060,0,0.000,0
+#trace,LogNormal,10000,2000,12,guided/F25r,0.0,1.000,4.9,0.0,0.0,0.0,49.3,49.3,1,0.0,0.000,0.0,0.0
+LogNormal,10000,20000,12,vec,6.070,4.730,6.680,49,1,sleep,20891.8,chain,0,-,0.000,0,0.000,0
+LogNormal,10000,20000,12,guided/F10r,7.870,6.360,10.790,49,1,sleep,20812.7,chain,10,row,2.060,2,0.000,0
+#trace,LogNormal,10000,20000,12,guided/F10r,13.8,0.949,6.0,14.5,67.0,67.4,73.3,17.7,2,0.0,0.000,0.0,0.0
+LogNormal,10000,20000,12,guided/F25r,4.940,4.460,6.610,49,1,sleep,20847.4,chain,25,row,2.060,0,0.000,0
+#trace,LogNormal,10000,20000,12,guided/F25r,0.0,1.000,4.9,0.0,0.0,0.0,48.7,48.7,1,0.0,0.000,0.0,0.0
+LogNormal,15000,2000,12,vec,4.400,3.393,5.813,337,1,sleep,3087.3,chain,0,-,0.000,0,0.000,0
+LogNormal,15000,2000,12,guided/F10r,4.273,2.867,7.847,356,1,sleep,2554.9,chain,10,row,2.060,3,0.000,0
+#trace,LogNormal,15000,2000,12,guided/F10r,7.4,0.781,4.6,6.1,40.0,55.1,61.3,10.5,2,0.0,0.000,0.0,0.0
+LogNormal,15000,2000,12,guided/F25r,5.533,3.307,7.553,330,1,sleep,3095.5,chain,25,row,2.060,1,0.000,0
+#trace,LogNormal,15000,2000,12,guided/F25r,13.3,0.795,5.2,6.7,44.9,74.8,77.1,22.8,2,0.0,0.000,0.0,0.0
+LogNormal,15000,20000,12,vec,5.487,4.293,5.913,49,1,sleep,20742.8,chain,0,-,0.000,0,0.000,0
+LogNormal,15000,20000,12,guided/F10r,7.807,5.793,9.360,49,1,sleep,20751.9,chain,10,row,2.060,3,0.000,0
+#trace,LogNormal,15000,20000,12,guided/F10r,17.1,0.731,7.8,8.8,63.8,92.6,107.5,24.2,2,0.0,0.000,0.0,0.0
+LogNormal,15000,20000,12,guided/F25r,6.793,4.953,8.500,49,1,sleep,20758.0,chain,25,row,2.060,1,0.000,0
+#trace,LogNormal,15000,20000,12,guided/F25r,15.7,0.742,6.8,7.4,45.0,80.4,94.4,29.9,2,0.0,0.000,0.0,0.0
+Poisson,10000,2000,12,vec,19.660,19.300,20.470,318,1,sleep,3104.6,chain,0,-,0.000,0,0.000,0
+Poisson,10000,2000,12,guided/F10r,11.320,8.660,14.750,350,1,sleep,2550.4,chain,10,row,10.390,10,0.000,0
+#trace,Poisson,10000,2000,12,guided/F10r,7.7,0.506,20.3,20.6,41.1,105.9,110.1,11.3,3,0.0,0.000,0.0,0.0
+Poisson,10000,2000,12,guided/F25r,11.480,8.430,16.460,344,1,sleep,2569.5,chain,25,row,10.390,4,0.000,0
+#trace,Poisson,10000,2000,12,guided/F25r,9.5,0.512,20.2,20.7,42.6,104.6,111.3,22.7,3,0.0,0.000,0.0,0.0
+Poisson,10000,20000,12,vec,19.840,19.580,20.050,48,1,sleep,20681.2,chain,0,-,0.000,0,0.000,0
+Poisson,10000,20000,12,guided/F10r,14.440,12.150,18.180,48,1,sleep,20713.9,chain,10,row,10.390,10,0.000,0
+#trace,Poisson,10000,20000,12,guided/F10r,13.8,0.570,20.9,21.4,61.1,131.7,136.7,15.1,3,0.0,0.000,0.0,0.0
+Poisson,10000,20000,12,guided/F25r,15.530,12.480,18.030,48,1,sleep,20681.7,chain,25,row,10.390,4,0.000,0
+#trace,Poisson,10000,20000,12,guided/F25r,15.9,0.589,20.9,21.8,66.0,141.0,145.9,25.2,3,0.0,0.000,0.0,0.0
+Poisson,15000,2000,12,vec,19.447,19.187,19.867,353,1,sleep,2609.7,chain,0,-,0.000,0,0.000,0
+Poisson,15000,2000,12,guided/F10r,9.560,7.320,12.527,352,1,sleep,2545.1,chain,10,row,10.390,11,0.000,0
+#trace,Poisson,15000,2000,12,guided/F10r,7.0,0.444,20.3,20.6,41.0,134.2,139.0,15.2,4,0.0,0.000,0.0,0.0
+Poisson,15000,2000,12,guided/F25r,7.847,7.487,9.500,377,1,sleep,2551.3,chain,25,row,10.390,6,0.000,0
+#trace,Poisson,15000,2000,12,guided/F25r,6.1,0.358,19.8,18.9,17.6,109.9,114.7,21.2,4,0.0,0.000,0.0,0.0
+Poisson,15000,20000,12,vec,19.620,19.393,19.900,49,1,sleep,20534.1,chain,0,-,0.000,0,0.000,0
+Poisson,15000,20000,12,guided/F10r,12.267,9.060,14.980,48,1,sleep,20554.9,chain,10,row,10.390,11,0.000,0
+#trace,Poisson,15000,20000,12,guided/F10r,18.9,0.478,21.0,22.1,64.2,171.8,178.6,18.0,4,0.0,0.000,0.0,0.0
+Poisson,15000,20000,12,guided/F25r,12.553,9.993,13.873,49,1,sleep,20668.3,chain,25,row,10.390,6,0.000,0
+#trace,Poisson,15000,20000,12,guided/F25r,16.4,0.503,20.6,21.1,69.6,173.4,179.4,26.3,4,0.0,0.000,0.0,0.0

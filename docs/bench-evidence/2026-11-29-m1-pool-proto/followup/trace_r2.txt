@@ -1,0 +1,32 @@
+# pool_trace LogNormal n=12500 threads_env=4
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,12500,0,3.953,3,6,3.9,42.1,46.8,4.640,0.508,4
+#   worker start/end us by start rank: 4/34 16/44 25/44 11/26
+LogNormal,12500,2000,5.623,3,6,7.6,60.0,65.6,7.037,0.436,4
+#   worker start/end us by start rank: 8/38 20/61 31/46 30/52
+LogNormal,12500,20000,6.177,3,6,5.0,69.6,74.2,7.017,0.392,4
+#   worker start/end us by start rank: 5/36 28/67 29/45
+# pool_trace LogNormal n=15000 threads_env=4
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,15000,0,3.600,3,6,3.8,43.4,50.8,4.572,0.512,4
+#   worker start/end us by start rank: 4/39 14/45 28/49 12/30
+LogNormal,15000,2000,5.664,3,6,7.7,74.3,81.8,7.442,0.437,4
+#   worker start/end us by start rank: 8/44 20/68 31/49 31/62
+LogNormal,15000,20000,6.339,3,6,5.2,84.1,90.8,7.408,0.394,4
+#   worker start/end us by start rank: 5/41 28/61 30/63 35/74
+# pool_trace LogNormal n=20000 threads_env=4
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,20000,0,2.906,3,8,4.0,46.5,54.9,4.525,0.536,4
+#   worker start/end us by start rank: 4/49 11/51 29/55 21/44
+LogNormal,20000,2000,4.029,3,8,7.8,66.4,74.9,6.306,0.510,4
+#   worker start/end us by start rank: 8/55 20/73 31/55 32/56
+LogNormal,20000,20000,4.638,3,8,6.0,81.9,89.9,6.381,0.460,4
+#   worker start/end us by start rank: 6/54 29/79 32/57 47/92
+# pool_trace LogNormal n=15000 threads_env=8
+Row,Size,Gap_us,CallNsPerElement,Workers,MaxPiecesPerWorker,FirstStartUs,LastStartUs,LastEndUs,PieceNsPerElement,BusyFraction,DistinctWorkersEver
+LogNormal,15000,0,3.806,4,3,5.9,32.3,52.2,6.022,0.405,8
+#   worker start/end us by start rank: 6/36 11/40 20/46 23/45 28/49 28/44 28/44 28/45
+LogNormal,15000,2000,4.742,6,3,11.2,37.8,67.2,10.661,0.384,8
+#   worker start/end us by start rank: 11/39 19/59 33/42 35/63 36/66 38/66 39/51
+LogNormal,15000,20000,6.092,6,3,8.7,47.1,87.7,11.578,0.324,8
+#   worker start/end us by start rank: 9/44 30/58 33/71 38/79 43/79 49/66 50/71 56/87

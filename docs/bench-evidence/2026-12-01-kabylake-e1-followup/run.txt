@@ -1,0 +1,31 @@
+2026-12-01T03:53:57Z load=12.74 e1 start sha=a17a6fb smoke=0
+2026-12-01T03:53:57Z load=12.74 waiting 180s
+2026-12-01T04:01:57Z load=1.90 start t=8 quiet
+2026-12-01T04:04:46Z load=3.79 end exit=0
+2026-12-01T04:06:16Z load=1.98 start t=7 quiet
+2026-12-01T04:09:05Z load=4.28 end exit=0
+2026-12-01T04:11:05Z load=1.92 start trace t=8
+2026-12-01T04:11:56Z load=3.11 end exit=0
+2026-12-01T04:13:26Z load=1.97 start trace t=7
+2026-12-01T04:14:17Z load=3.20 end exit=0
+2026-12-01T04:15:17Z load=1.95 spinners 39880 39881
+2026-12-01T04:15:17Z load=1.95 start t=8 spin2
+2026-12-01T04:18:06Z load=5.78 end exit=0
+2026-12-01T04:18:06Z load=5.78 start t=7 spin2
+2026-12-01T04:20:55Z load=6.16 end exit=0
+2026-12-01T04:20:55Z load=6.16 spinners stopped
+2026-12-01T04:24:25Z load=1.87 start t=8 quiet
+2026-12-01T04:27:14Z load=5.00 end exit=0
+2026-12-01T04:30:44Z load=1.94 start t=7 quiet
+2026-12-01T04:33:33Z load=3.67 end exit=0
+2026-12-01T04:35:03Z load=1.65 start trace t=8
+2026-12-01T04:35:54Z load=4.31 end exit=0
+2026-12-01T04:38:54Z load=1.85 start trace t=7
+2026-12-01T04:39:45Z load=3.55 end exit=0
+2026-12-01T04:41:00Z load=1.97 spinners 43135 43136
+2026-12-01T04:41:00Z load=1.97 start t=8 spin2
+2026-12-01T04:43:49Z load=5.99 end exit=0
+2026-12-01T04:43:49Z load=5.99 start t=7 spin2
+2026-12-01T04:46:38Z load=5.55 end exit=0
+2026-12-01T04:46:38Z load=5.55 spinners stopped
+2026-12-01T04:46:38Z load=5.55 e1 DONE

@@ -1,0 +1,10 @@
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy wake=batch
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake
+GammaCDF,15000,0,8,vec,303.574,288.053,337.268,214,1,busy,0.0,batch
+GammaCDF,15000,0,8,even,59.406,57.422,87.466,1008,1,busy,0.0,batch
+GammaCDF,15000,0,8,guided,87.475,86.140,90.508,753,1,busy,0.0,batch
+GammaCDF,15000,0,8,guidedNC,59.879,57.966,71.023,1065,1,busy,0.0,batch
+GammaCDF,20000,0,8,vec,291.610,287.534,310.870,168,1,busy,0.0,batch
+GammaCDF,20000,0,8,even,57.479,55.753,86.412,753,1,busy,0.0,batch
+GammaCDF,20000,0,8,guided,86.168,83.472,87.616,586,1,busy,0.0,batch
+GammaCDF,20000,0,8,guidedNC,64.686,57.867,83.888,730,1,busy,0.0,batch

@@ -1,0 +1,9 @@
+# The command the user ran from a terminal, 2026-12-02 ~21:26 EST; Claude closed, screen then locked.
+# The leading loop waits for the daily AIDE scan to exit (none was running).
+# Probe built from tools/bench/sched_probe.cpp at 24d4fd8 (library code 71f527a, unchanged since E1's build):
+#   g++ 13.3 -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX=1 -DLIBSTATS_HAS_SSE2=1
+#   -Iinclude -Iinclude/libstats -Ibuild-release/generated -isystem build-release/_deps/corvus-src/include
+#   tools/bench/sched_probe.cpp build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a
+#   -Lbuild-release/_deps/highway-build -lhwy -lhwy_contrib -lpthread -o ../sched_probe   (0 warnings)
+# Smoke (SMOKE=1, T=8) before it: every row BitIdentical=1; sleeping 2 ms gaps 2,095-2,102 us.
+cd /home/wolfman/Development/libstats/build-ivb-proto/wt && while pgrep -x aide >/dev/null; do sleep 30; done; PROBE=../sched_probe LIB=build-release/libstats.a OUT=docs/bench-evidence/$(date +%F)-ivybridge-e2-stage0 T=8 MAX_LOAD=0.30 nohup tools/bench/e2_stage0_run.sh > /home/wolfman/Development/libstats/build-ivb-proto/e2s0_nohup.log 2>&1 &

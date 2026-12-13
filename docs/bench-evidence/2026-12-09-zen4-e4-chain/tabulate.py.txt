@@ -1,0 +1,26 @@
+import csv, glob, collections, statistics as st, re, sys
+T=collections.defaultdict(list); bad=0
+for f in sorted(glob.glob('r*_*.csv')):
+    if 'trace' in f: continue
+    m=re.match(r'r(\d)_(.+)_(busy|sleep)\.csv',f); combo=m.group(2)
+    rows=[l for l in open(f) if l.startswith(('Row,','LogNormal,','Poisson,','GammaCDF,'))]
+    for r in csv.DictReader(rows):
+        bad+=r['BitIdentical']!='1'
+        T[(r['Row'],int(r['Size']),r['GapMode'],int(float(r['Gap_us'])),combo,r['Schedule'])].append(float(r['MedianNsPerElement']))
+print('not bit-identical',bad)
+combos=['batch','loop','chain','loop_lc100','chain_lc100']
+def ratio(k,c,s):
+    x=T[k+(c,s)]; v=T[k+(c,'vec')]
+    return [a/b for a,b in zip(x,v)]
+for sched in ['guided/F10r','guided/F25r']:
+    print(f'\n### {sched} / vec, mean of rounds (min-max)')
+    print('| Row | Size | Gap | '+' | '.join(combos)+' |'); print('|---|---:|---|'+'---|'*len(combos))
+    for k in sorted({k[:4] for k in T}, key=lambda k:(k[0],k[1],k[2]!='busy',k[3])):
+        cells=[]
+        for c in combos:
+            r=ratio(k,c,sched); cells.append(f'{st.mean(r):.2f} ({min(r):.2f}-{max(r):.2f})')
+        print(f'| {k[0]} | {k[1]:,} | {k[2]} {k[3]/1000:g} | '+' | '.join(cells)+' |')
+print('\n### lib / vec (control), mean of rounds per combo')
+for k in sorted({k[:4] for k in T}, key=lambda k:(k[0],k[1],k[2]!='busy',k[3])):
+    if k[0]!='LogNormal': continue
+    print(k, ' '.join(f'{st.mean(ratio(k,c,"lib")):.2f}' for c in combos))

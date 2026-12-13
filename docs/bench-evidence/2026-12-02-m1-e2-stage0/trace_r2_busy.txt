@@ -1,0 +1,22 @@
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners
+#cpu,Row,Size,Gap_us,Threads,Schedule,ECpus,ElemsOnE,CallerElemsOnE,PiecesMovedCpu,PiecesMovedCluster,PNsPerElem,ENsPerElem,ERunners,CallStartOnE,LastEndOnE
+GammaCDF,20000,0,8,guided,61.979,61.394,65.348,796,1,busy,0.0
+#trace,GammaCDF,20000,0,8,guided,4.5,0.182,314.9,496.4,13.1,1144.5,1237.1,1017.2,8
+#cpu,GammaCDF,20000,0,8,guided,4,0.280,0.000,0.095,0.095,314.9,839.8,4,0.000,0.000
+GammaCDF,20000,0,8,guidedNC,62.015,61.487,63.546,799,1,busy,0.0
+#trace,GammaCDF,20000,0,8,guidedNC,5.0,0.000,0.0,463.3,6.1,1144.1,1237.6,1017.4,8
+#cpu,GammaCDF,20000,0,8,guidedNC,4,0.283,0.000,0.095,0.095,314.9,835.4,4,0.000,0.000
+GammaCDF,20000,2000,8,guided,62.317,61.908,64.729,307,1,busy,2000.0
+#trace,GammaCDF,20000,2000,8,guided,8.6,0.186,313.5,496.6,18.7,1109.1,1243.2,1018.6,8
+#cpu,GammaCDF,20000,2000,8,guided,4,0.280,0.000,0.095,0.095,314.6,842.5,4,0.000,0.000
+GammaCDF,20000,2000,8,guidedNC,62.290,61.931,64.104,307,1,busy,2000.0
+#trace,GammaCDF,20000,2000,8,guidedNC,9.1,0.000,0.0,462.9,11.0,1108.5,1242.9,1017.3,8
+#cpu,GammaCDF,20000,2000,8,guidedNC,4,0.280,0.000,0.095,0.095,314.5,841.9,4,0.000,0.000
+GammaCDF,20000,20000,8,guided,63.069,62.267,64.963,48,1,busy,20002.2
+#trace,GammaCDF,20000,20000,8,guided,5.9,0.186,315.5,499.5,29.5,1156.8,1259.2,1014.1,8
+#cpu,GammaCDF,20000,20000,8,guided,4,0.270,0.000,0.095,0.095,314.3,868.2,4,0.000,0.000
+GammaCDF,20000,20000,8,guidedNC,63.052,62.208,64.888,48,1,busy,20002.3
+#trace,GammaCDF,20000,20000,8,guidedNC,6.4,0.000,0.0,464.8,8.1,1137.4,1258.5,1034.1,8
+#cpu,GammaCDF,20000,20000,8,guidedNC,4,0.272,0.000,0.095,0.095,314.5,863.0,4,0.000,0.000

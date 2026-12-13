@@ -1,0 +1,275 @@
+
+=== 2026-12-08 01:47:24  head, compiler, governor (expect schedutil), load
+6732e4e84d484cb281f5be93efa65b3275f3dc11 bench-evidence: the M1 E2 join run's summary script
+c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+governor before: schedutil
+ 01:47:24 up 1 day,  4:46,  1 user,  load average: 0.37, 0.70, 0.64
+
+=== 2026-12-08 01:47:24  (b) Release build
+build exit 0
+warnings: 0
+
+=== 2026-12-08 01:51:38  (a) system_inspector --quick (expect AVX)
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          4
+Hyperthreading:          Enabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                No        Advanced Vector Ext 2         
+AVX                 Yes       Advanced Vector Ext           
+SSE2                Yes       Streaming SIMD Ext 2          
+NEON                No        ARM SIMD instructions         
+FMA                 No        Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             32          64 bytes       
+L2             256         64 bytes       
+L3             8192        64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+System inspection completed successfully.
+
+=== 2026-12-08 01:51:38  (c) correctness, -j 4 (expect 138/138)
+ctest exit 0
+
+100% tests passed out of 138
+
+Total Test time (real) = 217.12 sec
+
+=== 2026-12-08 01:55:12  (d) identity at default (8), 4 and 7 threads (exit 0, mismatched=0, one hash)
+accuracy_sweep --strategy-identity: isa=AVX threads=8 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=4 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=7 calls=4779 mismatched=0 hash=2bbe58c1e650ecc5
+exit 0
+accuracy_sweep --strategy-identity: isa=AVX threads=8 calls=4779 mismatched=1926 hash=b7d902640176a934
+  mismatched: beta logpdf (108 of 9 sizes)
+  mismatched: beta pdf (108 of 9 sizes)
+  mismatched: cauchy logpdf (27 of 9 sizes)
+  mismatched: chi_squared logpdf (99 of 9 sizes)
+  mismatched: chi_squared pdf (99 of 9 sizes)
+  mismatched: discrete cdf (18 of 9 sizes)
+  mismatched: erlang logpdf (63 of 9 sizes)
+  mismatched: erlang pdf (81 of 9 sizes)
+  mismatched: exponential cdf (18 of 9 sizes)
+  mismatched: exponential logpdf (9 of 9 sizes)
+  mismatched: exponential pdf (27 of 9 sizes)
+  mismatched: gamma logpdf (144 of 9 sizes)
+  mismatched: gamma pdf (162 of 9 sizes)
+  mismatched: gaussian cdf (27 of 9 sizes)
+  mismatched: gaussian logpdf (18 of 9 sizes)
+  mismatched: gaussian pdf (27 of 9 sizes)
+  mismatched: gumbel cdf (27 of 9 sizes)
+  mismatched: gumbel logpdf (18 of 9 sizes)
+  mismatched: gumbel pdf (27 of 9 sizes)
+  mismatched: half_normal cdf (27 of 9 sizes)
+  mismatched: half_normal pdf (27 of 9 sizes)
+  mismatched: inverse_gamma logpdf (27 of 9 sizes)
+  mismatched: inverse_gamma pdf (27 of 9 sizes)
+  mismatched: laplace cdf (18 of 9 sizes)
+  mismatched: laplace pdf (27 of 9 sizes)
+  mismatched: logistic cdf (27 of 9 sizes)
+  mismatched: logistic logpdf (18 of 9 sizes)
+  mismatched: logistic pdf (27 of 9 sizes)
+  mismatched: lognormal cdf (27 of 9 sizes)
+  mismatched: lognormal logpdf (27 of 9 sizes)
+  mismatched: lognormal pdf (27 of 9 sizes)
+  mismatched: pareto cdf (27 of 9 sizes)
+  mismatched: pareto logpdf (18 of 9 sizes)
+  mismatched: pareto pdf (27 of 9 sizes)
+  mismatched: rayleigh cdf (27 of 9 sizes)
+  mismatched: rayleigh logpdf (27 of 9 sizes)
+  mismatched: rayleigh pdf (27 of 9 sizes)
+  mismatched: student_t logpdf (45 of 9 sizes)
+  mismatched: student_t pdf (45 of 9 sizes)
+  mismatched: truncated_normal cdf (27 of 9 sizes)
+  mismatched: truncated_normal pdf (81 of 9 sizes)
+  mismatched: uniform logpdf (9 of 9 sizes)
+  mismatched: von_mises pdf (72 of 9 sizes)
+  mismatched: weibull cdf (27 of 9 sizes)
+  mismatched: weibull logpdf (27 of 9 sizes)
+  mismatched: weibull pdf (27 of 9 sizes)
+scalar control exit 2 (expect 2, mismatched > 0)
+
+=== 2026-12-08 01:59:33  (e) slow-worker guard x10 (I adds: the timed check under a ramping clock)
+governor: schedutil
+ 01:59:33 up 1 day,  4:58,  1 user,  load average: 2.46, 4.22, 3.23
+guard exit 0
+    Start 21: test_pool_slow_worker_guard
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.41 sec
+    Start 21: test_pool_slow_worker_guard
+1/1 Test #21: test_pool_slow_worker_guard ......   Passed    0.41 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   4.15 sec
+binary: /home/wolfman/Development/libstats/build-ivb-proto/wt/build-release/tests/Release/test_pool_slow_worker_guard
+direct run 1 exit 0
+direct run 2 exit 0
+direct run 3 exit 0
+direct run 4 exit 0
+direct run 5 exit 0
+direct run 6 exit 0
+direct run 7 exit 0
+direct run 8 exit 0
+direct run 9 exit 0
+direct run 10 exit 0
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  trial 0: 80.2218 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  trial 1: 80.2446 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  trial 2: 80.2295 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  trial 3: 80.218 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  trial 4: 80.2269 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run1.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  trial 0: 80.2185 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  trial 1: 80.2301 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  trial 2: 80.2128 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  trial 3: 80.2062 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  trial 4: 80.1919 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run10.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  trial 0: 80.2156 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  trial 1: 80.213 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  trial 2: 80.2258 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  trial 3: 80.2036 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  trial 4: 80.2094 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run2.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  trial 0: 80.2179 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  trial 1: 75.1811 ms, slow thread ran 7680 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  trial 2: 80.2392 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  trial 3: 80.2298 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  trial 4: 80.2365 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run3.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  trial 0: 80.206 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  trial 1: 80.2373 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  trial 2: 80.2257 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  trial 3: 80.2318 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  trial 4: 80.2301 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run4.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  trial 0: 80.2185 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  trial 1: 80.2245 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  trial 2: 80.2294 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  trial 3: 80.209 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  trial 4: 80.2014 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run5.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  trial 0: 80.2179 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  trial 1: 80.2434 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  trial 2: 80.209 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  trial 3: 80.229 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  trial 4: 80.2268 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run6.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  trial 0: 80.2008 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  trial 1: 80.1991 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  trial 2: 80.2191 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  trial 3: 80.2467 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  trial 4: 80.2275 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run7.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  trial 0: 80.2054 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  trial 1: 80.2385 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  trial 2: 80.2306 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  trial 3: 80.2062 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  trial 4: 80.2007 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run8.txt:[  PASSED  ] 1 test.
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  trial 0: 80.2076 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  trial 1: 80.2129 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  trial 2: 80.2342 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  trial 3: 80.2076 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  trial 4: 80.2012 ms, slow thread ran 8192 of 131072 elements
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:  even share 16384 elements, 160 ms on the slow thread; 8 threads
+/home/wolfman/Development/libstats/build-ivb-proto/native-checks/guard_run9.txt:[  PASSED  ] 1 test.
+
+=== 2026-12-08 01:59:42  (f) probe build after the library
+probe build exit 0
+probe warnings: 0
+
+=== 2026-12-08 01:59:48  (f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)
+ 01:59:48 up 1 day,  4:58,  1 user,  load average: 2.36, 4.11, 3.21
+lib_rule exit 0
+ 02:00:33 up 1 day,  4:59,  1 user,  load average: 2.80, 3.97, 3.20
+lib_rule2 exit 0
+ 02:01:18 up 1 day,  5:00,  1 user,  load average: 3.15, 3.91, 3.22
+lib_rule3 exit 0
+BitIdentical=0 rows: 0
+BitIdentical=1 rows: 0
+      3 # sched_probe T=8 shared_dist=0 threads_env=- gap=busy wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=0
+      3 # sched_probe T=8 shared_dist=0 threads_env=- gap=sleep wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=470,RunnersOnP=7,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=7,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=461,RunnersOnP=7,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=7,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=480,RunnersOnP=6,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=472,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=448,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=437,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=49,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=462,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=458,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=461,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=449,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=479,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=474,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=447,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=437,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=462,RunnersOnP=5,MaxRunnersOnP=5,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=458,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=463,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=447,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,busy,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=6,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=477,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=471,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,busy,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=447,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,10000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=4,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,2000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=437,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,Poisson,15000,20000,8,sleep,ElementsPerHelper=657,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=462,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,10000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=5,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=6,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,2000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=453,RunnersOnP=5,MaxRunnersOnP=8,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+#lib,LogNormal,15000,20000,8,sleep,ElementsPerHelper=1811,FloorHelpers=7,CallsOnP=50,RunnersOnP=5,MaxRunnersOnP=7,OverOnP=0,CallsOnE=0,RunnersOnE=0,MaxRunnersOnE=0
+
+=== 2026-12-08 02:02:03  done
+governor after: schedutil
+ 02:02:03 up 1 day,  5:01,  1 user,  load average: 3.71, 3.97, 3.27

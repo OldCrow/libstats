@@ -1,0 +1,283 @@
+Test project C:/Users/gdwol/Development/libstats-proto-pool-wake/build-clangcl
+        Start  90: test_concurrency_stress
+  1/139 Test  #90: test_concurrency_stress ........................   Passed  149.12 sec
+        Start  84: test_snapshot_consistency
+        Start  91: test_distribution_identities
+        Start  87: test_contract_gates
+        Start  39: test_discrete_basic
+        Start  93: test_vonmises_cdf_accuracy
+        Start  38: test_exponential_enhanced
+  2/139 Test  #93: test_vonmises_cdf_accuracy .....................   Passed    2.39 sec
+  3/139 Test  #39: test_discrete_basic ............................   Passed    4.78 sec
+        Start  47: test_gamma_enhanced
+        Start  31: test_gaussian_basic
+  4/139 Test  #91: test_distribution_identities ...................   Passed   16.43 sec
+        Start  32: test_gaussian_enhanced
+  5/139 Test  #47: test_gamma_enhanced ............................   Passed   10.12 sec
+  6/139 Test  #87: test_contract_gates ............................   Passed   16.78 sec
+  7/139 Test  #38: test_exponential_enhanced ......................   Passed   11.10 sec
+        Start 128: test_gaussian_basic_dynamic
+        Start   4: test_platform_optimizations
+        Start  40: test_discrete_enhanced
+  8/139 Test  #31: test_gaussian_basic ............................   Passed   13.91 sec
+  9/139 Test  #84: test_snapshot_consistency ......................   Passed   30.21 sec
+        Start  17: test_thread_pool
+        Start  42: test_uniform_basic
+ 10/139 Test #128: test_gaussian_basic_dynamic ....................   Passed   13.90 sec
+        Start  45: test_poisson_enhanced
+ 11/139 Test   #4: test_platform_optimizations ....................   Passed   13.74 sec
+ 12/139 Test  #32: test_gaussian_enhanced .........................   Passed   18.10 sec
+        Start  33: test_gaussian_analysis
+        Start  68: test_copy_move_cache
+ 13/139 Test  #40: test_discrete_enhanced .........................   Passed   11.10 sec
+ 14/139 Test  #17: test_thread_pool ...............................   Passed    9.14 sec
+        Start  49: test_chi_squared_enhanced
+        Start   5: test_simd_policy
+ 15/139 Test  #42: test_uniform_basic .............................   Passed   10.83 sec
+        Start  37: test_exponential_basic
+ 16/139 Test  #45: test_poisson_enhanced ..........................   Passed    9.91 sec
+ 17/139 Test  #33: test_gaussian_analysis .........................   Passed    8.28 sec
+ 18/139 Test  #68: test_copy_move_cache ...........................   Passed    6.74 sec
+ 19/139 Test  #49: test_chi_squared_enhanced ......................   Passed    4.95 sec
+        Start  52: test_beta_basic
+        Start 107: test_cauchy_basic
+        Start   8: test_simd_neon_log_accuracy
+        Start  43: test_uniform_enhanced
+ 20/139 Test   #5: test_simd_policy ...............................   Passed    9.45 sec
+        Start 106: test_laplace_enhanced
+ 21/139 Test  #37: test_exponential_basic .........................   Passed    8.72 sec
+ 22/139 Test  #52: test_beta_basic ................................   Passed    7.28 sec
+ 23/139 Test #107: test_cauchy_basic ..............................   Passed    5.24 sec
+ 24/139 Test   #8: test_simd_neon_log_accuracy ....................   Passed    4.11 sec
+        Start  63: test_von_mises_enhanced
+        Start  75: test_beta_quantile_accuracy
+        Start   9: test_simd_neon_cos_accuracy
+        Start 125: test_integration_workflow
+ 25/139 Test  #43: test_uniform_enhanced ..........................   Passed   10.47 sec
+ 26/139 Test #106: test_laplace_enhanced ..........................   Passed    9.07 sec
+ 27/139 Test  #63: test_von_mises_enhanced ........................   Passed    7.66 sec
+ 28/139 Test  #75: test_beta_quantile_accuracy ....................   Passed    5.71 sec
+        Start 104: test_discrete_quantile_bounds
+        Start  78: test_tail_and_tie_accuracy
+        Start 124: test_gumbel_enhanced
+        Start  19: test_work_stealing_pool
+ 29/139 Test   #9: test_simd_neon_cos_accuracy ....................   Passed    9.91 sec
+        Start  69: test_support_boundary_gates
+ 30/139 Test #125: test_integration_workflow ......................   Passed   10.18 sec
+ 31/139 Test #104: test_discrete_quantile_bounds ..................   Passed    7.91 sec
+ 32/139 Test  #78: test_tail_and_tie_accuracy .....................   Passed    5.89 sec
+ 33/139 Test #124: test_gumbel_enhanced ...........................   Passed    4.40 sec
+        Start 123: test_gumbel_basic
+        Start 112: test_truncated_normal_enhanced
+        Start 127: test_dynamic_linking
+        Start  61: test_rayleigh_enhanced
+ 34/139 Test  #19: test_work_stealing_pool ........................   Passed    8.94 sec
+        Start  81: test_vector_expm1
+ 35/139 Test  #69: test_support_boundary_gates ....................   Passed    9.51 sec
+ 36/139 Test #123: test_gumbel_basic ..............................   Passed    7.81 sec
+ 37/139 Test #127: test_dynamic_linking ...........................   Passed    4.75 sec
+        Start  25: test_parallel_backend_selection
+        Start  36: test_batch_math_regressions
+        Start  92: test_io_fit_fuzz
+ 38/139 Test #112: test_truncated_normal_enhanced .................   Passed   11.44 sec
+ 39/139 Test  #61: test_rayleigh_enhanced .........................   Passed    8.48 sec
+        Start 116: test_erlang_enhanced
+        Start  44: test_poisson_basic
+ 40/139 Test  #81: test_vector_expm1 ..............................   Passed   10.58 sec
+ 41/139 Test  #25: test_parallel_backend_selection ................   Passed    8.77 sec
+ 42/139 Test  #36: test_batch_math_regressions ....................   Passed    7.40 sec
+        Start  14: test_statistical_utilities
+        Start  23: test_parallel_execution_integration
+        Start 114: test_bernoulli_enhanced
+ 43/139 Test  #92: test_io_fit_fuzz ...............................   Passed   11.04 sec
+ 44/139 Test #116: test_erlang_enhanced ...........................   Passed    8.28 sec
+        Start   6: test_simd_dispatch_gates
+        Start  30: test_performance_initialization
+ 45/139 Test  #44: test_poisson_basic .............................   Passed   16.06 sec
+ 46/139 Test  #14: test_statistical_utilities .....................   Passed   14.32 sec
+ 47/139 Test  #23: test_parallel_execution_integration ............   Passed   12.07 sec
+        Start  24: test_parallel_execution_comprehensive
+        Start  76: test_student_t_tails
+        Start  50: test_student_t_basic
+ 48/139 Test #114: test_bernoulli_enhanced ........................   Passed   14.72 sec
+ 49/139 Test   #6: test_simd_dispatch_gates .......................   Passed   13.40 sec
+        Start 121: test_logistic_basic
+        Start  77: test_log_beta_and_pvalues
+ 50/139 Test  #30: test_performance_initialization ................   Passed   16.37 sec
+ 51/139 Test  #24: test_parallel_execution_comprehensive ..........   Passed    7.87 sec
+ 52/139 Test  #76: test_student_t_tails ...........................   Passed    6.95 sec
+        Start 126: test_copy_move_fix
+        Start  62: test_von_mises_basic
+        Start 119: test_inverse_gamma_basic
+ 53/139 Test  #50: test_student_t_basic ...........................   Passed   16.74 sec
+ 54/139 Test #121: test_logistic_basic ............................   Passed   15.14 sec
+        Start  80: test_vector_log1p
+        Start 113: test_bernoulli_basic
+ 55/139 Test  #77: test_log_beta_and_pvalues ......................   Passed   17.35 sec
+ 56/139 Test #126: test_copy_move_fix .............................   Passed   14.82 sec
+ 57/139 Test  #62: test_von_mises_basic ...........................   Passed   11.76 sec
+        Start  48: test_chi_squared_basic
+        Start  99: test_binomial_enhanced
+        Start 103: test_geometric_enhanced
+ 58/139 Test #119: test_inverse_gamma_basic .......................   Passed   14.49 sec
+ 59/139 Test  #80: test_vector_log1p ..............................   Passed    7.97 sec
+        Start  15: test_discrete_analysis
+        Start 117: test_fisher_f_basic
+ 60/139 Test #113: test_bernoulli_basic ...........................   Passed    8.99 sec
+ 61/139 Test  #48: test_chi_squared_basic .........................   Passed    7.05 sec
+ 62/139 Test  #99: test_binomial_enhanced .........................   Passed    5.50 sec
+        Start 105: test_laplace_basic
+        Start  28: test_performance_dispatcher
+        Start 101: test_negative_binomial_enhanced
+ 63/139 Test #103: test_geometric_enhanced ........................   Passed    9.20 sec
+ 64/139 Test  #15: test_discrete_analysis .........................   Passed    7.76 sec
+        Start  53: test_beta_enhanced
+        Start   1: test_constants
+ 65/139 Test #117: test_fisher_f_basic ............................   Passed    9.63 sec
+ 66/139 Test #105: test_laplace_basic .............................   Passed    8.28 sec
+ 67/139 Test  #28: test_performance_dispatcher ....................   Passed    6.44 sec
+        Start   3: test_simd_comprehensive
+        Start  60: test_rayleigh_basic
+        Start  41: test_atomic_parameters
+ 68/139 Test #101: test_negative_binomial_enhanced ................   Passed   15.44 sec
+ 69/139 Test  #53: test_beta_enhanced .............................   Passed   13.39 sec
+        Start  71: test_corvus_adoption_guards
+        Start  59: test_weibull_enhanced
+ 70/139 Test   #1: test_constants .................................   Passed   16.27 sec
+ 71/139 Test   #3: test_simd_comprehensive ........................   Passed   14.94 sec
+ 72/139 Test  #60: test_rayleigh_basic ............................   Passed   13.40 sec
+        Start  73: test_incomplete_gamma_beta_accuracy
+        Start 108: test_cauchy_enhanced
+        Start  67: test_batch_nan_gates
+ 73/139 Test  #41: test_atomic_parameters .........................   Passed   19.95 sec
+ 74/139 Test  #71: test_corvus_adoption_guards ....................   Passed   13.91 sec
+        Start  56: test_pareto_basic
+        Start 100: test_negative_binomial_basic
+ 75/139 Test  #59: test_weibull_enhanced ..........................   Passed   19.77 sec
+ 76/139 Test  #73: test_incomplete_gamma_beta_accuracy ............   Passed   16.57 sec
+ 77/139 Test #108: test_cauchy_enhanced ...........................   Passed   11.36 sec
+        Start  55: test_lognormal_enhanced
+        Start  11: test_numerical_safety
+        Start  72: test_probit_accuracy
+ 78/139 Test  #67: test_batch_nan_gates ...........................   Passed   14.55 sec
+ 79/139 Test  #56: test_pareto_basic ..............................   Passed   12.17 sec
+        Start 120: test_inverse_gamma_enhanced
+        Start  88: test_survival_tails
+ 80/139 Test #100: test_negative_binomial_basic ...................   Passed   15.96 sec
+ 81/139 Test  #55: test_lognormal_enhanced ........................   Passed    9.80 sec
+ 82/139 Test  #11: test_numerical_safety ..........................   Passed    7.85 sec
+        Start 109: test_half_normal_basic
+        Start 111: test_truncated_normal_basic
+        Start  16: test_goodness_of_fit
+ 83/139 Test  #72: test_probit_accuracy ...........................   Passed   12.27 sec
+ 84/139 Test #120: test_inverse_gamma_enhanced ....................   Passed   10.93 sec
+        Start  70: test_portable_fma
+        Start  51: test_student_t_enhanced
+ 85/139 Test  #88: test_survival_tails ............................   Passed   10.33 sec
+ 86/139 Test #109: test_half_normal_basic .........................   Passed    8.48 sec
+ 87/139 Test #111: test_truncated_normal_basic ....................   Passed    5.31 sec
+        Start  83: test_discrete_pmf_accuracy
+        Start 110: test_half_normal_enhanced
+        Start  89: check_inline_member_definitions
+ 88/139 Test  #16: test_goodness_of_fit ...........................   Passed    8.28 sec
+ 89/139 Test  #70: test_portable_fma ..............................   Passed    6.75 sec
+        Start  66: test_log_special_gates
+        Start   2: test_cpu_detection
+ 90/139 Test  #51: test_student_t_enhanced ........................   Passed   12.64 sec
+ 91/139 Test  #83: test_discrete_pmf_accuracy .....................   Passed   11.42 sec
+        Start  94: test_von_mises_tails
+        Start  79: test_gamma_density_accuracy
+ 92/139 Test #110: test_half_normal_enhanced ......................   Passed   11.97 sec
+ 93/139 Test  #89: check_inline_member_definitions ................   Passed   10.14 sec
+ 94/139 Test  #66: test_log_special_gates .........................   Passed   10.10 sec
+        Start  29: test_system_capabilities
+        Start  98: test_binomial_basic
+        Start  13: test_math_comprehensive
+ 95/139 Test   #2: test_cpu_detection .............................   Passed   13.48 sec
+ 96/139 Test  #94: test_von_mises_tails ...........................   Passed    7.67 sec
+        Start   7: test_simd_neon_exp_accuracy
+        Start  34: test_poisson_analysis
+ 97/139 Test  #79: test_gamma_density_accuracy ....................   Passed    9.66 sec
+ 98/139 Test  #29: test_system_capabilities .......................   Passed    8.54 sec
+ 99/139 Test  #98: test_binomial_basic ............................   Passed    6.18 sec
+        Start 102: test_geometric_basic
+        Start  54: test_lognormal_basic
+        Start  97: test_parallel_exception_propagation
+100/139 Test  #13: test_math_comprehensive ........................   Passed   11.18 sec
+101/139 Test   #7: test_simd_neon_exp_accuracy ....................   Passed    9.88 sec
+        Start  96: test_gaussian_cdf_accuracy
+        Start  26: test_benchmark_basic
+102/139 Test  #34: test_poisson_analysis ..........................   Passed   11.65 sec
+103/139 Test #102: test_geometric_basic ...........................   Passed   10.16 sec
+104/139 Test  #54: test_lognormal_basic ...........................   Passed    8.68 sec
+        Start 118: test_fisher_f_enhanced
+        Start  95: test_lognormal_cdf_accuracy
+        Start 122: test_logistic_enhanced
+105/139 Test  #97: test_parallel_exception_propagation ............   Passed   11.31 sec
+106/139 Test  #96: test_gaussian_cdf_accuracy .....................   Passed    9.15 sec
+        Start  12: test_error_handling_comprehensive
+        Start  64: test_bessel
+107/139 Test  #26: test_benchmark_basic ...........................   Passed   10.07 sec
+108/139 Test #118: test_fisher_f_enhanced .........................   Passed    8.84 sec
+109/139 Test  #95: test_lognormal_cdf_accuracy ....................   Passed    7.31 sec
+        Start 115: test_erlang_basic
+        Start  58: test_weibull_basic
+        Start  82: test_log1p_density_batches
+110/139 Test #122: test_logistic_enhanced .........................   Passed   10.84 sec
+111/139 Test  #12: test_error_handling_comprehensive ..............   Passed    9.40 sec
+        Start  57: test_pareto_enhanced
+        Start 129: test_exponential_basic_dynamic
+112/139 Test  #64: test_bessel ....................................   Passed   10.54 sec
+113/139 Test #115: test_erlang_basic ..............................   Passed    8.44 sec
+114/139 Test  #58: test_weibull_basic .............................   Passed    6.35 sec
+        Start  74: test_gamma_quantile_accuracy
+        Start  65: test_trig_ulp_gates
+        Start 149: test_lognormal_enhanced_timing_split_names
+115/139 Test  #82: test_log1p_density_batches .....................   Passed    7.29 sec
+116/139 Test  #57: test_pareto_enhanced ...........................   Passed    5.31 sec
+        Start 135: test_gamma_enhanced_timing_split_names
+        Start 131: test_math_comprehensive_timing_split_names
+117/139 Test #129: test_exponential_basic_dynamic .................   Passed    4.00 sec
+118/139 Test  #74: test_gamma_quantile_accuracy ...................   Passed    2.65 sec
+        Start 147: test_laplace_enhanced_timing_split_names
+        Start 155: test_weibull_enhanced_timing_split_names
+119/139 Test  #65: test_trig_ulp_gates ............................   Passed    1.29 sec
+        Start  46: test_gamma_basic
+120/139 Test #149: test_lognormal_enhanced_timing_split_names .....   Passed    1.48 sec
+121/139 Test #135: test_gamma_enhanced_timing_split_names .........   Passed    1.47 sec
+122/139 Test #131: test_math_comprehensive_timing_split_names .....   Passed    1.46 sec
+123/139 Test #147: test_laplace_enhanced_timing_split_names .......   Passed    1.45 sec
+        Start 137: test_discrete_enhanced_timing_split_names
+        Start 143: test_uniform_enhanced_timing_split_names
+        Start 133: test_gaussian_enhanced_timing_split_names
+        Start 153: test_rayleigh_enhanced_timing_split_names
+124/139 Test #155: test_weibull_enhanced_timing_split_names .......   Passed    1.47 sec
+        Start 139: test_exponential_enhanced_timing_split_names
+125/139 Test  #46: test_gamma_basic ...............................   Passed    1.46 sec
+        Start  35: test_distribution_analysis
+126/139 Test #137: test_discrete_enhanced_timing_split_names ......   Passed    1.18 sec
+127/139 Test #143: test_uniform_enhanced_timing_split_names .......   Passed    1.18 sec
+128/139 Test #133: test_gaussian_enhanced_timing_split_names ......   Passed    1.17 sec
+129/139 Test #153: test_rayleigh_enhanced_timing_split_names ......   Passed    1.17 sec
+        Start 151: test_pareto_enhanced_timing_split_names
+        Start 141: test_poisson_enhanced_timing_split_names
+        Start 145: test_cauchy_enhanced_timing_split_names
+        Start  18: test_thread_pool_count_override
+130/139 Test #139: test_exponential_enhanced_timing_split_names ...   Passed    1.18 sec
+131/139 Test  #35: test_distribution_analysis .....................   Passed    1.16 sec
+132/139 Test  #18: test_thread_pool_count_override ................   Passed    0.01 sec
+133/139 Test #151: test_pareto_enhanced_timing_split_names ........   Passed    0.04 sec
+134/139 Test #141: test_poisson_enhanced_timing_split_names .......   Passed    0.05 sec
+135/139 Test #145: test_cauchy_enhanced_timing_split_names ........   Passed    0.05 sec
+        Start  22: test_pool_nested_concurrent
+136/139 Test  #22: test_pool_nested_concurrent ....................   Passed    5.16 sec
+        Start  20: test_pool_idle_wake_guards
+137/139 Test  #20: test_pool_idle_wake_guards .....................   Passed    3.37 sec
+        Start  21: test_pool_slow_worker_guard
+138/139 Test  #21: test_pool_slow_worker_guard ....................   Passed    2.05 sec
+        Start  86: test_concurrency_gates
+139/139 Test  #86: test_concurrency_gates .........................   Passed    2.28 sec
+
+100% tests passed out of 139
+
+Total Test time (real) = 404.00 sec

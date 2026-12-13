@@ -1,0 +1,45 @@
+Test project /Users/wolfman/Development/libstats-proto/build-release
+    Start 23: test_pool_submit_batch_rollback (run 1/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.42 sec
+    Start 23: test_pool_submit_batch_rollback (run 2/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.43 sec
+    Start 23: test_pool_submit_batch_rollback (run 3/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 4/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.42 sec
+    Start 23: test_pool_submit_batch_rollback (run 5/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 6/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 7/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.43 sec
+    Start 23: test_pool_submit_batch_rollback (run 8/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.43 sec
+    Start 23: test_pool_submit_batch_rollback (run 9/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.39 sec
+    Start 23: test_pool_submit_batch_rollback (run 10/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 11/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.42 sec
+    Start 23: test_pool_submit_batch_rollback (run 12/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 13/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.42 sec
+    Start 23: test_pool_submit_batch_rollback (run 14/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 15/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.40 sec
+    Start 23: test_pool_submit_batch_rollback (run 16/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 17/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 18/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 19/20)
+    Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+    Start 23: test_pool_submit_batch_rollback (run 20/20)
+1/1 Test #23: test_pool_submit_batch_rollback ...   Passed    0.41 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   8.30 sec

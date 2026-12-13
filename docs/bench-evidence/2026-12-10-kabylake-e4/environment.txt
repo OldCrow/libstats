@@ -1,0 +1,31 @@
+head: d90f8e6dd4ed792225bfc2067c4a2251c879ad3a
+4f21195f2409d94353238968b6ea4b515a5e0691a6f5f593b1c7d4327f6fca69  /Users/wolfman/Development/libstats-kleg/e4/batch_gap_bench
+b27b1bd5cd2b34ffb474b83fd7518406b7e8baab25332bf8b724539ceddae448  /Users/wolfman/Development/libstats-kleg/e4/pool_trace
+42319bd0117154ed357226503f9662b934f81f270edbd72b69ae325c085e0fe7  /Users/wolfman/Development/libstats-proto/build-release/libstats.a
+logical CPUs: 8; LIBSTATS_THREAD_COUNT unset
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ lidwake              1
+ autopoweroff         1
+ lowpowermode         0
+ standbydelayhigh     86400
+ autopoweroffdelay    259200
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1 (sleep prevented by caffeinate, caffeinate, Claude, caffeinate, caffeinate)
+ tcpkeepalive         1
+ halfdim              1
+ acwake               0
+ disksleep            10
+22:05  up 12 days,  1:22, 1 user, load averages: 7.76 4.98 4.19

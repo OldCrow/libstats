@@ -1,0 +1,17 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=busy wake=batch
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners
+GammaCDF,15000,0,8,guided,65.353,62.000,75.783,991,1,busy,0.0,batch
+#trace,GammaCDF,15000,0,8,guided,3.8,0.179,319.2,495.8,12.8,869.2,977.7,718.3,8
+GammaCDF,15000,0,8,guidedNC,63.711,61.692,70.894,1021,1,busy,0.0,batch
+#trace,GammaCDF,15000,0,8,guidedNC,4.0,0.000,0.0,464.4,8.7,854.5,952.8,717.4,8
+GammaCDF,15000,0,8,guidedJ,62.817,61.636,68.397,1038,1,busy,0.0,batch
+#trace,GammaCDF,15000,0,8,guidedJ,3.9,0.185,313.1,497.4,5.9,843.7,940.0,715.1,8
+GammaCDF,20000,0,8,guided,62.133,61.644,66.410,789,1,busy,0.0,batch
+#trace,GammaCDF,20000,0,8,guided,3.8,0.182,315.0,497.0,13.8,1147.1,1240.0,1017.3,8
+GammaCDF,20000,0,8,guidedNC,62.383,61.692,68.877,779,1,busy,0.0,batch
+#trace,GammaCDF,20000,0,8,guidedNC,3.8,0.000,0.0,464.5,5.9,1149.3,1244.4,1017.8,8
+GammaCDF,20000,0,8,guidedJ,62.125,61.685,66.767,788,1,busy,0.0,batch
+#trace,GammaCDF,20000,0,8,guidedJ,3.7,0.176,315.6,495.4,5.6,1145.2,1239.8,1017.2,8
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

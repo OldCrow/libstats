@@ -1,0 +1,39 @@
+2026-12-06T02:53:33Z load=1.95 e2 floor start t=8 join_us=50 join_alt=100 sizes=4096,6000,10000,15000,25000 rounds=2 cpu_tag=0 smoke=0
+2026-12-06T02:53:33Z load=1.95 waiting 180s
+2026-12-06T02:56:33Z load=1.35 start gap=busy join_us=50 trace=0 r1_busy_cheap.csv
+2026-12-06T03:16:14Z load=4.43 end exit=0
+2026-12-06T03:19:44Z load=1.97 start gap=busy join_us=100 trace=0 r1_busy_cheap_j100.csv
+2026-12-06T03:26:48Z load=4.79 end exit=0
+2026-12-06T03:28:33Z load=1.86 start gap=busy join_us=50 trace=1 trace_r1_busy_cheap.txt
+2026-12-06T03:31:21Z load=5.06 end exit=0
+2026-12-06T03:34:07Z load=1.87 start gap=sleep join_us=50 trace=0 r1_sleep_cheap.csv
+2026-12-06T03:47:21Z load=3.19 end exit=0
+2026-12-06T03:49:36Z load=1.72 start gap=sleep join_us=50 trace=0 r1_sleep_gamma.csv
+2026-12-06T03:52:18Z load=2.56 end exit=0
+2026-12-06T03:53:18Z load=1.94 start gap=sleep join_us=100 trace=0 r1_sleep_cheap_j100.csv
+2026-12-06T03:58:03Z load=2.82 end exit=0
+2026-12-06T04:00:03Z load=1.96 start gap=sleep join_us=100 trace=0 r1_sleep_gamma_j100.csv
+2026-12-06T04:01:03Z load=2.54 end exit=0
+2026-12-06T04:02:33Z load=1.97 start gap=sleep join_us=50 trace=1 trace_r1_sleep_cheap.txt
+2026-12-06T04:04:26Z load=3.30 end exit=0
+2026-12-06T04:05:41Z load=1.97 start gap=sleep join_us=50 trace=1 trace_r1_sleep_gamma.txt
+2026-12-06T04:06:04Z load=2.06 end exit=0
+2026-12-06T04:06:19Z load=1.75 start gap=sleep join_us=50 trace=0 r2_sleep_cheap.csv
+2026-12-06T04:19:34Z load=3.34 end exit=0
+2026-12-06T04:21:04Z load=1.85 start gap=sleep join_us=50 trace=0 r2_sleep_gamma.csv
+2026-12-06T04:23:46Z load=2.52 end exit=0
+2026-12-06T04:25:01Z load=1.81 start gap=sleep join_us=100 trace=0 r2_sleep_cheap_j100.csv
+2026-12-06T04:29:46Z load=4.06 end exit=0
+2026-12-06T04:31:46Z load=1.97 start gap=sleep join_us=100 trace=0 r2_sleep_gamma_j100.csv
+2026-12-06T04:32:46Z load=2.43 end exit=0
+2026-12-06T04:33:31Z load=1.98 start gap=sleep join_us=50 trace=1 trace_r2_sleep_cheap.txt
+2026-12-06T04:35:24Z load=3.77 end exit=0
+2026-12-06T04:37:09Z load=1.87 start gap=sleep join_us=50 trace=1 trace_r2_sleep_gamma.txt
+2026-12-06T04:37:32Z load=1.99 end exit=0
+2026-12-06T04:37:32Z load=1.99 start gap=busy join_us=50 trace=0 r2_busy_cheap.csv
+2026-12-06T04:57:13Z load=3.93 end exit=0
+2026-12-06T04:59:14Z load=1.93 start gap=busy join_us=100 trace=0 r2_busy_cheap_j100.csv
+2026-12-06T05:06:17Z load=4.43 end exit=0
+2026-12-06T05:07:32Z load=1.97 start gap=busy join_us=50 trace=1 trace_r2_busy_cheap.txt
+2026-12-06T05:10:20Z load=3.68 end exit=0
+2026-12-06T05:10:20Z load=3.68 e2 floor DONE

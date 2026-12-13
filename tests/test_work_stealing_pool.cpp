@@ -311,3 +311,39 @@ TEST(WorkStealingPool, ParallelForPerCallFencePreventsDataRace) {
     std::cout << "  Per-call fence verified: sum=" << sum.load() << " (expected " << data.size()
               << ")\n";
 }
+
+// Task sizing (#323 as revised 2026-11-28; slice_ranges.h). parallelForSlices submits one task per
+// worker, each an even range of 64-element blocks, so every worker gets work whatever the slice
+// count. The task count is read from the pool's own statistics, so the check is exact. Runs of
+// ceil(S / T) whole slices, the sizing before, left workers idle: 5, 6 and 9 slices on 4 workers
+// made 3 tasks each, which fails here. Also checked: every element is covered once, and no call
+// is below 64 elements or a sub-block length except the one ending at count (#191).
+TEST(WorkStealingPool, ParallelForSlicesSubmitsOneTaskPerWorker) {
+    constexpr std::size_t kWorkers = 4;
+    WorkStealingPool pool(kWorkers);
+    const std::size_t slice = stats::arch::get_min_elements_for_parallel();
+    for (const std::size_t numSlices :
+         {std::size_t{4}, std::size_t{5}, std::size_t{6}, std::size_t{9}, std::size_t{13}}) {
+        const std::size_t count = numSlices * slice + slice / 2 + 7;
+        std::vector<std::atomic<int>> covered(count);
+        std::atomic<int> badCalls{0};
+        pool.resetStatistics();
+        pool.parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
+            const bool lastCall = start + len == count;
+            if (start + len > count || len < 64 || (!lastCall && len % 64 != 0)) {
+                badCalls.fetch_add(1);
+                return;
+            }
+            for (std::size_t i = start; i < start + len; ++i)
+                covered[i].fetch_add(1);
+        });
+        pool.waitForAll();  // tasksExecuted is counted after a task's latch releases the caller
+        EXPECT_EQ(badCalls.load(), 0) << "a call broke the #191 shape";
+        std::size_t uncovered = 0;
+        for (std::size_t i = 0; i < count; ++i)
+            uncovered += covered[i].load() == 1 ? 0 : 1;
+        EXPECT_EQ(uncovered, 0u) << numSlices << " slices: elements not covered exactly once";
+        EXPECT_EQ(pool.getStatistics().tasksExecuted, kWorkers)
+            << numSlices << " slices on " << kWorkers << " workers";
+    }
+}

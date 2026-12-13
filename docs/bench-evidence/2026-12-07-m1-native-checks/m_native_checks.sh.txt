@@ -1,0 +1,99 @@
+#!/bin/sh
+# M's native checks: dev PLAN.md, "Native-checks runbook (K and M concurrently, then I)".
+# Steps (a)-(f) on build-release, then the E-key table from the #lib lines.
+# Run OUTSIDE the Claude Code sandbox (hw.*cachesize). Nothing here commits.
+# Usage: m_native_checks.sh [main|locked]
+#   main   : (a)-(f), lib_rule{,2,3}.txt           (default)
+#   locked : one more pass into lib_rule_locked.txt (the runbook's repeat
+#            if the sleeping cells start on P; run with the screen locked)
+set -u
+ROOT=/Users/wolfman/Development/libstats-proto-pool-wake
+B=$ROOT/build-release
+W=/Users/wolfman/Development/libstats-m-2026-12-07/native-checks
+PART=${1:-main}
+mkdir -p "$W"
+cd "$ROOT" || exit 1
+
+step() { printf '\n=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+
+probe_pass() {  # $1 = output file
+    uptime
+    for m in busy sleep; do
+        env -u LIBSTATS_THREAD_COUNT SCHED_GAP=$m "$W/sched_probe" \
+            Poisson,LogNormal 10000,15000 2000,20000 vec,lib
+    done > "$W/$1" 2>&1
+    echo "$1 exit $?"
+}
+
+ekey_table() {  # $@ = files
+    printf '%s\n' "file gap row size gapus FloorH EKeyFrac CallsOnP medRunP maxRunP OverOnP CallsOnE medRunE maxRunE"
+    for f in "$@"; do
+        awk -F, -v f="$(basename "$f")" '
+            /^#lib/ {
+                for (i = 7; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+                n = v["CallsOnP"] + v["CallsOnE"]
+                printf "%s %s %s %s %s %s %.3f %s %s %s %s %s %s %s\n", f, $6, $2, $3, $4,
+                    v["FloorHelpers"], (n ? v["CallsOnE"] / n : 0), v["CallsOnP"], v["RunnersOnP"],
+                    v["MaxRunnersOnP"], v["OverOnP"], v["CallsOnE"], v["RunnersOnE"], v["MaxRunnersOnE"]
+            }' "$f"
+    done | sort -k2,2 -k3,3 -k4,4n -k5,5n -k1,1
+}
+
+main() {
+    step "head and load"
+    git log -1 --format='%H %s'
+    uptime
+    c++ --version | head -1
+    step "(b) Release build, all cores"
+    cmake --build "$B" --parallel > "$W/build.log" 2>&1
+    echo "build exit $?"
+    printf 'warnings: %s\n' "$(grep -c 'warning:' "$W/build.log")"
+    step "(a) system_inspector --quick (expect NEON)"
+    "$B/tools/system_inspector" --quick
+    step "(c) correctness, -j 4 (expect 138/138)"
+    ctest --test-dir "$B" --output-on-failure -LE "timing|benchmark" -j 4 > "$W/ctest.log" 2>&1
+    echo "ctest exit $?"
+    tail -4 "$W/ctest.log"
+    step "(d) identity at default, 4 and 7 threads (exit 0, mismatched=0, one hash)"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=4 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=7 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity scalar
+    echo "scalar control exit $? (expect 2, mismatched > 0)"
+    step "(e) slow-worker guard x5"
+    ctest --test-dir "$B" -R test_pool_slow_worker_guard --repeat until-fail:5 --output-on-failure > "$W/guard5.log" 2>&1
+    echo "guard exit $?"
+    grep -E 'tests passed|Passed|Failed|elements|ms' "$W/guard5.log" | tail -12
+    step "(f) probe build after the library (NEON: no x86 definitions)"
+    c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -Iinclude -Iinclude/libstats -Ibuild-release/generated \
+        -isystem build-release/_deps/corvus-src/include tools/bench/sched_probe.cpp \
+        build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a -L/opt/homebrew/lib \
+        -lhwy -lhwy_contrib -lpthread -o "$W/sched_probe" > "$W/probe_build.log" 2>&1
+    echo "probe build exit $?"
+    printf 'probe warnings: %s\n' "$(grep -c 'warning:' "$W/probe_build.log")"
+    step "(f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)"
+    for f in lib_rule.txt lib_rule2.txt lib_rule3.txt; do probe_pass "$f"; done
+    printf 'BitIdentical=0 rows: %s\n' "$(cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=0')"
+    printf 'BitIdentical=1 rows: %s\n' "$(cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=1')"
+    grep -h '^# sched_probe' "$W"/lib_rule*.txt | sed 's/gap=[a-z]*//' | sort | uniq -c
+    step "M adds: the E-key table (#lib lines)"
+    ekey_table "$W/lib_rule.txt" "$W/lib_rule2.txt" "$W/lib_rule3.txt"
+}
+
+locked() {
+    step "locked-screen repeat (one pass)"
+    probe_pass lib_rule_locked.txt
+    printf 'BitIdentical=0 rows: %s\n' "$(grep -c 'BitIdentical=0' "$W/lib_rule_locked.txt")"
+    ekey_table "$W/lib_rule_locked.txt"
+}
+
+{
+    case $PART in
+        main) main ;;
+        locked) locked ;;
+        *) echo "usage: $0 [main|locked]"; exit 2 ;;
+    esac
+} 2>&1 | tee -a "$W/run.txt"

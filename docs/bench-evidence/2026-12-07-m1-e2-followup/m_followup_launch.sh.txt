@@ -1,0 +1,59 @@
+#!/bin/bash
+# Step 5 E2 stage 2 follow-ups on M (dev's PLAN.md, "Stage 2 follow-ups"): the bounded spin
+# against yield and the E-cluster key. tools/bench/e2_followup_run.sh unchanged, T=8, PART=both
+# (PART=wait or ekey runs one part), with M's ambient-CPU gate in place of its load gate: PROBE is
+# m_gate_probe.sh, which gates and then runs bin/sched_probe, and MAX_LOAD is set high. Launch
+# detached, outside the Claude Code sandbox, screen locked, under caffeinate. Nothing is committed
+# or pushed. SMOKE=1: the script's one short round, no gate, sandbox allowed.
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-12-06
+P=$M/bin/sched_probe
+GP=$M/m_gate_probe.sh
+SMOKE="${SMOKE:-0}"
+PART="${PART:-both}"
+T=8
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include cmake CMakeLists.txt tools/bench)" ] || { echo "library, probe or tool sources are dirty" >&2; exit 1; }
+[ -x "$P" ] || { echo "missing $P" >&2; exit 1; }
+[ "$P" -nt "$WB/libstats.a" ] || { echo "probe older than its library" >&2; exit 1; }
+[ "$P" -nt "$W/tools/bench/sched_probe.cpp" ] || { echo "probe older than its source" >&2; exit 1; }
+[ "$GP" -nt "$WB/libstats.a" ] || { echo "gate wrapper older than the library (e2_followup_run.sh would refuse it)" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/e2followup-${stamp}_sha-${sha}"
+[ "$SMOKE" = 1 ] && O="$M/smoke-e2followup-${stamp}_sha-${sha}"
+mkdir -p "$O"
+caffeinate -is -w $$ &
+{
+  echo "date_utc:    $stamp"
+  echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+  echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+  echo "kernel:      $(uname -srm)"
+  echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+  echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+  echo "compiler:    $(c++ --version | head -1)"
+  echo "build_type:  $(grep -m1 'CMAKE_BUILD_TYPE:' "$WB/CMakeCache.txt" | cut -d= -f2)"
+  echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+  echo "uptime:      $(uptime)"
+  echo "run line:    PROBE=m_gate_probe.sh (gate, then bin/sched_probe) LIB=build-release/libstats.a T=$T MAX_LOAD=1000 (unused) PART=$PART tools/bench/e2_followup_run.sh"
+  echo "gate:        ambient CPU < 8% in two consecutive 10 s windows before each process, noise processes suspended through it"
+  echo "suspended during the runs: $(grep -m1 '^SUSPEND=' "$GP" | cut -d= -f2-)"
+  echo "binaries:"
+  shasum -a 256 "$P" "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$W/tools/bench/sched_probe.cpp" "$W/tools/bench/e2_followup_run.sh" "$GP"
+  echo "sleep check: $(python3 -c 'import time;t=time.perf_counter();[time.sleep(0.002) for _ in range(200)];print(round((time.perf_counter()-t)/200*1e3,3),"ms per 2 ms sleep, unlocked")')"
+  echo
+  echo "clock policy (pmset -g):"
+  pmset -g
+  echo
+  "$WB/tools/system_inspector" --quick
+} > "$O/environment_m.txt" 2>&1
+[ "$SMOKE" = 1 ] || grep -Eq '^L2 +[1-9]' "$O/environment_m.txt" || { echo "cache sizes not visible: sandbox? ABORT" | tee "$O/ABORT.txt" >&2; exit 1; }
+echo "$(date -u '+%FT%TZ') launcher: sha=$sha smoke=$SMOKE out=$O" >> "$O/run.txt"
+PROBE="$GP" LIB="$WB/libstats.a" OUT="$O" T=$T MAX_LOAD=1000 SMOKE="$SMOKE" PART="$PART" "$W/tools/bench/e2_followup_run.sh"
+rc=$?
+echo "$(date -u '+%FT%TZ') launcher: e2_followup_run.sh exit=$rc" >> "$O/run.txt"
+exit $rc

@@ -1,0 +1,60 @@
+== fixed_direct run 1
+  idle 2 s: 0.093239 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2212 ms)
+  submit -> task entry over 25 trials: median 0.070034 ms, min 0.013784 ms, max 0.094634 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (252 ms)
+[  PASSED  ] 2 tests.
+== fixed_direct run 2
+  idle 2 s: 0.043433 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2211 ms)
+  submit -> task entry over 25 trials: median 0.04662 ms, min 0.008923 ms, max 0.107272 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (252 ms)
+[  PASSED  ] 2 tests.
+== fixed_direct run 3
+  idle 2 s: 0.089289 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2212 ms)
+  submit -> task entry over 25 trials: median 0.075701 ms, min 0.011822 ms, max 0.098004 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (252 ms)
+[  PASSED  ] 2 tests.
+== fixed_direct run 4
+  idle 2 s: 0.091431 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2212 ms)
+  submit -> task entry over 25 trials: median 0.074084 ms, min 0.011508 ms, max 0.101823 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (252 ms)
+[  PASSED  ] 2 tests.
+== fixed_direct run 5
+  idle 2 s: 0.094176 ms of CPU, 0 idle worker passes
+[       OK ] PoolIdleWakeGuards.IdleProcessBurnsNoCpu (2212 ms)
+  submit -> task entry over 25 trials: median 0.074635 ms, min 0.01135 ms, max 0.088744 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (252 ms)
+[  PASSED  ] 2 tests.
+== unfixed run 1
+  idle 2 s: 5044.55 ms of CPU, 792595 idle worker passes
+  submit -> task entry over 25 trials: median 0.002619 ms, min 0.000656 ms, max 0.007323 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[  PASSED  ] 1 test.
+ 1 FAILED TEST
+== unfixed run 2
+  idle 2 s: 5206.41 ms of CPU, 780925 idle worker passes
+  submit -> task entry over 25 trials: median 0.002651 ms, min 0.000746 ms, max 0.010382 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[  PASSED  ] 1 test.
+ 1 FAILED TEST
+== unfixed run 3
+  idle 2 s: 5114.7 ms of CPU, 789243 idle worker passes
+  submit -> task entry over 25 trials: median 0.002681 ms, min 0.000891 ms, max 0.012047 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[  PASSED  ] 1 test.
+ 1 FAILED TEST
+== unfixed run 4
+  idle 2 s: 4682.2 ms of CPU, 816992 idle worker passes
+  submit -> task entry over 25 trials: median 0.002368 ms, min 0.000647 ms, max 0.006152 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[  PASSED  ] 1 test.
+ 1 FAILED TEST
+== unfixed run 5
+  idle 2 s: 5154 ms of CPU, 783865 idle worker passes
+  submit -> task entry over 25 trials: median 0.002783 ms, min 0.00069 ms, max 0.009551 ms
+[       OK ] PoolIdleWakeGuards.SubmitWakesAWorker (250 ms)
+[  PASSED  ] 1 test.
+ 1 FAILED TEST

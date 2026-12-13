@@ -602,7 +602,9 @@ void BinomialDistribution::getProbability(std::span<const double> values, std::s
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n, sp,
                                               lp, l1mp);
                 });
@@ -661,7 +663,9 @@ void BinomialDistribution::getLogProbability(std::span<const double> values,
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n,
                                                  sp, lp, l1mp);
                 });
@@ -716,7 +720,9 @@ void BinomialDistribution::getCumulativeProbability(std::span<const double> valu
                 sp = d.p_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start,
                                                         len, n, sp);
                 });

@@ -1,0 +1,29 @@
+Running main() from googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PoolSlowWorkerGuard
+[ RUN      ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+  trial 0: 160.483 ms, slow thread ran 16384 of 65536 elements
+  trial 1: 160.395 ms, slow thread ran 16384 of 65536 elements
+  trial 2: 160.409 ms, slow thread ran 16384 of 65536 elements
+  trial 3: 160.405 ms, slow thread ran 16384 of 65536 elements
+  trial 4: 160.448 ms, slow thread ran 16384 of 65536 elements
+  even share 16384 elements, 160 ms on the slow thread; 4 threads
+/Users/wolfman/Development/libstats-guard-unfixed/tests/test_pool_slow_worker_guard.cpp:118: Failure
+Expected: (mostSlowElements) <= (share * 3 / 4), actual: 16384 vs 12288
+the slow thread ran 16384 elements in one call; an even share is 16384: it holds a fixed share of the batch, not one claimed piece
+
+/Users/wolfman/Development/libstats-guard-unfixed/tests/test_pool_slow_worker_guard.cpp:121: Failure
+Expected: (fastestMs) < (0.75 * shareMs), actual: 160.39487500000001 vs 120
+the fastest call took 160.39487500000001 ms; the slow thread needs 160 ms for an even share: a slow worker sets the call's time
+
+[  FAILED  ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare (818 ms)
+[----------] 1 test from PoolSlowWorkerGuard (818 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (818 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] PoolSlowWorkerGuard.ASlowWorkerHoldsOnePieceNotAShare
+
+ 1 FAILED TEST

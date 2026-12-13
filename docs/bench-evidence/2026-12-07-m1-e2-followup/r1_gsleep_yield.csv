@@ -1,0 +1,20 @@
+# qos worker_asked=unspecified caller_asked=- caller_reads=interactive workgroup=0
+# sched_probe T=8 shared_dist=0 threads_env=8 gap=sleep wake=batch join_us=50 join_wait=yield join_hold=0 ecpus=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical,GapMode,GapAchievedUs,Wake,Floor_us,CostSrc,CostNs,Helpers,EKeyFrac
+GammaCDF,15000,2000,8,vec,338.644,301.233,361.317,125,1,sleep,3009.2,batch,0,-,0.000,0,0.000
+GammaCDF,15000,2000,8,guided,136.953,64.856,233.728,187,1,sleep,3019.2,batch,0,-,0.000,7,0.000
+GammaCDF,15000,2000,8,guidedNC,131.006,63.664,230.067,198,1,sleep,3015.9,batch,0,-,0.000,8,0.000
+GammaCDF,15000,2000,8,guidedJ,136.906,64.950,257.008,188,1,sleep,3016.6,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,vec,592.817,293.636,912.008,26,1,sleep,30022.9,batch,0,-,0.000,0,0.000
+GammaCDF,15000,20000,8,guided,354.714,137.506,477.711,30,1,sleep,30031.4,batch,0,-,0.000,7,0.000
+GammaCDF,15000,20000,8,guidedNC,384.222,107.294,478.811,30,1,sleep,30027.9,batch,0,-,0.000,8,0.000
+GammaCDF,15000,20000,8,guidedJ,340.175,249.558,477.078,31,1,sleep,30010.8,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,vec,322.954,297.496,343.698,106,1,sleep,3006.6,batch,0,-,0.000,0,0.000
+GammaCDF,20000,2000,8,guided,111.746,62.462,195.702,187,1,sleep,3016.2,batch,0,-,0.000,7,0.000
+GammaCDF,20000,2000,8,guidedNC,121.377,62.221,190.260,188,1,sleep,3015.9,batch,0,-,0.000,8,0.000
+GammaCDF,20000,2000,8,guidedJ,122.417,62.615,199.140,186,1,sleep,3016.6,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,vec,596.513,295.808,739.142,26,1,sleep,30015.4,batch,0,-,0.000,0,0.000
+GammaCDF,20000,20000,8,guided,275.481,107.694,474.031,30,1,sleep,30024.5,batch,0,-,0.000,7,0.000
+GammaCDF,20000,20000,8,guidedNC,289.858,107.760,349.629,30,1,sleep,30021.3,batch,0,-,0.000,8,0.000
+GammaCDF,20000,20000,8,guidedJ,337.871,107.535,467.025,30,1,sleep,30022.9,batch,0,-,0.000,7,0.000
+# qos end caller_reads=interactive workers=8 worker_reads=default|default|default|default|default|default|default|default workgroup_join_failures=0

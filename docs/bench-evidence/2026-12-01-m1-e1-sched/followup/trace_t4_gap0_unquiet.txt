@@ -1,0 +1,7 @@
+# sched_probe T=4 shared_dist=0 threads_env=4
+Row,Size,Gap_us,Threads,Schedule,MedianNsPerElement,P10,P90,Calls,BitIdentical
+#trace,Row,Size,Gap_us,Threads,Schedule,SubmitUs,CallerShare,CallerPieceNs,WorkerPieceNs,FirstWorkerStartUs,LastWorkerStartUs,LastEndUs,LongestPieceUs,Runners
+GammaCDF,20000,0,4,guidedNC,86.119,81.600,109.692,530,1
+#trace,GammaCDF,20000,0,4,guidedNC,2.6,0.000,0.0,333.3,3.8,1644.1,1718.8,824.5,4
+GammaCDF,20000,0,4,claim16NC,84.560,81.160,104.677,567,1
+#trace,GammaCDF,20000,0,4,claim16NC,2.6,0.000,0.0,327.2,3.8,1597.5,1687.8,137.2,4

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Wait until the screen is locked, let the machine settle 120 s, then run the
+# locked-screen E-key pass. Launch under caffeinate -is (M sleeps a minute
+# after a lock otherwise). Gives up after 2 h without a lock.
+W=/Users/wolfman/Development/libstats-m-2026-12-07/native-checks
+is_locked() { /usr/sbin/ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; }
+i=0
+until is_locked; do
+    sleep 10; i=$((i + 1))
+    [ $i -ge 720 ] && { echo "$(date) no lock in 2 h; not run"; exit 1; }
+done
+echo "$(date '+%Y-%m-%d %H:%M:%S') screen locked; settling 120 s"
+sleep 120
+is_locked || echo "WARNING: screen unlocked again before the pass"
+/bin/sh "$W/m_native_checks.sh" locked
+is_locked && echo "screen still locked at the end" || echo "WARNING: screen unlocked at the end"

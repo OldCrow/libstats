@@ -10,22 +10,52 @@
  */
 
 // Standard library includes
-#include <chrono>   // for std::chrono::high_resolution_clock
-#include <cmath>    // for mathematical functions
-#include <fstream>  // for std::ifstream (/proc/self/io)
-#include <future>   // for std::future, std::async
+#include <algorithm>  // for std::find, std::min, std::max
+#include <atomic>     // for std::atomic
+#include <chrono>     // for std::chrono::high_resolution_clock
+#include <cmath>      // for mathematical functions
+#include <cstdlib>    // for std::getenv, std::free
+#include <fstream>    // for std::ifstream (/proc/self/io)
+#include <future>     // for std::future, std::async
 #include <gtest/gtest.h>
-#include <iomanip>   // for std::setprecision
-#include <iostream>  // for std::cout, std::endl
-#include <numeric>   // for std::iota, std::accumulate
-#include <random>    // for std::random_device, std::mt19937
-#include <thread>    // for std::thread
-#include <vector>    // for std::vector
+#include <iomanip>    // for std::setprecision
+#include <iostream>   // for std::cout, std::endl
+#include <mutex>      // for std::mutex, std::lock_guard
+#include <numeric>    // for std::iota, std::accumulate
+#include <random>     // for std::random_device, std::mt19937
+#include <stdexcept>  // for std::runtime_error
+#include <string>     // for std::to_string
+#include <thread>     // for std::thread
+#include <vector>     // for std::vector
 
 // Include the enhanced thread_pool.h with Level 0-2 integration
 #include "libstats/platform/thread_pool.h"
 
 using namespace stats;
+
+namespace {
+
+/// LIBSTATS_THREAD_COUNT as the environment has it, empty when unset.
+std::string threadCountVariable() {
+    std::string text;
+#ifdef _WIN32
+    char* buffer = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&buffer, &length, "LIBSTATS_THREAD_COUNT") == 0 && buffer != nullptr)
+        text = buffer;
+    std::free(buffer);
+#else
+    if (const char* s = std::getenv("LIBSTATS_THREAD_COUNT"))
+        text = s;
+#endif
+    return text;
+}
+
+bool threadCountOverridden() {
+    return !threadCountVariable().empty();
+}
+
+}  // namespace
 
 class ThreadPoolTest {
    public:
@@ -160,11 +190,6 @@ class ThreadPoolTest {
 
         // Optimal threads should always be at least 1
         EXPECT_TRUE(optimalThreads > 0);
-
-        // Test that hyperthreading affects thread count calculation
-        if (features.topology.hyperthreading) {
-            EXPECT_TRUE(optimalThreads <= physicalCores);
-        }
 
         std::cout << "  ✓ CPU detection integration working correctly" << std::endl;
     }
@@ -548,9 +573,10 @@ class ThreadPoolTest {
         EXPECT_TRUE(optimalThreads > 0);
         EXPECT_TRUE(optimalThreads <= logicalCores);
 
-        if (features.topology.hyperthreading) {
-            // For CPU-intensive tasks, should prefer physical cores
-            EXPECT_TRUE(optimalThreads <= physicalCores);
+        // One thread per logical CPU since v3.0.0 (the pool design's E1), unless
+        // LIBSTATS_THREAD_COUNT overrides it.
+        if (std::thread::hardware_concurrency() != 0 && !threadCountOverridden()) {
+            EXPECT_EQ(optimalThreads, std::thread::hardware_concurrency());
         }
 
         std::cout << "  ✓ Optimal thread count calculation working correctly" << std::endl;
@@ -788,6 +814,360 @@ TEST(ThreadPoolIntegration, PerformanceScaling) {
 TEST(ThreadPoolIntegration, DocumentationExamples) {
     ThreadPoolTest t;
     t.testDocumentationExamples();
+}
+
+// Range arithmetic (#323 as revised 2026-11-28; slice_ranges.h). For every count and thread count:
+// min(T, count / 64) ranges that tile [0, count) in order; every range starts on a multiple of 64
+// and all but the last are multiples of 64 long; no range is shorter than 64; the ranges' block
+// counts differ by at most one; the longest is at most ceil(blocks / R) blocks plus the remainder.
+// The case that prompted it: 15,000 elements on 12 threads are 12 ranges of at most 1,280 + 24,
+// where the slice-unit runs made 7 tasks and a last one of 2,712.
+TEST(ThreadPoolIntegration, SliceRangesAreBalancedAndBlockAligned) {
+    using stats::detail::kSliceRangeAlign;
+    const std::size_t threadCounts[] = {1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 16, 24};
+    const std::size_t counts[] = {64,    100,   1023,  4096,  4225,  10000,  12500,
+                                  15000, 20000, 25000, 50000, 99999, 200000, 1000003};
+    for (const std::size_t threads : threadCounts) {
+        for (const std::size_t count : counts) {
+            const std::size_t blocks = std::max<std::size_t>(1, count / kSliceRangeAlign);
+            const std::size_t ranges = stats::detail::sliceRangeCount(count, threads);
+            ASSERT_EQ(ranges, std::min(threads, blocks)) << count << " on " << threads;
+            const std::size_t maxLen =
+                ((blocks + ranges - 1) / ranges) * kSliceRangeAlign + count % kSliceRangeAlign;
+            std::size_t expectBegin = 0;
+            std::size_t shortest = count;
+            std::size_t longest = 0;
+            for (std::size_t r = 0; r < ranges; ++r) {
+                const auto range = stats::detail::sliceRange(count, ranges, r);
+                const std::size_t len = range.end - range.begin;
+                EXPECT_EQ(range.begin, expectBegin)
+                    << count << " on " << threads << ", range " << r;
+                EXPECT_EQ(range.begin % kSliceRangeAlign, 0u);
+                EXPECT_GE(len, std::min(count, kSliceRangeAlign));
+                EXPECT_LE(len, maxLen) << count << " on " << threads << ", range " << r;
+                if (r + 1 < ranges) {
+                    EXPECT_EQ(len % kSliceRangeAlign, 0u) << count << " on " << threads;
+                    shortest = std::min(shortest, len);
+                    longest = std::max(longest, len);
+                }
+                expectBegin = range.end;
+            }
+            EXPECT_EQ(expectBegin, count) << "ranges do not end at count";
+            if (ranges > 2) {
+                EXPECT_LE(longest - shortest, kSliceRangeAlign) << count << " on " << threads;
+            }
+        }
+    }
+    EXPECT_EQ(stats::detail::sliceRangeCount(15000, 12), 12u);
+    for (std::size_t r = 0; r < 12; ++r) {
+        const auto range = stats::detail::sliceRange(15000, 12, r);
+        EXPECT_LE(range.end - range.begin, std::size_t{1280} + 15000 % 64) << "range " << r;
+    }
+}
+
+// The calls parallelForSlices makes (#191, on the job of v3.0.0). Every element is covered once;
+// every call starts on a multiple of 64, is at least 64 and below 2 * slice long; and only the
+// call ending at count may be a sub-block length. With the 1 ms body the helpers have time to
+// join, so more than one thread runs calls.
+TEST(ThreadPoolIntegration, ParallelForSlicesCallsCoverEveryElementInBlockAlignedCalls) {
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    constexpr std::size_t slice = 1024;  // the kernels' kBatchSlice
+    const std::size_t count = std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(),
+                                                    (threads + threads / 2) * slice + 664);
+
+    std::vector<std::atomic<int>> covered(count);
+    std::atomic<int> badCalls{0};
+    std::mutex m;
+    std::vector<std::thread::id> ranOn;
+    stats::ParallelUtils::parallelForSlices(count, slice, [&](std::size_t start, std::size_t len) {
+        const bool lastCall = start + len == count;
+        if (start % stats::detail::kSliceRangeAlign != 0 || len >= 2 * slice ||
+            len < stats::detail::kSliceRangeAlign || start + len > count ||
+            (!lastCall && len % stats::detail::kSliceRangeAlign != 0))
+            badCalls.fetch_add(1);
+        for (std::size_t i = start; i < std::min(start + len, count); ++i)
+            covered[i].fetch_add(1);
+        {
+            std::lock_guard<std::mutex> lock(m);
+            if (std::find(ranOn.begin(), ranOn.end(), std::this_thread::get_id()) == ranOn.end())
+                ranOn.push_back(std::this_thread::get_id());
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+
+    EXPECT_EQ(badCalls.load(), 0) << "a call broke the #191 shape";
+    for (std::size_t i = 0; i < count; ++i)
+        ASSERT_EQ(covered[i].load(), 1) << "element " << i;
+    if (threads >= 2) {
+        EXPECT_GE(ranOn.size(), 2u) << "no helper ran a call";
+    }
+}
+
+// A work floor above the batch wakes no helper: the caller makes one call over the whole batch,
+// as VECTORIZED does. A floor of one element is no bar, and the batch is still covered once.
+// On Apple silicon a caller on an efficiency core wakes every helper whatever the floor (the
+// E-cluster key, runSliceJob), so there the woken count decides which shape to check: none woken
+// is the floor's one call on the caller; all woken is the key's split, covered once. The test
+// cannot read the caller's cluster itself, since the thread can move between its read and the
+// library's. `taskpolicy -b` runs the process on the efficiency cores and takes the key's branch.
+TEST(ThreadPoolIntegration, ParallelForSlicesFloorAboveTheBatchIsOneCallOnTheCaller) {
+    constexpr std::size_t slice = 1024;
+    const std::size_t count =
+        std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 20 * slice + 5);
+    auto& pool = stats::ParallelUtils::getGlobalThreadPool();
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    const std::size_t allHelpers = std::min(threads, count / 256) - 1;
+    std::atomic<int> calls{0};
+    std::atomic<std::size_t> elements{0};
+    std::mutex m;
+    std::size_t firstStart = count, firstLen = 0;
+    std::thread::id ranOn;
+    const std::size_t submittedBefore = pool.getSubmittedTaskCount();
+    stats::ParallelUtils::parallelForSlices(count, slice, count + 1,
+                                            [&](std::size_t start, std::size_t len) {
+                                                std::lock_guard<std::mutex> lock(m);
+                                                if (calls.fetch_add(1) == 0) {
+                                                    firstStart = start;
+                                                    firstLen = len;
+                                                    ranOn = std::this_thread::get_id();
+                                                }
+                                                elements.fetch_add(len);
+                                            });
+    const std::size_t woken = pool.getSubmittedTaskCount() - submittedBefore;
+    EXPECT_EQ(elements.load(), count) << "the batch is covered once";
+#if defined(__APPLE__) && defined(__aarch64__)
+    if (woken != 0) {
+        EXPECT_EQ(woken, allHelpers) << "the E-cluster key wakes every helper";
+    } else
+#endif
+    {
+        EXPECT_EQ(woken, 0u);
+        EXPECT_EQ(calls.load(), 1);
+        EXPECT_EQ(firstStart, 0u);
+        EXPECT_EQ(firstLen, count);
+        EXPECT_EQ(ranOn, std::this_thread::get_id());
+    }
+
+    // The helpers woken are the floor's: none above, count / elementsPerHelper below, capped at
+    // one per thread less the caller. On Apple silicon a caller on an efficiency core wakes them
+    // all instead (the E-cluster key), so either count is right there.
+    const auto wokenBy = [&](std::size_t elementsPerHelper) {
+        const std::size_t before = pool.getSubmittedTaskCount();
+        stats::ParallelUtils::parallelForSlices(count, slice, elementsPerHelper,
+                                                [](std::size_t, std::size_t) {});
+        return pool.getSubmittedTaskCount() - before;
+    };
+#if defined(__APPLE__) && defined(__aarch64__)
+    const auto isFloorOrAll = [&](std::size_t woken, std::size_t floor) {
+        return woken == floor || woken == allHelpers;
+    };
+#else
+    const auto isFloorOrAll = [](std::size_t woken, std::size_t floor) { return woken == floor; };
+#endif
+    EXPECT_TRUE(isFloorOrAll(wokenBy(count + 1), 0));
+    EXPECT_TRUE(isFloorOrAll(wokenBy(count / 2), std::min<std::size_t>(2, allHelpers)));
+    EXPECT_EQ(wokenBy(1), allHelpers);
+    EXPECT_EQ(wokenBy(0), allHelpers) << "no floor";
+
+    calls.store(0);
+    elements.store(0);
+    stats::ParallelUtils::parallelForSlices(count, slice, std::size_t{1},
+                                            [&](std::size_t, std::size_t len) {
+                                                calls.fetch_add(1);
+                                                elements.fetch_add(len);
+                                            });
+    EXPECT_EQ(elements.load(), count);
+    if (stats::ThreadPool::getOptimalThreadCount() >= 2) {
+        EXPECT_GT(calls.load(), 1);
+    }
+}
+
+// The #118 contract on the job: every claimed piece is waited for, then the exception of the
+// lowest-starting piece that threw reaches the caller. Two elements throw, each naming itself; the
+// lower one's call sleeps first, so the higher one's exception is recorded first in time and the
+// order has to come from the pieces. The pieces after a throw still run: the batch's last block
+// lies beyond any piece that holds a throwing element (a piece is at most a quarter of the batch
+// with two runners or more).
+TEST(ThreadPoolIntegration, ParallelForSlicesWaitsForAllThenRethrowsLowestPiece) {
+    const std::size_t threads = stats::ThreadPool::getOptimalThreadCount();
+    constexpr std::size_t slice = 1024;
+    const std::size_t count =
+        std::max<std::size_t>(stats::arch::get_min_elements_for_parallel(), 3 * threads * slice);
+    const std::size_t low = count / 3;
+    const std::size_t high = 2 * (count / 3);
+    for (int round = 0; round < 10; ++round) {
+        std::atomic<int> running{0};
+        std::atomic<bool> firstBlock{false};
+        std::atomic<bool> lastBlock{false};
+        try {
+            stats::ParallelUtils::parallelForSlices(
+                count, slice, [&](std::size_t start, std::size_t len) {
+                    struct Running {
+                        std::atomic<int>& n;
+                        explicit Running(std::atomic<int>& r) : n(r) { n.fetch_add(1); }
+                        ~Running() { n.fetch_sub(1); }
+                    } scope(running);
+                    if (start == 0)
+                        firstBlock.store(true);
+                    if (start + len == count)
+                        lastBlock.store(true);
+                    if (start <= low && low < start + len) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                        throw std::runtime_error("low");
+                    }
+                    if (start <= high && high < start + len)
+                        throw std::runtime_error("high");
+                });
+            FAIL() << "no exception reached the caller";
+        } catch (const std::runtime_error& e) {
+            EXPECT_STREQ(e.what(), "low")
+                << "not the lowest piece's exception (round " << round << ")";
+        }
+        EXPECT_EQ(running.load(), 0) << "a call was still running when the exception escaped";
+        EXPECT_TRUE(firstBlock.load());
+        if (threads >= 2) {
+            EXPECT_TRUE(lastBlock.load()) << "the pieces after the throw did not run";
+        }
+    }
+}
+// submitBatch (step 5, E2 stage 1, dev's PLAN.md): n copies of one task in one queue lock and
+// one wake, where n submitVoid calls take a lock, a push and a notify each.
+
+namespace {
+/// Spin until `flag` is set; the tests below hold a one-thread pool busy with it.
+void spinUntil(const std::atomic<bool>& flag) {
+    while (!flag.load(std::memory_order_acquire))
+        std::this_thread::yield();
+}
+}  // namespace
+
+// The guard: a batch takes the queue lock once, whatever n; n submitVoid calls take it n times.
+// Shown failing (2026-12-02, Z) with submitBatch built as a loop of submitVoid: the counts read
+// 4 and 64 where 1 is expected.
+TEST(ThreadPoolSubmitBatch, TakesTheQueueLockOnce) {
+    stats::ThreadPool pool(2);
+    for (const std::size_t n : {std::size_t{1}, std::size_t{4}, std::size_t{64}}) {
+        const std::size_t before = pool.getSubmitLockCount();
+        pool.submitBatch(n, [] {});
+        pool.waitForAll();
+        EXPECT_EQ(pool.getSubmitLockCount() - before, 1u) << "submitBatch(" << n << ")";
+    }
+    const std::size_t before = pool.getSubmitLockCount();
+    for (int i = 0; i < 4; ++i)
+        pool.submitVoid([] {});
+    pool.waitForAll();
+    EXPECT_EQ(pool.getSubmitLockCount() - before, 4u) << "four submitVoid calls";
+}
+
+// The task count: one per submit and submitVoid, n per submitBatch, none for an empty batch.
+TEST(ThreadPoolSubmitBatch, CountsEveryQueuedTask) {
+    stats::ThreadPool pool(2);
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 0u);
+    pool.submitBatch(0, [] {});
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 0u);
+    pool.submitBatch(5, [] {});
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 5u);
+    pool.submitVoid([] {});
+    pool.submit([] {}).get();
+    pool.waitForAll();
+    EXPECT_EQ(pool.getSubmittedTaskCount(), 7u);
+}
+
+// Every copy runs exactly once, for batches from one task to four per thread, on pools of one,
+// two and the default number of threads.
+TEST(ThreadPoolSubmitBatch, RunsEveryCopyOnce) {
+    for (const std::size_t threads :
+         {std::size_t{1}, std::size_t{2}, stats::ThreadPool::getOptimalThreadCount()}) {
+        stats::ThreadPool pool(threads);
+        for (const std::size_t n : {std::size_t{1}, threads, 4 * threads}) {
+            std::atomic<std::size_t> ran{0};
+            pool.submitBatch(n, [&ran] { ran.fetch_add(1); });
+            pool.waitForAll();
+            EXPECT_EQ(ran.load(), n) << n << " copies on " << threads << " threads";
+        }
+    }
+}
+
+// A batch is queued under one lock, so another thread's batch cannot land inside it: on a
+// one-thread pool held busy while two threads submit, each batch's copies run contiguously.
+// (A loop of submitVoid can interleave the two; this test asserts the property, the lock count
+// above is the guard.)
+TEST(ThreadPoolSubmitBatch, BatchesFromTwoThreadsDoNotInterleave) {
+    constexpr std::size_t kCopies = 200;
+    for (int trial = 0; trial < 20; ++trial) {
+        stats::ThreadPool pool(1);
+        std::atomic<bool> release{false};
+        pool.submitVoid([&release] { spinUntil(release); });
+        std::mutex orderMutex;
+        std::vector<char> order;
+        std::atomic<bool> go{false};
+        auto submitter = [&](char tag) {
+            spinUntil(go);
+            pool.submitBatch(kCopies, [&orderMutex, &order, tag] {
+                std::lock_guard<std::mutex> lock(orderMutex);
+                order.push_back(tag);
+            });
+        };
+        std::thread a(submitter, 'a');
+        std::thread b(submitter, 'b');
+        go.store(true, std::memory_order_release);
+        a.join();
+        b.join();
+        release.store(true, std::memory_order_release);
+        pool.waitForAll();
+        ASSERT_EQ(order.size(), 2 * kCopies);
+        std::size_t switches = 0;
+        for (std::size_t i = 1; i < order.size(); ++i)
+            switches += order[i] != order[i - 1] ? 1 : 0;
+        EXPECT_EQ(switches, 1u) << "trial " << trial << ": the two batches interleaved";
+    }
+}
+
+// A copy that throws is reported (as any pool task is) and does not stop the other copies or
+// the pool.
+TEST(ThreadPoolSubmitBatch, AThrowingCopyDoesNotStopTheOthers) {
+    stats::ThreadPool pool(2);
+    std::atomic<int> seen{0};
+    std::atomic<int> ran{0};
+    pool.submitBatch(3, [&seen, &ran] {
+        if (seen.fetch_add(1) == 0)
+            throw std::runtime_error("first copy throws");
+        ran.fetch_add(1);
+    });
+    pool.waitForAll();
+    EXPECT_EQ(seen.load(), 3);
+    EXPECT_EQ(ran.load(), 2);
+    std::atomic<int> after{0};
+    pool.submitBatch(2, [&after] { after.fetch_add(1); });
+    pool.waitForAll();
+    EXPECT_EQ(after.load(), 2) << "the pool stopped working after a throwing copy";
+}
+
+// n == 0 queues nothing and takes no lock.
+TEST(ThreadPoolSubmitBatch, ZeroCopiesIsANoOp) {
+    stats::ThreadPool pool(2);
+    const std::size_t before = pool.getSubmitLockCount();
+    std::atomic<int> ran{0};
+    pool.submitBatch(0, [&ran] { ran.fetch_add(1); });
+    pool.waitForAll();
+    EXPECT_EQ(ran.load(), 0);
+    EXPECT_EQ(pool.getSubmitLockCount(), before);
+}
+
+// LIBSTATS_THREAD_COUNT (the measurement override): the count is read once per process, so the
+// positive case needs a process of its own. ctest runs this case alone as
+// test_thread_pool_count_override with the variable set to 3; in the plain run it checks only
+// that an unset variable leaves the detected count in place.
+TEST(ThreadPoolIntegration, ThreadCountFollowsEnvironmentOverride) {
+    const std::string text = threadCountVariable();
+    const std::size_t count = stats::ThreadPool::getOptimalThreadCount();
+    if (text.empty()) {
+        EXPECT_GE(count, 1u);
+        EXPECT_LE(count, std::max<std::size_t>(4, std::thread::hardware_concurrency()));
+        return;
+    }
+    EXPECT_EQ(std::to_string(count), text);
+    EXPECT_EQ(stats::ParallelUtils::getGlobalThreadPool().getNumThreads(), count);
 }
 
 #if defined(__linux__)

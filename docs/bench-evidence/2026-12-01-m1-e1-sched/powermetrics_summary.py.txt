@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""E1 on M: whole-system cluster residency per run item, from a `powermetrics --samplers cpu_power
+-i 5000` log (local timestamps) and the run's run.txt (UTC start/end lines).
+
+usage: python3 powermetrics_summary.py <powermetrics.txt> <run.txt>
+A sample is attributed to the item whose start..end window holds its timestamp. Residency is the
+machine's, not the process's: the spinners and any daemon count too.
+"""
+import re
+import sys
+from datetime import datetime, timezone
+from collections import defaultdict
+
+def parse_pm(path):
+    samples = []
+    cur = None
+    for line in open(path, errors="replace"):
+        m = re.match(r"\*\*\* Sampled system activity \((.+?)\) \(([\d.]+)ms elapsed\)", line)
+        if m:
+            t = datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %Y %z")
+            cur = {"t": t, "cpu": {}}
+            samples.append(cur)
+            continue
+        if cur is None:
+            continue
+        m = re.match(r"([EP])-Cluster HW active frequency: (\d+) MHz", line)
+        if m:
+            cur[m.group(1) + "mhz"] = float(m.group(2)); continue
+        m = re.match(r"([EP])-Cluster HW active residency:\s+([\d.]+)%", line)
+        if m:
+            cur[m.group(1) + "res"] = float(m.group(2)); continue
+        m = re.match(r"CPU (\d+) active residency:\s+([\d.]+)%", line)
+        if m:
+            cur["cpu"][int(m.group(1))] = float(m.group(2))
+    return samples
+
+def parse_run(path):
+    items = []
+    start = None
+    for line in open(path):
+        m = re.match(r"(\S+)Z load=\S+ (.*)", line.rstrip())
+        if not m:
+            continue
+        t = datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+        msg = m.group(2)
+        if msg.startswith("start "):
+            label = msg.split()[-1].replace(".csv", "").replace(".txt", "")
+            start = (t, label)
+        elif msg.startswith("end exit") and start:
+            items.append((start[0], t, start[1]))
+            start = None
+    return items
+
+def main(pm, run):
+    samples = parse_pm(pm)
+    items = parse_run(run)
+    print(f"samples: {len(samples)} from {samples[0]['t'].astimezone(timezone.utc):%H:%M:%SZ} to "
+          f"{samples[-1]['t'].astimezone(timezone.utc):%H:%M:%SZ} UTC; items: {len(items)}")
+    print("\n| Item | Samples | E residency % | E MHz | P residency % | P MHz | per-CPU active % (0–3 E, 4–7 P) |")
+    print("|---|---|---|---|---|---|---|")
+    for s0, s1, label in items:
+        ss = [s for s in samples if s0 <= s["t"] <= s1 and "Eres" in s and "Pres" in s]
+        if not ss:
+            print(f"| {label} | 0 | – | – | – | – | – |"); continue
+        n = len(ss)
+        mean = lambda k: sum(s[k] for s in ss) / n
+        cpus = " ".join(f"{sum(s['cpu'].get(c, 0) for s in ss)/n:.0f}" for c in range(8))
+        print(f"| {label} | {n} | {mean('Eres'):.1f} | {mean('Emhz'):.0f} | {mean('Pres'):.1f} | "
+              f"{mean('Pmhz'):.0f} | {cpus} |")
+    # the quiet stretches between items, for the baseline
+    gaps = []
+    for (a0, a1, _), (b0, b1, _) in zip(items, items[1:]):
+        gaps += [s for s in samples if a1 < s["t"] < b0 and "Eres" in s and "Pres" in s]
+    if gaps:
+        n = len(gaps)
+        mean = lambda k: sum(s[k] for s in gaps) / n
+        cpus = " ".join(f"{sum(s['cpu'].get(c, 0) for s in gaps)/n:.0f}" for c in range(8))
+        print(f"| between items (gates, rests) | {n} | {mean('Eres'):.1f} | {mean('Emhz'):.0f} | "
+              f"{mean('Pres'):.1f} | {mean('Pmhz'):.0f} | {cpus} |")
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

@@ -1,0 +1,118 @@
+#!/bin/sh
+# K's native checks: dev PLAN.md, "Native-checks runbook (K and M concurrently, then I)".
+# Part 1: steps (a)-(f) on build-release. Part 2: ThreadSanitizer (K adds 1).
+# Part 3: the guard on the even split at 3e42948 (K adds 2).
+# Run OUTSIDE the Claude Code sandbox (hw.*cachesize). Nothing here commits.
+# Usage: k_native_checks.sh [1|2|3|all]   (default all, in order 1, 2, 3)
+set -u
+ROOT=/Users/wolfman/Development/libstats-proto
+B=$ROOT/build-release
+T=$ROOT/build-tsan
+W=/Users/wolfman/Development/libstats-kleg/native-checks
+UNF=/Users/wolfman/Development/libstats-guard-unfixed
+PART=${1:-all}
+mkdir -p "$W"
+cd "$ROOT" || exit 1
+
+step() { printf '\n=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+
+part1() {
+    step "head and load"
+    git log -1 --format='%H %s'
+    uptime
+    step "(b) Release build, --parallel 4 (K's job cap)"
+    cmake --build "$B" --parallel 4 > "$W/build.log" 2>&1
+    echo "build exit $?"
+    printf 'warnings: %s\n' "$(grep -c 'warning:' "$W/build.log")"
+    step "(a) system_inspector --quick (expect AVX2)"
+    "$B/tools/system_inspector" --quick
+    step "(c) correctness, -j 4 (expect 138/138)"
+    ctest --test-dir "$B" --output-on-failure -LE "timing|benchmark" -j 4 > "$W/ctest.log" 2>&1
+    echo "ctest exit $?"
+    tail -4 "$W/ctest.log"
+    step "(d) identity at default, 4 and 7 threads (exit 0, mismatched=0, one hash)"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=4 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    LIBSTATS_THREAD_COUNT=7 "$B/tools/accuracy_sweep" - --strategy-identity parallel
+    echo "exit $?"
+    env -u LIBSTATS_THREAD_COUNT "$B/tools/accuracy_sweep" - --strategy-identity scalar
+    echo "scalar control exit $? (expect 2, mismatched > 0)"
+    step "(e) slow-worker guard x5"
+    ctest --test-dir "$B" -R test_pool_slow_worker_guard --repeat until-fail:5 --output-on-failure > "$W/guard5.log" 2>&1
+    echo "guard exit $?"
+    grep -E 'tests passed|Passed|Failed|elements|ms' "$W/guard5.log" | tail -12
+    step "(f) probe build after the library"
+    c++ -O3 -DNDEBUG -std=c++20 -Wall -Wextra -DLIBSTATS_HAS_AVX2=1 -DLIBSTATS_HAS_AVX=1 \
+        -DLIBSTATS_HAS_SSE2=1 -Iinclude -Iinclude/libstats -Ibuild-release/generated \
+        -isystem build-release/_deps/corvus-src/include tools/bench/sched_probe.cpp \
+        build-release/libstats.a build-release/_deps/corvus-build/libcorvus.a -L/usr/local/lib \
+        -lhwy -lhwy_contrib -lpthread -o "$W/sched_probe" > "$W/probe_build.log" 2>&1
+    echo "probe build exit $?"
+    printf 'probe warnings: %s\n' "$(grep -c 'warning:' "$W/probe_build.log")"
+    step "(f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)"
+    for f in lib_rule lib_rule2 lib_rule3; do
+        uptime
+        for m in busy sleep; do
+            env -u LIBSTATS_THREAD_COUNT SCHED_GAP=$m "$W/sched_probe" \
+                Poisson,LogNormal 10000,15000 2000,20000 vec,lib
+        done > "$W/$f.txt" 2>&1
+        echo "$f exit $?"
+    done
+    printf 'BitIdentical=0 rows: %s\n' "$(cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=0')"
+    printf 'BitIdentical=1 rows: %s\n' "$(cat "$W"/lib_rule*.txt | grep -c 'BitIdentical=1')"
+    grep -h -E 'T=|ecpus' "$W"/lib_rule*.txt | sort | uniq -c | head
+    grep -h '^#lib' "$W"/lib_rule*.txt
+}
+
+part2() {
+    step "K adds (1): ThreadSanitizer configure and build"
+    cmake -B "$T" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIBSTATS_BUILD_TOOLS=OFF \
+        -DLIBSTATS_BUILD_EXAMPLES=OFF "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" \
+        -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread \
+        > "$W/tsan_configure.log" 2>&1
+    echo "configure exit $?"
+    cmake --build "$T" --parallel 4 > "$W/tsan_build.log" 2>&1
+    echo "build exit $?"
+    printf 'tsan build warnings: %s\n' "$(grep -c 'warning:' "$W/tsan_build.log")"
+    step "TSan correctness set"
+    LIBSTATS_STRESS_SCALE=0.1 \
+    TSAN_OPTIONS="halt_on_error=1:second_deadlock_stack=1:suppressions=$ROOT/tests/tsan.supp" \
+        ctest --test-dir "$T" --output-on-failure -LE "timing|benchmark" --parallel 2 > "$W/tsan_ctest.log" 2>&1
+    echo "tsan ctest exit $?"
+    tail -6 "$W/tsan_ctest.log"
+    printf 'ThreadSanitizer warnings: %s\n' "$(grep -c 'WARNING: ThreadSanitizer' "$W/tsan_ctest.log")"
+}
+
+part3() {
+    step "K adds (2): the guard on the even split (3e42948); expect both checks to FAIL"
+    if [ ! -d "$UNF" ]; then
+        git worktree add --detach "$UNF" 3e42948 || { echo "worktree add failed"; return 1; }
+    fi
+    /bin/cp -f tests/test_pool_slow_worker_guard.cpp "$UNF/tests/"
+    grep -q 'test_pool_slow_worker_guard' "$UNF/tests/CMakeLists.txt" || \
+        printf '%s\n' 'create_libstats_gtest(test_pool_slow_worker_guard test_pool_slow_worker_guard.cpp)' >> "$UNF/tests/CMakeLists.txt"
+    # Same corvus pin (v1.2.1) as build-release: reuse its source, no network fetch.
+    cmake -S "$UNF" -B "$UNF/build-release" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DFETCHCONTENT_SOURCE_DIR_CORVUS="$B/_deps/corvus-src" > "$W/unfixed_configure.log" 2>&1
+    echo "configure exit $?"
+    cmake --build "$UNF/build-release" --parallel 4 --target test_pool_slow_worker_guard > "$W/unfixed_build.log" 2>&1
+    echo "build exit $?"
+    bin=$(find "$UNF/build-release" -name test_pool_slow_worker_guard -type f -perm -u+x | head -1)
+    echo "binary: $bin"
+    "$bin" > "$W/unfixed_guard.txt" 2>&1
+    echo "unfixed guard exit $? (expect nonzero: both checks fail)"
+    tail -30 "$W/unfixed_guard.txt"
+    echo "worktree left at $UNF; remove after reading: git worktree remove --force $UNF"
+}
+
+{
+    case $PART in
+        1) part1 ;;
+        2) part2 ;;
+        3) part3 ;;
+        all) part1; part2; part3 ;;
+        *) echo "usage: $0 [1|2|3|all]"; exit 2 ;;
+    esac
+} 2>&1 | tee -a "$W/run.txt"

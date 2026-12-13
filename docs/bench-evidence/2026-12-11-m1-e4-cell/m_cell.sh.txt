@@ -1,0 +1,115 @@
+#!/bin/bash
+# E4 on M: the stop cell's repeat and trace (2026-12-11). E4 on M (2026-12-10, dev's PLAN.md "E4
+# on M") stopped on Poisson PDF at 100,000 after a 2 ms sleep, FORCE_PARALLEL 1.25x and 1.24x
+# slower than FORCE_VECTORIZED. The untraced reading: after a sleep the caller starts on the E
+# cluster; a lone VECTORIZED thread is moved to a P core within a long call, while the PARALLEL
+# batch runs on the E cluster. This run tests that reading. No library change; the library and
+# the benches are the E4 run's (head 4466ec9 or later, library sources unchanged).
+#   R  the repeat: batch_gap_bench --sleep, rows Poisson, LogNormal, Gamma CDF, sizes 25,000 to
+#      200,000, gaps 2 ms and 20 ms, six processes (six rounds), each behind M's gate. A busy 2 ms
+#      control on the same rows and sizes in rounds 1 and 6.
+#   T  the trace: sched_probe with SCHED_CPU=1, SCHED_GAP=sleep and SCHED_WAKE=batch, schedules
+#      vec, lib and guided, the same rows, sizes 50,000, 100,000 and 200,000, gaps 2 ms and 20 ms,
+#      two passes behind the gate. `#cpu` lines (per cell: the cluster a call starts on and ends
+#      on, the ns per element on each cluster) come for vec and guided only, not lib; at these
+#      sizes every rule wakes all seven helpers (the floor on P, the key on E), so guided with the
+#      library's one-operation wake stands in for lib's placement, and its ns per element sits
+#      beside lib's to check that.
+#   A  m_cell_analyze.py prints the tables into analysis.txt.
+# Launch detached, outside the Claude Code sandbox, screen locked, under caffeinate. Nothing is
+# committed or pushed; nothing under the repo is written. SMOKE=1: one short round of each, no
+# gate, no delay (not a record). START_DELAY seconds before anything (default 180).
+set -u
+W=/Users/wolfman/Development/libstats-proto-pool-wake
+WB=$W/build-release
+M=/Users/wolfman/Development/libstats-m-2026-12-11
+BIN=$M/bin
+SMOKE="${SMOKE:-0}"
+START_DELAY="${START_DELAY:-180}"
+BASE=4466ec9
+ROWS=Poisson,LogNormal,GammaCDF
+SIZES=25000,50000,75000,100000,150000,200000
+TSIZES=50000,100000,200000
+ROUNDS=6
+FLAGS=(-O3 -DNDEBUG -std=c++20 -Wall -Wextra -I"$W/include" -I"$W/include/libstats" -I"$WB/generated"
+       -isystem "$WB/_deps/corvus-src/include")
+LIBS=("$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" -L/opt/homebrew/lib -lhwy -lhwy_contrib -lpthread)
+
+cd "$W" || exit 1
+[ "$(git branch --show-current)" = proto/v3.0.0-pool-wake ] || { echo "not on the prototype branch" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no -- src include cmake CMakeLists.txt tools)" ] \
+  || { echo "library or tool sources are dirty" >&2; exit 1; }
+git merge-base --is-ancestor "$BASE" HEAD || { echo "head is not $BASE or later" >&2; exit 1; }
+sha="$(git rev-parse --short HEAD)"
+stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+O="$M/cell-${stamp}_sha-${sha}"
+if [ "$SMOKE" = 1 ]; then
+  O="$M/smoke-cell-${stamp}_sha-${sha}"; START_DELAY=0; ROUNDS=1; SIZES=25000,100000; TSIZES=100000
+fi
+mkdir -p "$O" "$BIN/gate"
+export OUT="$O" SMOKE
+LOG=$O/run_m.txt
+caffeinate -is -w $$ &
+unset LIBSTATS_THREAD_COUNT SCHED_WAKE_EACH_MAX   # the default is what ships
+log() { echo "$(date -u '+%FT%TZ') load=$(sysctl -n vm.loadavg | awk '{print $2}') $*" | tee -a "$LOG"; }
+STOPS=0
+stop() { STOPS=$((STOPS+1)); log "STOP: $*"; }
+
+log "E4 cell repeat-and-trace on M start sha=$sha smoke=$SMOKE out=$O"
+log "build: batch_gap_bench and sched_probe after the library"
+for b in batch_gap_bench sched_probe; do
+  c++ "${FLAGS[@]}" "$W/tools/bench/$b.cpp" "${LIBS[@]}" -o "$BIN/$b" > "$O/${b}_build.log" 2>&1
+  rc=$?; n=$(grep -c 'warning:' "$O/${b}_build.log")
+  [ $rc -eq 0 ] && [ "$n" = 0 ] && log "  $b built, 0 warnings" || stop "$b build exit $rc, $n warnings"
+  [ "$BIN/$b" -nt "$WB/libstats.a" ] || stop "$b older than its library"
+  /bin/cp -f "$M/m_gate.sh" "$BIN/gate/$b"; chmod +x "$BIN/gate/$b"
+done
+[ $STOPS -eq 0 ] || { log "sitting end, stops=$STOPS"; exit 1; }
+{
+  echo "date_utc:    $stamp"
+  echo "proto:       $(git rev-parse HEAD) ($(git branch --show-current)) dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ') (library and tool sources clean)"
+  echo "machine:     $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+  echo "cores:       $(sysctl -n hw.physicalcpu) physical, $(sysctl -n hw.logicalcpu) logical ($(sysctl -n hw.perflevel0.physicalcpu) performance, $(sysctl -n hw.perflevel1.physicalcpu) efficiency)"
+  echo "caches:      L1d $(sysctl -n hw.l1dcachesize) L2 $(sysctl -n hw.l2cachesize)"
+  echo "compiler:    $(c++ --version | head -1)"
+  echo "corvus:      $(git -C "$WB/_deps/corvus-src" describe --tags 2>/dev/null)"
+  echo "bench flags: ${FLAGS[*]} <src> ${LIBS[*]}"
+  echo "uptime:      $(uptime)"
+  echo "LIBSTATS_THREAD_COUNT unset; rows=$ROWS sizes=$SIZES trace sizes=$TSIZES rounds=$ROUNDS"
+  echo "gate:        m_gate.sh; suspended: $(grep -m1 '^SUSPEND=' "$M/m_gate.sh" | cut -d= -f2-)"
+  echo "binaries:"
+  shasum -a 256 "$WB/libstats.a" "$WB/_deps/corvus-build/libcorvus.a" "$BIN/batch_gap_bench" "$BIN/sched_probe" "$M/m_gate.sh" "$M/m_cell.sh"
+  echo "sleep check: $(python3 -c 'import time;t=time.perf_counter();[time.sleep(0.002) for _ in range(200)];print(round((time.perf_counter()-t)/200*1e3,3),"ms per 2 ms sleep")')"
+  echo; echo "clock policy (pmset -g):"; pmset -g
+  echo; "$WB/tools/system_inspector" --quick
+} > "$O/environment.txt" 2>&1
+[ "$SMOKE" = 1 ] || grep -Eq '^caches: +L1d [1-9][0-9]* L2 [1-9]' "$O/environment.txt" \
+  || { stop "cache sizes not visible: sandbox?"; exit 1; }
+[ "$START_DELAY" -gt 0 ] && { log "waiting ${START_DELAY}s (lock the screen)"; sleep "$START_DELAY"; }
+
+one() {  # one <outfile> <gate binary> <args...>: one process behind the gate
+  local out=$1 bin=$2; shift 2
+  log "start $(basename "$out"): $(basename "$bin") $*"
+  "$bin" "$@" > "$out" 2>&1
+  local rc=$?
+  log "end exit=$rc"
+  [ $rc -eq 0 ] || stop "$(basename "$out") exit $rc"
+}
+
+# R: six rounds; the busy control in the first and last
+for r in $(seq 1 "$ROUNDS"); do
+  one "$O/r${r}_sleep.csv" "$BIN/gate/batch_gap_bench" --sleep --dist "$ROWS" --sizes "$SIZES" --gaps 2000,20000
+  if [ "$r" = 1 ] || [ "$r" = "$ROUNDS" ]; then
+    one "$O/r${r}_busy.csv" "$BIN/gate/batch_gap_bench" --dist "$ROWS" --sizes "$SIZES" --gaps 2000
+  fi
+done
+# T: two traced passes
+passes="1 2"; [ "$SMOKE" = 1 ] && passes=1
+for t in $passes; do
+  SCHED_CPU=1 SCHED_GAP=sleep SCHED_WAKE=batch one "$O/t${t}_cpu.txt" "$BIN/gate/sched_probe" "$ROWS" "$TSIZES" 2000,20000 vec,lib,guided
+done
+# A
+python3 "$M/m_cell_analyze.py" "$O" > "$O/analysis.txt" 2>&1
+log "analysis exit=$? ($O/analysis.txt)"
+log "sitting end, stops=$STOPS"
+[ $STOPS -eq 0 ]

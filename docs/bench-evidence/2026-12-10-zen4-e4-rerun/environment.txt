@@ -1,0 +1,7 @@
+head: afcb8067767d56e4efc9e95380977c6cf8575582
+274ff7c04f2228258b5685b8c652f3f0c51849985a323e5f4f5278a1826f7598  C:\Users\gdwol\Development\libstats-quiet-2026-12-10-e4-rerun\batch_gap_bench.exe
+3e613fef45816f2a5e43f7fee485331b1f90ea6da8eaa5e5c81f54eb65da39db  C:\Users\gdwol\Development\libstats-quiet-2026-12-10-e4-rerun\pool_trace.exe
+5af1c06435c90994647591ba5b15d086dcf473dcc2d1197c27de3c97ef745a44  C:\Users\gdwol\Development\libstats-proto-pool-wake\build-clangcl\stats_static.lib
+power plan: Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+logical CPUs: 12; LIBSTATS_THREAD_COUNT unset
+PowerShell 7.7.1; execution state held (previous 0x80000000)

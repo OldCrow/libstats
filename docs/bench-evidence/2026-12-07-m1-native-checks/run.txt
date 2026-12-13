@@ -1,0 +1,208 @@
+
+=== 2026-12-07 23:52:01  head and load
+efeebea38b88e3df68527f9f0833a7e4b1764c6e bench-evidence: Kaby Lake native checks of the pool job
+23:52  up 6 days,  3:44, 1 user, load averages: 2.16 4.11 5.48
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+
+=== 2026-12-07 23:52:01  (b) Release build, all cores
+build exit 0
+warnings: 0
+
+=== 2026-12-07 23:53:33  (a) system_inspector --quick (expect NEON)
+
+=================================
+  System Inspector - Quick Mode
+=================================
+
+Basic system information and capabilities overview
+
+System: 8 logical cores, NEON SIMD, 0 KB L3 cache
+
+
+--- System Capabilities ---
+Logical Cores:           8
+Physical Cores:          8
+Hyperthreading:          Disabled
+
+
+--- CPU Features ---
+Feature             Support   Description                   
+------------------------------------------------------------
+AVX-512             No        Foundation instructions       
+AVX2                No        Advanced Vector Ext 2         
+AVX                 No        Advanced Vector Ext           
+SSE2                No        Streaming SIMD Ext 2          
+NEON                Yes       ARM SIMD instructions         
+FMA                 No        Fused Multiply-Add            
+
+
+--- Cache Information ---
+Cache Level    Size (KB)   Line Size      
+------------------------------------------
+L1             64          64 bytes       
+L2             4096        64 bytes       
+L3             0           64 bytes       
+
+
+Use --constants, --performance, or --full for detailed analysis.
+
+Warning: L2 cache larger than L3 cache - may be normal on some systems
+System inspection completed successfully.
+
+=== 2026-12-07 23:53:33  (c) correctness, -j 4 (expect 138/138)
+ctest exit 0
+
+100% tests passed out of 138
+
+Total Test time (real) = 134.78 sec
+
+=== 2026-12-07 23:55:48  (d) identity at default, 4 and 7 threads (exit 0, mismatched=0, one hash)
+accuracy_sweep --strategy-identity: isa=NEON threads=8 calls=4779 mismatched=0 hash=4f4cfc92e89b7c79
+exit 0
+accuracy_sweep --strategy-identity: isa=NEON threads=4 calls=4779 mismatched=0 hash=4f4cfc92e89b7c79
+exit 0
+accuracy_sweep --strategy-identity: isa=NEON threads=7 calls=4779 mismatched=0 hash=4f4cfc92e89b7c79
+exit 0
+accuracy_sweep --strategy-identity: isa=NEON threads=8 calls=4779 mismatched=1701 hash=7337461ff33cb41d
+  mismatched: beta logpdf (99 of 9 sizes)
+  mismatched: beta pdf (90 of 9 sizes)
+  mismatched: cauchy logpdf (18 of 9 sizes)
+  mismatched: chi_squared logpdf (72 of 9 sizes)
+  mismatched: chi_squared pdf (81 of 9 sizes)
+  mismatched: discrete cdf (18 of 9 sizes)
+  mismatched: erlang logpdf (54 of 9 sizes)
+  mismatched: erlang pdf (63 of 9 sizes)
+  mismatched: exponential cdf (27 of 9 sizes)
+  mismatched: exponential logpdf (27 of 9 sizes)
+  mismatched: exponential pdf (9 of 9 sizes)
+  mismatched: gamma logpdf (135 of 9 sizes)
+  mismatched: gamma pdf (144 of 9 sizes)
+  mismatched: gaussian cdf (27 of 9 sizes)
+  mismatched: gaussian logpdf (27 of 9 sizes)
+  mismatched: gaussian pdf (18 of 9 sizes)
+  mismatched: half_normal cdf (27 of 9 sizes)
+  mismatched: half_normal logpdf (18 of 9 sizes)
+  mismatched: inverse_gamma logpdf (72 of 9 sizes)
+  mismatched: inverse_gamma pdf (72 of 9 sizes)
+  mismatched: laplace cdf (18 of 9 sizes)
+  mismatched: laplace logpdf (18 of 9 sizes)
+  mismatched: laplace pdf (27 of 9 sizes)
+  mismatched: logistic logpdf (18 of 9 sizes)
+  mismatched: logistic pdf (18 of 9 sizes)
+  mismatched: lognormal cdf (27 of 9 sizes)
+  mismatched: lognormal logpdf (27 of 9 sizes)
+  mismatched: lognormal pdf (27 of 9 sizes)
+  mismatched: pareto cdf (27 of 9 sizes)
+  mismatched: pareto logpdf (27 of 9 sizes)
+  mismatched: pareto pdf (27 of 9 sizes)
+  mismatched: rayleigh cdf (27 of 9 sizes)
+  mismatched: rayleigh logpdf (27 of 9 sizes)
+  mismatched: rayleigh pdf (27 of 9 sizes)
+  mismatched: student_t logpdf (45 of 9 sizes)
+  mismatched: student_t pdf (45 of 9 sizes)
+  mismatched: truncated_normal cdf (27 of 9 sizes)
+  mismatched: truncated_normal pdf (9 of 9 sizes)
+  mismatched: uniform logpdf (9 of 9 sizes)
+  mismatched: von_mises logpdf (18 of 9 sizes)
+  mismatched: von_mises pdf (27 of 9 sizes)
+  mismatched: weibull cdf (27 of 9 sizes)
+  mismatched: weibull logpdf (27 of 9 sizes)
+  mismatched: weibull pdf (27 of 9 sizes)
+scalar control exit 2 (expect 2, mismatched > 0)
+
+=== 2026-12-07 23:57:34  (e) slow-worker guard x5
+guard exit 0
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+    Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+1/1 Test #21: test_pool_slow_worker_guard ......   Passed    0.42 sec
+100% tests passed out of 1
+
+=== 2026-12-07 23:57:36  (f) probe build after the library (NEON: no x86 definitions)
+probe build exit 0
+probe warnings: 0
+
+=== 2026-12-07 23:57:39  (f) lib rule, three passes (LIBSTATS_THREAD_COUNT unset)
+23:57  up 6 days,  3:49, 2 users, load averages: 23.00 16.09 10.79
+lib_rule.txt exit 0
+23:58  up 6 days,  3:50, 1 user, load averages: 12.99 14.43 10.45
+lib_rule2.txt exit 0
+23:59  up 6 days,  3:51, 1 user, load averages: 9.09 13.28 10.23
+lib_rule3.txt exit 0
+BitIdentical=0 rows: 0
+BitIdentical=1 rows: 0
+   6 # sched_probe T=8 shared_dist=0 threads_env=-  wake=loop join_us=-1 join_wait=unbounded join_hold=0 ecpus=4
+
+=== 2026-12-07 23:59:55  M adds: the E-key table (#lib lines)
+file gap row size gapus FloorH EKeyFrac CallsOnP medRunP maxRunP OverOnP CallsOnE medRunE maxRunE
+lib_rule.txt busy LogNormal 10000 2000 1 0.000 490 2 2 0 0 0 0
+lib_rule2.txt busy LogNormal 10000 2000 1 0.019 476 2 2 0 9 3 6
+lib_rule3.txt busy LogNormal 10000 2000 1 0.002 489 2 2 0 1 2 2
+lib_rule.txt busy LogNormal 10000 20000 1 0.000 50 2 2 0 0 0 0
+lib_rule2.txt busy LogNormal 10000 20000 1 0.000 50 2 2 0 0 0 0
+lib_rule3.txt busy LogNormal 10000 20000 1 0.000 50 2 2 0 0 0 0
+lib_rule.txt busy LogNormal 15000 2000 2 0.002 484 3 3 0 1 4 4
+lib_rule2.txt busy LogNormal 15000 2000 2 0.006 481 3 3 0 3 5 5
+lib_rule3.txt busy LogNormal 15000 2000 2 0.010 479 3 3 0 5 5 6
+lib_rule.txt busy LogNormal 15000 20000 2 0.000 50 3 3 0 0 0 0
+lib_rule2.txt busy LogNormal 15000 20000 2 0.000 50 3 3 0 0 0 0
+lib_rule3.txt busy LogNormal 15000 20000 2 0.140 43 3 3 0 7 3 5
+lib_rule.txt busy Poisson 10000 2000 3 0.002 484 4 4 0 1 4 4
+lib_rule2.txt busy Poisson 10000 2000 3 0.117 391 4 4 0 52 4 6
+lib_rule3.txt busy Poisson 10000 2000 3 0.024 445 4 4 0 11 3 5
+lib_rule.txt busy Poisson 10000 20000 3 0.000 50 4 4 0 0 0 0
+lib_rule2.txt busy Poisson 10000 20000 3 0.120 44 4 4 0 6 5 5
+lib_rule3.txt busy Poisson 10000 20000 3 0.239 35 2 4 0 11 2 3
+lib_rule.txt busy Poisson 15000 2000 5 0.000 480 6 6 0 0 0 0
+lib_rule2.txt busy Poisson 15000 2000 5 0.088 423 4 6 0 41 3 6
+lib_rule3.txt busy Poisson 15000 2000 5 0.305 230 3 6 0 101 3 6
+lib_rule.txt busy Poisson 15000 20000 5 0.000 50 6 6 0 0 0 0
+lib_rule2.txt busy Poisson 15000 20000 5 0.260 37 3 6 0 13 3 5
+lib_rule3.txt busy Poisson 15000 20000 5 0.060 47 6 6 0 3 3 3
+lib_rule.txt sleep LogNormal 10000 2000 1 1.000 0 0 0 0 377 4 4
+lib_rule2.txt sleep LogNormal 10000 2000 1 1.000 0 0 0 0 383 3 4
+lib_rule3.txt sleep LogNormal 10000 2000 1 0.989 4 2 2 0 374 4 4
+lib_rule.txt sleep LogNormal 10000 20000 1 1.000 0 0 0 0 43 4 4
+lib_rule2.txt sleep LogNormal 10000 20000 1 1.000 0 0 0 0 43 3 4
+lib_rule3.txt sleep LogNormal 10000 20000 1 0.976 1 2 2 0 41 4 4
+lib_rule.txt sleep LogNormal 15000 2000 2 1.000 0 0 0 0 370 4 4
+lib_rule2.txt sleep LogNormal 15000 2000 2 0.992 3 3 3 0 376 3 4
+lib_rule3.txt sleep LogNormal 15000 2000 2 0.913 32 3 3 0 336 4 4
+lib_rule.txt sleep LogNormal 15000 20000 2 0.977 1 3 3 0 42 3 4
+lib_rule2.txt sleep LogNormal 15000 20000 2 0.977 1 3 3 0 42 4 4
+lib_rule3.txt sleep LogNormal 15000 20000 2 1.000 0 0 0 0 42 4 4
+lib_rule.txt sleep Poisson 10000 2000 3 1.000 0 0 0 0 362 4 4
+lib_rule2.txt sleep Poisson 10000 2000 3 0.992 3 4 4 0 372 4 4
+lib_rule3.txt sleep Poisson 10000 2000 3 1.000 0 0 0 0 347 4 4
+lib_rule.txt sleep Poisson 10000 20000 3 1.000 0 0 0 0 43 4 4
+lib_rule2.txt sleep Poisson 10000 20000 3 1.000 0 0 0 0 43 4 4
+lib_rule3.txt sleep Poisson 10000 20000 3 1.000 0 0 0 0 42 4 4
+lib_rule.txt sleep Poisson 15000 2000 5 1.000 0 0 0 0 354 4 4
+lib_rule2.txt sleep Poisson 15000 2000 5 0.989 4 4 4 0 352 3 4
+lib_rule3.txt sleep Poisson 15000 2000 5 1.000 0 0 0 0 339 4 4
+lib_rule.txt sleep Poisson 15000 20000 5 1.000 0 0 0 0 42 4 4
+lib_rule2.txt sleep Poisson 15000 20000 5 1.000 0 0 0 0 42 4 4
+lib_rule3.txt sleep Poisson 15000 20000 5 1.000 0 0 0 0 41 4 4
+
+=== 2026-12-08 00:07:09  locked-screen repeat (one pass)
+ 0:07  up 6 days,  3:59, 1 user, load averages: 7.17 11.24 10.67
+lib_rule_locked.txt exit 0
+BitIdentical=0 rows: 0
+file gap row size gapus FloorH EKeyFrac CallsOnP medRunP maxRunP OverOnP CallsOnE medRunE maxRunE
+lib_rule_locked.txt busy LogNormal 10000 2000 1 0.000 491 2 2 0 0 0 0
+lib_rule_locked.txt busy LogNormal 10000 20000 1 0.020 49 2 2 0 1 6 6
+lib_rule_locked.txt busy LogNormal 15000 2000 2 0.052 456 3 3 0 25 4 7
+lib_rule_locked.txt busy LogNormal 15000 20000 2 0.000 50 3 3 0 0 0 0
+lib_rule_locked.txt busy Poisson 10000 2000 3 0.025 465 4 4 0 12 4 5
+lib_rule_locked.txt busy Poisson 10000 20000 3 0.000 50 4 4 0 0 0 0
+lib_rule_locked.txt busy Poisson 15000 2000 5 0.015 471 6 6 0 7 3 4
+lib_rule_locked.txt busy Poisson 15000 20000 5 0.000 50 6 6 0 0 0 0
+lib_rule_locked.txt sleep LogNormal 10000 2000 1 1.000 0 0 0 0 334 4 4
+lib_rule_locked.txt sleep LogNormal 10000 20000 1 1.000 0 0 0 0 39 4 4
+lib_rule_locked.txt sleep LogNormal 15000 2000 2 1.000 0 0 0 0 325 4 4
+lib_rule_locked.txt sleep LogNormal 15000 20000 2 1.000 0 0 0 0 38 4 4
+lib_rule_locked.txt sleep Poisson 10000 2000 3 1.000 0 0 0 0 324 4 4
+lib_rule_locked.txt sleep Poisson 10000 20000 3 1.000 0 0 0 0 40 4 4
+lib_rule_locked.txt sleep Poisson 15000 2000 5 1.000 0 0 0 0 314 4 4
+lib_rule_locked.txt sleep Poisson 15000 20000 5 1.000 0 0 0 0 38 4 4

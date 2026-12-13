@@ -584,7 +584,9 @@ void CauchyDistribution::getProbability(std::span<const double> values, std::spa
             });
 
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                [&](std::size_t start, std::size_t len) {
                     cauchyPdfBatch(vals.data() + start, res.data() + start, len, x0, ig, g);
                 });
         },
@@ -684,7 +686,9 @@ void CauchyDistribution::getCumulativeProbability(std::span<const double> values
             });
 
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice, [&](std::size_t start, std::size_t len) {
+                count, kBatchSlice,
+                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                [&](std::size_t start, std::size_t len) {
                     cauchyCdfBatch(vals.data() + start, res.data() + start, len, x0, ig);
                 });
         },

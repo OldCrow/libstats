@@ -1,0 +1,62 @@
+#!/bin/bash
+# E1 follow-up on K (dev's PLAN.md, step 5): finer B pieces and the caller's cost. sched_probe with
+# per-thread distribution copies at 8 and 7 threads, quiet and with two spinning processes, plus a
+# traced quiet pass; two rounds. Launch detached, outside the sandbox, screen locked.
+# Results land in libstats-kleg/e1/run-<UTC>_sha-<sha>/.  Environment: MAX_LOAD=2.0 WAIT_MIN=60
+# DELAY=180 (seconds before the first gate, to lock the screen) SMOKE=1 (one short pass, no gate).
+set -u
+W=/Users/wolfman/Development/libstats-proto
+E1=/Users/wolfman/Development/libstats-kleg/e1
+P=$E1/sched_probe
+MAX_LOAD="${MAX_LOAD:-2.0}"; WAIT_MIN="${WAIT_MIN:-60}"; DELAY="${DELAY:-180}"; SMOKE="${SMOKE:-0}"
+cd "$W" || exit 1
+sha="$(git rev-parse --short HEAD)"; stamp="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+OUT="$E1/followup-${stamp}_sha-${sha}"; [ "$SMOKE" = 1 ] && OUT="$E1/smoke-fu-${stamp}_sha-${sha}"
+mkdir -p "$OUT"; RUNLOG="$OUT/run.txt"
+load1() { sysctl -n vm.loadavg | awk '{print $2}'; }
+mark() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) load=$(load1) $*" | tee -a "$RUNLOG"; }
+caffeinate -i -m -s -w $$ &
+[ "$P" -nt "$W/build-release/libstats.a" ] || { mark "probe older than its library"; exit 1; }
+{ echo "proto: $(git rev-parse HEAD)"; shasum -a 256 "$P" "$W/build-release/libstats.a" "$W/tools/bench/sched_probe.cpp"; pmset -g; uptime; } >"$OUT/environment.txt" 2>&1
+mark "e1 start sha=$sha smoke=$SMOKE"
+SPIN=()
+spin_start() { local _; for _ in 1 2; do sh -c 'while :; do :; done' & SPIN+=($!); done; mark "spinners ${SPIN[*]}"; }
+spin_stop() {
+    [ -n "${SPIN[*]-}" ] || return 0
+    kill "${SPIN[@]}" 2>/dev/null
+    wait "${SPIN[@]}" 2>/dev/null
+    SPIN=(); mark "spinners stopped"
+}
+trap 'spin_stop' EXIT
+wait_quiet() {
+    [ "$SMOKE" = 1 ] && return 0
+    local _; for _ in $(seq 1 $((WAIT_MIN * 4))); do
+        awk -v l="$(load1)" -v m="$MAX_LOAD" 'BEGIN { exit !(l < m) }' && return 0; sleep 15; done
+    mark "load did not settle in $WAIT_MIN min"; ps -Ao pcpu,comm -r | head -6 | tee -a "$RUNLOG"
+    mark "ABORT: an unquiet run is not a record"; exit 2
+}
+S=vec,even,ranges2,claim4,claim8,claim16,claim16NC,guided,guided4,guidedNC
+ST=claim4,claim16,claim16NC,guided,guided4,guidedNC
+G=0,2000,20000; [ "$SMOKE" = 1 ] && G=0
+one() {  # threads condition file
+    mark "start t=$1 $2"
+    { LIBSTATS_THREAD_COUNT=$1 "$P" GammaCDF 15000,20000 "$G" "$S"
+      LIBSTATS_THREAD_COUNT=$1 "$P" LogNormal,Poisson 10000 "$G" "$S"; } >>"$3" 2>&1
+    mark "end exit=$?"
+}
+trace() {  # threads file
+    mark "start trace t=$1"
+    { SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$P" GammaCDF 20000 "$G" "$ST"
+      SCHED_TRACE=1 LIBSTATS_THREAD_COUNT=$1 "$P" LogNormal 10000 "$G" "$ST"; } >>"$2" 2>&1
+    mark "end exit=$?"
+}
+[ "$SMOKE" = 1 ] || { mark "waiting ${DELAY}s"; sleep "$DELAY"; }
+for r in 1 2; do
+    for t in 8 7; do wait_quiet; one $t quiet "$OUT/r${r}_t${t}_quiet.csv"; [ "$SMOKE" = 1 ] && break; done
+    for t in 8 7; do wait_quiet; trace $t "$OUT/trace_r${r}_t${t}.txt"; [ "$SMOKE" = 1 ] && break; done
+    wait_quiet; spin_start
+    for t in 8 7; do one $t spin2 "$OUT/r${r}_t${t}_spin2.csv"; [ "$SMOKE" = 1 ] && break; done
+    spin_stop
+    [ "$SMOKE" = 1 ] && break
+done
+mark "e1 DONE"

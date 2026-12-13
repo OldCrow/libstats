@@ -15,6 +15,7 @@
 
 // Platform headers needed for template implementations
 #include "simd.h"
+#include "slice_ranges.h"
 
 // Level 1 infrastructure
 #include "libstats/core/math_utils.h"
@@ -32,6 +33,7 @@ namespace stats {
  *
  * - Per-thread work queues to reduce contention
  * - Work stealing algorithm for automatic load balancing
+ * - Idle workers sleep on a condition variable; submit() wakes one (#333)
  * - Thread affinity optimization (basic CPU core binding)
  * - Lock-free operations where possible
  * - Persistent threads to avoid creation/destruction overhead
@@ -63,6 +65,8 @@ class WorkStealingPool {
     /**
      * @brief Submit a task for execution
      * @param task Function to execute
+     *
+     * Wakes one sleeping worker, if any sleeps (#333). An idle pool uses no CPU.
      */
     void submit(Task task);
 
@@ -98,6 +102,11 @@ class WorkStealingPool {
      * ParallelUtils::parallelForSlices). Below the gate the whole range is
      * handed to func as ONE slice. Shares parallelFor's exception contract
      * (swallow; the latch must always decrement).
+     *
+     * One pool task per worker (#323), as in ParallelUtils::parallelForSlices:
+     * the elements are dealt out evenly in 64-element blocks, one range per
+     * worker, and each task calls func over its range in pieces of `slice`
+     * (slice_ranges.h).
      */
     template <typename Func>
     void parallelForSlices(std::size_t count, std::size_t slice, Func func);
@@ -178,6 +187,22 @@ class WorkStealingPool {
     std::atomic<bool> shutdown_{false};
     std::atomic<std::size_t> activeTasks_{0};
 
+    // Wake-up on submit (#333). An idle worker sleeps on workAvailable_ until a task is queued
+    // anywhere in the pool or the pool shuts down. queuedTasks_ counts the tasks sitting in all
+    // local queues; it changes only under the owning queue's mutex, with the push or pop it
+    // counts. It is pool-wide because a worker also steals: a predicate on the worker's own
+    // queue would leave it asleep beside another worker's backlog.
+    //
+    // No wake-up is lost: a worker registers in sleepers_ and then reads queuedTasks_, both
+    // under sleepMutex_; submit() writes queuedTasks_ and then reads sleepers_. The operations
+    // are sequentially consistent, so one side sees the other. When submit() sees a sleeper it
+    // takes sleepMutex_ before notifying, so the notification cannot fall between the worker's
+    // predicate check and its wait.
+    std::atomic<std::size_t> queuedTasks_{0};
+    std::atomic<std::size_t> sleepers_{0};
+    std::mutex sleepMutex_;
+    std::condition_variable workAvailable_;
+
     // Global synchronization for waitForAll()
     mutable std::mutex globalMutex_;
     std::condition_variable allTasksComplete_;
@@ -195,6 +220,11 @@ class WorkStealingPool {
      * @param workerId ID of this worker thread
      */
     void workerLoop(int workerId);
+
+    /**
+     * @brief Wake one sleeping worker after a task was queued; no-op when none sleeps
+     */
+    void wakeOneWorker();
 
     /**
      * @brief Try to steal work from another worker
@@ -273,22 +303,17 @@ void WorkStealingPool::parallelForSlices(std::size_t count, std::size_t slice, F
         func(std::size_t{0}, count);  // one full-range slice, single SIMD-kernel call
         return;
     }
-    // A partial final slice is folded into the one before it, as in
-    // ParallelUtils::parallelForSlices: a remainder below a kernel's SIMD
-    // minimum would run its scalar fallback and mix kernels in one call (#191).
-    const std::size_t num_slices = std::max<std::size_t>(1, count / slice);
-    // Grain is in SLICE units here; aim for ~4 tasks per worker rather than
-    // letting the impl's element-denominated auto-grain lump the whole range
-    // into a handful of tasks.
-    const std::size_t grain =
-        std::max<std::size_t>(1, num_slices / (std::max<std::size_t>(1, getThreadCount()) * 4));
+    // One task per worker, each an even, block-aligned range called in pieces
+    // of `slice`, as in ParallelUtils::parallelForSlices (#191, #323;
+    // slice_ranges.h).
+    const std::size_t ranges = detail::sliceRangeCount(count, getThreadCount());
     parallelForImpl(
-        std::size_t{0}, num_slices,
-        [func, slice, count, num_slices](std::size_t ci) {
-            const std::size_t begin = ci * slice;
-            func(begin, ci + 1 == num_slices ? count - begin : slice);
+        std::size_t{0}, ranges,
+        [func, slice, count, ranges](std::size_t r) {
+            const detail::SliceRange range = detail::sliceRange(count, ranges, r);
+            detail::forEachSliceOfRange(range.begin, range.end, slice, func);
         },
-        grain);
+        1);  // grain: one range per pool task
 }
 
 template <typename Func>
