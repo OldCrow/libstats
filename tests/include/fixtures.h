@@ -13,7 +13,6 @@
  */
 
 #include "libstats/core/performance_dispatcher.h"
-#include "libstats/platform/work_stealing_pool.h"
 
 #include <algorithm>
 #include <chrono>
@@ -251,13 +250,13 @@ class TestDataGenerators {
  */
 struct BenchmarkResult {
     std::string operation_name;
-    long baseline_time_us;         ///< SCALAR strategy
-    long vectorized_time_us;       ///< VECTORIZED strategy (VectorOps batch path)
-    long parallel_time_us;         ///< PARALLEL strategy (ParallelUtils::parallelFor)
-    long work_stealing_time_us;    ///< WORK_STEALING strategy
-    double vectorized_speedup;     ///< Relative to baseline
-    double parallel_speedup;       ///< Relative to baseline
-    double work_stealing_speedup;  ///< Relative to baseline
+    long baseline_time_us;          ///< SCALAR strategy
+    long vectorized_time_us;        ///< VECTORIZED strategy (VectorOps batch path)
+    long parallel_time_us;          ///< PARALLEL strategy (ParallelUtils::parallelFor)
+    long max_throughput_time_us;    ///< MAXIMIZE_THROUGHPUT hint (PARALLEL)
+    double vectorized_speedup;      ///< Relative to baseline
+    double parallel_speedup;        ///< Relative to baseline
+    double max_throughput_speedup;  ///< Relative to baseline
 };
 
 /**
@@ -277,7 +276,7 @@ class BenchmarkFormatter {
         std::cout << "\nBenchmark Results:" << std::endl;
 
         std::cout << std::setw(10) << "Operation" << std::setw(10) << "Baseline" << std::setw(12)
-                  << "Vectorized" << std::setw(12) << "Parallel" << std::setw(12) << "Work-Steal"
+                  << "Vectorized" << std::setw(12) << "Parallel" << std::setw(12) << "MaxThrough"
                   << std::setw(14) << "Vec-Speedup" << std::setw(12) << "Par-Speedup"
                   << std::setw(12) << "WS-Speedup" << std::endl;
         std::cout << std::string(104, '-') << std::endl;
@@ -286,11 +285,11 @@ class BenchmarkFormatter {
             std::cout << std::setw(10) << result.operation_name << std::setw(10)
                       << result.baseline_time_us << std::setw(12) << result.vectorized_time_us
                       << std::setw(12) << result.parallel_time_us << std::setw(12)
-                      << result.work_stealing_time_us << std::setw(14) << std::fixed
+                      << result.max_throughput_time_us << std::setw(14) << std::fixed
                       << std::setprecision(2) << result.vectorized_speedup << std::setw(12)
                       << std::fixed << std::setprecision(2) << result.parallel_speedup
                       << std::setw(12) << std::fixed << std::setprecision(2)
-                      << result.work_stealing_speedup << std::endl;
+                      << result.max_throughput_speedup << std::endl;
         }
     }
 

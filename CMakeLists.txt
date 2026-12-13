@@ -390,7 +390,6 @@ set(LIBSTATS_CORE_UTILITIES_SOURCES
 # Level 2: Platform Capabilities (Depends on Level 0-1)
 set(LIBSTATS_PLATFORM_SOURCES
     src/thread_pool.cpp # Thread pool implementation
-    src/work_stealing_pool.cpp # Advanced work-stealing thread pool
 )
 
 # Level 3: Advanced Infrastructure (Depends on Level 0-2)
@@ -671,7 +670,7 @@ configure_simd_target(libstats_static)
 configure_simd_target(libstats_shared)
 
 # POSIX thread functions are used by platform sources on Unix-like systems. NEW-BS-4: also link to
-# platform_obj whose sources (thread_pool, work_stealing_pool) reference pthread directly and may be
+# platform_obj whose sources (thread_pool) reference pthread directly and may be
 # consumed without the final library targets.
 #
 # #90: this gate used to fail silently. Threads::Threads is an imported target, so it exists only if
@@ -813,8 +812,8 @@ if(LIBSTATS_CORVUS_PROVIDER STREQUAL "system")
     # "include/libstats" -- DIRECTORY installs the libstats/ directory itself into DESTINATION,
     # landing its contents at ${CMAKE_INSTALL_INCLUDEDIR}/libstats/... (same result as the old
     # include/ -> .../libstats mapping, now that the source tree already mirrors the install tree).
-    # platform/internal/ is installed deliberately: platform/thread_pool.h and work_stealing_pool.h
-    # #include "internal/type_traits.h" in their public interface, so excluding the directory would
+    # platform/internal/ is installed deliberately: platform/thread_pool.h
+    # #includes "internal/type_traits.h" in their public interface, so excluding the directory would
     # break every installed consumer.
     install(
         DIRECTORY include/libstats

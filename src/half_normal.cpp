@@ -19,7 +19,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -447,23 +447,6 @@ void HalfNormalDistribution::getProbability(std::span<const double> values,
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     nhis, norm);
                 });
-        },
-        [](const HalfNormalDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double nhis, norm;
-            d.withCacheSnapshot([&] {
-                nhis = d.negHalfInvSigmaSquared_;
-                norm = d.normConstant_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, nhis,
-                                                norm);
-            });
         });
 }
 
@@ -499,23 +482,6 @@ void HalfNormalDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        nhis, lnc);
                 });
-        },
-        [](const HalfNormalDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double nhis, lnc;
-            d.withCacheSnapshot([&] {
-                nhis = d.negHalfInvSigmaSquared_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   nhis, lnc);
-            });
         });
 }
 
@@ -545,20 +511,6 @@ void HalfNormalDistribution::getCumulativeProbability(std::span<const double> va
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, inv);
                 });
-        },
-        [](const HalfNormalDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double inv;
-            d.withCacheSnapshot([&] { inv = d.invSigmaSqrt2_; });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, inv);
-            });
         });
 }
 

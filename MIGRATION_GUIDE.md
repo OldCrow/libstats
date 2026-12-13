@@ -1,7 +1,8 @@
 # libstats v1 → v2 Migration Guide
 
 This guide covers every breaking change in v2.0.0 and how to update existing code.
-The last section lists the behaviour changes from v2.4.x to v2.5.0.
+The last two sections list the behaviour changes from v2.4.x to v2.5.0 and the
+breaking changes from v2.5 to v3.0.0.
 
 ## Namespace
 
@@ -484,3 +485,24 @@ These were in `stats::detail` and had no in-tree caller:
 `DispatchUtils::executeWithStrategy`, the generic
 `validateParameter`/`validatePositiveParameter`/`validateNonNegativeParameter`
 helpers, and `DistributionMeta::is_delegation_wrapper`.
+
+## v2.5 → v3.0.0
+
+### Work-stealing strategy and pool removed
+
+`Strategy::WORK_STEALING`, `stats::WorkStealingPool`,
+`stats::GlobalWorkStealingPool` and `libstats/platform/work_stealing_pool.h`
+are gone. Since v3.0.0's guided PARALLEL job, a slow or late worker no longer
+holds up a batch, which was the pool's purpose.
+
+- A `switch` over `stats::detail::Strategy` has three cases: `SCALAR`,
+  `VECTORIZED`, `PARALLEL`. Delete the `WORK_STEALING` case.
+- `PerformanceHint::MAXIMIZE_THROUGHPUT` is unchanged and selects
+  `PARALLEL`.
+- Code that ran its own tasks on `GlobalWorkStealingPool` or a
+  `WorkStealingPool` can use `stats::ParallelUtils::getGlobalThreadPool()`
+  (`submit` returns a `std::future`), or its own task scheduler. A batch
+  call made from inside your own parallel loop neither deadlocks nor
+  oversubscribes: when no helper is free, the caller does the work itself.
+- Strategy profiles (`strategy_profile`) no longer have a `WORK_STEALING`
+  column.

@@ -6,9 +6,9 @@
  * and compares the measured VECTORIZED→PARALLEL crossover batch sizes against the
  * V→P thresholds compiled into dispatch_thresholds.h for the active SIMD level.
  *
- * The measured V→P crossover is the smallest batch size where
- * min(PARALLEL, WORK_STEALING) first beats VECTORIZED, matching the definition
- * in scripts/PROFILING_METHOD.md.
+ * The measured V→P crossover is the smallest batch size where PARALLEL first
+ * beats VECTORIZED (scripts/PROFILING_METHOD.md). Bundles from before v3.0.0
+ * also hold WORK_STEALING rows; they are ignored.
  *
  * This closes the loop in the threshold recalibration workflow:
  *   1. Run: ./build/tools/strategy_profile --large --output-csv results.csv
@@ -304,15 +304,9 @@ int main(int argc, char* argv[]) {
 
             // Measured crossovers from the raw strategy_profile_results.csv.
             // S→V: informational only (not in dispatch_thresholds.h).
-            // V→P: min(PARALLEL, WORK_STEALING) crossover per PROFILING_METHOD.md.
+            // V→P: the PARALLEL crossover per PROFILING_METHOD.md.
             auto measured_sv = find_crossover(timings, "SCALAR", "VECTORIZED");
             auto measured_vp = find_crossover(timings, "VECTORIZED", "PARALLEL");
-            auto measured_vp2 = find_crossover(timings, "VECTORIZED", "WORK_STEALING");
-            // Take min(PARALLEL, WORK_STEALING) — matches the Step-2 V→P definition.
-            if (!measured_vp.has_value())
-                measured_vp = measured_vp2;
-            else if (measured_vp2.has_value())
-                measured_vp = std::min(*measured_vp, *measured_vp2);
 
             // Primary comparison: compiled V→P vs measured V→P.
             std::string vp_status = classify(compiled_vp, measured_vp);

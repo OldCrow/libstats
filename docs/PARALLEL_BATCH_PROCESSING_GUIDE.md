@@ -48,7 +48,7 @@ and `getHazard` are scalar methods.
 
 ## One parameter state per batch
 
-A batch call under `VECTORIZED`, `PARALLEL` or `WORK_STEALING` takes one
+A batch call under `VECTORIZED` or `PARALLEL` takes one
 parameter snapshot and evaluates every element on it, so a concurrent setter
 cannot mix two states into one result span. `SCALAR` is the exception: it
 calls the locking scalar method per element, so a forced `SCALAR` batch, or
@@ -89,12 +89,7 @@ piece varies from call to call; the lowest throwing element's exception is the
 one reported. `ParallelUtils::parallelFor` waits for every chunk, then harvests
 its futures in order and rethrows the first exception.
 `ParallelUtils::parallelReduce` and `parallelStatOperation` share that contract
-(#127); their combine step does not run when a chunk threw. The work-stealing
-path does not propagate: `WorkStealingPool::parallelFor` swallows chunk exceptions
-silently (no log) and skips the rest of the failing chunk, because its
-completion latch must be decremented on every path.
-A batch call dispatched to `Strategy::WORK_STEALING` therefore loses a throwing
-kernel's exception where `Strategy::PARALLEL` reports it.
+(#127); their combine step does not run when a chunk threw.
 
 ## PerformanceHint
 
@@ -120,7 +115,7 @@ Available preferences:
 | `MINIMIZE_LATENCY` | Prefer low overhead for small batches |
 | `MAXIMIZE_THROUGHPUT` | The dispatcher's multi-threaded choice: `PARALLEL` on every platform since v3.0.0 |
 
-Neither `AUTO` nor any hint selects `WORK_STEALING` since v3.0.0 (until then `AUTO` and `MAXIMIZE_THROUGHPUT` chose it on hyper-threaded macOS). When a call does run `WORK_STEALING`, it uses the shared `GlobalWorkStealingPool`, not a per-thread pool. This avoids spawning `N * hardware_concurrency` worker threads when multiple callers run concurrently.
+`WORK_STEALING` and `WorkStealingPool` were removed in v3.0.0 (until then `AUTO` and `MAXIMIZE_THROUGHPUT` chose them on hyper-threaded macOS).
 
 `PARALLEL` (forced or chosen) falls back to the serial batch kernel below
 `arch::get_min_elements_for_parallel()` (1,536–8,192 elements, by SIMD

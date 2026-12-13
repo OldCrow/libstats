@@ -68,8 +68,6 @@ template <typename Dist, typename Flip, typename Batch>
 void expectBatchFromOneState(const char* what, Dist& d, Flip flip, Batch batch, double x,
                              const Dist& state_a, const Dist& state_b) {
     using Strategy = detail::PerformanceHint::PreferredStrategy;
-    // MAXIMIZE_THROUGHPUT reaches the WORK_STEALING lambda where the platform prefers it (macOS);
-    // there is no FORCE_ hint for it.
     for (Strategy s :
          {Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL, Strategy::MAXIMIZE_THROUGHPUT}) {
         const detail::PerformanceHint hint{s, std::nullopt};

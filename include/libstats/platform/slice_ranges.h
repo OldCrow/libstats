@@ -7,8 +7,7 @@
  * @file slice_ranges.h
  * @brief How parallelForSlices divides `count` elements among `threads` tasks.
  *
- * Shared by ParallelUtils::parallelForSlices (thread_pool.h) and
- * WorkStealingPool::parallelForSlices (work_stealing_pool.h).
+ * Used by ParallelUtils::parallelForSlices (thread_pool.h).
  *
  * The range is cut into blocks of kSliceRangeAlign elements, and the blocks are
  * dealt out evenly: R = min(threads, blocks) contiguous ranges whose block

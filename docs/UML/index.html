@@ -132,7 +132,7 @@
     <div class="index-card" onclick="show('disp', document.querySelectorAll('.tab')[2])">
       <div class="badge badge-green">Flow diagram</div>
       <h3>Batch dispatch pipeline</h3>
-      <p>End-to-end flow from a span-based batch call through <code>DispatchUtils::autoDispatch</code>, strategy selection (AUTO vs. forced hint), threshold table lookup, and all four execution strategies: SCALAR, VECTORIZED, PARALLEL (<code>parallelForSlices</code>, #143), WORK_STEALING. Shows all five threshold tables with the Gaussian row from each.</p>
+      <p>End-to-end flow from a span-based batch call through <code>DispatchUtils::autoDispatch</code>, strategy selection (AUTO vs. forced hint), threshold table lookup, and the three execution strategies: SCALAR, VECTORIZED, PARALLEL (<code>parallelForSlices</code>, one guided job). WORK_STEALING was removed in v3.0.0. Shows all five threshold tables with the Gaussian row from each.</p>
     </div>
     <div class="index-card" onclick="show('cache', document.querySelectorAll('.tab')[3])">
       <div class="badge badge-orange">Concurrency diagram</div>
@@ -160,7 +160,7 @@
 <div class="panel" id="disp">
   <div class="diagram-card">
     <h2>Batch dispatch pipeline</h2>
-    <p>A call to any span-based batch method flows through DispatchUtils::autoDispatch, which either runs PerformanceDispatcher (AUTO mode: SIMD capability + threshold table lookup) or maps a forced PerformanceHint directly to a strategy. The four execution strategies are SCALAR, VECTORIZED (SIMD via VectorOps), PARALLEL (ParallelUtils::parallelForSlices, #143: element-denominated serial gate with SIMD-slice callbacks, on the library-owned std::thread ThreadPool), and WORK_STEALING. Threshold tables are architecture-specific — kNeon, kAvx (measured via a capped build), kAvx2, kAvx512, kNone — and SSE2 delegates to kAvx.</p>
+    <p>A call to any span-based batch method flows through DispatchUtils::autoDispatch, which either runs PerformanceDispatcher (AUTO mode: SIMD capability + threshold table lookup) or maps a forced PerformanceHint directly to a strategy. The three execution strategies are SCALAR, VECTORIZED (SIMD via VectorOps) and PARALLEL (ParallelUtils::parallelForSlices: one guided job on the library-owned std::thread ThreadPool, which the caller and the helpers it wakes share). Threshold tables are architecture-specific — kNeon, kAvx (measured via a capped build), kAvx2, kAvx512, kNone — and SSE2 delegates to kAvx.</p>
     <img src="dispatch-pipeline.svg" alt="libstats batch dispatch pipeline diagram">
   </div>
 </div>

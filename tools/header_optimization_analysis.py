@@ -118,7 +118,6 @@ def find_optimization_opportunities():
     priority_headers = [
         'core/performance_dispatcher.h',
         'core/performance_history.h',
-        'platform/work_stealing_pool.h',
         'platform/benchmark.h',
         'platform/thread_pool.h',
         'platform/parallel_execution.h',

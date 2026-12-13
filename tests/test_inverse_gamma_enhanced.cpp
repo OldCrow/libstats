@@ -468,8 +468,8 @@ TEST_F(InverseGammaEnhancedTest, InfAndNaNContractBatch) {
     EXPECT_EQ(cdf_b[6], 0.0) << "CDF(0)";
 }
 
-// Large enough to leave the scalar dispatch tier, so the parallel and
-// work-stealing kernels get the same contract exercise.
+// Large enough to leave the scalar dispatch tier, so the parallel
+// kernels get the same contract exercise.
 TEST_F(InverseGammaEnhancedTest, InfAndNaNContractLargeBatch) {
     const double inf = std::numeric_limits<double>::infinity();
     const double nan = std::numeric_limits<double>::quiet_NaN();

@@ -57,19 +57,17 @@ namespace detail {  // Performance utilities
  *                  Exception: Von Mises uses a scalar loop (no vector_cos)
  *   PARALLEL     — multi-threaded via ParallelUtils::parallelFor; inner
  *                  loops may or may not be vectorized per distribution
- *   WORK_STEALING — work-stealing thread pool. Never selected by AUTO or by
- *                  a hint since v3.0.0; DispatchUtils::executeStrategy still
- *                  runs it when handed this value
  *
- * GPU_ACCELERATED was removed: the implementation silently fell back to
- * WORK_STEALING, making the name actively deceptive. If GPU support is
+ * WORK_STEALING was removed in v3.0.0: no hint had reached it since AUTO
+ * stopped selecting it, and PARALLEL's guided job does its load balancing.
+ * GPU_ACCELERATED was removed earlier: the implementation silently fell back
+ * to the work-stealing pool, making the name actively deceptive. If GPU support is
  * added in the future, a new enum value should be introduced at that time.
  */
 enum class Strategy {
-    SCALAR,        ///< Element-by-element loop (below SIMD threshold)
-    VECTORIZED,    ///< Batch path through VectorOps
-    PARALLEL,      ///< Multi-threaded via ParallelUtils::parallelFor
-    WORK_STEALING  ///< Work-stealing pool; not selected by AUTO or by any hint
+    SCALAR,      ///< Element-by-element loop (below SIMD threshold)
+    VECTORIZED,  ///< Batch path through VectorOps
+    PARALLEL     ///< Multi-threaded via ParallelUtils::parallelFor
 };
 
 // ComputationComplexity removed in v2.0.0 (Part 4): was the old
@@ -129,8 +127,8 @@ class PerformanceDispatcher {
     /**
      * @brief Select the multi-threaded strategy
      *
-     * Strategy::PARALLEL on every platform since v3.0.0. Until then it returned
-     * WORK_STEALING on hyper-threaded macOS. Public so
+     * Strategy::PARALLEL on every platform since v3.0.0 (until then the
+     * work-stealing pool on hyper-threaded macOS). Public so
      * DispatchUtils::mapHintToStrategy routes MAXIMIZE_THROUGHPUT through the
      * same choice AUTO makes.
      */
@@ -158,8 +156,7 @@ struct PerformanceHint {
     PreferredStrategy strategy = PreferredStrategy::AUTO;
     /// Override thread count for parallel strategies.
     /// @note NOT YET WIRED INTO DISPATCH — setting this field has no effect.
-    ///       Both PARALLEL (ParallelUtils::parallelFor) and WORK_STEALING pool
-    ///       use their own thread counts determined at construction time.
+    ///       PARALLEL uses the global pool's thread count, fixed at its first use.
     ///       This field is reserved for a future release. Do not rely on it.
     std::optional<size_t> thread_count;
 

@@ -53,7 +53,7 @@ double binomialSf(int k, int n, double p) noexcept {
     return detail::beta_i_pair(p, detail::ONE - p, a, b, detail::ZERO_DOUBLE);  // as binomialCdf
 }
 
-// PARALLEL and WORK_STEALING take one snapshot and run the lock-free batch kernels over slices
+// PARALLEL takes one snapshot and runs the lock-free batch kernels over slices
 // of this many elements, as Beta does. Calling the scalar methods per element took
 // withCacheSnapshot's shared_lock on every element from every thread (#175).
 constexpr std::size_t kBatchSlice = 1024;
@@ -608,26 +608,6 @@ void BinomialDistribution::getProbability(std::span<const double> values, std::s
                     d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n, sp,
                                               lp, l1mp);
                 });
-        },
-        [](const BinomialDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int n;
-            double sp, lp, l1mp;
-            d.withCacheSnapshot([&] {
-                n = d.n_;
-                sp = d.p_;
-                lp = d.logP_;
-                l1mp = d.log1mP_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n, sp, lp,
-                                          l1mp);
-            });
         });
 }
 
@@ -669,26 +649,6 @@ void BinomialDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n,
                                                  sp, lp, l1mp);
                 });
-        },
-        [](const BinomialDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int n;
-            double sp, lp, l1mp;
-            d.withCacheSnapshot([&] {
-                n = d.n_;
-                sp = d.p_;
-                lp = d.logP_;
-                l1mp = d.log1mP_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n, sp,
-                                             lp, l1mp);
-            });
         });
 }
 
@@ -726,24 +686,6 @@ void BinomialDistribution::getCumulativeProbability(std::span<const double> valu
                     d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start,
                                                         len, n, sp);
                 });
-        },
-        [](const BinomialDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int n;
-            double sp;
-            d.withCacheSnapshot([&] {
-                n = d.n_;
-                sp = d.p_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n,
-                                                    sp);
-            });
         });
 }
 

@@ -38,8 +38,7 @@ Strategy PerformanceDispatcher::selectMultiThreadedStrategy(
     // hyper-threaded macOS on profiling that showed it up to 7:1 ahead there. Those captures ran
     // with its idle workers polling, which held the cores' clock up, and with twice the threads
     // (logical against physical cores); neither is a property of stealing. The pool now sleeps
-    // when idle (#333). Strategy::WORK_STEALING and WorkStealingPool remain, but no hint and no
-    // AUTO decision selects them.
+    // when idle (#333). Strategy::WORK_STEALING and WorkStealingPool were removed in v3.0.0.
     return Strategy::PARALLEL;
 }
 

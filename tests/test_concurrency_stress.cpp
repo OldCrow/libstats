@@ -24,7 +24,6 @@
 
 #define LIBSTATS_FULL_INTERFACE
 #include "libstats/libstats.h"
-#include "libstats/platform/work_stealing_pool.h"
 
 #include <algorithm>
 #include <atomic>
@@ -804,70 +803,6 @@ void differential(const Row<D>& row) {
     }
 }
 
-// Work-stealing cross-waiting (C7, #180). A WORK_STEALING batch must wait for its own slices only:
-// one task submitted to the global pool blocks until released, and a batch run beside it must
-// return while it is still blocked. A lambda that calls the pool's global waitForAll() after its
-// latched loop waits for that task instead. Reachable only where MAXIMIZE_THROUGHPUT resolves to
-// WORK_STEALING. Since v3.0.0 that is nowhere (the dispatcher returns PARALLEL on every platform),
-// so these tests skip on every machine, saying so, until a way to force the strategy exists.
-// The budget is 20 times the batch's own unloaded time, and at least 1 s: a fixed 1 s could pass
-// for a slow batch on a sanitizer build of a loaded runner (milliseconds in Release, far more
-// under ASan Debug), while the defect waits until the blocked task is released, however long.
-constexpr double kCrossWaitFloorSeconds = 1.0;
-constexpr double kCrossWaitFactor = 20.0;
-
-// No lambda calls pool.waitForAll() since #180's fix: each waits on parallelForSlices' own latch.
-// A row listed here would print "[ known ]" instead of failing.
-int knownCrossWaitIssue(const std::string& /*row*/) {
-    return 0;
-}
-
-template <typename D>
-void crossWaiting(const Row<D>& row, KnownIssues& known) {
-    if (detail::PerformanceDispatcher::selectMultiThreadedStrategy(
-            D::kDistributionType, detail::SystemCapabilities::current()) !=
-        detail::Strategy::WORK_STEALING)
-        GTEST_SKIP() << "no hint reaches WORK_STEALING since v3.0.0";
-    const D d = row.makeA();
-    for (int op = 0; op < 3; ++op) {
-        const auto t0 = std::chrono::steady_clock::now();
-        (void)batchBits(d, row.xs, op, {Pref::MAXIMIZE_THROUGHPUT, std::nullopt});
-        const double alone =
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        const auto budget = std::chrono::duration<double>(
-            std::clamp(kCrossWaitFactor * alone, kCrossWaitFloorSeconds, 30.0));  // < watchdog
-        bool returned = false;
-        runWithWatchdog(row.name + " " + kOpNames[op] + " beside a blocked pool task", 60, [&] {
-            std::promise<void> release;
-            std::shared_future<void> released = release.get_future().share();
-            std::atomic<bool> started{false}, finished{false};
-            GlobalWorkStealingPool::getInstance().submit([&started, &finished, released] {
-                started.store(true);
-                released.wait();
-                finished.store(true);
-            });
-            while (!started.load())
-                std::this_thread::yield();
-            auto batch = std::async(std::launch::async, [&] {
-                return batchBits(d, row.xs, op, {Pref::MAXIMIZE_THROUGHPUT, std::nullopt});
-            });
-            returned = batch.wait_for(budget) == std::future_status::ready;
-            release.set_value();
-            (void)batch.get();
-            while (!finished.load())  // the pool is idle again before the next op
-                std::this_thread::yield();
-        });
-        if (returned)
-            continue;
-        const std::string what = row.name + " " + kOpNames[op] +
-                                 ": the WORK_STEALING batch waited for another pool user's task";
-        if (const int issue = knownCrossWaitIssue(row.name))
-            known.hit(issue, what);
-        else
-            ADD_FAILURE() << what << " (#180)";
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Rows
 
@@ -983,13 +918,7 @@ void runRow(const Row<D>& row) {
         "MAX_THROUGHPUT -> %s, scale %.3g\n",
         row.name.c_str(), detail::SystemCapabilities::current().logical_cores(),
         detail::SystemCapabilities::current().physical_cores(),
-        arch::get_min_elements_for_parallel(), row.xs.size(),
-        detail::PerformanceDispatcher::selectMultiThreadedStrategy(
-            D::kDistributionType, detail::SystemCapabilities::current()) ==
-                detail::Strategy::WORK_STEALING
-            ? "WORK_STEALING"
-            : "PARALLEL",
-        stressScale());
+        arch::get_min_elements_for_parallel(), row.xs.size(), "PARALLEL", stressScale());
     std::fflush(stdout);
 }
 
@@ -998,8 +927,8 @@ void runRow(const Row<D>& row) {
 // Core topology (#190): physical_cores came from logical / 2 on every platform, so every Mac looked
 // SMT. The expected count comes from sysctl, independent of the library: Apple only, where sysctl
 // is the oracle; elsewhere only the invariants. The multi-threaded strategy is PARALLEL on every
-// platform since v3.0.0, whatever the topology (until then: WORK_STEALING where logical >
-// physical).
+// platform since v3.0.0, whatever the topology (until then the work-stealing pool where logical
+// > physical).
 TEST(ConcurrencyStressMachine, CoreTopology) {
     const auto& caps = detail::SystemCapabilities::current();
     EXPECT_GE(caps.physical_cores(), 1u);
@@ -1035,11 +964,6 @@ TEST(ConcurrencyStressMachine, CoreTopology) {
     }                                                                                              \
     TEST(ConcurrencyStress_##Name, StrategyDifferential) {                                         \
         differential(MakeRow);                                                                     \
-    }                                                                                              \
-    TEST(ConcurrencyStress_##Name, WorkStealingCrossWaiting) {                                     \
-        KnownIssues known;                                                                         \
-        crossWaiting(MakeRow, known);                                                              \
-        SKIP_IF_ONLY_KNOWN(known);                                                                 \
     }
 
 // clang-format off

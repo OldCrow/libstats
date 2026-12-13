@@ -305,7 +305,7 @@ TEST_F(GaussianEnhancedTest, BatchStrategiesMatchScalar) {
         const std::pair<const char*, detail::PerformanceHint::PreferredStrategy> kStrategies[] = {
             {"SIMD", detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED},
             {"Parallel", detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL},
-            {"Work-stealing", detail::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT},
+            {"Max-throughput", detail::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT},
         };
         for (const auto& [name, strategy] : kStrategies) {
             std::vector<double> out(batch_size);
@@ -326,9 +326,6 @@ TEST_F(GaussianEnhancedTest, SIMDAndParallelBatchImplementations) {
     auto stdNormal = stats::GaussianDistribution::create(0.0, 1.0).unwrap();
 
     std::cout << "\n=== SIMD and Parallel Batch Implementations ===\n";
-
-    // Create shared WorkStealingPool once to avoid resource creation overhead
-    WorkStealingPool work_stealing_pool(std::thread::hardware_concurrency());
 
     // Test multiple batch sizes to show scaling behavior
     std::vector<size_t> batch_sizes = {5000, 50000};
@@ -377,27 +374,28 @@ TEST_F(GaussianEnhancedTest, SIMDAndParallelBatchImplementations) {
                                      parallel_hint);
         };
 
-        // 4. Work-stealing operations (use shared global pool)
-        std::vector<double> work_stealing_results(batch_size);
+        // 4. MAXIMIZE_THROUGHPUT (PARALLEL since v3.0.0)
+        std::vector<double> max_throughput_results(batch_size);
         detail::PerformanceHint ws_hint;
         ws_hint.strategy = detail::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT;
-        const auto run_work_stealing = [&] {
-            stdNormal.getProbability(input_span, std::span<double>(work_stealing_results), ws_hint);
+        const auto run_max_throughput = [&] {
+            stdNormal.getProbability(input_span, std::span<double>(max_throughput_results),
+                                     ws_hint);
         };
-        const auto [sequential_time, simd_time, parallel_time, work_stealing_time] =
+        const auto [sequential_time, simd_time, parallel_time, max_throughput_time] =
             interleavedMinElapsedMicros(kTimingRepetitions, run_sequential, run_simd, run_parallel,
-                                        run_work_stealing);
+                                        run_max_throughput);
 
         // Calculate speedups
         double simd_speedup = sequential_time / simd_time;
         double parallel_speedup = sequential_time / parallel_time;
-        double ws_speedup = sequential_time / work_stealing_time;
+        double ws_speedup = sequential_time / max_throughput_time;
 
         std::cout << "  Sequential: " << sequential_time << "μs (baseline)\n";
         std::cout << "  Vectorized: " << simd_time << "μs (" << simd_speedup << "x speedup)\n";
         std::cout << "  Parallel: " << parallel_time << "μs (" << parallel_speedup
                   << "x speedup)\n";
-        std::cout << "  Work Stealing: " << work_stealing_time << "μs (" << ws_speedup
+        std::cout << "  Max Throughput: " << max_throughput_time << "μs (" << ws_speedup
                   << "x speedup)\n";
 
         // Verify correctness across all methods (sample verification)
@@ -408,8 +406,8 @@ TEST_F(GaussianEnhancedTest, SIMDAndParallelBatchImplementations) {
                 << "SIMD result mismatch at index " << i << " for batch size " << batch_size;
             EXPECT_NEAR(parallel_results[i], expected, 1e-12)
                 << "Parallel result mismatch at index " << i << " for batch size " << batch_size;
-            EXPECT_NEAR(work_stealing_results[i], expected, 1e-12)
-                << "Work-stealing result mismatch at index " << i << " for batch size "
+            EXPECT_NEAR(max_throughput_results[i], expected, 1e-12)
+                << "Max-throughput result mismatch at index " << i << " for batch size "
                 << batch_size;
         }
 
@@ -642,10 +640,6 @@ TEST_F(GaussianEnhancedTest, ParallelBatchPerformanceBenchmark) {
 
     fixtures::BenchmarkFormatter::printBenchmarkHeader("Gaussian Distribution", BENCHMARK_SIZE);
 
-    // Create shared thread pool ONCE outside the loop to avoid resource issues
-    // This prevents thread creation/destruction overhead and potential hangs
-    WorkStealingPool work_stealing_pool(std::thread::hardware_concurrency());
-
     std::vector<fixtures::BenchmarkResult> benchmark_results;
 
     // For each operation type (PDF, LogPDF, CDF)
@@ -712,7 +706,7 @@ TEST_F(GaussianEnhancedTest, ParallelBatchPerformanceBenchmark) {
         result.parallel_time_us = static_cast<long>(
             std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
 
-        // 4. Work-Stealing Operations (use shared pool to avoid resource issues)
+        // 4. MAXIMIZE_THROUGHPUT (PARALLEL since v3.0.0)
         detail::PerformanceHint ws_hint;
         ws_hint.strategy = detail::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT;
         if (op == "PDF") {
@@ -728,7 +722,7 @@ TEST_F(GaussianEnhancedTest, ParallelBatchPerformanceBenchmark) {
             stdNormal.getCumulativeProbability(input_span, std::span<double>(cdf_results), ws_hint);
             end = std::chrono::high_resolution_clock::now();
         }
-        result.work_stealing_time_us = static_cast<long>(
+        result.max_throughput_time_us = static_cast<long>(
             std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
 
         // Calculate speedups relative to baseline
@@ -740,10 +734,10 @@ TEST_F(GaussianEnhancedTest, ParallelBatchPerformanceBenchmark) {
                                       ? static_cast<double>(result.baseline_time_us) /
                                             static_cast<double>(result.parallel_time_us)
                                       : 0.0;
-        result.work_stealing_speedup = result.baseline_time_us > 0
-                                           ? static_cast<double>(result.baseline_time_us) /
-                                                 static_cast<double>(result.work_stealing_time_us)
-                                           : 0.0;
+        result.max_throughput_speedup = result.baseline_time_us > 0
+                                            ? static_cast<double>(result.baseline_time_us) /
+                                                  static_cast<double>(result.max_throughput_time_us)
+                                            : 0.0;
 
         benchmark_results.push_back(result);
 

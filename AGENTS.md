@@ -79,8 +79,8 @@ platform detection) → Core Utilities (math, safety, validation) + Platform
 (SIMD, threading) → Advanced Infrastructure (caching, performance framework) →
 Distribution Framework (base classes, interfaces) → Concrete Distributions →
 Complete Library Interface (`libstats.h`). One batch API: the span overloads
-with an optional `detail::PerformanceHint`. Neither `AUTO` nor any hint selects
-`WORK_STEALING` since v3.0.0; that pool is used directly or not at all.
+with an optional `detail::PerformanceHint`; the strategies are SCALAR,
+VECTORIZED and PARALLEL (WORK_STEALING and its pool were removed in v3.0.0).
 A PARALLEL batch is one job on the global pool (`ParallelUtils::parallelForSlices`):
 the caller and the helpers it wakes claim pieces, and a per-row work floor
 decides how many helpers. A new distribution row needs a cost in every tier's
@@ -102,15 +102,12 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
   rethrow the first exception in chunk order. `parallelForSlices`, which runs
   every PARALLEL batch, lets the other pieces finish and rethrows the
   exception of the piece that starts lowest in the range.
-  `WorkStealingPool::parallelFor` deliberately swallows, because its completion
-  latch must be decremented on every path or the caller deadlocks. So
-  `Strategy::WORK_STEALING` loses what `Strategy::PARALLEL` reports.
   The `safe_*` wrappers in `parallel_execution.h` are a third case: a callable
   passed to one must not throw. Under `std::execution` and GCD an exception
   ends the program; under pthreads, and for a range below the parallel
   threshold, it reaches the caller (#179).
 - **One parameter state per batch holds for every strategy but SCALAR.**
-  The VECTORIZED, PARALLEL and WORK_STEALING lambdas take one snapshot;
+  The VECTORIZED and PARALLEL lambdas take one snapshot;
   `executeStrategy`'s SCALAR case calls the locking scalar method per
   element, so under a concurrent setter a SCALAR batch (forced, or AUTO's
   choice for small counts) can mix states. Decided per-element for v2.x;

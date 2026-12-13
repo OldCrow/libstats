@@ -807,23 +807,6 @@ void InverseGammaDistribution::getCumulativeProbability(std::span<const double> 
                 [&](std::size_t start, std::size_t len) {
                     cdfKernel(vals.data() + start, res.data() + start, len, a, b);
                 });
-        },
-        [](const InverseGammaDistribution& dist, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double a, b;
-            dist.withCacheSnapshot([&] {
-                a = dist.alpha_;
-                b = dist.beta_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                cdfKernel(vals.data() + start, res.data() + start, len, a, b);
-            });
         });
 }
 

@@ -586,10 +586,9 @@ class ExponentialDistribution : public DistributionBase {
      * @throws std::invalid_argument if spans have different sizes
      *
      * @par Strategy Selection Logic:
-     * - Tiny batches (≤8): SCALAR for minimal overhead
-     * - Small batches (9-63): SIMD_BATCH for vectorization benefits
-     * - Medium batches (64-4095): PARALLEL_SIMD for multi-core + vectorization
-     * - Large batches (≥4096): WORK_STEALING for load balancing
+     * AUTO chooses SCALAR below the SIMD minimum, VECTORIZED up to the row's
+     * PARALLEL threshold for the SIMD tier (dispatch_thresholds.h), and PARALLEL
+     * from it.
      *
      * @par Performance Characteristics:
      * - AUTO mode: ~5-10ns overhead per batch for strategy selection

@@ -20,7 +20,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -679,25 +679,6 @@ void WeibullDistribution::getProbability(std::span<const double> values, std::sp
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k,
                                                     ls, km1, lnc);
                 });
-        },
-        [](const WeibullDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double k, ls, km1, lnc;
-            d.withCacheSnapshot([&] {
-                k = d.shape_;
-                ls = d.logScale_;
-                km1 = d.shapeMinus1_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k, ls,
-                                                km1, lnc);
-            });
         });
 }
 
@@ -737,25 +718,6 @@ void WeibullDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        k, ls, km1, lnc);
                 });
-        },
-        [](const WeibullDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double k, ls, km1, lnc;
-            d.withCacheSnapshot([&] {
-                k = d.shape_;
-                ls = d.logScale_;
-                km1 = d.shapeMinus1_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k,
-                                                   ls, km1, lnc);
-            });
         });
 }
 
@@ -791,23 +753,6 @@ void WeibullDistribution::getCumulativeProbability(std::span<const double> value
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, ls, k);
                 });
-        },
-        [](const WeibullDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double ls, k;
-            d.withCacheSnapshot([&] {
-                ls = d.logScale_;
-                k = d.shape_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, ls, k);
-            });
         });
 }
 

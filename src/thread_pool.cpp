@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -21,6 +22,7 @@
     #include <sys/types.h>
 #elif defined(__linux__)
     #include <fstream>
+    #include <pthread.h>
     #include <sched.h>
     #include <sys/sysinfo.h>
     #include <unistd.h>
@@ -40,19 +42,40 @@ namespace {
 /// Set for the life of a pool worker thread (ThreadPool::onWorkerThread).
 thread_local bool t_poolWorker = false;
 
+/// Names the calling thread libstats-w<index> for debuggers, profilers and traces. Linux allows
+/// 15 characters; a failure only leaves the thread unnamed.
+void nameThisThread(std::size_t index) {
+    char name[16];
+    std::snprintf(name, sizeof(name), "libstats-w%zu", index);
+#if defined(_WIN32)
+    wchar_t wide[16];
+    std::size_t i = 0;
+    for (; name[i] != '\0' && i + 1 < sizeof(wide) / sizeof(wide[0]); ++i) {
+        wide[i] = static_cast<wchar_t>(name[i]);
+    }
+    wide[i] = L'\0';
+    SetThreadDescription(GetCurrentThread(), wide);
+#elif defined(__APPLE__)
+    pthread_setname_np(name);
+#elif defined(__linux__)
+    pthread_setname_np(pthread_self(), name);
+#endif
+}
 }  // namespace
 
 //========== ThreadPool Implementation ==========
 
-ThreadPool::ThreadPool(std::size_t numThreads)
-    : stop_(false), activeTasks_(0), tasksAvailable_(false), allTasksComplete_(false) {
+ThreadPool::ThreadPool(std::size_t numThreads) : stop_(false), activeTasks_(0) {
     if (numThreads == 0) {
         numThreads = getOptimalThreadCount();
     }
 
     workers_.reserve(numThreads);
     for (std::size_t i = 0; i < numThreads; ++i) {
-        workers_.emplace_back([this] { workerLoop(); });
+        workers_.emplace_back([this, i] {
+            nameThisThread(i);
+            workerLoop();
+        });
     }
 }
 

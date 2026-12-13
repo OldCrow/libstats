@@ -3,7 +3,7 @@
  * @brief Demonstration of the auto-dispatch and strategy hint API
  *
  * Shows how libstats selects execution strategies (SCALAR, VECTORIZED,
- * PARALLEL, WORK_STEALING) based on batch size and hardware, and how
+ * PARALLEL) based on batch size and hardware, and how
  * callers can influence that choice with PerformanceHint.
  *
  * Features demonstrated:
@@ -36,8 +36,6 @@ std::string strategyToString(stats::detail::Strategy strategy) {
             return "VECTORIZED";
         case stats::detail::Strategy::PARALLEL:
             return "PARALLEL";
-        case stats::detail::Strategy::WORK_STEALING:
-            return "WORK_STEALING";
         default:
             return "UNKNOWN";
     }

@@ -100,7 +100,7 @@ A modern C++20 statistical distributions library demonstrating how to build stat
 - **Memory Safe**: RAII principles and smart pointer usage
 - **Exception Safe**: Robust error handling throughout
 - **C++20 Concepts**: Type-safe mathematical function interfaces
-- **Parallel Processing**: Traditional and work-stealing thread pools
+- **Parallel Processing**: one thread pool whose idle workers sleep; a batch runs as one shared job
 
 ### 🛡️ **Safety & Numerical Stability**
 - **Memory Safety**: Comprehensive bounds checking and overflow protection
@@ -117,7 +117,7 @@ A modern C++20 statistical distributions library demonstrating how to build stat
 
 ### 🚀 **Performance Features**
 - **SIMD Operations**: Vectorized statistical computations with cross-platform detection
-- **Parallel Processing**: Both traditional and work-stealing thread pools
+- **Parallel Processing**: a thread pool that balances each batch across its workers
 - **C++20 Parallel Algorithms**: Safe wrappers for `std::execution` policies
 - **Cache Optimization**: Thread-safe caching under a reader-writer lock; batch calls evaluate on one parameter snapshot
 
@@ -212,7 +212,7 @@ Headers depend strictly downward through six layers; `stats/analysis/` sits besi
 ### ⚡ **High Performance**
 - Automatic SIMD optimization (SSE2, AVX, AVX2, AVX-512, NEON)
 - Intelligent parallel processing with auto-dispatch
-- Thread-safe batch operations with work-stealing pools
+- Thread-safe batch operations on one parameter snapshot per call
 - Smart caching and adaptive algorithm selection
 
 ### 🛡️ **Safety**
@@ -267,9 +267,8 @@ and the per-distribution headers.
   except SCALAR (forced, or AUTO's choice for small counts), which locks per
   element and can mix states under a concurrent setter. NaN propagates
   through every scalar and batch method.
-- **Exceptions in parallel batches.** `PARALLEL` waits for every chunk and
-  rethrows the first exception; `WORK_STEALING` swallows chunk exceptions
-  silently.
+- **Exceptions in parallel batches.** `PARALLEL` lets the other pieces finish
+  and rethrows the exception of the piece that starts lowest in the range.
 
 ## Examples and Tools
 

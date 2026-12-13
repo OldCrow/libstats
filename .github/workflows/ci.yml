@@ -382,8 +382,7 @@ jobs:
   # #186, #190, #191, the ee11e62 audit) were each shown with TSan or the stress test on the Macs;
   # without this leg only the stress test's value checks guarded them in CI. Any report fails the
   # job (halt_on_error). The stress test runs at a tenth of its rounds (LIBSTATS_STRESS_SCALE),
-  # as R9 ran it locally. Linux takes PARALLEL, not WORK_STEALING, so the work-stealing lambdas
-  # are checked on SMT Macs (R9), not here.
+  # as R9 ran it locally.
   thread-sanitizer:
     name: ThreadSanitizer (Linux, clang-17)
     runs-on: ubuntu-24.04  # pinned: installs versioned tools

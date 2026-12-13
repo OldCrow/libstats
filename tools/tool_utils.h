@@ -80,8 +80,6 @@ inline std::string strategyToString(stats::detail::Strategy strategy) {
             return "VECTORIZED";
         case stats::detail::Strategy::PARALLEL:
             return "PARALLEL";
-        case stats::detail::Strategy::WORK_STEALING:
-            return "WORK_STEALING";
         default:
             return "UNKNOWN";
     }
@@ -100,8 +98,6 @@ inline std::string strategyToDisplayString(stats::detail::Strategy strategy) {
             return "Vectorized";
         case stats::detail::Strategy::PARALLEL:
             return "Parallel";
-        case stats::detail::Strategy::WORK_STEALING:
-            return "Work-Stealing";
         default:
             return "Unknown";
     }

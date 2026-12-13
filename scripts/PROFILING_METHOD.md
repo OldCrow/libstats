@@ -9,8 +9,8 @@ values, so the tables stay consistent across architectures.
 ## Overview
 
 The dispatch table encodes, for each (SIMD tier, distribution, operation)
-triple, the minimum batch size at which a parallel execution strategy
-(PARALLEL or WORK_STEALING) sustainably outperforms VECTORIZED.  Below that
+triple, the minimum batch size at which PARALLEL sustainably outperforms
+VECTORIZED (bundles from before v3.0.0 also hold WORK_STEALING, since removed).  Below that
 threshold the library uses VECTORIZED; at or above it, it dispatches to the
 parallel strategy chosen at runtime by `selectMultiThreadedStrategy()`
 (PARALLEL on every platform since v3.0.0).
@@ -46,7 +46,7 @@ For batch sizes below ~64 elements, this jitter exceeds the actual compute
 time for any strategy:
 
 - A VECTORIZED loop over 8 doubles finishes in well under 0.1 µs.
-- PARALLEL or WORK_STEALING also finish quickly at that size, but their
+- PARALLEL also finishes quickly at that size, but its
   GCD / Thread Pool dispatch latency (typically 1–5 µs warm, 50–200 µs
   cold) contributes an overhead that is also smaller than one timer tick
   when the pool is warm.

@@ -3,7 +3,6 @@
 #include "dispatch_thresholds.h"
 #include "distribution_concepts.h"
 #include "libstats/platform/thread_pool.h"  // For ParallelUtils
-#include "libstats/platform/work_stealing_pool.h"
 #include "performance_dispatcher.h"
 #include "safety.h"  // For LIBSTATS_ASSERT_NO_OVERLAP
 
@@ -38,8 +37,9 @@ namespace detail {  // Performance utilities
  *     Strategy::PARALLEL      -> parallel_func -> ParallelUtils::parallelFor or
  *                                parallelForSlices (batch_func below
  *                                get_min_elements_for_parallel())
- *     Strategy::WORK_STEALING -> work_stealing_func -> WorkStealingPool::parallelFor or
- *                                parallelForSlices
+ *
+ * Strategy::WORK_STEALING and WorkStealingPool were removed in v3.0.0: PARALLEL's guided job does
+ * the load balancing they were for, and no hint had reached them since AUTO stopped selecting them.
  *
  * The GPU_ACCELERATED strategy slot has been removed. The GpuAcceleratedFunc
  * template parameter and corresponding lambda are no longer accepted by these
@@ -71,7 +71,6 @@ class DispatchUtils {
      * @tparam ScalarFunc Function type for scalar operations
      * @tparam BatchFunc Function type for SIMD batch operations
      * @tparam ParallelFunc Function type for parallel operations
-     * @tparam WorkStealingFunc Function type for work-stealing operations
      *
      * @param dist Reference to the distribution instance
      * @param values Input values span
@@ -82,18 +81,16 @@ class DispatchUtils {
      * @param scalar_func Function to call for scalar operations
      * @param batch_func Function to call for SIMD batch operations
      * @param parallel_func Function to call for parallel operations
-     * @param work_stealing_func Function to call for work-stealing operations
      *
      * @pre `values` and `results` have the same size and do not overlap (#112).
      *      The size mismatch throws; the overlap is a debug-mode assert.
      */
     template <stats::concepts::AnyDistribution Distribution, typename ScalarFunc,
-              typename BatchFunc, typename ParallelFunc, typename WorkStealingFunc>
+              typename BatchFunc, typename ParallelFunc>
     static void autoDispatch(const Distribution& dist, std::span<const double> values,
                              std::span<double> results, const PerformanceHint& hint,
                              OperationType op_type, ScalarFunc&& scalar_func,
-                             BatchFunc&& batch_func, ParallelFunc&& parallel_func,
-                             WorkStealingFunc&& work_stealing_func) {
+                             BatchFunc&& batch_func, ParallelFunc&& parallel_func) {
         // Validate input
         if (values.size() != results.size()) {
             throw std::invalid_argument("Input and output spans must have the same size");
@@ -132,8 +129,7 @@ class DispatchUtils {
         // Execute using selected strategy
         executeStrategy(strategy, dist, values, results, count,
                         std::forward<ScalarFunc>(scalar_func), std::forward<BatchFunc>(batch_func),
-                        std::forward<ParallelFunc>(parallel_func),
-                        std::forward<WorkStealingFunc>(work_stealing_func));
+                        std::forward<ParallelFunc>(parallel_func));
     }
 
     /**
@@ -193,13 +189,11 @@ class DispatchUtils {
     /**
      * @brief Executes the selected strategy with appropriate function calls
      */
-    template <typename Distribution, typename ScalarFunc, typename BatchFunc, typename ParallelFunc,
-              typename WorkStealingFunc>
+    template <typename Distribution, typename ScalarFunc, typename BatchFunc, typename ParallelFunc>
     static void executeStrategy(Strategy strategy, const Distribution& dist,
                                 std::span<const double> values, std::span<double> results,
                                 size_t count, ScalarFunc&& scalar_func, BatchFunc&& batch_func,
-                                ParallelFunc&& parallel_func,
-                                WorkStealingFunc&& work_stealing_func) {
+                                ParallelFunc&& parallel_func) {
         switch (strategy) {
             case Strategy::SCALAR:
                 // Forced (FORCE_SCALAR, or MINIMIZE_LATENCY at or below the SIMD minimum), or
@@ -229,17 +223,6 @@ class DispatchUtils {
                 }
                 parallel_func(dist, values, results);
                 break;
-
-            case Strategy::WORK_STEALING: {
-                // Work-stealing pool for irregular or variable-cost workloads.
-                // Use the shared GlobalWorkStealingPool singleton instead of
-                // a thread_local WorkStealingPool. The thread_local approach spawned
-                // N * hardware_concurrency threads for N concurrent callers, risking
-                // thread explosion under load. The global singleton amortises thread
-                // creation across all callers on all threads.
-                work_stealing_func(dist, values, results, GlobalWorkStealingPool::getInstance());
-                break;
-            }
         }
     }
 };

@@ -69,9 +69,7 @@ added in v2.5.0:
   (`halt_on_error`). `LIBSTATS_STRESS_SCALE=0.1` runs the stress test at a
   tenth of its rounds. `tests/tsan.supp` suppresses one report: libstdc++'s
   `std::cyl_bessel_i` writes glibc's `signgam` through `::lgamma` (#267),
-  which libstats never reads. Linux selects `PARALLEL`, not
-  `WORK_STEALING`, so the work-stealing lambdas are race-checked only on the
-  SMT Macs, locally.
+  which libstats never reads.
 
 `test_concurrency_stress` runtime on the macOS runner (`macos-latest`: the
 macos-15 image when measured, macOS 26 since) varies 97–372 s on
