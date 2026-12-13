@@ -84,9 +84,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   prototype `41afeb6`). **The merge PR is #346** (prototype into dev;
   CI green on `fca929c`, run 49046733727, every job, the `FreeLibrary`
   cases on both Windows legs). #346 merged as `9bcafd9`. **The
-  WORK_STEALING removal is on `dev/v3.0.0-remove-work-stealing`** (gate
-  (6)(a) and (b), the `thread_pool.h` clean-up; built and tested under
-  clang-cl and cl.exe on Z). Next concrete step: its PR into dev, then step 6**
+  WORK_STEALING removal merged as `8a20daf`** (#347: gate (6)(a) and (b),
+  the `thread_pool.h` clean-up; CI green on `d0bb292`, run 49053293422).
+  Next concrete step: gate (6)(d), the 1.25× margin in
+  `scripts/derive_threshold_rows.py`, then step 6**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -1578,7 +1579,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
      `scripts/derive_threshold_rows.py` [user, 2026-12-12; gate (6): on
      dev after the merge, before step 7].
    - `MIGRATION_GUIDE.md` ("v2.5 → v3.0.0") and `CHANGELOG.md` ("Breaking")
-     carry the removal [`dev/v3.0.0-remove-work-stealing`].
+     carry the removal [#347, `8a20daf`].
    - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,
      2026-11-28; `thread_pool.h` `parallelForSlices` and the 2026-11-28
      quiet data].** S = ⌊N / 1024⌋ slices go out as runs of ⌈S / T⌉,
@@ -4513,7 +4514,7 @@ hot path lands before step 7's capture.
    quotas are v3.1.x, since no fleet machine can validate them.
 
 **Smaller items.**
-- **Done with the work-stealing removal** [`dev/v3.0.0-remove-work-stealing`]:
+- **Done with the work-stealing removal** [#347, `8a20daf`]:
   `thread_pool.h` lost the unused `tasksAvailable_` and `allTasksComplete_`,
   its class comment describes the pool as it is, and workers are named
   `libstats-wN` (Windows, Linux, macOS). The #333 idle-wake guards now
