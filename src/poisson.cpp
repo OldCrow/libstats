@@ -16,7 +16,7 @@
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
 #include "libstats/common/simd_policy_fwd.h"  // Lightweight SIMD policy
-// Note: thread_pool.h and work_stealing_pool.h are transitively included via dispatch_utils.h
+// Note: thread_pool.h is transitively included via dispatch_utils.h
 
 #include <algorithm>
 #include <any>
@@ -34,7 +34,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -602,24 +602,6 @@ void PoissonDistribution::getProbability(std::span<const double> values, std::sp
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lam, loglam, enl);
                 });
-        },
-        [](const PoissonDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double lam, loglam, enl;
-            dist.withCacheSnapshot([&] {
-                lam = dist.lambda_;
-                loglam = dist.logLambda_;
-                enl = dist.expNegLambda_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   lam, loglam, enl);
-            });
         });
 }
 
@@ -680,34 +662,6 @@ void PoissonDistribution::getLogProbability(std::span<const double> values,
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, cached_lambda, cached_log_lambda);
                 });
-        },
-        [](const PoissonDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_lambda, cached_log_lambda;
-            {
-                std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-                if (!dist.cache_valid_) {
-                    lock.unlock();
-                    std::unique_lock<std::shared_mutex> ulock(dist.cache_mutex_);
-                    if (!dist.cache_valid_) {
-                        dist.updateCacheUnsafe();
-                    }
-                    cached_lambda = dist.lambda_;
-                    cached_log_lambda = dist.logLambda_;
-                } else {
-                    cached_lambda = dist.lambda_;
-                    cached_log_lambda = dist.logLambda_;
-                }
-            }
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                      cached_lambda, cached_log_lambda);
-            });
         });
 }
 
@@ -764,32 +718,6 @@ void PoissonDistribution::getCumulativeProbability(std::span<const double> value
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_lambda);
                 });
-        },
-        [](const PoissonDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_lambda;
-            {
-                std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-                if (!dist.cache_valid_) {
-                    lock.unlock();
-                    std::unique_lock<std::shared_mutex> ulock(dist.cache_mutex_);
-                    if (!dist.cache_valid_) {
-                        dist.updateCacheUnsafe();
-                    }
-                    cached_lambda = dist.lambda_;
-                } else {
-                    cached_lambda = dist.lambda_;
-                }
-            }
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_lambda);
-            });
         });
 }
 

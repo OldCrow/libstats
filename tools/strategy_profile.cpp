@@ -2,7 +2,7 @@
  * @file strategy_profile.cpp
  * @brief Canonical forced-strategy profiler for dispatcher threshold tuning
  *
- * Profiles forced SCALAR, VECTORIZED, PARALLEL, and WORK_STEALING execution
+ * Profiles forced SCALAR, VECTORIZED and PARALLEL execution
  * across all dispatcher-supported distributions, core batch operations, and a
  * representative batch-size sweep. The output is intended to be the canonical
  * raw dataset for tuning dispatcher thresholds.
@@ -109,8 +109,8 @@ constexpr std::array<ProfileOperation, 3> OPERATIONS = {
 //   1. Add it to this array so the profiler measures it.
 //   2. Add a PerformanceHint::PreferredStrategy mapping in mapHintToStrategy()
 //      (dispatch_utils.h) if forced-strategy profiling is needed.
-constexpr std::array<Strategy, 4> STRATEGIES = {Strategy::SCALAR, Strategy::VECTORIZED,
-                                                Strategy::PARALLEL, Strategy::WORK_STEALING};
+constexpr std::array<Strategy, 3> STRATEGIES = {Strategy::SCALAR, Strategy::VECTORIZED,
+                                                Strategy::PARALLEL};
 
 }  // namespace
 
@@ -294,9 +294,6 @@ class StrategyProfiler {
                 break;
             case Strategy::PARALLEL:
                 hint.strategy = PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
-                break;
-            case Strategy::WORK_STEALING:
-                hint.strategy = PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT;
                 break;
         }
         switch (operation) {
@@ -709,10 +706,8 @@ class StrategyProfiler {
             }
         }
 
-        stats::detail::detail::ColumnFormatter formatter({14, 10, 16, 16, 18});
-        std::cout << formatter.formatRow(
-                         {"Distribution", "Operation", "S→V", "V→P", "P→Work-Steal"})
-                  << "\n";
+        stats::detail::detail::ColumnFormatter formatter({14, 10, 16, 16});
+        std::cout << formatter.formatRow({"Distribution", "Operation", "S→V", "V→P"}) << "\n";
         std::cout << formatter.getSeparator() << "\n";
 
         for (const auto& [group_key, size_map] : timings_by_group) {
@@ -720,13 +715,10 @@ class StrategyProfiler {
                 find_first_crossover(size_map, Strategy::SCALAR, Strategy::VECTORIZED);
             const auto vectorized_to_parallel =
                 find_first_crossover(size_map, Strategy::VECTORIZED, Strategy::PARALLEL);
-            const auto parallel_to_work_stealing =
-                find_first_crossover(size_map, Strategy::PARALLEL, Strategy::WORK_STEALING);
 
             std::cout << formatter.formatRow({group_key.first, group_key.second,
                                               crossover_to_string(scalar_to_vectorized),
-                                              crossover_to_string(vectorized_to_parallel),
-                                              crossover_to_string(parallel_to_work_stealing)})
+                                              crossover_to_string(vectorized_to_parallel)})
                       << "\n";
         }
 

@@ -5,7 +5,7 @@
 // call. This program separates them, with no kernel in the way and no privileges.
 //
 // Each call hands `n` elements to the library's own pool in 1024-element slices, as the batch
-// paths do (ParallelUtils::parallelForSlices, or the work-stealing pool's). The work per element
+// paths did (ParallelUtils::parallelForSlices before v3.0.0's guided job). The work per element
 // is a fixed integer recurrence that touches no memory, so its time is inversely proportional to
 // the core's clock and to nothing else. Every slice records which thread ran it and when it
 // started and finished. Per call that gives:
@@ -19,20 +19,16 @@
 //
 // Pool state cannot be undone within a process, so it is a command-line choice, one run each:
 //   (no option)  only the thread pool exists
-//   --init       stats::initialize_performance_systems() first; this also starts the
-//                work-stealing pool, whose idle workers poll
-//   --ws         adds a WORK_STEALING row (starts that pool part-way through the run without
-//                --init, so read the THREAD_POOL rows from a run without --ws)
+//   --init       stats::initialize_performance_systems() first (until v3.0.0 this also started
+//                the work-stealing pool, whose idle workers polled; that pool is removed)
 //   --sleep      the caller sleeps during the gap instead of working
 //   --gaps a,b   gaps in microseconds (default 0,50,500,2000,20000)
 //   --sizes a,b  element counts (default 4096,10240,51200,204800)
 //   --local-pool a,b  adds a LOCAL_POOL_<n> row per count: a ThreadPool of n threads owned by
 //                this program, driven by a copy of ParallelUtils' slice submission (same slices,
-//                same grain rule with n threads, one submit per chunk, wait for all). The
-//                library's pool takes physical cores under hyper-threading and its
-//                work-stealing pool takes logical ones, so this separates thread count from
-//                stealing. Give the library's own count too (4 on a 4-core/8-thread machine):
-//                that row against THREAD_POOL shows whether the copy is faithful.
+//                same grain rule with n threads, one submit per chunk, wait for all), so it
+//                varies the thread count with the scheme held fixed. Give the library's own
+//                count too: that row against THREAD_POOL shows whether the copy is faithful.
 //
 // A cell runs its pattern for 0.3 s unmeasured, then for at least 0.7 s and 20 calls; the CSV
 // reports medians over calls (StartLast also at the 90th percentile). The '#' lines at the end
@@ -43,7 +39,6 @@
 // compiles against the tree it ships with.
 #include "libstats/libstats.h"
 #include "libstats/platform/thread_pool.h"
-#include "libstats/platform/work_stealing_pool.h"
 
 #include <algorithm>
 #include <atomic>
@@ -120,7 +115,7 @@ struct CallStats {
     int workers;
 };
 
-enum class Mode { Serial, ThreadPool, WorkStealing, LocalPool };
+enum class Mode { Serial, ThreadPool, LocalPool };
 
 /// ParallelUtils::parallelForSlices on a pool of our own: the same slices (a short tail folded
 /// into the last one), the same grain rule with this pool's thread count, one submit per chunk,
@@ -172,9 +167,6 @@ CallStats oneCall(Mode mode, std::size_t n, std::vector<SliceRecord>& slices, Lo
             break;
         case Mode::ThreadPool:
             stats::ParallelUtils::parallelForSlices(n, kSlice, body);
-            break;
-        case Mode::WorkStealing:
-            stats::GlobalWorkStealingPool::getInstance().parallelForSlices(n, kSlice, body);
             break;
         case Mode::LocalPool:
             localPoolForSlices(*local->pool, local->threads, n, body);
@@ -278,15 +270,13 @@ std::vector<T> parseList(const char* text) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    bool init = false, with_ws = false, sleep = false;
+    bool init = false, sleep = false;
     std::vector<std::size_t> sizes = {4096, 10240, 51200, 204800};
     std::vector<double> gaps_us = {0.0, 50.0, 500.0, 2000.0, 20000.0};
     std::vector<std::size_t> local_threads;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--init") == 0) {
             init = true;
-        } else if (std::strcmp(argv[i], "--ws") == 0) {
-            with_ws = true;
         } else if (std::strcmp(argv[i], "--sleep") == 0) {
             sleep = true;
         } else if (std::strcmp(argv[i], "--gaps") == 0 && i + 1 < argc) {
@@ -303,7 +293,7 @@ int main(int argc, char** argv) {
         }
         if (gaps_us.empty() || sizes.empty()) {
             std::fprintf(stderr,
-                         "usage: %s [--init] [--ws] [--sleep] [--gaps us,us,...] "
+                         "usage: %s [--init] [--sleep] [--gaps us,us,...] "
                          "[--sizes n,n,...] [--local-pool threads,...]\n",
                          argv[0]);
             return 2;
@@ -320,8 +310,6 @@ int main(int argc, char** argv) {
     };
     std::vector<ModeRow> modes = {{"SERIAL", Mode::Serial, nullptr},
                                   {"THREAD_POOL", Mode::ThreadPool, nullptr}};
-    if (with_ws)
-        modes.push_back({"WORK_STEALING", Mode::WorkStealing, nullptr});
     // Every local pool exists from here on, as the library's pools do once created: their idle
     // workers sleep on a condition variable and cost nothing.
     std::vector<LocalPool> local_pools;

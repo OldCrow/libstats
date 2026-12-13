@@ -20,7 +20,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -401,23 +401,6 @@ void RayleighDistribution::getProbability(std::span<const double> values, std::s
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     nhis, lnc);
                 });
-        },
-        [](const RayleighDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double nhis, lnc;
-            d.withCacheSnapshot([&] {
-                nhis = d.negHalfInvSigmaSquared_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, nhis,
-                                                lnc);
-            });
         });
 }
 
@@ -453,23 +436,6 @@ void RayleighDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        nhis, lnc);
                 });
-        },
-        [](const RayleighDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double nhis, lnc;
-            d.withCacheSnapshot([&] {
-                nhis = d.negHalfInvSigmaSquared_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   nhis, lnc);
-            });
         });
 }
 
@@ -499,20 +465,6 @@ void RayleighDistribution::getCumulativeProbability(std::span<const double> valu
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, nhis);
                 });
-        },
-        [](const RayleighDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double nhis;
-            d.withCacheSnapshot([&] { nhis = d.negHalfInvSigmaSquared_; });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, nhis);
-            });
         });
 }
 

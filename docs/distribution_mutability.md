@@ -41,8 +41,8 @@ dist.getCumulativeProbability(values, output, hint);
 
 Strategy suffix methods were removed. Use `detail::PerformanceHint` for advanced control.
 
-One call, one parameter state: under `VECTORIZED`, `PARALLEL` and
-`WORK_STEALING` a batch call takes one snapshot and evaluates every element
+One call, one parameter state: under `VECTORIZED` and `PARALLEL` a batch
+call takes one snapshot and evaluates every element
 on it, so a concurrent setter cannot mix states within one result span. The
 exception is `SCALAR` (forced, or AUTO's choice below the SIMD minimum),
 which calls the locking scalar method per element and can mix states under a

@@ -36,7 +36,7 @@ constexpr double kCdfExactKappaMax = 1000.0;
 // kappa = 1e14. Up to v2.4.1 the CDF switched to a wrapped normal in t at kappa > 1000
 // (~0.04/kappa absolute, 0 below F ~ 1e-20) while the quantile stayed exact.
 constexpr double kNormalLimitKappaMin = 1e20;
-// PARALLEL and WORK_STEALING CDF take one snapshot and run the lock-free batch kernel over
+// PARALLEL CDF takes one snapshot and runs the lock-free batch kernel over
 // slices of this many elements. Calling the scalar CDF per element took withCacheSnapshot's
 // shared_lock on every element from every thread (#175).
 constexpr std::size_t kBatchSlice = 1024;
@@ -1623,24 +1623,6 @@ void VonMisesDistribution::getProbability(std::span<const double> values, std::s
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k,
                                                     mu, lnorm);
                 });
-        },
-        [](const VonMisesDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double k, mu, lnorm;
-            d.withCacheSnapshot([&] {
-                k = d.kappa_;
-                mu = d.mu_;
-                lnorm = d.logScaledNormaliser_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k, mu,
-                                                lnorm);
-            });
         });
 }
 
@@ -1678,24 +1660,6 @@ void VonMisesDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        k, mu, lnorm);
                 });
-        },
-        [](const VonMisesDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double k, mu, lnorm;
-            d.withCacheSnapshot([&] {
-                k = d.kappa_;
-                mu = d.mu_;
-                lnorm = d.logScaledNormaliser_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, k,
-                                                   mu, lnorm);
-            });
         });
 }
 
@@ -1743,29 +1707,6 @@ void VonMisesDistribution::getCumulativeProbability(std::span<const double> valu
                         vals.data() + start, res.data() + start, len, mu, kappa, log_scaled_norm,
                         inv_norm, half_j, uniform);
                 });
-        },
-        [](const VonMisesDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double mu, kappa, log_scaled_norm, inv_norm, half_j;
-            bool uniform;
-            d.withCacheSnapshot([&] {
-                mu = d.mu_;
-                kappa = d.kappa_;
-                log_scaled_norm = d.logScaledNormaliser_;
-                inv_norm = d.invScaledNormaliser_;
-                half_j = d.tailHalfJ_;
-                uniform = d.isUniform_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, mu, kappa, log_scaled_norm, inv_norm,
-                                                          half_j, uniform);
-            });
         });
 }
 

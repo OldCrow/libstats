@@ -202,7 +202,7 @@ void nbLogPmfBatch(const double* values, double* results, std::size_t count, dou
     }
 }
 
-// PARALLEL and WORK_STEALING take one snapshot and run the lock-free batch kernels over slices
+// PARALLEL takes one snapshot and runs the lock-free batch kernels over slices
 // of this many elements, as Beta does. Calling the scalar methods per element took
 // withCacheSnapshot's shared_lock on every element from every thread (#175).
 constexpr std::size_t kBatchSlice = 1024;
@@ -780,25 +780,6 @@ void NegativeBinomialDistribution::getProbability(std::span<const double> values
                     d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r, sp,
                                               lp, l1mp);
                 });
-        },
-        [](const NegativeBinomialDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double r, sp, lp, l1mp;
-            d.withCacheSnapshot([&] {
-                r = d.r_;
-                sp = d.p_;
-                lp = d.logP_;
-                l1mp = d.log1mP_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r, sp, lp,
-                                          l1mp);
-            });
         });
 }
 
@@ -839,25 +820,6 @@ void NegativeBinomialDistribution::getLogProbability(std::span<const double> val
                     d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r,
                                                  sp, lp, l1mp);
                 });
-        },
-        [](const NegativeBinomialDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double r, sp, lp, l1mp;
-            d.withCacheSnapshot([&] {
-                r = d.r_;
-                sp = d.p_;
-                lp = d.logP_;
-                l1mp = d.log1mP_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r, sp,
-                                             lp, l1mp);
-            });
         });
 }
 
@@ -896,23 +858,6 @@ void NegativeBinomialDistribution::getCumulativeProbability(
                     d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start,
                                                         len, r, sp);
                 });
-        },
-        [](const NegativeBinomialDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double r, sp;
-            d.withCacheSnapshot([&] {
-                r = d.r_;
-                sp = d.p_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r,
-                                                    sp);
-            });
         });
 }
 

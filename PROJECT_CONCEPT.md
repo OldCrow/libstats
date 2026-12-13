@@ -129,12 +129,11 @@ The umbrella header `libstats.h` and supporting configuration.
 
 Performance decisions are made at runtime based on problem size and machine capabilities.
 
-The library supports four execution strategies:
+The library supports three execution strategies:
 
 - **SCALAR** — single-element operations for tiny workloads
 - **VECTORIZED** — SIMD batch operations for medium workloads
-- **PARALLEL** — multi-threaded execution for larger workloads
-- **WORK_STEALING** — dynamic load balancing for large or irregular workloads
+- **PARALLEL** — multi-threaded execution for larger workloads, balanced across the workers
 
 Strategy selection uses empirically-derived per-architecture thresholds (profiling bundles in `data/profiles/dispatcher/`) stored as a constexpr lookup table in `include/libstats/core/dispatch_thresholds.h`. Power users can override strategy selection explicitly by passing a `detail::PerformanceHint` to the span-based batch overloads (the v1.x `getXxxWithStrategy()` variants were removed in v2.0.0).
 

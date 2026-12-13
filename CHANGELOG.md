@@ -10,15 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 corvus adoption (milestone #6; was v2.5.0's scope until the renumbering of
 2026-10-04). corvus becomes the special-function engine: every local
 special-function core is retired, and the installed package depends on
-corvus. API additive over v2.5.0; the major bump is the new dependency
-(`find_dependency(corvus 1.2 CONFIG)` under `SameMajorVersion`).
+corvus. The major bump is the new dependency
+(`find_dependency(corvus 1.2 CONFIG)` under `SameMajorVersion`) and the
+removal of the work-stealing strategy and pool (Breaking, below); the rest of
+the API is additive over v2.5.0.
 
 The branch was rebuilt on the v2.5.0 release on 2026-10-24: v2.5.0's
 correctness fixes, concurrency fixes and re-derived dispatch tables are all
 kept; where the two sides had rewritten the same path, v2.5.0's code stands
 and only its special-function calls were re-pointed at corvus.
 
+### Breaking
+- `Strategy::WORK_STEALING`, `WorkStealingPool`, `GlobalWorkStealingPool` and
+  the header `libstats/platform/work_stealing_pool.h` are removed. No hint
+  had reached the strategy since AUTO stopped selecting it, and PARALLEL's
+  guided job now does the load balancing it was for. `MAXIMIZE_THROUGHPUT`
+  selects PARALLEL, as before. `DispatchUtils::autoDispatch` takes three
+  callables (scalar, batch, parallel), not four. Code that named the pool
+  or the strategy no longer compiles; see `MIGRATION_GUIDE.md`.
+
 ### Changed
+- The global pool's worker threads are named `libstats-w0`, `libstats-w1`,
+  ... for debuggers, profilers and traces (Windows, Linux, macOS).
 - Every `detail::` special function — erf/erfc/erf_inv, lgamma/lbeta,
   digamma/trigamma, gamma_p/gamma_q, beta_i (all three forms),
   inverse_beta_i, `gamma_p_inv` and the Bessel I₀/I₁ helpers — is a corvus

@@ -30,27 +30,19 @@
 namespace stats {
 
 /**
- * @brief High-performance thread pool for parallel statistical computations
+ * @brief The thread pool behind every PARALLEL batch
  *
- * This thread pool is specifically designed for CPU-intensive statistical tasks
- * with minimal synchronization overhead. It integrates deeply with libstats
- * Level 0-2 infrastructure for optimal performance:
+ * A fixed set of worker threads, one queue under one mutex, and a condition
+ * variable: idle workers sleep and use no CPU. The global pool
+ * (ParallelUtils::getGlobalThreadPool()) has one worker per logical CPU unless
+ * LIBSTATS_THREAD_COUNT says otherwise. Batches reach it through
+ * ParallelUtils::parallelForSlices, which runs the work as one shared job:
+ * the caller and the helpers it wakes claim guided pieces, so a slow or late
+ * worker does not set the call's time. Workers are named libstats-wN.
  *
- * **Level 0 Integration (Constants & CPU Detection):**
- * - Uses arch::* for optimal thread counts and grain sizes
- * - Integrates with cpu_detection.h for runtime CPU feature detection
- * - Adapts thread count based on hyperthreading detection
- * - Uses platform-specific cache-aware optimization thresholds
- *
- * **Level 1 Integration (Safety & Math Utils):**
- * - Employs detail::* functions for numerical stability checks
- * - Uses math_utils.h for statistical computations within parallel tasks
- * - Provides bounds checking and finite value validation
- *
- * **Level 2 Integration (SIMD & Error Handling):**
- * - SIMD-aware work distribution with arch::simd::double_vector_width()
- * - Uses error_handling.h Result<T> pattern for robust error management
- * - Aligns memory operations to SIMD boundaries for optimal performance
+ * On Windows, a pool thread holds a reference on the module of its thread
+ * procedure, so once a pool has started its DLL stays loaded until the
+ * process exits.
  *
  * @example Basic usage:
  * @code
@@ -226,11 +218,6 @@ class ThreadPool {
     /// submitBatch's wake cut-off (getBatchWakeEachMax)
     std::atomic<std::size_t> wakeEachMax_{kDefaultBatchWakeEachMax};
 
-    /// C++20 atomic notification support for better performance
-    /// @note These improve upon traditional condition variables for simple state changes
-    std::atomic<bool> tasksAvailable_{false};
-    std::atomic<bool> allTasksComplete_{false};
-
     /// Worker thread function
     void workerLoop();
 };
@@ -302,12 +289,6 @@ class ParallelUtils {
     /// order (i.e. ascending index) is rethrown and the rest are discarded.
     /// Below the parallel threshold the loop runs inline and the exception
     /// propagates directly; the contract is the same on both branches.
-    ///
-    /// @note WorkStealingPool::parallelFor does *not* share this contract: it
-    ///       swallows chunk exceptions because its completion latch must be
-    ///       decremented unconditionally. A batch operation dispatched to
-    ///       Strategy::WORK_STEALING therefore loses a throwing kernel's
-    ///       exception where Strategy::PARALLEL reports it.
     template <typename Func>
     static void parallelFor(std::size_t start, std::size_t end, Func&& task,
                             std::size_t grainSize = 0) {

@@ -20,7 +20,7 @@ def label(x, y, s, anchor="middle", color=MUTED_I):
     out.append(f'<rect x="{lx}" y="{y-9}" width="{w}" height="12" fill="{INK}"/>'); t(x, y, s, 8.5, color, None, anchor)
 
 t(20, 30, "libstats batch dispatch pipeline", 15, GOLD, "bold", "start", ' letter-spacing="0.5"')
-t(20, 46, "span-based batch call → DispatchUtils::autoDispatch → strategy selection → execution · five threshold tables · v2.5.0", 10.5, MUTED_I, None, "start")
+t(20, 46, "span-based batch call → DispatchUtils::autoDispatch → strategy selection → execution · five threshold tables · v3.0.0", 10.5, MUTED_I, None, "start")
 
 # A user call
 box(170, 60, 520, 46, "User call — span-based batch API", ["dist.getProbability(span&lt;const double&gt; values, span&lt;double&gt; results, PerformanceHint hint)"])
@@ -39,7 +39,7 @@ box(PDX, ROW_Y, PDW, ROW_H, "PerformanceDispatcher  (AUTO)", [
     "level → table: kNeon · kAvx · kAvx2 · kAvx512 · kNone (SSE2 → kAvx)",
     "count &lt; getMinThreshold() → SCALAR (8 AVX/AVX2/AVX-512 · 4 SSE2/NEON)",
     "count &lt; threshold[dist][op] (dispatch_thresholds.h) → VECTORIZED",
-    "else → PARALLEL; WORK_STEALING on hyper-threaded macOS only",
+    "else → PARALLEL (every platform since v3.0.0)",
     "NEVER sentinel → VECTORIZED at every size (SIMD dominates, or fork loses)",
     "no SIMD: min threshold is SIZE_MAX → SCALAR, kNone not consulted",
     "~thresholds measured per machine — never compare across architectures"])
@@ -48,21 +48,20 @@ box(MHX, ROW_Y, MHW, ROW_H, "mapHintToStrategy  (forced)", [
     "FORCE_VECTORIZED → VECTORIZED",
     "FORCE_PARALLEL → PARALLEL",
     "MINIMIZE_LATENCY → count ≤ min threshold ? SCALAR : VECTORIZED",
-    "MAXIMIZE_THROUGHPUT → OS-aware PARALLEL / WORK_STEALING",
+    "MAXIMIZE_THROUGHPUT → PARALLEL",
     "~bypasses the threshold tables entirely"])
 # merge into executeStrategy
 EX_Y = 486
 line(f"M{PDX+PDW/2} {ROW_Y+ROW_H} V458 H418"); flow(f"M418 458 V{EX_Y-2}")
 line(f"M{MHX+MHW/2} {ROW_Y+ROW_H} V458 H442"); flow(f"M442 458 V{EX_Y-2}")
 box(230, EX_Y, 400, 44, "executeStrategy(strategy, dist, values, results)", ["branch on the Strategy enum value"])
-# bus to four strategies
-SX = [20, 226, 432, 638]; SW, SY, SH = 200, 576, 116
-line(f"M430 {EX_Y+44} V546"); line(f"M{SX[0]+SW/2} 546 H{SX[3]+SW/2}")
+# bus to three strategies
+SX = [60, 330, 600]; SW, SY, SH = 200, 576, 116
+line(f"M430 {EX_Y+44} V546"); line(f"M{SX[0]+SW/2} 546 H{SX[2]+SW/2}")
 for x in SX: flow(f"M{x+SW/2} 546 V{SY-2}")
 box(SX[0], SY, SW, SH, "SCALAR", ["for i in 0..count:", "results[i] = scalar_func(dist, v[i])", "~per-element libm path", "~takes the lock per element", "~~2–5 ns/elem"])
 box(SX[1], SY, SW, SH, "VECTORIZED", ["batch_func(dist, values, results)", "→ *BatchUnsafeImpl → VectorOps", "lane width: 8d AVX-512 · 4d AVX2/AVX", "2d NEON/SSE2 · 1d scalar fallback", "~fastest for moderate N"])
-box(SX[2], SY, SW, SH, "PARALLEL", ["parallel_func(dist, values, results)", "ParallelUtils::parallelForSlices", "(#143) element-denominated gate;", "1024-element slices run the", "VECTORIZED kernel (#191)", "~library-owned std::thread ThreadPool"])
-box(SX[3], SY, SW, SH, "WORK_STEALING", ["work_stealing_func(…)", "GlobalWorkStealingPool::getInstance()", "→ WorkStealingPool::parallelForSlices", "same 1024-slice kernel (#191)", "~irregular / uneven per-element cost"])
+box(SX[2], SY, SW, SH, "PARALLEL", ["parallel_func(dist, values, results)", "ParallelUtils::parallelForSlices", "one guided job: caller + helpers", "claim pieces; a per-row work floor", "sets how many helpers wake", "~library-owned std::thread ThreadPool"])
 # threshold tables band
 TB_Y = 736; TBH = 186; band(20, TB_Y, 790, TBH, "THRESHOLD TABLES — dispatch_thresholds.h · Gaussian row shown: {PDF, LogPDF, CDF} · count ≥ value → PARALLEL")
 tables = [
@@ -89,9 +88,9 @@ flow(f"M34 {LG_Y+33} H90", OK, "flow_ok"); t(100, LG_Y+37, "decision: affirmativ
 flow(f"M34 {LG_Y+50} H90", ERR, "flow_err"); t(100, LG_Y+54, "decision: negative branch", 8.5, INK, None, "start")
 reads(f"M34 {LG_Y+67} H90"); t(100, LG_Y+71, "reads the threshold tables (dashed, open head)", 8.5, INK, None, "start")
 H = LG_Y+78+26
-t(W-20, H-10, "libstats v2.5.0  ·  docs/UML/dispatch-pipeline.svg", 9.5, MUTED_I, None, "end")
+t(W-20, H-10, "libstats v3.0.0  ·  docs/UML/dispatch-pipeline.svg", 9.5, MUTED_I, None, "end")
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
-<title>libstats batch dispatch pipeline — v2.5.0</title>
+<title>libstats batch dispatch pipeline — v3.0.0</title>
 <defs>
  <marker id="flow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><polygon points="1 1,9 5,1 9" fill="{GOLD}"/></marker>
  <marker id="flow_ok" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><polygon points="1 1,9 5,1 9" fill="{OK}"/></marker>

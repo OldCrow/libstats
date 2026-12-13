@@ -150,7 +150,6 @@
     #include "platform/cpu_detection.h"
     #include "platform/parallel_execution.h"
     #include "platform/thread_pool.h"
-    #include "platform/work_stealing_pool.h"
 
     // Cache infrastructure
     #include "core/distribution_cache.h"  // Distribution parameter caching
@@ -236,8 +235,7 @@ namespace stats {
  * - System capability detection (CPU features, SIMD support)
  * - SIMD policy detection and configuration
  * - The global thread pool (ParallelUtils::getGlobalThreadPool()), whose idle
- *   workers sleep. GlobalWorkStealingPool is not started since v3.0.0: no batch
- *   call selects it, and it starts on first direct use
+ *   workers sleep
  *
  * **When to call:**
  * - Once at application startup, before using batch operations

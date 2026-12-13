@@ -443,7 +443,7 @@ TEST_F(FisherFEnhancedTest, InfAndNaNContractBatch) {
     EXPECT_EQ(cdf_b[6], 0.0) << "CDF(0)";
 }
 
-// Large enough to leave the scalar dispatch tier, so the parallel/work-stealing
+// Large enough to leave the scalar dispatch tier, so the parallel
 // kernels get the same contract exercise as the scalar one.
 TEST_F(FisherFEnhancedTest, InfAndNaNContractLargeBatch) {
     const double inf = std::numeric_limits<double>::infinity();

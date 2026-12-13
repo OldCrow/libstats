@@ -19,7 +19,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -473,24 +473,6 @@ void GumbelDistribution::getProbability(std::span<const double> values, std::spa
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
                                                     ib, nlb);
                 });
-        },
-        [](const GumbelDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, ib, nlb;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                ib = d.inv_beta_;
-                nlb = d.neg_log_beta_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m, ib,
-                                                nlb);
-            });
         });
 }
 
@@ -528,24 +510,6 @@ void GumbelDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        m, ib, nlb);
                 });
-        },
-        [](const GumbelDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, ib, nlb;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                ib = d.inv_beta_;
-                nlb = d.neg_log_beta_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
-                                                   ib, nlb);
-            });
         });
 }
 
@@ -581,23 +545,6 @@ void GumbelDistribution::getCumulativeProbability(std::span<const double> values
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, m, ib);
                 });
-        },
-        [](const GumbelDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, ib;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                ib = d.inv_beta_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, m, ib);
-            });
         });
 }
 

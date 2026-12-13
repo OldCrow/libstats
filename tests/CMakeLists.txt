@@ -259,8 +259,7 @@ create_libstats_gtest(test_discrete_analysis test_discrete_analysis.cpp)
 # Goodness-of-fit tests
 create_libstats_gtest(test_goodness_of_fit test_goodness_of_fit.cpp)
 
-# LEVEL 2b: Platform Capabilities thread_pool.h and work_stealing_pool.h - Thread pool
-# implementations
+# LEVEL 2b: Platform Capabilities thread_pool.h - the thread pool
 create_libstats_gtest(test_thread_pool test_thread_pool.cpp)
 # LIBSTATS_THREAD_COUNT is read once per process, so its test runs in a process of its own.
 if(TARGET test_thread_pool)
@@ -273,9 +272,6 @@ if(TARGET test_thread_pool)
             FAIL_REGULAR_EXPRESSION "Running 0 tests"
     )
 endif()
-# <concepts> and <ranges> are guaranteed on the v2.0.0 baseline — always register.
-create_libstats_gtest(test_work_stealing_pool test_work_stealing_pool.cpp)
-set(LIBSTATS_HAS_WORK_STEALING_POOL_TEST TRUE)
 # #333 guards: an idle initialised process burns no CPU, and submit() wakes a worker (the unfixed
 # pool started a task 13-15 ms late on Windows). Deliberately NOT in the "timing" label block: CI's
 # correctness run is -LE "timing|benchmark", and neither bound depends on the machine's load (a
@@ -909,7 +905,6 @@ add_custom_target(
         # Level 3: Parallel infrastructure tests
         test_thread_pool
         test_parallel_exception_propagation
-        $<$<BOOL:${LIBSTATS_HAS_WORK_STEALING_POOL_TEST}>:test_work_stealing_pool>
         test_parallel_execution_integration
         test_benchmark_basic
         # Level 4: Performance framework tests

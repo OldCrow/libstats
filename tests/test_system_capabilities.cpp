@@ -169,7 +169,7 @@ TEST_F(SystemCapabilitiesIntegrationTest, IntegrationWithDispatcher) {
                                               capabilities);
 
     // Should return a valid strategy
-    EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::WORK_STEALING);
+    EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::PARALLEL);
 
     // Test with different parameters
     auto small_strategy =

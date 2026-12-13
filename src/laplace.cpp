@@ -19,7 +19,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -453,24 +453,6 @@ void LaplaceDistribution::getProbability(std::span<const double> values, std::sp
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
                                                     nib, nlb);
                 });
-        },
-        [](const LaplaceDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, nib, nlb;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                nib = d.neg_inv_b_;
-                nlb = d.neg_log2b_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
-                                                nib, nlb);
-            });
         });
 }
 
@@ -508,24 +490,6 @@ void LaplaceDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        m, nib, nlb);
                 });
-        },
-        [](const LaplaceDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, nib, nlb;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                nib = d.neg_inv_b_;
-                nlb = d.neg_log2b_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, m,
-                                                   nib, nlb);
-            });
         });
 }
 
@@ -561,23 +525,6 @@ void LaplaceDistribution::getCumulativeProbability(std::span<const double> value
                     d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                               res.data() + start, len, m, hib);
                 });
-        },
-        [](const LaplaceDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double m, hib;
-            d.withCacheSnapshot([&] {
-                m = d.mu_;
-                hib = d.half_inv_b_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, m, hib);
-            });
         });
 }
 

@@ -83,8 +83,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   pool's DLL stays loaded ("Best-practice review of the pool", item 4;
   prototype `41afeb6`). **The merge PR is #346** (prototype into dev;
   CI green on `fca929c`, run 49046733727, every job, the `FreeLibrary`
-  cases on both Windows legs). Next concrete step: the user merges #346
-  (a merge commit), then the WORK_STEALING removal and step 6**
+  cases on both Windows legs). #346 merged as `9bcafd9`. **The
+  WORK_STEALING removal is on `dev/v3.0.0-remove-work-stealing`** (gate
+  (6)(a) and (b), the `thread_pool.h` clean-up; built and tested under
+  clang-cl and cl.exe on Z). Next concrete step: its PR into dev, then step 6**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -1575,7 +1577,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    - The 1.25× margin is not implemented; it belongs in
      `scripts/derive_threshold_rows.py` [user, 2026-12-12; gate (6): on
      dev after the merge, before step 7].
-   - `MIGRATION_GUIDE.md` and `CHANGELOG.md` are untouched.
+   - `MIGRATION_GUIDE.md` ("v2.5 → v3.0.0") and `CHANGELOG.md` ("Breaking")
+     carry the removal [`dev/v3.0.0-remove-work-stealing`].
    - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,
      2026-11-28; `thread_pool.h` `parallelForSlices` and the 2026-11-28
      quiet data].** S = ⌊N / 1024⌋ slices go out as runs of ⌈S / T⌉,
@@ -4510,11 +4513,11 @@ hot path lands before step 7's capture.
    quotas are v3.1.x, since no fleet machine can validate them.
 
 **Smaller items.**
-- With the work-stealing removal, which rewrites `thread_pool.h` anyway:
-  the unused members `tasksAvailable_` and `allTasksComplete_`, the class
-  comment (it still describes hyperthreading adaptation and `Result<T>`),
-  and names for the worker threads, which the profilers and the traces
-  would show.
+- **Done with the work-stealing removal** [`dev/v3.0.0-remove-work-stealing`]:
+  `thread_pool.h` lost the unused `tasksAvailable_` and `allTasksComplete_`,
+  its class comment describes the pool as it is, and workers are named
+  `libstats-wN` (Windows, Linux, macOS). The #333 idle-wake guards now
+  guard the global `ThreadPool`.
 - v3.1.x, with one line in v3.0.0's documentation that they must not be
   nested inside pool tasks: `parallelFor`, `parallelReduce` and
   `parallelStatOperation` block on futures. No library code calls them;

@@ -15,7 +15,7 @@
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
-// Note: thread_pool.h and work_stealing_pool.h are transitively included via dispatch_utils.h
+// Note: thread_pool.h is transitively included via dispatch_utils.h
 
 #include <algorithm>
 #include <cmath>
@@ -62,7 +62,7 @@ namespace {
     return (detail::HALF * b - detail::HALF * x) / (detail::HALF * b - detail::HALF * a);
 }
 
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -693,36 +693,6 @@ void UniformDistribution::getProbability(std::span<const double> values, std::sp
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        cached_a, cached_b, cached_inv_width);
                 });
-        },
-        [](const UniformDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_a, cached_b, cached_inv_width;
-            {
-                std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-                if (!dist.cache_valid_) {
-                    lock.unlock();
-                    std::unique_lock<std::shared_mutex> ulock(dist.cache_mutex_);
-                    if (!dist.cache_valid_) {
-                        dist.updateCacheUnsafe();
-                    }
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                    cached_inv_width = dist.invWidth_;
-                } else {
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                    cached_inv_width = dist.invWidth_;
-                }
-            }
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   cached_a, cached_b, cached_inv_width);
-            });
         });
 }
 
@@ -789,36 +759,6 @@ void UniformDistribution::getLogProbability(std::span<const double> values,
                                                           len, cached_a, cached_b,
                                                           cached_log_inv_width);
                 });
-        },
-        [](const UniformDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_a, cached_b, cached_log_inv_width;
-            {
-                std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-                if (!dist.cache_valid_) {
-                    lock.unlock();
-                    std::unique_lock<std::shared_mutex> ulock(dist.cache_mutex_);
-                    if (!dist.cache_valid_) {
-                        dist.updateCacheUnsafe();
-                    }
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                    cached_log_inv_width = dist.logInvWidth_;
-                } else {
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                    cached_log_inv_width = dist.logInvWidth_;
-                }
-            }
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                      cached_a, cached_b, cached_log_inv_width);
-            });
         });
 }
 
@@ -880,34 +820,6 @@ void UniformDistribution::getCumulativeProbability(std::span<const double> value
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_a, cached_b);
                 });
-        },
-        [](const UniformDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_a, cached_b;
-            {
-                std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-                if (!dist.cache_valid_) {
-                    lock.unlock();
-                    std::unique_lock<std::shared_mutex> ulock(dist.cache_mutex_);
-                    if (!dist.cache_valid_) {
-                        dist.updateCacheUnsafe();
-                    }
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                } else {
-                    cached_a = dist.a_;
-                    cached_b = dist.b_;
-                }
-            }
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_a, cached_b);
-            });
         });
 }
 

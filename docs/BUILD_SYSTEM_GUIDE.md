@@ -240,8 +240,8 @@ Threading detection lives in `cmake/Threading.cmake` (`detect_threading_systems(
 
 macOS prefers Grand Central Dispatch unless `LIBSTATS_FORCE_TBB=ON` is set.
 
-Batch `PARALLEL` and `WORK_STEALING` run on the library's own `std::thread`
-pools on every platform. The detected backends serve the `safe_*` wrappers
+Batch `PARALLEL` runs on the library's own `std::thread` pool on every
+platform. The detected backends serve the `safe_*` wrappers
 in `parallel_execution.h`, which pick one at compile time, the same in every
 translation unit (#179): `std::execution` where its policies run in parallel
 (on libstdc++ only when the build links TBB), else GCD (macOS), else pthreads.

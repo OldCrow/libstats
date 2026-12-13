@@ -7,7 +7,7 @@
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
-// Note: thread_pool.h and work_stealing_pool.h are transitively included via dispatch_utils.h
+// Note: thread_pool.h is transitively included via dispatch_utils.h
 #include "libstats/core/debug_flags.h"  // for kDebugOptimizations
 #include "libstats/core/safety.h"
 // Note: simd.h still included in implementation files that actually use SIMD operations
@@ -25,7 +25,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -706,27 +706,6 @@ void GaussianDistribution::getProbability(std::span<const double> values, std::s
                         vals.data() + start, res.data() + start, len, cached_mean,
                         cached_norm_constant, cached_neg_half_inv_var, cached_is_standard_normal);
                 });
-        },
-        [](const GaussianDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_mean, cached_norm_constant, cached_neg_half_inv_var;
-            bool cached_is_standard_normal;
-            dist.withCacheSnapshot([&] {
-                cached_mean = dist.mean_;
-                cached_norm_constant = dist.normalizationConstant_;
-                cached_neg_half_inv_var = dist.negHalfSigmaSquaredInv_;
-                cached_is_standard_normal = dist.isStandardNormal_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_mean, cached_norm_constant,
-                    cached_neg_half_inv_var, cached_is_standard_normal);
-            });
         });
 }
 
@@ -775,27 +754,6 @@ void GaussianDistribution::getLogProbability(std::span<const double> values,
                         vals.data() + start, res.data() + start, len, cached_mean, cached_log_std,
                         cached_neg_half_inv_var, cached_is_standard_normal);
                 });
-        },
-        [](const GaussianDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_mean, cached_log_std, cached_neg_half_inv_var;
-            bool cached_is_standard_normal;
-            dist.withCacheSnapshot([&] {
-                cached_mean = dist.mean_;
-                cached_log_std = dist.logStandardDeviation_;
-                cached_neg_half_inv_var = dist.negHalfSigmaSquaredInv_;
-                cached_is_standard_normal = dist.isStandardNormal_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_mean, cached_log_std,
-                    cached_neg_half_inv_var, cached_is_standard_normal);
-            });
         });
 }
 
@@ -841,26 +799,6 @@ void GaussianDistribution::getCumulativeProbability(std::span<const double> valu
                         vals.data() + start, res.data() + start, len, cached_mean,
                         cached_sigma_sqrt2, cached_is_standard_normal);
                 });
-        },
-        [](const GaussianDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double cached_mean, cached_sigma_sqrt2;
-            bool cached_is_standard_normal;
-            dist.withCacheSnapshot([&] {
-                cached_mean = dist.mean_;
-                cached_sigma_sqrt2 = dist.sigmaSqrt2_;
-                cached_is_standard_normal = dist.isStandardNormal_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_mean, cached_sigma_sqrt2,
-                    cached_is_standard_normal);
-            });
         });
 }
 

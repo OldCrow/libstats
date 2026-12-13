@@ -15,7 +15,7 @@
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "portable_fma.h"
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
-// Note: thread_pool.h and work_stealing_pool.h are transitively included via dispatch_utils.h
+// Note: thread_pool.h is transitively included via dispatch_utils.h
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -31,7 +31,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -996,35 +996,6 @@ void GammaDistribution::getProbability(std::span<const double> values, std::span
                         vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
                         cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
                 });
-        },
-        [](const GammaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            // Work-Stealing lambda: should use pool.parallelFor
-            if (vals.size() != res.size()) {
-                throw std::invalid_argument("Input and output spans must have the same size");
-            }
-
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-
-            double cached_alpha, cached_beta, cached_log_gamma_alpha;
-            double cached_alpha_log_beta, cached_alpha_minus_one;
-            dist.withCacheSnapshot([&] {
-                cached_alpha = dist.alpha_;
-                cached_beta = dist.beta_;
-                cached_log_gamma_alpha = dist.logGammaAlpha_;
-                cached_alpha_log_beta = dist.alphaLogBeta_;
-                cached_alpha_minus_one = dist.alphaMinusOne_;
-            });
-
-            // Slice into SIMD-sized pieces so pool tasks use the SIMD pipeline.
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
-                    cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
-            });
         });
 }
 
@@ -1074,34 +1045,6 @@ void GammaDistribution::getLogProbability(std::span<const double> values, std::s
                         vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
                         cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
                 });
-        },
-        [](const GammaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            // Work-Stealing lambda: should use pool.parallelFor
-            if (vals.size() != res.size()) {
-                throw std::invalid_argument("Input and output spans must have the same size");
-            }
-
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-
-            double cached_alpha, cached_beta, cached_log_gamma_alpha;
-            double cached_alpha_log_beta, cached_alpha_minus_one;
-            dist.withCacheSnapshot([&] {
-                cached_alpha = dist.alpha_;
-                cached_beta = dist.beta_;
-                cached_log_gamma_alpha = dist.logGammaAlpha_;
-                cached_alpha_log_beta = dist.alphaLogBeta_;
-                cached_alpha_minus_one = dist.alphaMinusOne_;
-            });
-
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(
-                    vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
-                    cached_log_gamma_alpha, cached_alpha_log_beta, cached_alpha_minus_one);
-            });
         });
 }
 
@@ -1139,23 +1082,6 @@ void GammaDistribution::getCumulativeProbability(std::span<const double> values,
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, alpha, beta);
                 });
-        },
-        [](const GammaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double alpha, beta;
-            dist.withCacheSnapshot([&] {
-                alpha = dist.alpha_;
-                beta = dist.beta_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
-                                                             res.data() + start, len, alpha, beta);
-            });
         });
 }
 

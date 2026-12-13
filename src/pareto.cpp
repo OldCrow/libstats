@@ -20,7 +20,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -505,24 +505,6 @@ void ParetoDistribution::getProbability(std::span<const double> values, std::spa
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     scale, neg_ap1, lnc);
                 });
-        },
-        [](const ParetoDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double scale, neg_ap1, lnc;
-            d.withCacheSnapshot([&] {
-                scale = d.scale_;
-                neg_ap1 = d.negAlphaPlusOne_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, scale,
-                                                neg_ap1, lnc);
-            });
         });
 }
 
@@ -560,24 +542,6 @@ void ParetoDistribution::getLogProbability(std::span<const double> values,
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        scale, neg_ap1, lnc);
                 });
-        },
-        [](const ParetoDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double scale, neg_ap1, lnc;
-            d.withCacheSnapshot([&] {
-                scale = d.scale_;
-                neg_ap1 = d.negAlphaPlusOne_;
-                lnc = d.logNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   scale, neg_ap1, lnc);
-            });
         });
 }
 
@@ -616,24 +580,6 @@ void ParetoDistribution::getCumulativeProbability(std::span<const double> values
                     d.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, scale, log_scale, neg_alpha);
                 });
-        },
-        [](const ParetoDistribution& d, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double scale, log_scale, neg_alpha;
-            d.withCacheSnapshot([&] {
-                scale = d.scale_;
-                log_scale = d.logScale_;
-                neg_alpha = d.negAlpha_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, scale, log_scale, neg_alpha);
-            });
         });
 }
 

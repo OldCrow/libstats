@@ -38,9 +38,6 @@ void initialize_performance_systems() {
         // 3. Start the global thread pool (amortises thread-launch cost on the first
         // parallel batch call). getOptimalThreadCount() only returns a number; the
         // singleton must be touched explicitly to trigger thread creation.
-        //
-        // GlobalWorkStealingPool is not started here since v3.0.0: no batch call selects
-        // it, so starting it only added threads. It starts on first direct use.
         [[maybe_unused]] auto& thread_pool = ParallelUtils::getGlobalThreadPool();
 
         // Mark as initialized

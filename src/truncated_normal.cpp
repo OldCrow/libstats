@@ -20,7 +20,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -1354,26 +1354,6 @@ void TruncatedNormalDistribution::getProbability(std::span<const double> values,
                     d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                     mu, a, b, sd, logc);
                 });
-        },
-        [](const TruncatedNormalDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double mu, sd, a, b, logc;
-            d.withCacheSnapshot([&] {
-                mu = d.mean_;
-                a = d.lowerBound_;
-                b = d.upperBound_;
-                sd = d.standardDeviation_;
-                logc = d.logPdfNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, mu, a,
-                                                b, sd, logc);
-            });
         });
 }
 
@@ -1416,26 +1396,6 @@ void TruncatedNormalDistribution::getLogProbability(std::span<const double> valu
                     d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        mu, a, b, sd, logc);
                 });
-        },
-        [](const TruncatedNormalDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double mu, sd, a, b, logc;
-            d.withCacheSnapshot([&] {
-                mu = d.mean_;
-                a = d.lowerBound_;
-                b = d.upperBound_;
-                sd = d.standardDeviation_;
-                logc = d.logPdfNormConst_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len, mu,
-                                                   a, b, sd, logc);
-            });
         });
 }
 
@@ -1496,34 +1456,6 @@ void TruncatedNormalDistribution::getCumulativeProbability(
                                                               res.data() + start, len, mu, sigma, a,
                                                               b, al, be, qa, pa, ea, iz, hiz, iss2);
                 });
-        },
-        [](const TruncatedNormalDistribution& d, std::span<const double> vals,
-           std::span<double> res, WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double mu, sigma, a, b, al, be, qa, pa, ea, iz, hiz, iss2;
-            d.withCacheSnapshot([&] {
-                mu = d.mean_;
-                sigma = d.standardDeviation_;
-                a = d.lowerBound_;
-                b = d.upperBound_;
-                al = d.alpha_;
-                be = d.beta_;
-                qa = d.qAlpha_;
-                pa = d.phiAlpha_;
-                ea = d.erfAlpha_;
-                iz = d.invZ_;
-                hiz = d.halfInvZ_;
-                iss2 = d.invSigmaSqrt2_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                d.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
-                                                          len, mu, sigma, a, b, al, be, qa, pa, ea,
-                                                          iz, hiz, iss2);
-            });
         });
 }
 

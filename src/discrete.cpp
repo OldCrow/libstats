@@ -13,7 +13,7 @@
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
-// Note: thread_pool.h and work_stealing_pool.h are transitively included via dispatch_utils.h
+// Note: thread_pool.h is transitively included via dispatch_utils.h
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +29,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -871,25 +871,6 @@ void DiscreteDistribution::getProbability(std::span<const double> values, std::s
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        cached_a, cached_b, cached_prob);
                 });
-        },
-        [](const DiscreteDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int cached_a, cached_b;
-            double cached_prob;
-            dist.withCacheSnapshot([&] {
-                cached_a = dist.a_;
-                cached_b = dist.b_;
-                cached_prob = dist.probability_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   cached_a, cached_b, cached_prob);
-            });
         });
 }
 
@@ -932,25 +913,6 @@ void DiscreteDistribution::getLogProbability(std::span<const double> values,
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, cached_a, cached_b, cached_log_prob);
                 });
-        },
-        [](const DiscreteDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int cached_a, cached_b;
-            double cached_log_prob;
-            dist.withCacheSnapshot([&] {
-                cached_a = dist.a_;
-                cached_b = dist.b_;
-                cached_log_prob = dist.logProbability_;
-            });
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                      cached_a, cached_b, cached_log_prob);
-            });
         });
 }
 
@@ -994,26 +956,6 @@ void DiscreteDistribution::getCumulativeProbability(std::span<const double> valu
                                                                  res.data() + start, len, cached_a,
                                                                  cached_b, cached_inv_range);
                 });
-        },
-        [](const DiscreteDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            int cached_a, cached_b, cached_range;
-            dist.withCacheSnapshot([&] {
-                cached_a = dist.a_;
-                cached_b = dist.b_;
-                cached_range = dist.range_;
-            });
-            const double cached_inv_range = detail::ONE / static_cast<double>(cached_range);
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
-                                                             res.data() + start, len, cached_a,
-                                                             cached_b, cached_inv_range);
-            });
         });
 }
 

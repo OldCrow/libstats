@@ -131,7 +131,7 @@ class ThreadSafeCacheManager {
      *        @p snapFn to copy cached members into the caller's local variables.
      *
      * Encapsulates the double-checked locking pattern repeated in the
-     * VECTORIZED / PARALLEL / WORK_STEALING batch lambdas of every distribution:
+     * VECTORIZED and PARALLEL batch lambdas of every distribution:
      * @code
      *   // Before
      *   double a, b;

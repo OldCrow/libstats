@@ -17,11 +17,9 @@
 // command-line choice and each state is its own run:
 //   (no option)  only the thread pool exists, created by the first PARALLEL batch
 //   --init       stats::initialize_performance_systems() first, as the README advises; on v2.5.x
-//                and the v3.0.0 branch this also starts the work-stealing pool, whose idle workers
+//                this also starts the work-stealing pool (removed in v3.0.0), whose idle workers
 //                poll and so keep the cores awake
-//   --auto       adds an AUTO column (what a caller gets without a hint); where AUTO selects work
-//                stealing (hyper-threaded macOS) this starts that pool part-way through the run,
-//                so read the forced columns from a run without it
+//   --auto       adds an AUTO column (what a caller gets without a hint)
 //
 //   --dist a,b   which rows to run, from: Poisson, Gaussian (the default pair), Exponential,
 //                Uniform, LogNormal (all PDF) and GammaCDF. They span the per-element saving of

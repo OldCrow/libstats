@@ -523,7 +523,7 @@ double CauchyDistribution::getGammaAtomic() const noexcept {
 }
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 
 // Closed-form density over [vals, vals + count); the VECTORIZED kernel and the scalar method's
@@ -589,25 +589,6 @@ void CauchyDistribution::getProbability(std::span<const double> values, std::spa
                 [&](std::size_t start, std::size_t len) {
                     cauchyPdfBatch(vals.data() + start, res.data() + start, len, x0, ig, g);
                 });
-        },
-        [](const CauchyDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-
-            double x0, ig, g;
-            dist.withCacheSnapshot([&] {
-                x0 = dist.x0_;
-                ig = dist.inv_gamma_;
-                g = dist.gamma_;
-            });
-
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                cauchyPdfBatch(vals.data() + start, res.data() + start, len, x0, ig, g);
-            });
         });
 }
 
@@ -655,7 +636,7 @@ void CauchyDistribution::getLogProbability(std::span<const double> values,
 // the closed form (#48) is one atan per element, so delegation would trade
 // it for the regularized incomplete-beta iteration. No vector_atan SIMD
 // primitive exists yet, so the VECTORIZED strategy runs the same scalar
-// loop; PARALLEL/WORK_STEALING split it across threads.
+// loop; PARALLEL splits it across threads.
 void CauchyDistribution::getCumulativeProbability(std::span<const double> values,
                                                   std::span<double> results,
                                                   const detail::PerformanceHint& hint) const {
@@ -691,24 +672,6 @@ void CauchyDistribution::getCumulativeProbability(std::span<const double> values
                 [&](std::size_t start, std::size_t len) {
                     cauchyCdfBatch(vals.data() + start, res.data() + start, len, x0, ig);
                 });
-        },
-        [](const CauchyDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-
-            double x0, ig;
-            dist.withCacheSnapshot([&] {
-                x0 = dist.x0_;
-                ig = dist.inv_gamma_;
-            });
-
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                cauchyCdfBatch(vals.data() + start, res.data() + start, len, x0, ig);
-            });
         });
 }
 

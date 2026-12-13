@@ -999,26 +999,6 @@ void FDistribution::getProbability(std::span<const double> values, std::span<dou
                 [&](std::size_t start, std::size_t len) {
                     pdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
                 });
-        },
-        [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double a, b, d1, d2, c;
-            dist.withCacheSnapshot([&] {
-                a = dist.a_;
-                b = dist.b_;
-                d1 = dist.d1_;
-                d2 = dist.d2_;
-                c = dist.logPdfConst_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                pdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
-            });
         });
 }
 
@@ -1059,26 +1039,6 @@ void FDistribution::getLogProbability(std::span<const double> values, std::span<
                 [&](std::size_t start, std::size_t len) {
                     logPdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
                 });
-        },
-        [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double a, b, d1, d2, c;
-            dist.withCacheSnapshot([&] {
-                a = dist.a_;
-                b = dist.b_;
-                d1 = dist.d1_;
-                d2 = dist.d2_;
-                c = dist.logPdfConst_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                logPdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
-            });
         });
 }
 
@@ -1122,26 +1082,6 @@ void FDistribution::getCumulativeProbability(std::span<const double> values,
                 [&](std::size_t start, std::size_t len) {
                     cdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, pfx);
                 });
-        },
-        [](const FDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double a, b, d1, d2, pfx;
-            dist.withCacheSnapshot([&] {
-                a = dist.a_;
-                b = dist.b_;
-                d1 = dist.d1_;
-                d2 = dist.d2_;
-                pfx = dist.logBetaPrefix_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                cdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, pfx);
-            });
         });
 }
 

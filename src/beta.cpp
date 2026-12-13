@@ -18,7 +18,7 @@
 namespace stats {
 
 namespace {
-// PARALLEL and WORK_STEALING run the batch kernel over slices of this many elements (#191).
+// PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
@@ -746,25 +746,6 @@ void BetaDistribution::getProbability(std::span<const double> values, std::span<
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lnc, am1, bm1);
                 });
-        },
-        [](const BetaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Span size mismatch");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double lnc, am1, bm1;
-            dist.withCacheSnapshot([&] {
-                lnc = dist.logNormConst_;
-                am1 = dist.alphaMinus1_;
-                bm1 = dist.betaMinus1_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                   lnc, am1, bm1);
-            });
         });
 }
 
@@ -802,25 +783,6 @@ void BetaDistribution::getLogProbability(std::span<const double> values, std::sp
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, lnc, am1, bm1);
                 });
-        },
-        [](const BetaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Span size mismatch");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            double lnc, am1, bm1;
-            dist.withCacheSnapshot([&] {
-                lnc = dist.logNormConst_;
-                am1 = dist.alphaMinus1_;
-                bm1 = dist.betaMinus1_;
-            });
-            constexpr std::size_t CHUNK = 1024;
-            pool.parallelForSlices(count, CHUNK, [&](std::size_t start, std::size_t len) {
-                dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
-                                                      lnc, am1, bm1);
-            });
         });
 }
 
@@ -854,21 +816,6 @@ void BetaDistribution::getCumulativeProbability(std::span<const double> values,
                     dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                                  res.data() + start, len, a, b);
                 });
-        },
-        [](const BetaDistribution& dist, std::span<const double> vals, std::span<double> res,
-           WorkStealingPool& pool) {
-            if (vals.size() != res.size())
-                throw std::invalid_argument("Input and output spans must have the same size");
-            const std::size_t count = vals.size();
-            if (count == 0)
-                return;
-            std::shared_lock<std::shared_mutex> lock(dist.cache_mutex_);
-            const double a = dist.alpha_, b = dist.beta_;
-            lock.unlock();
-            pool.parallelForSlices(count, kBatchSlice, [&](std::size_t start, std::size_t len) {
-                dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
-                                                             res.data() + start, len, a, b);
-            });
         });
 }
 

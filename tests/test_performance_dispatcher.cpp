@@ -95,10 +95,8 @@ TEST_F(PerformanceDispatcherTest, ComplexityInfluencesStrategy) {
     [[maybe_unused]] auto complex_strategy =
         dispatcher.selectStrategy(batch_size, dist, OperationType::PDF, system);
 
-    // Complex operations should be more likely to choose parallel execution
-    // (This is a general trend, though specific results depend on system capabilities)
-    EXPECT_TRUE(simple_strategy !=
-                Strategy::WORK_STEALING);  // Simple ops unlikely to need GPU acceleration
+    // The choice is one of the three strategies, whatever the tier's thresholds.
+    EXPECT_TRUE(simple_strategy >= Strategy::SCALAR && simple_strategy <= Strategy::PARALLEL);
 }
 
 TEST_F(PerformanceDispatcherTest, EdgeCases) {
@@ -168,7 +166,7 @@ TEST_F(PerformanceDispatcherTest, ThreadSafety) {
     for (std::size_t t = 0; t < num_threads; ++t) {
         EXPECT_EQ(results[t].size(), selections_per_thread);
         for (auto strategy : results[t]) {
-            EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::WORK_STEALING);
+            EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::PARALLEL);
         }
     }
 }
