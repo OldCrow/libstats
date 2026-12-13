@@ -4418,6 +4418,47 @@ From the four L7 results and Z's `pool_wake_bench` run.
    (`05fdb41`, internal to `src/math_utils.cpp`) and the v1.2.0 → v1.2.1
    patch (results and API unchanged). The breaking dependency change of
    v3.0.0 is corvus and Highway becoming required at all.
+   **Prepared for the review [DERIVED, Z, 2026-12-12; read from the
+   tree at `38a78b9`; nothing decided].** Per item: the floor, where it
+   is enforced, where documented, and what CI builds.
+   - *corvus*: `find_package(corvus 1.2 CONFIG)`
+     (`cmake/FindOrFetchCorvus.cmake:19`) and
+     `find_dependency(corvus 1.2 CONFIG)`
+     (`cmake/libstats-config.cmake.in:7`); fetched tag v1.2.1
+     (`FindOrFetchCorvus.cmake:33`). CI installs v1.2.1 for the
+     system-corvus leg.
+   - *Highway*: no check of its own here; corvus asks for
+     `find_package(hwy 1.4 CONFIG)` and fetches 1.4.0
+     (corvus `cmake/FindOrFetchHighway.cmake`). CI installs 1.4.0.
+     Stated nowhere in libstats' docs.
+   - *CMake*: 3.25 (`CMakeLists.txt:1`; `CMakePresets.json` schema 6,
+     `cmakeMinimumRequired` 3.25; README badge and line 317;
+     `BUILD_SYSTEM_GUIDE.md:56`). corvus also sets 3.25 (for
+     FetchContent's `SYSTEM`). No CI job runs at 3.25: the runners carry
+     newer CMake. Who 3.28 would break [unverified]: Debian 12 ships
+     3.25; Ubuntu 24.04 ships 3.28.
+   - *Compilers* (`CMakeLists.txt:103-116`, messages still say "libstats
+     v2.x requires"; README:316; `BUILD_SYSTEM_GUIDE.md:11-14`):
+     GCC 13 (built in CI only by the coverage job and the two AVX-512
+     workflows; the main matrix and the strict leg use GCC 14 and
+     ubuntu-latest's default), Clang 17 (built: ci.yml matrix, TSan, FMA),
+     AppleClang 15 (not built: `macos-latest` carries a newer Xcode),
+     MSVC 19.38 (not built: `windows-latest` carries VS 2026, MSVC 14.52;
+     corvus asks only 19.30), clang-cl Clang 17 (documented only, not
+     enforced; CI uses the VS-bundled clang-cl). By the rule above
+     ("where a floor is enforced, CI must build at it"), AppleClang 15
+     and MSVC 19.38 have no leg.
+   - *macOS*: `LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET` 13.0, checked only
+     when `CMAKE_OSX_DEPLOYMENT_TARGET` is set (`CMakeLists.txt:62-86`);
+     README:318, `BUILD_SYSTEM_GUIDE.md:11`. No CI job sets it.
+     [unverified]: Apple has stopped security updates for macOS 13, and
+     GitHub retired its `macos-13` runner image.
+   - *Python*: unstated in the docs; `scripts/setup-pre-commit.sh`
+     checks only that `python3` exists; CI uses 3.12. The scripts use
+     f-strings and `importlib` only (stdlib). [unverified]: 3.10 reaches
+     end of life in October 2026, 3.11 in October 2027.
+   - *Threads, TBB*: `find_dependency(Threads)`, TBB optional
+     (`libstats-config.cmake.in:6-9`); no version floor.
 7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
