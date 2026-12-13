@@ -4468,6 +4468,42 @@ From the four L7 results and Z's `pool_wake_bench` run.
      v3.0.0's life (devguide.python.org/versions, python.org/downloads).
    - *Threads, TBB*: `find_dependency(Threads)`, TBB optional
      (`libstats-config.cmake.in:6-9`); no version floor.
+   **Decided: two floors per item [user, 2026-12-12].** The *supported
+   floor* follows upstream support as checked above. It is what the
+   docs state and what CI builds at. An issue that reproduces only below
+   it may be closed without further justification. The *enforced floor*
+   is where configure fails (`FATAL_ERROR`). Between the two, configure
+   warns that the build is unsupported and goes on. This keeps K (2017
+   MacBook Pro: Ventura is its last macOS, Apple's Ventura compatibility
+   list; AppleClang 15) building v3.0.0 below the supported floor until
+   it is retired. Retiring K is not planned.
+   | Item | Supported | Enforced | Reason (bucket) |
+   |---|---|---|---|
+   | macOS | 14 | 13 (when a deployment target is set) | Apple patches 14, 15, 26 only (obsolete upstream) |
+   | AppleClang | 16 (Xcode 16.0, on `macos-15`) | 15 | oldest Xcode on a hosted image; Xcode 16 needs macOS 14.5 (Apple's Xcode 16 release notes) |
+   | MSVC | 19.44 (VS 2022 17.14) | 19.38 | 17.14 is serviced to 2032-01; 17.12 LTSC ended 2026-07, 17.8 in 2025-07 (Microsoft's compiler-versions and servicing pages) |
+   | GCC / Clang / clang-cl | 13 / 17 / 17 | 13 / 17 / 17 | unchanged; nothing argues against them |
+   | CMake | 3.25 | 3.25 | Debian 12 ships 3.25.1; fleet house style; 3.28 not taken for v3.0.0 |
+   | Python (scripts) | 3.11 | none | 3.10 is end of life (obsolete upstream) |
+   | Highway | 1.4 | via corvus | stated, since a system corvus brings a system Highway |
+   Still open in this step: the corvus `find_package` floor, 1.2 or
+   1.2.1. [unverified] Xcode 16.0's compiler reports AppleClang 16.0.0
+   (from memory; check `clang --version` when the `macos-15` leg is
+   set up).
+   *Work it implies* (one PR, before step 7):
+   - `CMakeLists.txt`: a supported-floor `WARNING` beside each
+     `FATAL_ERROR`, for the compilers and the macOS deployment target.
+     The messages say v3.0.0, not "v2.x".
+   - README and `docs/BUILD_SYSTEM_GUIDE.md`: a table with both floors
+     and the rule above.
+   - CI builds at the supported floors:
+     - a `macos-15` leg with Xcode 16.0 selected;
+     - an MSVC leg on VS 2022 17.14 (`windows-2022`), since
+       `windows-latest` carries VS 2026;
+     - the scripts' self-tests run under Python 3.11.
+   - `CHANGELOG.md` "Breaking" and `MIGRATION_GUIDE.md` lines for the
+     raised supported floors (macOS 14, AppleClang 16, MSVC 19.44,
+     Python 3.11).
 7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
