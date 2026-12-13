@@ -86,14 +86,15 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   cases on both Windows legs). #346 merged as `9bcafd9`. **The
   WORK_STEALING removal merged as `8a20daf`** (#347: gate (6)(a) and (b),
   the `thread_pool.h` clean-up; CI green on `d0bb292`, run 49053293422).
-  Next concrete step: gate (6)(d), the 1.25× margin in
-  `scripts/derive_threshold_rows.py`, then step 6**
-  ("Implementing the decided rule — who and in what order") (step 5's entry
-  under "Pool design — decided" has the detail and stays the authority).
-  After
-  step 5's gates and the merge of the prototype: the dependency floors
-  (step 6), the capture with L1 on every machine and L2 again on I, K
-  and M (step 7; "Three accuracy blocks" below), then "After the legs".
+  **Gate (6)(d), the 1.25× margin, merged as `f81f69a`** (#348). **Step
+  6, the dependency floors, merged as `b16e7ad`** (#350; CI green on
+  `793cee8`, run 49062914595). Still open in step 6: libstats' corvus
+  `find_package` floor, 1.2 or 1.2.1. The fleet floors go to standards
+  and corvus in their own session, started 2026-12-13 (its brief: corvus
+  takes a PR and no release, so libstats' pin stays v1.2.1 and its canary
+  stays green; the floors ship with corvus's next needed release). Next
+  concrete step: the capture with L1 on every machine and L2 again on I,
+  K and M (step 7; "Three accuracy blocks" below), then "After the legs".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
   the order of work ("Best-practice review of the pool" under "Pool
@@ -4506,8 +4507,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    version 16.0.0 (clang-1600.0.26.3)", and VS 2022 17.14 on
    `windows-2022` reports MSVC 19.44.35230 (CI run 49060895245,
    2026-12-13, the floor legs' compiler checks).
-   *Work it implies* (one PR, before step 7) [PR #350 from
-   `dev/v3.0.0-dependency-floors`, CI green 2026-12-13: all of the list below, plus CI changes made
+   *Work it implies* (one PR, before step 7) [done: #350, merged as
+   `b16e7ad` on 2026-12-13: all of the list below, plus CI changes made
    while `ci.yml` was open: pull requests into `dev/**` run the workflow,
    the cl.exe leg's timeout drops from 40 to 30 minutes (11 at the v1.2.1
    pin), the floor legs assert their compiler, the report-only lint job is removed (an enforced
