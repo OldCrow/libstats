@@ -4460,7 +4460,11 @@ From the four L7 results and Z's `pool_wake_bench` run.
      README:318, `BUILD_SYSTEM_GUIDE.md:11`. No CI job sets it. macOS 13's
      last security update was 13.7.8 on 2025-08-20 (Apple's security
      releases page); GitHub retired the `macos-13` image on 2025-12-04
-     (github.blog changelog, 2025-09-19). Apple now patches 14, 15 and 26.
+     (github.blog changelog, 2025-09-19). macOS 27 shipped 2026-09-14 and runs
+     on Apple silicon only, so 26 is the last macOS for Intel Macs; Sonoma's
+     last security update was 14.8.9 on 2026-08-06 (Apple's security
+     releases page). Apple now patches 15, 26 and 27. GitHub's
+     `macos-15-intel` image is due to end in August 2027.
    - *Python*: unstated in the docs; `scripts/setup-pre-commit.sh`
      checks only that `python3` exists; CI uses 3.12. The scripts use
      f-strings and `importlib` only (stdlib). Python 3.10 reached end of
@@ -4476,11 +4480,16 @@ From the four L7 results and Z's `pool_wake_bench` run.
    warns that the build is unsupported and goes on. This keeps K (2017
    MacBook Pro: Ventura is its last macOS, Apple's Ventura compatibility
    list; AppleClang 15) building v3.0.0 below the supported floor until
-   it is retired. Retiring K is not planned.
+   it is retired. Retiring K is not planned. *macOS rule* [user,
+   2026-12-12]: the supported floor is the macOS releases Apple patches
+   when each libstats release ships (Apple's three latest, as Homebrew
+   uses), so it rises with Apple's releases and each release states its
+   own. Intel macOS leaves the supported set when Apple stops patching
+   macOS 26; x86-64 stays supported on Linux and Windows.
    | Item | Supported | Enforced | Reason (bucket) |
    |---|---|---|---|
-   | macOS | 14 | 13 (when a deployment target is set) | Apple patches 14, 15, 26 only (obsolete upstream) |
-   | AppleClang | 16 (Xcode 16.0, on `macos-15`) | 15 | oldest Xcode on a hosted image; Xcode 16 needs macOS 14.5 (Apple's Xcode 16 release notes) |
+   | macOS | 15 | 13 (when a deployment target is set) | the releases Apple patches when a libstats release ships: 15, 26, 27 today (obsolete upstream) |
+   | AppleClang | 16 (Xcode 16.0, on `macos-15`) | 15 | oldest Xcode on a hosted image; runs on macOS 15 (Xcode 16 needs 14.5, Apple's Xcode 16 release notes) |
    | MSVC | 19.44 (VS 2022 17.14) | 19.38 | 17.14 is serviced to 2032-01; 17.12 LTSC ended 2026-07, 17.8 in 2025-07 (Microsoft's compiler-versions and servicing pages) |
    | GCC / Clang / clang-cl | 13 / 17 / 17 | 13 / 17 / 17 | unchanged; nothing argues against them |
    | CMake | 3.25 | 3.25 | Debian 12 ships 3.25.1; fleet house style; 3.28 not taken for v3.0.0 |
@@ -4502,7 +4511,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        `windows-latest` carries VS 2026;
      - the scripts' self-tests run under Python 3.11.
    - `CHANGELOG.md` "Breaking" and `MIGRATION_GUIDE.md` lines for the
-     raised supported floors (macOS 14, AppleClang 16, MSVC 19.44,
+     raised supported floors (macOS 15, AppleClang 16, MSVC 19.44,
      Python 3.11).
 7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
