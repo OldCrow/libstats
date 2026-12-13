@@ -4419,7 +4419,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    patch (results and API unchanged). The breaking dependency change of
    v3.0.0 is corvus and Highway becoming required at all.
    **Prepared for the review [DERIVED, Z, 2026-12-12; read from the
-   tree at `38a78b9`; nothing decided].** Per item: the floor, where it
+   tree at `38a78b9`; upstream dates checked 2026-12-12 against the
+   sources named; nothing decided].** Per item: the floor, where it
    is enforced, where documented, and what CI builds.
    - *corvus*: `find_package(corvus 1.2 CONFIG)`
      (`cmake/FindOrFetchCorvus.cmake:19`) and
@@ -4435,28 +4436,36 @@ From the four L7 results and Z's `pool_wake_bench` run.
      `cmakeMinimumRequired` 3.25; README badge and line 317;
      `BUILD_SYSTEM_GUIDE.md:56`). corvus also sets 3.25 (for
      FetchContent's `SYSTEM`). No CI job runs at 3.25: the runners carry
-     newer CMake. Who 3.28 would break [unverified]: Debian 12 ships
-     3.25; Ubuntu 24.04 ships 3.28.
+     newer CMake. Who 3.28 would break: Debian 12 ships 3.25.1 in main
+     (3.31.6 in bookworm-backports); Ubuntu 24.04 ships 3.28.3
+     (packages.debian.org, packages.ubuntu.com).
    - *Compilers* (`CMakeLists.txt:103-116`, messages still say "libstats
      v2.x requires"; README:316; `BUILD_SYSTEM_GUIDE.md:11-14`):
      GCC 13 (built in CI only by the coverage job and the two AVX-512
      workflows; the main matrix and the strict leg use GCC 14 and
      ubuntu-latest's default), Clang 17 (built: ci.yml matrix, TSan, FMA),
-     AppleClang 15 (not built: `macos-latest` carries a newer Xcode),
+     AppleClang 15 (not built, and no GitHub-hosted image can build it:
+     `macos-latest` is `macos-26`, default Xcode 26.6; `macos-15` has
+     Xcode 16.0-16.4 and 26.x; `macos-14`, the last with Xcode 15, was
+     retired 2026-11-02 per the projects that migrated off it;
+     runner-images READMEs and issues),
      MSVC 19.38 (not built: `windows-latest` carries VS 2026, MSVC 14.52;
-     corvus asks only 19.30), clang-cl Clang 17 (documented only, not
+     corvus asks only 19.30; 19.38 is VS 2022 17.8, whose LTSC servicing
+     ended 2025-07-08, Microsoft lifecycle and release-history pages), clang-cl Clang 17 (documented only, not
      enforced; CI uses the VS-bundled clang-cl). By the rule above
      ("where a floor is enforced, CI must build at it"), AppleClang 15
      and MSVC 19.38 have no leg.
    - *macOS*: `LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET` 13.0, checked only
      when `CMAKE_OSX_DEPLOYMENT_TARGET` is set (`CMakeLists.txt:62-86`);
-     README:318, `BUILD_SYSTEM_GUIDE.md:11`. No CI job sets it.
-     [unverified]: Apple has stopped security updates for macOS 13, and
-     GitHub retired its `macos-13` runner image.
+     README:318, `BUILD_SYSTEM_GUIDE.md:11`. No CI job sets it. macOS 13's
+     last security update was 13.7.8 on 2025-08-20 (Apple's security
+     releases page); GitHub retired the `macos-13` image on 2025-12-04
+     (github.blog changelog, 2025-09-19). Apple now patches 14, 15 and 26.
    - *Python*: unstated in the docs; `scripts/setup-pre-commit.sh`
      checks only that `python3` exists; CI uses 3.12. The scripts use
-     f-strings and `importlib` only (stdlib). [unverified]: 3.10 reaches
-     end of life in October 2026, 3.11 in October 2027.
+     f-strings and `importlib` only (stdlib). Python 3.10 reached end of
+     life on 2026-10-01; 3.11 is security-only until 2027-10, within
+     v3.0.0's life (devguide.python.org/versions, python.org/downloads).
    - *Threads, TBB*: `find_dependency(Threads)`, TBB optional
      (`libstats-config.cmake.in:6-9`); no version floor.
 7. **Capture**: every table again in the spaced mode (all existing
