@@ -4539,8 +4539,39 @@ From the four L7 results and Z's `pool_wake_bench` run.
    machine and L2 on I, K and M ("Three accuracy blocks").
    **Step 7 runbook [DERIVED from the tree at `8a3a79c`, 2026-12-13,
    except where marked; nothing run yet].**
-   *Before any sitting: one small PR on dev (7a).* Without it no
-   bundle can be used:
+   *Before any sitting: one PR on dev (7a).* Without it no
+   bundle can be used.
+   **Scope changed [user, 2026-12-13]: 7a makes the tracked capture
+   scripts the direct-capture launcher.** [DERIVED] Every table since
+   v2.4.0 came from a direct capture (one bundle,
+   `strategy_profile_run{1,2,3}.csv`) run by a per-sitting launcher kept
+   as evidence (Z: `docs/bench-evidence/2026-11-24-zen4-v300-l4/quiet.ps1.txt`;
+   I: the 2026-11-21 bundle's `logs/quiet_run.sh.txt`); the
+   `capture_dispatcher_profile` scripts are the June harness, one
+   directory per run, a layout `derive_threshold_rows.py` cannot read. 7a
+   reworks `capture_dispatcher_profile.sh` and `.ps1` to write one bundle
+   with `strategy_profile_run{N}.csv`, pass `--gap-us 2000` by default,
+   run a discarded warm-up, and gate on each OS's quiet rule (Windows:
+   `windows_quiet_run.ps1`, CPU gate, clock probe; Linux: load and
+   governor; macOS: `caffeinate` and ambient CPU), the threshold set per
+   machine. The items below are folded into that change.
+   **7a is built, not committed [Z, 2026-12-13]**: branch
+   `tools/step7a-spaced-capture` (local), both scripts, the three docs
+   that describe them (`scripts/PROFILING_METHOD.md`, `scripts/README.md`,
+   `data/profiles/dispatcher/README.md`), the validator's header note,
+   and `derive_row_costs.py`'s docstring and printed gap. Checked: the
+   `.ps1` end to end on Z (`-Only Uniform`, two runs; the bundle reads in
+   `analyze_crossovers.py`, gap 2000, and `derive_row_costs.py`); the
+   `.sh` end to end in WSL Ubuntu with a stub profiler (gate, warm-up,
+   runs, noise sampling, metadata, the abort path); shellcheck and
+   pre-commit clean. Not run: the `.sh` on macOS (`caffeinate`, `top -l`)
+   or on I's Linux; each sitting's first command is a `--only Uniform`
+   smoke run. Per-machine gates: I `--gate load:0.30 --expect-governor
+   schedutil`, K `--gate load:2.0`, M `--gate cpu:15`, Z `-BuildDir
+   build-clangcl` (CPU below 8%). [Smoke, unquiet, Z: Uniform PDF costs
+   0.359 ns/element spaced against 0.135 back to back in the 2026-11-24
+   bundle; costs from spaced bundles will run higher, so the pool wakes
+   more helpers. The K and I floor spot-check reads the effect.]
    - **The capture scripts do not pass `--spaced`.**
      `scripts/capture_dispatcher_profile.sh` (line ~220) and `.ps1`
      (line ~166) call `strategy_profile --output-csv` with no gap.
