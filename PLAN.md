@@ -79,8 +79,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (two helpers) at 1.254 on the mean, not seen in the repeat (1.23)
   ("E4 on I"). **E4 is closed, the 2 ms table kept** [user, 2026-12-12;
   "E4 across all four"]. **Gate (6) decided** [user, 2026-12-12;
-  step 5's entry]. Next concrete step: the `FreeLibrary` test on Z,
-  then the merge of the prototype into dev**
+  step 5's entry]. The `FreeLibrary` test on Z passes: no hang, the
+  pool's DLL stays loaded ("Best-practice review of the pool", item 4;
+  prototype `41afeb6`). Next concrete step: the merge of the prototype
+  into dev**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -4333,7 +4335,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    done on the repeat (2026-12-12; "E4 on I"). Gate (6) decided (user,
    2026-12-12). No library change since
    `4466ec9`. E4 is closed, the 2 ms table kept (user, 2026-12-12). Next
-   concrete step: the `FreeLibrary` test on Z, then the merge**.
+   concrete step: the merge (the `FreeLibrary` test passes on Z, no hang;
+   prototype `41afeb6`)**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
@@ -4439,6 +4442,30 @@ hot path lands before step 7's capture.
    the merge** [user, 2026-12-12; gate (6)] (load the DLL, run a PARALLEL batch, `FreeLibrary`, with a
    timeout). If it hangs, a public shutdown goes in v3.0.0, the breaking
    release; if not, the result is stated and nothing changes.
+   **Run on Z [DERIVED, Z, 2026-12-12; prototype `41afeb6`, the test
+   `tests/test_pool_unload_windows.cpp` and
+   `tests/pool_unload_plugin.cpp`, four ctest cases]: no hang, and
+   nothing changes.** A host loads a plugin DLL, the plugin runs a
+   FORCE_PARALLEL Gaussian PDF batch of 200,000 (equal to FORCE_SCALAR),
+   the host calls `FreeLibrary` on a second thread with a 20 s timeout,
+   three cycles per process; the plugin linked to `stats.dll` and to the
+   static library, each with a no-batch control. Release, clang-cl and
+   cl.exe, 20/20 repeats each. `FreeLibrary` returns in 0.15–0.6 ms
+   every time. **The pool's destructor never runs at `FreeLibrary`**: a
+   thread started by `std::thread` (`_beginthreadex`) holds a reference
+   on the module of its thread procedure, so once a batch has started
+   the pool, the module that holds it stays mapped (`stats.dll` when
+   linked shared, the plugin itself when linked static) with its 12
+   workers, until the process exits; the loader-lock join cannot
+   happen. Without a batch both DLLs unload. A reload reuses the same
+   pool (16 threads in the process before and after every cycle) and
+   its batches stay correct; the process exits cleanly. What the release
+   documents state: on Windows, after the first PARALLEL batch the
+   library cannot be unloaded and its worker threads live until the
+   process exits; unloading and reloading a host plugin is safe. Not
+   checked: Linux and macOS `dlclose`, where a thread holds no such
+   reference [from memory, not checked], so the static's destructor may
+   run at unload there.
 5. **Thread count under an affinity mask or a container quota**
    [DERIVED from the code]: `computeOptimalThreadCount` is
    `std::thread::hardware_concurrency()`, so a process limited to 2 CPUs
