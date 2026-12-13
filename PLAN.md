@@ -99,8 +99,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   release notes. K gets two unsupported-floor warnings, one per library,
   and builds. libhmm, pylibhmm, pylibstats and ewcalc have not yet adopted
   the two floors (standards lists them). **Next concrete step: step 7,
-  starting with its PR 7a** (the capture scripts pass `--spaced`, and
-  three small decisions); then one sitting per machine. All of it is in
+  starting with its PR 7a** (the capture scripts pass `--spaced`; its
+  three decisions made [user, 2026-12-13]); then one sitting per machine. All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
@@ -4549,19 +4549,30 @@ From the four L7 results and Z's `pool_wake_bench` run.
      is unusable. Fix: pass `--spaced` by default (2 ms,
      `DEFAULT_SPACED_GAP_US` in `tools/strategy_profile.cpp`), with a
      `--gap-us` passthrough.
-   - **[OPEN] The `.ps1` does not quiet the machine itself.** It tells
+   - **The `.ps1` does not quiet the machine itself.** It tells
      the user to opt out of power throttling and hold the display on,
-     but does neither. Decide: call `scripts/windows_quiet_run.ps1`
-     from it, or run it from a launcher that does (the earlier note
-     under "Measurements on the prototype").
-   - **[OPEN] `threshold_validator`** still reads the first crossing,
-     with no margin. Align it or leave it, before it is used to check
-     the new tables.
-   - **[OPEN] Row costs from a spaced bundle.** `derive_row_costs.py`
-     documents its cost as VECTORIZED ns per element, back to back. A
-     spaced bundle times the same calls with 2 ms of serial work between
-     them, which may leave caches colder. Decide: costs from the spaced
-     bundle, or one back-to-back run per machine for the costs.
+     but does neither. **Decided [user, 2026-12-13]: the script does
+     it**: it dot-sources `scripts/windows_quiet_run.ps1`, starts
+     `strategy_profile` with `Start-Process`, opts it out of throttling,
+     holds the display awake, and fails the run on a standby event in
+     its window.
+   - **The `.ps1` reads its tools from `build\tools\Release`** (the
+     Visual Studio layout) [DERIVED, 2026-12-13], so on Z's clang-cl
+     build (`build-clangcl\tools`) it finds no tool. Fix in 7a: a
+     `-BuildDir` option and either layout.
+   - **`threshold_validator`** still reads the first crossing, with no
+     margin. **Decided [user, 2026-12-13]: leave it**, with one line in
+     its header saying so; step 7 derives with `derive_threshold_rows.py`
+     and its `--margin 1` self-test, not the validator.
+   - **Row costs from a spaced bundle.** `derive_row_costs.py`
+     documents its cost as VECTORIZED ns per element, back to back.
+     **Decided [user, 2026-12-13]: costs come from the spaced bundle**
+     (the pool sizes helpers for a batch that arrives after a gap, which
+     is what it times; no extra run per machine); the docstring changes,
+     and K's and I's floor spot-check tests the result.
+   - [DERIVED, Z, 2026-12-13] One distribution spaced (`--gap-us 2000
+     --only Uniform`) takes 102 s on Z, so a full run is about 46
+     minutes and a three-run sitting about 2.3 hours.
    *Who captures what* (one table per machine, as in the R8 capture):
    Z → `kAvx512` (clang-cl Release; cl.exe only for correctness), K →
    `kAvx2`, I → `kAvx`, M → `kNeon`. K's rows keep their direction check
