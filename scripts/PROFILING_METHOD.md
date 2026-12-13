@@ -252,6 +252,21 @@ spread exceeds 2×, plus the sub-64 clamp). Reference implementation:
 this rule into `threshold_validator` so the extraction is tool-enforced
 rather than script-copied.
 
+### Amendment 2026-12-12 — the 1.25× margin (v3.0.0's capture on)
+
+PARALLEL beats VECTORIZED in a cell only when PARALLEL × 1.25 ≤
+VECTORIZED (gate (6)(d) of the pool design, PLAN.md). The sustained rule
+is otherwise unchanged: the smallest size where PARALLEL wins at it and at
+every larger size. The margin is meant for bundles taken with
+`strategy_profile --spaced` (2 ms gap), the caller v3.0.0's thresholds
+serve. `scripts/analyze_crossovers.py` and
+`scripts/derive_threshold_rows.py` apply it by default; the derive script
+refuses it on a back-to-back bundle. `--margin 1` is the earlier rule
+(PARALLEL < VECTORIZED) and reproduces every table derived before the
+v3.0.0 capture. `threshold_validator` still reads the first crossing,
+without the margin; `analyze_crossovers.py` is the canonical extraction
+(#146, closed).
+
 ## Step 3 — Three-run aggregation
 
 Given per-run thresholds `{t1, t2, t3}` where NEVER is represented as `None`:

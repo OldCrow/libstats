@@ -1575,9 +1575,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
      (b) or (c) a caller sometimes waits, and a caller that is itself a
      pool thread could wait on helpers that never come; whatever gate is
      chosen, a pool thread always joins.
-   - The 1.25× margin is not implemented; it belongs in
-     `scripts/derive_threshold_rows.py` [user, 2026-12-12; gate (6): on
-     dev after the merge, before step 7].
+   - The 1.25× margin [user, 2026-12-12; gate (6)(d)] is implemented on
+     `dev/v3.0.0-crossover-margin`: `analyze_crossovers.py`'s sustained
+     crossover takes `--margin` (default 1.25; PARALLEL × 1.25 ≤
+     VECTORIZED), the derive script uses it for every bundle it reads and
+     refuses it on a back-to-back new bundle (all four tables' are, so
+     step 7's spaced capture comes first); `--margin 1` reproduces the old
+     output byte for byte. `threshold_validator` still reads the first
+     crossing without the margin [OPEN: align it or leave it].
    - `MIGRATION_GUIDE.md` ("v2.5 → v3.0.0") and `CHANGELOG.md` ("Breaking")
      carry the removal [#347, `8a20daf`].
    - **The 15,000 dip on Z is #323's task sizing [DERIVED, Z,

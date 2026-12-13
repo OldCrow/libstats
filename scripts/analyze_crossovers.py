@@ -11,6 +11,10 @@ Method (scripts/PROFILING_METHOD.md, 2026-09-04 amendment):
     smallest grid size where PARALLEL beats VECTORIZED at that size AND at
     every larger grid size; NEVER if there is none. (Not the first-crossing
     heuristic, which reports 64-element noise ties.)
+  * Margin (gate (6)(d), 2026-12-12): from v3.0.0's capture PARALLEL beats
+    VECTORIZED only when PARALLEL x 1.25 <= VECTORIZED, on bundles taken with
+    `strategy_profile --spaced` (2 ms). `--margin 1` is the earlier rule
+    (PARALLEL < VECTORIZED), which reproduces every table derived before it.
   * Candidate across runs: the median, or the max (conservative) when
     max/min > 2. NEVER counts as infinity, so a NEVER run forces NEVER
     whenever it is the median or the spread rule applies. With an even run
@@ -28,8 +32,8 @@ Method (scripts/PROFILING_METHOD.md, 2026-09-04 amendment):
     a measured crossover); never below the floor.
 
 Usage:
-  analyze_crossovers.py --bundle DIR [--table kAvx2]
-  analyze_crossovers.py run1.csv run2.csv run3.csv [--table kNeon]
+  analyze_crossovers.py --bundle DIR [--table kAvx2] [--margin 1.25]
+  analyze_crossovers.py run1.csv run2.csv run3.csv [--table kNeon] [--margin 1.25]
   analyze_crossovers.py --self-test
 
 --table parses that ArchTable from include/libstats/core/dispatch_thresholds.h
@@ -50,9 +54,19 @@ NEVER = "NEVER"
 INF = float("inf")
 OPS = ["PDF", "LogPDF", "CDF"]
 SPREAD_LIMIT = 2.0
+MARGIN = 1.25  # gate (6)(d), user 2026-12-12: PARALLEL must be 1.25x faster
 FLOOR = 64
 HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
                       "include", "libstats", "core", "dispatch_thresholds.h")
+
+
+def gap_us(path):
+    """The capture's gap after each call (the CSV's Gap_us column, spaced-v1); 0 for a back-to-back
+    capture or a CSV from before the column existed."""
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            return float(row.get("Gap_us") or 0.0)
+    return 0.0
 
 
 def load(path):
@@ -65,12 +79,20 @@ def load(path):
     return d
 
 
-def sustained(sizes_map):
-    """Smallest size where PARALLEL < VECTORIZED at it and every larger size."""
+def parallel_wins(vectorized, parallel, margin=1.0):
+    """PARALLEL wins a cell: PARALLEL x margin <= VECTORIZED. At margin 1 a tie is not a win (the
+    rule every table up to v3.0.0's capture was derived with)."""
+    if margin > 1.0:
+        return parallel * margin <= vectorized
+    return parallel < vectorized
+
+
+def sustained(sizes_map, margin=1.0):
+    """Smallest size where PARALLEL wins (parallel_wins) at it and every larger size."""
     result = NEVER
     for s in sorted(sizes_map, reverse=True):
         m = sizes_map[s]
-        if "PARALLEL" in m and "VECTORIZED" in m and m["PARALLEL"] < m["VECTORIZED"]:
+        if "PARALLEL" in m and "VECTORIZED" in m and parallel_wins(m["VECTORIZED"], m["PARALLEL"], margin):
             result = s
         else:
             break
@@ -143,14 +165,14 @@ def parse_table(header_path, table):
     return {k: (v[0], v[1]) for k, v in rows.items()}
 
 
-def analyze(runs):
+def analyze(runs, margin=1.0):
     """-> (rows, grid); rows = [(dist, op, per_run_values, candidate)]"""
     grid = sorted({s for r in runs for k in r for s in r[k]})
     dists = sorted({k[0] for r in runs for k in r})
     rows = []
     for dist in dists:
         for op in OPS:
-            vals = [sustained(r[(dist, op)]) if (dist, op) in r else None for r in runs]
+            vals = [sustained(r[(dist, op)], margin) if (dist, op) in r else None for r in runs]
             if all(v is None for v in vals):
                 continue
             present = [v for v in vals if v is not None]
@@ -213,6 +235,12 @@ def self_test():
     assert sustained(mk(s64=(2, 1), s128=(1, 2))) == NEVER
     # ties do not count as a win
     assert sustained(mk(s64=(1, 1), s128=(2, 1))) == 128
+    # margin: PARALLEL must be 1.25x faster; exactly 1.25x counts, 1.24x does not
+    assert sustained(mk(s64=(1.2, 1), s128=(2, 1), s256=(5, 4))) == 64
+    assert sustained(mk(s64=(1.2, 1), s128=(2, 1), s256=(5, 4)), MARGIN) == 128
+    assert sustained(mk(s64=(2, 1), s128=(1.2, 1)), MARGIN) == NEVER
+    assert sustained(mk(s64=(1.24, 1), s128=(1.25, 1)), MARGIN) == 128
+    assert sustained(mk(s64=(1, 1), s128=(2, 1)), 1.0) == 128  # margin 1 keeps the strict rule
     # candidate: median when within 2x, max when beyond, NEVER = inf
     assert candidate([4096, 2048, 4096]) == 4096
     assert candidate([1000, 1500, 2000]) == 1500
@@ -243,6 +271,8 @@ def main():
     ap.add_argument("--bundle", help="bundle dir; reads strategy_profile_run*.csv")
     ap.add_argument("--table", help="compare against ArchTable (kAvx2|kAvx|kAvx512|kNeon|kNone)")
     ap.add_argument("--header", default=HEADER, help="path to dispatch_thresholds.h")
+    ap.add_argument("--margin", type=float, default=MARGIN,
+                    help="PARALLEL wins when PARALLEL x margin <= VECTORIZED (default %(default)s; 1 = the earlier strict rule)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -253,8 +283,14 @@ def main():
         files += sorted(glob.glob(os.path.join(a.bundle, "strategy_profile_run*.csv")))
     if not files:
         ap.error("give CSV files or --bundle DIR")
+    if a.margin < 1.0:
+        ap.error("--margin must be at least 1")
+    gaps = sorted({gap_us(p) for p in files})
+    if a.margin > 1.0 and gaps == [0.0]:
+        print("warning: back-to-back capture (no Gap_us); the margin is meant for --spaced bundles", file=sys.stderr)
     runs = [load(p) for p in files]
-    rows, grid = analyze(runs)
+    rows, grid = analyze(runs, a.margin)
+    print("margin %g; capture gap %s us" % (a.margin, "/".join("%g" % g for g in gaps)))
     table = parse_table(a.header, a.table) if a.table else None
     print(render(rows, grid, len(runs), table))
 

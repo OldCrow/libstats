@@ -6,6 +6,13 @@ three-run bundle at the final head, the previous capture (the "moved for a code 
 current table in dispatch_thresholds.h, and for K's tables Z's capped same-tier bundle (direction
 check only: Z never supplies a value).
 
+The crossover is analyze_crossovers.py's sustained one with the 1.25x margin (gate (6)(d), user
+2026-12-12): PARALLEL x 1.25 <= VECTORIZED at a size and every larger one, read from bundles taken
+with `strategy_profile --spaced`. The script refuses the margin on a back-to-back new bundle;
+`--margin 1` is the earlier strict rule and reproduces every table derived before v3.0.0's capture.
+The previous and Z bundles are read with the same rule, so rules 2 and the direction check compare
+like with like.
+
 Per (distribution, operation) row, in order:
   1. KEEP (ok)        the K-method candidate (median of three, or the max when the runs spread > 2x)
                       is within one grid step of the table value.
@@ -31,7 +38,7 @@ Per (distribution, operation) row, in order:
 For kAvx2 and kAvx, each CHANGE row reports whether Z's capped same-tier candidate moves in the same
 direction relative to the table (earlier, later, NEVER); rows where Z disagrees are flagged.
 
-Usage: derive_threshold_rows.py [--header PATH] [--out DIR] [--tables kNeon,kAvx2,...]
+Usage: derive_threshold_rows.py [--header PATH] [--out DIR] [--tables kNeon,kAvx2,...] [--margin 1.25]
 Writes <out>/rows_<table>.txt (every row and its decision), <out>/summary.txt and
 <out>/dispatch_thresholds.h.proposed (the header with the CHANGE rows applied, comments untouched).
 """
@@ -46,6 +53,7 @@ HEADER = os.path.join(REPO, "include", "libstats", "core", "dispatch_thresholds.
 spec = importlib.util.spec_from_file_location("ac", os.path.join(HERE, "analyze_crossovers.py"))
 ac = importlib.util.module_from_spec(spec); spec.loader.exec_module(ac)
 NEVER, OPS, INF = ac.NEVER, ac.OPS, float("inf")
+MARGIN = ac.MARGIN  # set by --margin; every bundle a derivation reads uses the same rule
 
 # table -> (new bundle, previous bundle, fork value to encode, fork zone upper bound, Z direction bundle)
 TABLES = OrderedDict([
@@ -162,7 +170,11 @@ def runs_of(bundle):
 
 
 def row_values(runs, dist, op):
-    return [ac.sustained(r[(dist, op)]) for r in runs if (dist, op) in r]
+    return [ac.sustained(r[(dist, op)], MARGIN) for r in runs if (dist, op) in r]
+
+
+def bundle_gap(bundle):
+    return ac.gap_us(os.path.join(PROF, bundle, "strategy_profile_run1.csv"))
 
 
 def spread(vals):
@@ -365,7 +377,18 @@ def main():
     ap.add_argument("--header", default=HEADER)
     ap.add_argument("--out", default=os.path.join(REPO, "build-rows"))
     ap.add_argument("--tables", default=",".join(TABLES))
+    ap.add_argument("--margin", type=float, default=ac.MARGIN,
+                    help="PARALLEL wins when PARALLEL x margin <= VECTORIZED (default %(default)s; 1 = the earlier rule)")
     a = ap.parse_args()
+    global MARGIN
+    if a.margin < 1.0:
+        ap.error("--margin must be at least 1")
+    MARGIN = a.margin
+    if MARGIN > 1.0:
+        flat = [t for t in a.tables.split(",") if bundle_gap(TABLES[t]["new"]) == 0.0]
+        if flat:
+            sys.exit("margin %g needs --spaced bundles; back to back: %s. Capture them (step 7) or pass --margin 1."
+                     % (MARGIN, ", ".join(f"{t} ({TABLES[t]['new']})" for t in flat)))
     os.makedirs(a.out, exist_ok=True)
     text = open(a.header, encoding="utf-8").read()
     summary = []
@@ -382,7 +405,7 @@ def main():
         diff = [r for r in rows if r[6].startswith("CHANGE") and "DIFFERS" in r[10]]
         cmt = [r for r in rows if r[6].startswith("CHANGE") and r[8]]
         ovr = [r for r in rows if "already overrode" in r[10]]
-        summary.append(f"{table:8} {cfg['machine']}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+        summary.append(f"{table:8} {cfg['machine']}, margin {MARGIN:g}, gap {bundle_gap(cfg['new']):g} us: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
                        + f"; {n} values written" + (f"; Z direction differs on {len(diff)}" if cfg["confirm"] else "")
                        + f"; {len(cmt)} changed rows carry a comment to re-read; {len(ovr)} changed rows already overrode the previous capture")
     with open(os.path.join(a.out, "dispatch_thresholds.h.proposed"), "w", encoding="utf-8") as f:
