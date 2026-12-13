@@ -6,13 +6,17 @@ Thank you for contributing to libstats.
 
 ### Prerequisites
 
-| Platform | Minimum compiler |
+| Platform | Supported compiler |
 |---|---|
-| macOS (Ventura 13+) | AppleClang 15 (Xcode 15+) |
+| macOS 15+ | AppleClang 16 (Xcode 16) |
 | Linux | GCC 13+ or Clang 17+ |
-| Windows | MSVC 19.38+ (Visual Studio 2022 17.8+) |
+| Windows | MSVC 19.44+ (Visual Studio 2022 17.14+) |
+
+Older AppleClang (15) and MSVC (19.38) still configure, with a warning; see
+[docs/BUILD_SYSTEM_GUIDE.md](docs/BUILD_SYSTEM_GUIDE.md#baseline).
 
 - **CMake**: 3.25 or later
+- **Python**: 3.11 or later, for the repository scripts
 - **Git**: For version control
 - **Optional**: GTest for running tests, Intel TBB for enhanced parallel support
 

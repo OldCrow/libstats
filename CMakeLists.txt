@@ -58,32 +58,48 @@ if(LIBSTATS_VERBOSE_BUILD)
     message(STATUS "Set CMAKE_BUILD_PARALLEL_LEVEL=${CPU_COUNT} for cmake --build")
 endif()
 
-# libstats v2.x supports macOS 13 Ventura and newer.  Do not force every local build to target the
-# minimum: when CMAKE_OSX_DEPLOYMENT_TARGET is unset, let AppleClang/CMake use the host/compiler
-# default. This avoids linker warnings when local dependencies such as Homebrew GTest were built for
-# the host macOS version (for example 15.0).  Packagers who need Ventura-compatible binaries should
-# set -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 explicitly.
+# Two floors per platform (PLAN.md step 6, decided 2026-12-12). The supported floor is what the
+# docs state and CI builds at; an issue that reproduces only below it may be closed. The enforced
+# floor is where configure stops. Between the two, configure warns and goes on. macOS's supported
+# floor is the releases Apple patches when a libstats release ships (15, 26 and 27 for v3.0.0).
+#
+# Do not force every local build to target a minimum: when CMAKE_OSX_DEPLOYMENT_TARGET is unset,
+# AppleClang/CMake use the host default, which avoids linker warnings against local dependencies
+# (Homebrew GTest) built for the host macOS. Packagers set -DCMAKE_OSX_DEPLOYMENT_TARGET.
 set(LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET "13.0")
+set(LIBSTATS_SUPPORTED_MACOS "15.0")
 if(APPLE)
     if(DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND NOT "${CMAKE_OSX_DEPLOYMENT_TARGET}" STREQUAL "")
         if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET)
             message(
                 FATAL_ERROR
-                "libstats v2.x requires CMAKE_OSX_DEPLOYMENT_TARGET >= "
+                "libstats v3.0.0 requires CMAKE_OSX_DEPLOYMENT_TARGET >= "
                 "${LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET}; got ${CMAKE_OSX_DEPLOYMENT_TARGET}"
+            )
+        elseif(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS LIBSTATS_SUPPORTED_MACOS)
+            message(
+                WARNING
+                "macOS deployment target ${CMAKE_OSX_DEPLOYMENT_TARGET} is below the supported "
+                "floor (${LIBSTATS_SUPPORTED_MACOS}): it builds, but is unsupported"
             )
         endif()
         message(
             STATUS
             "macOS deployment target: ${CMAKE_OSX_DEPLOYMENT_TARGET} "
-            "(minimum supported: ${LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET})"
+            "(supported: ${LIBSTATS_SUPPORTED_MACOS}+)"
         )
     else()
         message(
             STATUS
-            "macOS deployment target: compiler default "
-            "(minimum supported: ${LIBSTATS_MIN_MACOS_DEPLOYMENT_TARGET}; "
-            "set -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 for Ventura-compatible binaries)"
+            "macOS deployment target: compiler default (supported: ${LIBSTATS_SUPPORTED_MACOS}+)"
+        )
+    endif()
+    # Darwin 24 is macOS 15. A host below it builds for its own release unless told otherwise.
+    if(CMAKE_HOST_SYSTEM_VERSION VERSION_LESS 24.0)
+        message(
+            WARNING
+            "This macOS host (Darwin ${CMAKE_HOST_SYSTEM_VERSION}) is below the supported floor "
+            "(macOS ${LIBSTATS_SUPPORTED_MACOS}): it builds, but is unsupported"
         )
     endif()
 endif()
@@ -98,23 +114,41 @@ project(libstats VERSION 2.5.1 LANGUAGES CXX)
 # silently expands to an empty install interface.
 include(GNUInstallDirs)
 
-# v2.x compiler baseline. Fail early with actionable messages.
+# Compiler floors: enforced (FATAL_ERROR) and supported (WARNING), as for macOS above. clang-cl
+# reports the Clang ID and takes the Clang floors.
+function(
+    libstats_check_compiler_floor
+    name
+    enforced
+    enforced_note
+    supported
+    supported_note
+)
+    if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS ${enforced})
+        message(FATAL_ERROR "libstats v3.0.0 requires ${name} ${enforced}+${enforced_note}")
+    elseif(CMAKE_CXX_COMPILER_VERSION VERSION_LESS ${supported})
+        message(
+            WARNING
+            "${name} ${CMAKE_CXX_COMPILER_VERSION} is below the supported floor (${supported}"
+            "${supported_note}): it builds, but is unsupported"
+        )
+    endif()
+endfunction()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
-    if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 15.0)
-        message(FATAL_ERROR "libstats v2.x requires AppleClang 15+ (Xcode 15+) on macOS")
-    endif()
+    libstats_check_compiler_floor("AppleClang" 15.0 " (Xcode 15)" 16.0 ", Xcode 16")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 13.0)
-        message(FATAL_ERROR "libstats v2.x requires GCC 13+")
-    endif()
+    libstats_check_compiler_floor("GCC" 13.0 "" 13.0 "")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 17.0)
-        message(FATAL_ERROR "libstats v2.x requires Clang 17+")
-    endif()
+    libstats_check_compiler_floor("Clang" 17.0 "" 17.0 "")
 elseif(MSVC)
-    if(MSVC_VERSION LESS 1938)
-        message(FATAL_ERROR "libstats v2.x requires MSVC 19.38+ (Visual Studio 2022 17.8+)")
-    endif()
+    # 19.38 is Visual Studio 2022 17.8; 19.44 is 17.14, serviced until 2032.
+    libstats_check_compiler_floor(
+        "MSVC"
+        19.38
+        " (Visual Studio 2022 17.8)"
+        19.44
+        ", Visual Studio 2022 17.14"
+    )
 endif()
 
 # Build examples by default only for top-level builds.

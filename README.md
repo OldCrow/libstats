@@ -313,9 +313,12 @@ ctest -R test_gaussian_basic
 Tests are labelled: **no label** = correctness (parallel-safe); **timing** = speedup assertions (run serially); **benchmark** = performance tools (not in standard suite). The `*_enhanced` GTest tests use the system GTest when present and otherwise fetch googletest automatically (FetchContent), so they always build.
 
 ### System Requirements
-- **C++20 compatible compiler**: GCC 13+, Clang 17+, AppleClang 15+, MSVC 19.38+
+- **C++20 compatible compiler**: GCC 13+, Clang 17+, AppleClang 16+ (Xcode 16), MSVC 19.44+ (Visual Studio 2022 17.14)
 - **CMake**: 3.25 or later
-- **Platform**: Windows, macOS 13+, Linux (automatic detection and optimization)
+- **Platform**: Linux, Windows, macOS 15+ (the macOS releases Apple still patches)
+- **Python** (repository scripts only): 3.11 or later
+
+These are the supported floors: CI builds at them, and an issue that reproduces only below them may be closed. Builds down to AppleClang 15, MSVC 19.38 and a macOS 13 target still configure, with a warning. [docs/BUILD_SYSTEM_GUIDE.md](docs/BUILD_SYSTEM_GUIDE.md#baseline) has both floors.
 
 #### Common Build Configurations
 

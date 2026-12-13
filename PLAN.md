@@ -1178,9 +1178,10 @@ Filed from this work into the patch milestone: #314, #315, #316, #317,
 #318, #319, #334. Small and unfiled:
 - `scripts/analyze_crossovers.py` reports Uniform and NegBinomial as "not
   in table" (a wrapped row; a name mismatch). The derive script reads both.
-- The Windows CI legs warn that `ilammy/msvc-dev-cmd` v1.13.0 targets
-  Node 20. It is that action's latest release; harmless today. The likely
-  fix is a script step calling `vcvars64.bat`, probably fleet-wide.
+- The clang-cl CI leg warns that `ilammy/msvc-dev-cmd` v1.13.0 targets
+  Node 20 (the msvc leg no longer runs it). It is that action's latest
+  release; harmless today. The fix is a script step calling `vcvars64.bat`
+  (standards `WINDOWS-TOOLCHAIN.md`), as a fleet change with libhmm.
 
 ## Decided [DERIVED]
 
@@ -4501,10 +4502,17 @@ From the four L7 results and Z's `pool_wake_bench` run.
    | Python (scripts) | 3.11 | none | 3.10 is end of life (obsolete upstream) |
    | Highway | 1.4 | via corvus | stated, since a system corvus brings a system Highway |
    Still open in this step: the corvus `find_package` floor, 1.2 or
-   1.2.1. [unverified] Xcode 16.0's compiler reports AppleClang 16.0.0
-   (from memory; check `clang --version` when the `macos-15` leg is
-   set up).
-   *Work it implies* (one PR, before step 7):
+   1.2.1. [DERIVED] Xcode 16.0 on `macos-15` reports "Apple clang
+   version 16.0.0 (clang-1600.0.26.3)", and VS 2022 17.14 on
+   `windows-2022` reports MSVC 19.44.35230 (CI run 49060895245,
+   2026-12-13, the floor legs' compiler checks).
+   *Work it implies* (one PR, before step 7) [PR #350 from
+   `dev/v3.0.0-dependency-floors`, CI green 2026-12-13: all of the list below, plus CI changes made
+   while `ci.yml` was open: pull requests into `dev/**` run the workflow,
+   the cl.exe leg's timeout drops from 40 to 30 minutes (11 at the v1.2.1
+   pin), the floor legs assert their compiler, the report-only lint job is removed (an enforced
+   cppcheck is #349, patch milestone), and `ilammy/msvc-dev-cmd` runs on the
+   clang-cl leg only [user, 2026-12-12]]:
    - `CMakeLists.txt`: a supported-floor `WARNING` beside each
      `FATAL_ERROR`, for the compilers and the macOS deployment target.
      The messages say v3.0.0, not "v2.x".

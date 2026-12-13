@@ -1,19 +1,29 @@
 # libstats Build System Guide
 
-This guide describes the v2.x build system for libstats.
+This guide describes the v3.0.0 build system for libstats.
 
 ## Baseline
 
-libstats v2.x requires C++20 and the following minimum compilers:
+libstats v3.0.0 requires C++20. Each item has two floors:
 
-| Platform | Minimum compiler | Notes |
-|---|---|---|
-| macOS | AppleClang 15 | macOS 13 Ventura or newer |
-| Linux | GCC 13 or Clang 17 | CI exercises GCC 14 and Clang 17; GCC 13 is the CMake-enforced floor (coverage job and the two AVX-512 workflows only) |
-| Windows | MSVC 19.38 | Visual Studio 2022 17.8 or newer; the correctness build |
-| Windows | clang-cl, Clang 17 | The performance build (Ninja), used for every timing and threshold capture; version used: 22.1.3 (VS-bundled) |
+- the **supported floor**: what these docs state and CI builds at. An issue
+  that reproduces only below it may be closed.
+- the **enforced floor**: below it configure stops with an error. Between the
+  two, configure warns that the build is unsupported and goes on.
 
-macOS builds use system AppleClang and Apple libc++. The v2.x build path does not support alternate LLVM toolchain setup.
+| Item | Supported | Enforced | Notes |
+|---|---|---|---|
+| macOS | 15 | 13 (when `CMAKE_OSX_DEPLOYMENT_TARGET` is set) | The releases Apple patches when a libstats release ships: 15, 26 and 27 for v3.0.0. A host below macOS 15 warns too. |
+| AppleClang | 16 (Xcode 16) | 15 | System AppleClang and Apple libc++ only |
+| GCC | 13 | 13 | CI's main matrix uses GCC 14; GCC 13 builds in the coverage job and both AVX-512 workflows |
+| Clang | 17 | 17 | |
+| MSVC | 19.44 (Visual Studio 2022 17.14) | 19.38 (17.8) | 17.14 is serviced until 2032; the correctness build |
+| clang-cl | Clang 17 | Clang 17 | The performance build (Ninja), used for every timing and threshold capture; version used: 22.1.3 (VS-bundled) |
+| CMake | 3.25 | 3.25 | Debian 12 ships 3.25 |
+| Python (scripts) | 3.11 | none | Repository scripts and their self-tests; the library does not need Python |
+| Highway | 1.4 | through corvus | A system corvus brings a system Highway |
+
+Supported floors are set per release (PLAN.md step 6, decided 2026-12-12).
 
 ## Dependencies
 
@@ -252,10 +262,10 @@ a per-file compiler flag (#319 has the plan).
 
 ## macOS deployment target
 
-The build validates `CMAKE_OSX_DEPLOYMENT_TARGET` against the library minimum (13.0 / Ventura) but does not force it:
+The build checks `CMAKE_OSX_DEPLOYMENT_TARGET` against both floors but does not force it:
 
-- If `-DCMAKE_OSX_DEPLOYMENT_TARGET=<version>` is passed and `<version>` is below 13.0, configuration fails with a fatal error.
-- If it is not set, the compiler default is used and configuration prints a reminder of the minimum. This avoids the "object file was built for newer macOS version than being linked" linker warnings that occur when the forced target mismatches the system or dependency libraries (e.g. GTest via vcpkg/Homebrew).
+- If `-DCMAKE_OSX_DEPLOYMENT_TARGET=<version>` is passed and `<version>` is below 13.0, configuration fails with a fatal error. From 13.0 up to 15.0 it warns that the target is unsupported.
+- If it is not set, the compiler default is used and configuration prints the supported floor. This avoids the "object file was built for newer macOS version than being linked" linker warnings that occur when the forced target mismatches the system or dependency libraries (e.g. GTest via vcpkg/Homebrew).
 
 To pin explicitly:
 

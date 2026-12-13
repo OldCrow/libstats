@@ -17,16 +17,21 @@ CI does not replace release validation on real SIMD hardware. GitHub-hosted runn
 
 ## Supported CI baseline
 
-The v2.x build matrix (`ci.yml`) has four Release legs and no Debug legs:
+The v3.0.0 build matrix (`ci.yml`) has six Release legs and no Debug legs.
+Two of them build at the supported floors ([BUILD_SYSTEM_GUIDE.md](BUILD_SYSTEM_GUIDE.md#baseline)):
 
 | Platform | Compiler | Build | Purpose |
 |---|---|---|---|
-| Ubuntu 24.04 | GCC 14 | Release | Current stable GCC |
-| Ubuntu 24.04 | Clang 17 | Release | Minimum Clang baseline |
-| macOS latest | AppleClang | Release | macOS baseline |
-| Windows latest | MSVC 19.38+ | Release | Production Windows validation |
+| Ubuntu 24.04 | GCC 14 | Release | Current stable GCC; the install-contract leg |
+| Ubuntu 24.04 | Clang 17 | Release | Clang floor |
+| macOS latest | AppleClang (image default) | Release | Newest macOS and Xcode |
+| macOS 15 | AppleClang 16 (Xcode 16.0) | Release | AppleClang supported floor |
+| Windows 2022 | MSVC 19.44 (VS 2022 17.14) | Release | MSVC supported floor; cl.exe diagnostics |
+| Windows latest | clang-cl (VS-bundled) | Release | The performance build's toolchain, VS 2026's STL |
 
-GCC 13 is the CMake-enforced minimum. It is not in the main matrix; three
+Each floor leg fails if it did not get the compiler it is named for.
+
+GCC 13 is the supported and enforced minimum. It is not in the main matrix; three
 places build with it: the `coverage` job in `ci.yml`, the `avx512-compilation.yml` matrix, and `avx512-testing.yml`. Do
 not reintroduce matrix entries below the baseline unless a maintenance
 branch explicitly needs them.
@@ -35,18 +40,19 @@ branch explicitly needs them.
 
 ### Main CI workflow (`ci.yml`)
 
-Runs on pull requests to `main` and pushes to `main`, `develop`,
-`release/*` and `v*` (doc-only changes are skipped via
+Runs on pull requests to `main` and to `dev/**` branches, and on pushes to
+`main`, `release/*` and `v*` (doc-only changes are skipped via
 `paths-ignore: ['**.md', 'docs/**', 'LICENSE']` — note that on
 pull_request events the filter applies to the PR's full changed-file set),
 plus a weekly scheduled canary that catches runner-image/toolchain drift.
-Pushes to `dev/*` branches do not trigger it; run it on such a branch by
-manual dispatch (`gh workflow run ci.yml --ref <branch>`). The AVX-512
+Pushes to a branch with no pull request do not trigger it; run it there by
+manual dispatch (`gh workflow run ci.yml --ref <branch>`). The pre-commit job
+also compiles every script under Python 3.11, the scripts' floor, and runs
+their self-tests. The AVX-512
 workflows have no manual dispatch.
 
 Beyond the build matrix and correctness suite it runs: pre-commit (the
-`.pre-commit-config.yaml` hooks on all files, enforced), code-quality checks
-(clang-tidy and cppcheck, report only), Strict warnings (Linux, `-Werror`), Sanitizers (ASan/UBSan), a Ninja
+`.pre-commit-config.yaml` hooks on all files, enforced), Strict warnings (Linux, `-Werror`), Sanitizers (ASan/UBSan), a Ninja
 generator configure, an export-stability-across-reconfigure job (the #90
 class), and coverage (GCC 13). The gcc-14 matrix leg also installs to a
 prefix, builds and runs `consumer_example` against it, and smoke-tests
@@ -265,7 +271,7 @@ Symptoms:
 - missing C++20 language features
 - unexpected `Strict` build failures
 
-Fix: use AppleClang 15+, GCC 13+, Clang 17+, or MSVC 19.38+.
+Fix: use AppleClang 16+, GCC 13+, Clang 17+, or MSVC 19.44+ (the supported floors; AppleClang 15 and MSVC 19.38 configure with a warning).
 
 ### SIMD compile flag failure
 
