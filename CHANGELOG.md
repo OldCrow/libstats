@@ -11,7 +11,7 @@ corvus adoption (milestone #6; was v2.5.0's scope until the renumbering of
 2026-10-04). corvus becomes the special-function engine: every local
 special-function core is retired, and the installed package depends on
 corvus. The major bump is the new dependency
-(`find_dependency(corvus 1.2 CONFIG)` under `SameMajorVersion`) and the
+(`find_dependency(corvus 1.2.1 CONFIG)` under `SameMajorVersion`) and the
 removal of the work-stealing strategy and pool (Breaking, below); the rest of
 the API is additive over v2.5.0.
 

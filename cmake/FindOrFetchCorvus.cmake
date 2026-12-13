@@ -16,7 +16,9 @@
 # — the same rule corvus applies to Highway — and the wheel path (pylibstats FetchContent → libstats
 # → corvus → Highway) never installs, so it never trips it.
 
-find_package(corvus 1.2 CONFIG QUIET)
+# The floor is the pinned version (CMake House Style), 1.2.1, so a system corvus is the release the
+# fetch path validates [user, 2026-12-13]. SameMajorVersion still accepts later 1.x releases.
+find_package(corvus 1.2.1 CONFIG QUIET)
 
 if(corvus_FOUND)
     set(LIBSTATS_CORVUS_PROVIDER "system")

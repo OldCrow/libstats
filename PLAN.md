@@ -4502,8 +4502,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
    | CMake | 3.25 | 3.25 | Debian 12 ships 3.25.1; fleet house style; 3.28 not taken for v3.0.0 |
    | Python (scripts) | 3.11 | none | 3.10 is end of life (obsolete upstream) |
    | Highway | 1.4 | via corvus | stated, since a system corvus brings a system Highway |
-   Still open in this step: the corvus `find_package` floor, 1.2 or
-   1.2.1. [DERIVED] Xcode 16.0 on `macos-15` reports "Apple clang
+   The corvus `find_package` floor is 1.2.1, the pin [user, 2026-12-13;
+   `dev/v3.0.0-macos-host-check`, with the canary comparing full
+   versions]. [DERIVED] Xcode 16.0 on `macos-15` reports "Apple clang
    version 16.0.0 (clang-1600.0.26.3)", and VS 2022 17.14 on
    `windows-2022` reports MSVC 19.44.35230 (CI run 49060895245,
    2026-12-13, the floor legs' compiler checks).
