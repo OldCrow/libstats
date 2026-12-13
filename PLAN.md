@@ -88,11 +88,17 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the `thread_pool.h` clean-up; CI green on `d0bb292`, run 49053293422).
   **Gate (6)(d), the 1.25× margin, merged as `f81f69a`** (#348). **Step
   6, the dependency floors, merged as `b16e7ad`** (#350; CI green on
-  `793cee8`, run 49062914595). Still open in step 6: libstats' corvus
-  `find_package` floor, 1.2 or 1.2.1. The fleet floors go to standards
-  and corvus in their own session, started 2026-12-13 (its brief: corvus
-  takes a PR and no release, so libstats' pin stays v1.2.1 and its canary
-  stays green; the floors ship with corvus's next needed release). Next
+  `793cee8`, run 49062914595). **Step 6 is closed** with #352 (merged as
+  `6d265a1`, run 49065986060): the macOS host check moved after
+  `project()` (in #350 it warned on every Mac), and the corvus floor is
+  1.2.1, the pin [user, 2026-12-13]. The fleet floors are in standards
+  (`76bf781`, `CMAKE-HOUSE-STYLE.md` "Compiler minimum-version guards: two
+  floors", the single source) and corvus (#125, `9e8950b`; no release: the
+  floors ship with corvus's next needed release, so libstats' pin stays
+  v1.2.1). corvus now refuses MSVC below 19.38 (was 19.30), for its next
+  release notes. K gets two unsupported-floor warnings, one per library,
+  and builds. libhmm, pylibhmm, pylibstats and ewcalc have not yet adopted
+  the two floors (standards lists them). Next
   concrete step: the capture with L1 on every machine and L2 again on I,
   K and M (step 7; "Three accuracy blocks" below), then "After the legs".
 - **The pool was read against a list of general thread-pool practices
@@ -4503,8 +4509,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
    | Python (scripts) | 3.11 | none | 3.10 is end of life (obsolete upstream) |
    | Highway | 1.4 | via corvus | stated, since a system corvus brings a system Highway |
    The corvus `find_package` floor is 1.2.1, the pin [user, 2026-12-13;
-   `dev/v3.0.0-macos-host-check`, with the canary comparing full
-   versions]. [DERIVED] Xcode 16.0 on `macos-15` reports "Apple clang
+   #352, with the canary comparing full versions]. [DERIVED] Xcode 16.0 on `macos-15` reports "Apple clang
    version 16.0.0 (clang-1600.0.26.3)", and VS 2022 17.14 on
    `windows-2022` reports MSVC 19.44.35230 (CI run 49060895245,
    2026-12-13, the floor legs' compiler checks).
