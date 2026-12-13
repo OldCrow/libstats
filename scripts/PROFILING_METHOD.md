@@ -168,35 +168,38 @@ for a targeted re-check.
 
 ## Step 1 — Capture profiling bundles
 
+From v3.0.0 (step 7 of PLAN.md's pool design) the capture scripts write one
+bundle of N runs, `strategy_profile_run{1..N}.csv`, the layout
+`analyze_crossovers.py`, `derive_threshold_rows.py` and `derive_row_costs.py`
+read. Each run is spaced (`--gap-us`, default 2000), gated on the machine
+being quiet, and preceded by a discarded warm-up. Each script's header lists
+every option.
+
 ### macOS / Linux (Bash)
 
 ```bash
-# Standard capture (3 runs, 30 s sleep before each; default):
-bash scripts/capture_dispatcher_profile.sh
-
-# Extended batch sizes (use when V→P = 500000 is reported by any run):
-bash scripts/capture_dispatcher_profile.sh --large
-
-# Custom run count:
-bash scripts/capture_dispatcher_profile.sh --runs 5
-
-# Longer cool-down (use when bimodal instability persists):
-bash scripts/capture_dispatcher_profile.sh --sleep 60
-
-# Disable sleep — quick smoke test only, not for threshold calibration:
-bash scripts/capture_dispatcher_profile.sh --sleep 0
+# Three spaced runs, the OS's default gate (Linux load:0.30; Intel Mac load:2.0;
+# Apple silicon cpu:15), under caffeinate on macOS:
+scripts/capture_dispatcher_profile.sh --build-dir build
+scripts/capture_dispatcher_profile.sh --gate load:0.30 --expect-governor schedutil   # I
+scripts/capture_dispatcher_profile.sh --large      # when a run reports the 500,000 ceiling
+scripts/capture_dispatcher_profile.sh --runs 1 --warmup 3 --gate cpu:100 --only Uniform  # plumbing
 ```
 
-### Windows (PowerShell)
+### Windows (PowerShell 7)
 
-`scripts/capture_dispatcher_profile.ps1` is the PowerShell equivalent.
-Key differences:
-- `.exe` suffix on tool binaries
-- `python` instead of `python3`
-- `(Get-Date).ToUniversalTime().ToString(...)` for timestamps
-- `Copy-Item -Recurse` instead of `cp -R`
+```powershell
+.\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl
+.\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -ClockProbe <path>\clock_probe.exe
+```
 
-The script copies bundles into `data/profiles/dispatcher/` (it does NOT git-commit them).
+The script opts every measured process out of power throttling and holds the
+display on (see "Windows capture" below).
+
+A gate that does not settle, a failed run or (Windows) a standby inside a run
+aborts the capture and leaves the partial bundle under the build directory.
+A complete bundle is copied into `data/profiles/dispatcher/` (it is NOT
+committed); fill in its manifest's capture notes.
 **Commit the bundles before deriving the table** so the raw data is always
 available for re-analysis.
 
@@ -392,8 +395,8 @@ Each table's measurement provenance is recorded in the comment above it in
 Use `scripts/capture_dispatcher_profile.ps1` (requires `pwsh`, i.e. PowerShell 7):
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File scripts\capture_dispatcher_profile.ps1
-pwsh -ExecutionPolicy Bypass -File scripts\capture_dispatcher_profile.ps1 -Large
+pwsh -ExecutionPolicy Bypass -File scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl
+pwsh -ExecutionPolicy Bypass -File scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Large
 ```
 
 Do **not** invoke with the legacy `powershell` command — it runs Windows
@@ -405,7 +408,8 @@ and vectorized, 1.3× parallel), which shifts crossovers toward PARALLEL. The
 opt-out is per process and not inherited by children. Hold the display on
 for the whole capture as well, locked or not: the display turning off enters
 Modern Standby, which can suspend the run. Helpers for both:
-`scripts/windows_quiet_run.ps1`. See
+`scripts/windows_quiet_run.ps1`; the capture script uses them, so its runs
+may proceed with the screen locked. See
 `docs/VALIDATION_HISTORY.md`, "Zen 4 timing: power throttling".
 
 ---

@@ -21,14 +21,18 @@ These are part of the normal development workflow and are expected to be used re
 - `check_pragma_once.py` — verify all headers use `#pragma once`
 - `check_no_debug.py` — fail on leftover debug markers (`DO NOT COMMIT`, `HACK:`, DEBUG prints, `#define DEBUG`) and on `std::cout` in library code outside a DEBUG-gated block
 - `capture_dispatcher_profile.sh` / `capture_dispatcher_profile.ps1` — run
-  `tools/strategy_profile` with the current build and bundle the CSV output
+  `tools/strategy_profile` N times (default 3) on a quiet machine, spaced by
+  `--gap-us` (default 2000), into one bundle of `strategy_profile_run{1..N}.csv`
   under `build/profiles/dispatcher/`, then copy it to
-  `data/profiles/dispatcher/<timestamp>_<platform>_<branch>_sha-<sha>/`.
+  `data/profiles/dispatcher/<timestamp>_<platform>_<branch>_sha-<sha>/`. Each
+  run waits for a quiet gate and a discarded warm-up; Windows opts each run out
+  of power throttling and holds the display on, macOS runs under caffeinate.
   Re-run after any change to the SIMD tier or distribution batch path that might
   shift a crossover point.
-- `summarize_dispatcher_profile.py` — reads a harness bundle and produces
-  `crossovers.csv`, `best_strategies.csv`, and `summary.json`. Companion to
-  `capture_dispatcher_profile.sh`. Its crossovers are first crossings; derive
+- `summarize_dispatcher_profile.py` — reads a June 2026 harness bundle
+  (`strategy_profile_results.csv`) and produces `crossovers.csv`,
+  `best_strategies.csv`, and `summary.json`. Historical: its crossovers are
+  first crossings, and the capture scripts no longer write that layout; derive
   thresholds with `analyze_crossovers.py` instead.
 - `analyze_crossovers.py` — the canonical sustained V→P crossover analysis
   (#146; PROFILING_METHOD.md 2026-09-04 amendment): per (distribution, op) the

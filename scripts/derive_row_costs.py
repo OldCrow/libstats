@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Derive the per-tier row costs of include/libstats/core/dispatch_thresholds.h.
 
-A row's cost is its VECTORIZED time per element, back to back: the median, over a
-dispatcher bundle's strategy_profile_run*.csv files and the batch sizes from
---min-size to --max-size, of MedianTime_us / BatchSize, in ns. The pool divides the
-wake floor by it to size a PARALLEL batch's helpers (kWakeFloorNs, RowCostTable).
+A row's cost is its VECTORIZED time per element: the median, over a dispatcher
+bundle's strategy_profile_run*.csv files and the batch sizes from --min-size to
+--max-size, of MedianTime_us / BatchSize, in ns. The pool divides the wake floor by
+it to size a PARALLEL batch's helpers (kWakeFloorNs, RowCostTable).
+
+The v3.0.0 costs come from the spaced bundles (step 7 of PLAN.md's pool design,
+decided 2026-12-13): the pool sizes helpers for a batch that arrives after a gap,
+which is what a spaced bundle (Gap_us > 0) times. A back-to-back bundle (Gap_us 0)
+times the same calls with warmer caches. The bundle's gap is printed with its table.
 
 usage: derive_row_costs.py <table>=<bundle dir> [...]
   e.g. kAvx512=data/profiles/dispatcher/<stamp>_windows-x86_64_..._sha-164cbce
@@ -35,14 +40,16 @@ def costs(bundle, lo, hi):
     if not runs:
         sys.exit(f"no strategy_profile_run*.csv in {bundle}")
     out = {}
+    gaps = set()
     for path in runs:
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
+                gaps.add(float(r.get("Gap_us") or 0))  # no column: before --gap-us, back to back
                 n = int(r["BatchSize"])
                 if r["Strategy"] == "VECTORIZED" and lo <= n <= hi:
                     out.setdefault((r["Distribution"], r["Operation"]), []).append(
                         float(r["MedianTime_us"]) * 1e3 / n)
-    return out, len(runs)
+    return out, len(runs), gaps
 
 
 def fmt(x):
@@ -60,10 +67,11 @@ def main():
         table, _, bundle = spec.partition("=")
         if not re.fullmatch(r"k[A-Za-z0-9]+", table) or not bundle:
             sys.exit(f"want <table>=<bundle dir>, not {spec}")
-        data, nruns = costs(bundle, args.min_size, args.max_size)
+        data, nruns, gaps = costs(bundle, args.min_size, args.max_size)
         name = os.path.basename(os.path.normpath(bundle))
         print(f"// {name}")
-        print(f"// ({nruns} runs, sizes {args.min_size}-{args.max_size}; "
+        gap = "/".join(f"{g:g}" for g in sorted(gaps))
+        print(f"// ({nruns} runs, sizes {args.min_size}-{args.max_size}, gap {gap} us; "
               f"scripts/derive_row_costs.py)")
         print(f"constexpr RowCostTable {table}Cost = {{{{")
         for i, (enum, row) in enumerate(ROWS):

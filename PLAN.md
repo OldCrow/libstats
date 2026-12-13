@@ -98,9 +98,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   v1.2.1). corvus now refuses MSVC below 19.38 (was 19.30), for its next
   release notes. K gets two unsupported-floor warnings, one per library,
   and builds. libhmm, pylibhmm, pylibstats and ewcalc have not yet adopted
-  the two floors (standards lists them). **Next concrete step: step 7,
-  starting with its PR 7a** (the capture scripts pass `--spaced`; its
-  three decisions made [user, 2026-12-13]); then one sitting per machine. All of it is in
+  the two floors (standards lists them). **Step 7 is under way: 7a (the
+  capture scripts) is done on dev. Next concrete step: one sitting per
+  machine, each starting with a smoke run of the script.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
@@ -4537,89 +4537,95 @@ From the four L7 results and Z's `pool_wake_bench` run.
 7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
-   **Step 7 runbook [DERIVED from the tree at `8a3a79c`, 2026-12-13,
-   except where marked; nothing run yet].**
-   *Before any sitting: one PR on dev (7a).* Without it no
-   bundle can be used.
-   **Scope changed [user, 2026-12-13]: 7a makes the tracked capture
-   scripts the direct-capture launcher.** [DERIVED] Every table since
+   **Step 7 runbook [DERIVED, 2026-12-13; 7a checked on Z and in WSL,
+   no sitting run yet].** Landing: from step 7, dev is the working
+   branch; commit and push to it directly, no PR [user, 2026-12-13;
+   AGENTS.md "Landing changes"]. A push to dev starts no CI run, so a
+   code, build or CI change is followed by
+   `gh workflow run ci.yml --ref dev/v3.0.0-corvus-adoption`, read
+   before the next step.
+   *7a: the capture scripts [done on dev, 2026-12-13].* Every table since
    v2.4.0 came from a direct capture (one bundle,
    `strategy_profile_run{1,2,3}.csv`) run by a per-sitting launcher kept
    as evidence (Z: `docs/bench-evidence/2026-11-24-zen4-v300-l4/quiet.ps1.txt`;
-   I: the 2026-11-21 bundle's `logs/quiet_run.sh.txt`); the
-   `capture_dispatcher_profile` scripts are the June harness, one
-   directory per run, a layout `derive_threshold_rows.py` cannot read. 7a
-   reworks `capture_dispatcher_profile.sh` and `.ps1` to write one bundle
-   with `strategy_profile_run{N}.csv`, pass `--gap-us 2000` by default,
-   run a discarded warm-up, and gate on each OS's quiet rule (Windows:
-   `windows_quiet_run.ps1`, CPU gate, clock probe; Linux: load and
-   governor; macOS: `caffeinate` and ambient CPU), the threshold set per
-   machine. The items below are folded into that change.
-   **7a is built, not committed [Z, 2026-12-13]**: branch
-   `tools/step7a-spaced-capture` (local), both scripts, the three docs
-   that describe them (`scripts/PROFILING_METHOD.md`, `scripts/README.md`,
-   `data/profiles/dispatcher/README.md`), the validator's header note,
-   and `derive_row_costs.py`'s docstring and printed gap. Checked: the
-   `.ps1` end to end on Z (`-Only Uniform`, two runs; the bundle reads in
-   `analyze_crossovers.py`, gap 2000, and `derive_row_costs.py`); the
-   `.sh` end to end in WSL Ubuntu with a stub profiler (gate, warm-up,
-   runs, noise sampling, metadata, the abort path); shellcheck and
-   pre-commit clean. Not run: the `.sh` on macOS (`caffeinate`, `top -l`)
-   or on I's Linux; each sitting's first command is a `--only Uniform`
-   smoke run. Per-machine gates: I `--gate load:0.30 --expect-governor
-   schedutil`, K `--gate load:2.0`, M `--gate cpu:15`, Z `-BuildDir
-   build-clangcl` (CPU below 8%). [Smoke, unquiet, Z: Uniform PDF costs
-   0.359 ns/element spaced against 0.135 back to back in the 2026-11-24
-   bundle; costs from spaced bundles will run higher, so the pool wakes
-   more helpers. The K and I floor spot-check reads the effect.]
-   - **The capture scripts do not pass `--spaced`.**
-     `scripts/capture_dispatcher_profile.sh` (line ~220) and `.ps1`
-     (line ~166) call `strategy_profile --output-csv` with no gap.
-     `derive_threshold_rows.py` refuses the 1.25 margin on a bundle
-     whose `Gap_us` is 0, so every bundle captured with today's scripts
-     is unusable. Fix: pass `--spaced` by default (2 ms,
-     `DEFAULT_SPACED_GAP_US` in `tools/strategy_profile.cpp`), with a
-     `--gap-us` passthrough.
-   - **The `.ps1` does not quiet the machine itself.** It tells
-     the user to opt out of power throttling and hold the display on,
-     but does neither. **Decided [user, 2026-12-13]: the script does
-     it**: it dot-sources `scripts/windows_quiet_run.ps1`, starts
-     `strategy_profile` with `Start-Process`, opts it out of throttling,
-     holds the display awake, and fails the run on a standby event in
-     its window.
-   - **The `.ps1` reads its tools from `build\tools\Release`** (the
-     Visual Studio layout) [DERIVED, 2026-12-13], so on Z's clang-cl
-     build (`build-clangcl\tools`) it finds no tool. Fix in 7a: a
-     `-BuildDir` option and either layout.
-   - **`threshold_validator`** still reads the first crossing, with no
-     margin. **Decided [user, 2026-12-13]: leave it**, with one line in
-     its header saying so; step 7 derives with `derive_threshold_rows.py`
-     and its `--margin 1` self-test, not the validator.
-   - **Row costs from a spaced bundle.** `derive_row_costs.py`
-     documents its cost as VECTORIZED ns per element, back to back.
-     **Decided [user, 2026-12-13]: costs come from the spaced bundle**
-     (the pool sizes helpers for a batch that arrives after a gap, which
-     is what it times; no extra run per machine); the docstring changes,
-     and K's and I's floor spot-check tests the result.
-   - [DERIVED, Z, 2026-12-13] One distribution spaced (`--gap-us 2000
-     --only Uniform`) takes 102 s on Z, so a full run is about 46
-     minutes and a three-run sitting about 2.3 hours.
+   I: the 2026-11-21 bundle's `logs/quiet_run.sh.txt`). The tracked
+   `capture_dispatcher_profile` scripts were the June harness (one
+   directory per run, a layout `derive_threshold_rows.py` cannot read)
+   and passed no gap. **Decided [user, 2026-12-13]: the tracked scripts
+   become the direct-capture launcher.** `scripts/capture_dispatcher_profile.sh`
+   (Linux, macOS) and `.ps1` (Windows) now write one bundle of
+   `strategy_profile_run{N}.csv` under `<build>/profiles/dispatcher/`,
+   pass `--gap-us 2000` by default, and before each run wait for a quiet
+   gate (two consecutive samples; abort with exit 2 after 60 min) and
+   run a 25 s discarded warm-up. They log the busiest other processes
+   once a minute, refuse a dirty tree or a non-Release build, and copy
+   the bundle to `data/profiles/dispatcher/` only when every run passed;
+   `--only` (`-Only`) runs a plumbing check and never copies. The `.ps1`
+   opts each run out of power throttling, holds the display awake
+   (`windows_quiet_run.ps1`), aborts on a standby event inside a run,
+   takes `-BuildDir` and an optional `-ClockProbe`. The `.sh` re-runs
+   itself under `caffeinate -d -i -s` on macOS and takes
+   `--expect-governor` on Linux. Also decided [user, 2026-12-13]:
+   `threshold_validator` is left as it is (a header note: first crossing,
+   no margin; step 7 derives with `derive_threshold_rows.py`), and **row
+   costs come from the spaced bundles**; `derive_row_costs.py` prints
+   each bundle's gap. Checked: the `.ps1` end to end on Z (`-Only
+   Uniform`, two runs; the bundle reads in `analyze_crossovers.py` with
+   gap 2000, and in `derive_row_costs.py`); the `.sh` end to end in WSL
+   Ubuntu with a stub profiler (gate, warm-up, two runs, noise sampling,
+   valid `metadata.json`, the gate abort). **Not run: the `.sh` on
+   macOS (`caffeinate`, `top -l` parsing, `sysctl vm.loadavg`) or on a
+   real Linux build** (`/proc/stat` gate, `top -b` parsing, governor);
+   so step 2 of every sitting below starts with a smoke run.
    *Who captures what* (one table per machine, as in the R8 capture):
-   Z → `kAvx512` (clang-cl Release; cl.exe only for correctness), K →
-   `kAvx2`, I → `kAvx`, M → `kNeon`. K's rows keep their direction check
-   against a Z bundle capped to the same tier
-   (`LIBSTATS_MAX_SIMD_TIER`), which must also be spaced.
+   Z → `kAvx512` (clang-cl Release, `build-clangcl`; cl.exe only for
+   correctness), K → `kAvx2`, I → `kAvx`, M → `kNeon`. Z also captures
+   the direction-check bundle for K's rows: a Release clang-cl build
+   with `-DLIBSTATS_MAX_SIMD_TIER=AVX2` (as `2026-10-14T03-05-23Z_…`;
+   tests and examples off), captured spaced with the same script (the
+   bundle's `simd_tier_capped` reads AVX2).
+   *Timing* [DERIVED, Z, 2026-12-13]: one distribution spaced takes
+   102 s on Z, so a full run is about 46 minutes and three runs about
+   2.3 hours plus gates and warm-ups. Slower machines take longer (K's
+   back-to-back runs were 40 min, M's 26, I's 70).
    *Each machine's sitting, in order*:
-   1. **L1** on the head that will be captured ("The steps"). Expect 0
+   1. **Sync and build.** `git pull --rebase` on dev; rebuild Release
+      (Z: `cmake --build build-clangcl` from a vcvars64 shell). The
+      scripts warn when `strategy_profile` is older than the last commit
+      to `src/`, `include/`, `tools/` or `cmake/`.
+   2. **Smoke run, before anything is measured** (all four; required on
+      I, K and M, where the `.sh` has never run):
+      - I, K, M: `scripts/capture_dispatcher_profile.sh --build-dir <dir>
+        --runs 1 --warmup 3 --gate cpu:100 --only Uniform`
+      - Z: `.\scripts\capture_dispatcher_profile.ps1 -BuildDir
+        build-clangcl -Runs 1 -WarmupSec 3 -QuietPct 100 -Only Uniform`
+      It takes a few minutes and copies nothing. Read its bundle under
+      `<build>/profiles/dispatcher/`: `logs/run.txt` shows the gate, the
+      warm-up and `run 1 end exit=0`; `logs/noise_run1.txt` names real
+      processes with CPU figures (the `top` parsing); `metadata.json`
+      parses (`python3 -m json.tool`); on macOS `run.txt` says
+      `caffeinated=1`; on I it shows the governor. Then try the real gate
+      once (`--gate load:0.30` etc., `--wait-min 1`) to see it read a
+      sane value. Fix any script fault on dev before step 4.
+   3. **L1** on the head that will be captured ("The steps"). Expect 0
       warnings and every test passing (140 at E4).
-   2. **Spaced capture**: three runs, quiet, with the machine's usual
-      quiet gate (I: load ≤ 0.30 and `schedutil`; K: 2.0; M: its
-      ambient-CPU gate; Z: `windows_quiet_run.ps1`). `--large` only if a
-      run reports the 500,000 ceiling. Bundles go to
-      `data/profiles/dispatcher/` and are committed.
-   3. **L2**, I, K and M only ("Three accuracy blocks": 26,882 rows, 0
+   4. **Spaced capture**, three runs, the machine's gate:
+      - I: `scripts/capture_dispatcher_profile.sh --build-dir <dir>
+        --gate load:0.30 --expect-governor schedutil`
+      - K: `... --gate load:2.0` (screen may lock; `caffeinate` holds it)
+      - M: `... --gate cpu:15` (pause Time Machine; mediaanalysisd broke
+        the 2026-11-22 capture's quiet)
+      - Z: `.\scripts\capture_dispatcher_profile.ps1 -BuildDir
+        build-clangcl` (CPU below 8%; add `-ClockProbe <exe>` built from
+        `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/clock_probe.cpp`),
+        then the AVX2-capped build the same way for K's direction check.
+      `--large` only if a run reports the 500,000 ceiling. Complete the
+      copied bundle's `manifest.txt` capture notes (machine, compiler,
+      dependencies, quiet record from `noise_run*.txt`, run-to-run
+      spread), commit the bundle and push.
+   5. **L2**, I, K and M only ("Three accuracy blocks": 26,882 rows, 0
       violations, only the banner and seven `cauchy` rows move).
-   4. **Floor spot-check**, K and I, after the new costs are in the
+   6. **Floor spot-check**, K and I, after the new costs are in the
       header: LogNormal 4,096 under the E4 gaps,
       `batch_gap_bench --dist LogNormal --sizes 4096 --gaps 0,2000,20000`
       and `--sleep --gaps 2000,20000`, read with `e4_analyze.py`
@@ -4636,15 +4642,28 @@ From the four L7 results and Z's `pool_wake_bench` run.
    - `scripts/derive_row_costs.py kAvx512=<bundle> ...` replaces the
      four `RowCostTable` definitions and the `PROVISIONAL` note at
      `dispatch_thresholds.h` ~874. SSE2 and no-SIMD keep taking
-     `kAvx`'s.
-   - One PR: header, script and bundles together. Its CI must be green
-     and `--margin 1` must still reproduce the pre-v3.0.0 tables (the
-     self-test).
-   *Done*: four spaced bundles committed; the header carries the derived
-   rows and measured costs, with no `PROVISIONAL` row cost; L1 on four
-   machines and L2 on three recorded here; the spot-check result stated
-   for the release documents. Then step 8 and "After the legs" step 4
-   (the measurement audit) and step 5 (release docs).
+     `kAvx`'s. **Spaced costs run higher than the back-to-back ones they
+     replace [DERIVED, Z, 2026-12-13, unquiet, indicative;
+     `docs/bench-evidence/2026-12-13-zen4-spaced-cost-ab/`]**: one build
+     measured both ways reads, over 10,000–100,000, 1.78–1.95× for
+     Uniform PDF and LogPDF, 1.07–1.19× for LogNormal and Uniform CDF,
+     1.02× for Poisson CDF (Poisson PDF 1.53, noisy). Back to back is
+     unchanged since 2026-11-24 (Uniform PDF 0.136 against 0.135), so the
+     library did not move; the rise is what a call costs after 2 ms of
+     other work, largest for the cheapest rows, as the prototype's
+     `batch_gap_bench` showed (1.00–1.11 at 2 ms for heavier rows). A
+     higher cost wakes more helpers for the same N; the K and I floor
+     spot-check reads whether that holds. The 7a smoke's 0.359 was
+     unquiet as well.
+   - One commit on dev: header, script and bundles together; then the
+     CI run by `workflow_dispatch`, green, and `--margin 1` must still
+     reproduce the pre-v3.0.0 tables (the self-test).
+   *Done*: four spaced bundles (and Z's AVX2-capped one) committed; the
+   header carries the derived rows and measured costs, with no
+   `PROVISIONAL` row cost; L1 on four machines and L2 on three recorded
+   here; the spot-check result stated for the release documents. Then
+   step 8 and "After the legs" step 4 (the measurement audit) and step 5
+   (release docs).
 8. #52, #291, #323 and #333 close with the release.
 
 ### Best-practice review of the pool — gaps and when [I, 2026-12-09; scheduling user, 2026-12-09]

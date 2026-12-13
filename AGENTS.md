@@ -236,9 +236,15 @@ run), and reading the test catches neither. Detail: `docs/test_architecture.md`.
   committed on the branch and merge with its code, so `main` never documents
   code it does not have. `git pull --rebase` first: every machine edits
   `PLAN.md`.
-- Code, build and CI changes take a PR. `main` requires verified signatures
-  and no status check, so read the PR's CI run before merging by hand
-  (auto-merge and rebase-merge are disabled).
+- Code, build and CI changes reach `main` only through a PR from a branch
+  with one purpose; a release's `dev/` branch is one. Within it, commit and
+  push directly whatever serves that purpose, keeping the history coherent.
+  An experiment whose outcome is uncertain (the v3.0.0 pool prototype)
+  takes one child branch, which merges back by PR; nest no deeper. A push
+  to a `dev/` branch starts no CI run: after a code, build or CI change,
+  start one (`gh workflow run ci.yml --ref <branch>`) and read it. `main`
+  requires verified signatures and no status check, so read the PR's CI
+  run before merging by hand (auto-merge and rebase-merge are disabled).
 
 ## Open Items
 

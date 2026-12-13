@@ -8,7 +8,10 @@
  *
  * The measured V→P crossover is the smallest batch size where PARALLEL first
  * beats VECTORIZED (scripts/PROFILING_METHOD.md). Bundles from before v3.0.0
- * also hold WORK_STEALING rows; they are ignored.
+ * also hold WORK_STEALING rows; they are ignored. It applies no margin: the
+ * v3.0.0 tables are derived by scripts/derive_threshold_rows.py (sustained
+ * crossover, 1.25 margin, spaced capture), so a row this tool flags is not by
+ * itself a reason to change the table.
  *
  * This closes the loop in the threshold recalibration workflow:
  *   1. Run: ./build/tools/strategy_profile --large --output-csv results.csv

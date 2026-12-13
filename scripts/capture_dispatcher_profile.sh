@@ -2,244 +2,314 @@
 # =============================================================================
 # capture_dispatcher_profile.sh
 #
-# Capture one or more sequential dispatcher profiling bundles for the current
-# machine.  Each run produces a timestamped directory under build/ and an
-# identical copy under data/profiles/dispatcher/ (tracked in version control).
+# Captures one dispatcher profile bundle on Linux or macOS: N quiet runs of
+# strategy_profile into one directory, as strategy_profile_run{1..N}.csv, the
+# layout scripts/derive_threshold_rows.py, derive_row_costs.py and
+# analyze_crossovers.py read. The bundle is written under
+# <build>/profiles/dispatcher/<run id> and copied to data/profiles/dispatcher/
+# (tracked) once every run has passed. Nothing is committed. Windows:
+# capture_dispatcher_profile.ps1.
 #
-# USAGE
-#   bash scripts/capture_dispatcher_profile.sh              # 3 runs, 30 s sleep (default)
-#   bash scripts/capture_dispatcher_profile.sh --runs 1    # single run
-#   bash scripts/capture_dispatcher_profile.sh --large      # extend to 2M
-#   bash scripts/capture_dispatcher_profile.sh --runs 3 --large
-#   bash scripts/capture_dispatcher_profile.sh --sleep 60   # longer cool-down between runs
-#   bash scripts/capture_dispatcher_profile.sh --sleep 0    # disable sleep (quick smoke test)
+# USAGE (from the repository root; a Release build of tools/strategy_profile)
+#   scripts/capture_dispatcher_profile.sh --build-dir build                      # defaults below
+#   scripts/capture_dispatcher_profile.sh --gate load:0.30 --expect-governor schedutil   # I
+#   scripts/capture_dispatcher_profile.sh --gate load:2.0                        # K
+#   scripts/capture_dispatcher_profile.sh --gate cpu:15                          # M
+#   scripts/capture_dispatcher_profile.sh --large                                # sizes to 2M
+#   scripts/capture_dispatcher_profile.sh --gap-us 0                             # back to back
+#   scripts/capture_dispatcher_profile.sh --runs 1 --warmup 3 --gate cpu:100 --only Uniform  # plumbing only
 #
-# Three sequential runs are the default because the dispatch threshold
-# derivation rules (see scripts/PROFILING_METHOD.md) require at least three
-# runs to apply the outlier-discard and OOM-agreement checks reliably.
-# Overriding with --runs 1 is useful for quick smoke tests; increase above 3
-# only when bimodal instability is suspected.
+# Options:
+#   --runs N             runs in the bundle (default 3)
+#   --large              extend the sizes to 2M (use when a run reports the 500,000 ceiling)
+#   --gap-us N           serial work after each call, microseconds (default 2000, the accepted
+#                        conservative gap; 0 = back to back). derive_threshold_rows.py refuses
+#                        the 1.25 margin on a bundle captured with no gap.
+#   --build-dir DIR      build tree (default build, or $BUILD_DIR), relative to the repo root
+#   --gate KIND:MAX      quiet gate before each run, both of two consecutive 10 s windows:
+#                        load:MAX  1-minute load average <= MAX
+#                        cpu:MAX   ambient CPU % (100 - idle, all cores) < MAX
+#                        default: Linux load:0.30; macOS x86_64 load:2.0; macOS arm64 cpu:15
+#   --wait-min N         minutes to wait for the gate before aborting (default 60)
+#   --expect-governor G  Linux: refuse unless cpu0's scaling_governor is G
+#   --warmup S           discarded warm-up of the same command, seconds (default 25; 0 = none)
+#   --allow-dirty        measure a tree with uncommitted tracked changes
+#   --only NAMES         strategy_profile --only (plumbing checks; implies --smoke)
+#   --smoke              do not copy the bundle to data/
 #
-# The --large flag extends the batch size grid from 500k to 2M elements.  Use
-# it when any standard run reports V→P = 500000 (the measurement ceiling) for
-# any distribution/operation.  The summarizer will print a recommendation.
+# QUIET RULES: on macOS the script re-runs itself under `caffeinate -d -i -s`, so
+# the screen may lock. A gate that does not settle aborts: an unquiet run is not
+# a record. The load average and the three busiest other processes are logged
+# once a minute during each run (logs/noise_run<i>.txt). LIBSTATS_THREAD_COUNT
+# is unset: the default ships.
 #
+# Exit codes: 0 done; 1 setup error; 2 gate did not settle; 4 a run failed. On a
+# non-zero exit the partial bundle stays under the build directory and nothing
+# is copied to data/.
 # =============================================================================
-# WINDOWS POWERSHELL TRANSLATION GUIDE
-# (for AI agents producing scripts/capture_dispatcher_profile.ps1)
-#
-# Section mapping:
-#   ARGUMENT PARSING       →  param([int]$Runs = 3, [switch]$Large)
-#   PATH RESOLUTION        →  $PSScriptRoot, Join-Path, Resolve-Path
-#   TOOL CHECK             →  if (-not (Test-Path $tool)) { throw "..." }
-#   METADATA COLLECTION    →  see inline PS1 comments below
-#   RUN LOOP               →  for ($i = 1; $i -le $Runs; $i++) { ... }
-#
-# Key command translations:
-#   date -u +...           →  (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH-mm-ssZ")
-#   uname -m               →  $env:PROCESSOR_ARCHITECTURE (or RuntimeInformation)
-#   uname -s               →  "windows"
-#   git rev-parse ...      →  git rev-parse --short HEAD | Out-String -NoNewline
-#   awk -F= '/pattern/'    →  (Get-Content CMakeCache.txt) | Where-Object ...
-#   sysctl -n ...          →  (Get-CimInstance Win32_Processor).Name
-#   mkdir -p               →  New-Item -ItemType Directory -Force -Path
-#   cat > file <<EOF       →  Set-Content -Path file -Value @"..."@
-#   python3 script args    →  python scripts\summarize_dispatcher_profile.py $args
-#   cp -R src dst          →  Copy-Item -Recurse -Path src -Destination dst
-#   Tool invocation:       →  .\build\tools\strategy_profile.exe --output-csv ...
-#   Strategy CSV path:     →  Join-Path $RunDir "strategy_profile_results.csv"
-# =============================================================================
+set -u
 
-# ── ARGUMENT PARSING ─────────────────────────────────────────────────────────
 RUNS=3
 INCLUDE_LARGE=false
-SLEEP_SECONDS=30  # seconds to pause before each run; 0 = disabled
+GAP_US=2000
+BUILD_DIR_ARG="${BUILD_DIR:-build}"
+GATE=""
+WAIT_MIN=60
+EXPECT_GOVERNOR=""
+WARMUP=25
+ALLOW_DIRTY=false
+ONLY=""
+SMOKE=false
+ORIG_ARGS=("$@")
 
-while [[ "$#" -gt 0 ]]; do
+usage() { sed -n '/^# Options:/,/^# QUIET RULES/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 1; }
+need() { [ "$#" -ge 2 ] || { echo "Missing value for $1" >&2; exit 1; }; }
+while [ "$#" -gt 0 ]; do
     case "$1" in
-        --runs)
-            RUNS="$2"
-            shift 2
-            ;;
-        --large)
-            INCLUDE_LARGE=true
-            shift
-            ;;
-        --sleep)
-            SLEEP_SECONDS="$2"
-            shift 2
-            ;;
-        *)
-            echo "Unknown option: $1" >&2
-            echo "Usage: $0 [--runs N] [--large] [--sleep N]" >&2
-            exit 1
-            ;;
+        --runs) need "$@"; RUNS="$2"; shift 2 ;;
+        --large) INCLUDE_LARGE=true; shift ;;
+        --gap-us) need "$@"; GAP_US="$2"; shift 2 ;;
+        --build-dir) need "$@"; BUILD_DIR_ARG="$2"; shift 2 ;;
+        --gate) need "$@"; GATE="$2"; shift 2 ;;
+        --wait-min) need "$@"; WAIT_MIN="$2"; shift 2 ;;
+        --expect-governor) need "$@"; EXPECT_GOVERNOR="$2"; shift 2 ;;
+        --warmup) need "$@"; WARMUP="$2"; shift 2 ;;
+        --allow-dirty) ALLOW_DIRTY=true; shift ;;
+        --only) need "$@"; ONLY="$2"; SMOKE=true; shift 2 ;;
+        --smoke) SMOKE=true; shift ;;
+        -h|--help) usage ;;
+        *) echo "Unknown option: $1" >&2; usage ;;
     esac
 done
 
-if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ ]]; then
-    echo "Error: --runs must be a positive integer (got: '$RUNS')" >&2
-    exit 1
-fi
-if ! [[ "$SLEEP_SECONDS" =~ ^[0-9]+$ ]]; then
-    echo "Error: --sleep must be a non-negative integer (got: '$SLEEP_SECONDS')" >&2
-    exit 1
+int_in() { [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge "$3" ] && [ "$2" -le "$4" ] || { echo "$1 must be an integer from $3 to $4 (got: '$2')" >&2; exit 1; }; }
+int_in --runs "$RUNS" 1 20
+int_in --gap-us "$GAP_US" 0 10000000
+int_in --wait-min "$WAIT_MIN" 0 1440
+int_in --warmup "$WARMUP" 0 600
+
+OS_NAME="$(uname -s | tr '[:upper:]' '[:lower:]')"
+ARCH="$(uname -m)"
+case "$OS_NAME" in linux|darwin) ;; *) echo "Unsupported OS '$OS_NAME' (Windows: capture_dispatcher_profile.ps1)" >&2; exit 1 ;; esac
+
+# macOS: hold the machine awake for the whole capture (display, idle and system sleep).
+if [ "$OS_NAME" = darwin ] && [ -z "${LIBSTATS_CAPTURE_CAFFEINATED:-}" ]; then
+    export LIBSTATS_CAPTURE_CAFFEINATED=1
+    exec caffeinate -d -i -s "$0" "${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}"
 fi
 
-# ── PATH RESOLUTION ──────────────────────────────────────────────────────────
-# PS1: $ProjectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+if [ -z "$GATE" ]; then
+    if [ "$OS_NAME" = linux ]; then GATE="load:0.30"
+    elif [ "$ARCH" = arm64 ]; then GATE="cpu:15"
+    else GATE="load:2.0"; fi
+fi
+GATE_KIND="${GATE%%:*}"
+GATE_MAX="${GATE#*:}"
+if ! { [ "$GATE_KIND" = load ] || [ "$GATE_KIND" = cpu ]; } || ! [[ "$GATE_MAX" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    echo "--gate must be load:MAX or cpu:MAX (got: '$GATE')" >&2; exit 1
+fi
+
+# ── PATHS AND TOOLS ──────────────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-BUILD_DIR="${BUILD_DIR:-$PROJECT_ROOT/build}"
-TOOLS_DIR="$BUILD_DIR/tools"
-PROFILE_ROOT="${PROFILE_ROOT:-$BUILD_DIR/profiles/dispatcher}"
-SUMMARIZER="$SCRIPT_DIR/summarize_dispatcher_profile.py"
-
-SYSTEM_INSPECTOR="$TOOLS_DIR/system_inspector"
-STRATEGY_PROFILE="$TOOLS_DIR/strategy_profile"
-
-# ── TOOL CHECK ───────────────────────────────────────────────────────────────
-# PS1: foreach ($t in $tools) { if (-not (Test-Path $t)) { throw "$t not found" } }
-for tool in "$SYSTEM_INSPECTOR" "$STRATEGY_PROFILE"; do
+case "$BUILD_DIR_ARG" in /*) BUILD_DIR="$BUILD_DIR_ARG" ;; *) BUILD_DIR="$PROJECT_ROOT/$BUILD_DIR_ARG" ;; esac
+STRATEGY_PROFILE="$BUILD_DIR/tools/strategy_profile"
+SYSTEM_INSPECTOR="$BUILD_DIR/tools/system_inspector"
+for tool in "$STRATEGY_PROFILE" "$SYSTEM_INSPECTOR"; do
     if [ ! -x "$tool" ]; then
-        echo "Required tool not found or not executable: $tool" >&2
-        echo "Build with: cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel" >&2
+        echo "Required tool not found: $tool" >&2
+        echo "Build Release: cmake --build $BUILD_DIR --target strategy_profile system_inspector" >&2
         exit 1
     fi
 done
+cache_value() { sed -n "s/^$1:[A-Z]*=//p" "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -1; }
+BUILD_TYPE="$(cache_value CMAKE_BUILD_TYPE)"
+if [ "$BUILD_TYPE" != Release ]; then
+    echo "Build type is '${BUILD_TYPE:-unset}'; capture from a Release build." >&2; exit 1
+fi
+CXX_COMPILER="$(cache_value CMAKE_CXX_COMPILER)"
+TIER_CAP="$(cache_value LIBSTATS_MAX_SIMD_TIER)"
 
-if [ ! -f "$SUMMARIZER" ]; then
-    echo "Required summarizer not found: $SUMMARIZER" >&2
-    exit 1
+GOVERNOR="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)"
+if [ -n "$EXPECT_GOVERNOR" ] && [ "$GOVERNOR" != "$EXPECT_GOVERNOR" ]; then
+    echo "cpu0 governor is '$GOVERNOR', expected '$EXPECT_GOVERNOR'." >&2; exit 1
 fi
 
-mkdir -p "$PROFILE_ROOT"
-
-# ── STATIC METADATA (invariant across runs within a session) ─────────────────
-# PS1: $Arch  = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
-# PS1: $OsName = "windows"
-# PS1: $Branch = (git rev-parse --abbrev-ref HEAD).Trim() -replace '/','-'
-# PS1: $GitSha = (git rev-parse --short HEAD).Trim()
-# PS1: $BuildType = (Get-Content "$BuildDir\CMakeCache.txt") | ...
-# PS1: $CpuBrand = (Get-CimInstance Win32_Processor).Name
-ARCH="$(uname -m)"
-OS_NAME="$(uname -s | tr '[:upper:]' '[:lower:]')"
-BRANCH="$(git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD | tr '/' '-')"
+# ── TREE STATE ───────────────────────────────────────────────────────────────
+BRANCH="$(git -C "$PROJECT_ROOT" branch --show-current)"
 GIT_SHA="$(git -C "$PROJECT_ROOT" rev-parse --short HEAD)"
-BUILD_TYPE="$(awk -F= '/^CMAKE_BUILD_TYPE:STRING=/{print $2}' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null || true)"
-CXX_COMPILER="$(awk -F= '/^CMAKE_CXX_COMPILER:FILEPATH=/{print $2}' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null || true)"
-CPU_BRAND="$(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo "unknown")"
-PHYSICAL_CORES="$(sysctl -n hw.physicalcpu 2>/dev/null || echo "unknown")"
-LOGICAL_CORES="$(sysctl -n hw.logicalcpu 2>/dev/null || echo "unknown")"
+if [ -z "$GIT_SHA" ]; then echo "Cannot read the git state of $PROJECT_ROOT." >&2; exit 1; fi
+DIRTY="$(git -C "$PROJECT_ROOT" status --porcelain --untracked-files=no | wc -l | tr -d ' ')"
+if [ "$DIRTY" -gt 0 ] && ! $ALLOW_DIRTY; then
+    echo "The tree has $DIRTY uncommitted tracked change(s); the bundle would not match a commit. Commit, or pass --allow-dirty." >&2
+    exit 1
+fi
+CODE_TIME="$(git -C "$PROJECT_ROOT" log -1 --format=%ct -- src include tools cmake CMakeLists.txt)"
+EXE_TIME="$(stat -c %Y "$STRATEGY_PROFILE" 2>/dev/null || stat -f %m "$STRATEGY_PROFILE")"
+if [ -n "$CODE_TIME" ] && [ "$EXE_TIME" -lt "$CODE_TIME" ]; then
+    echo "Warning: strategy_profile is older than the last commit to src/, include/, tools/ or cmake/: rebuild." >&2
+fi
 
-LARGE_FLAG=""
-if $INCLUDE_LARGE; then LARGE_FLAG="--large"; fi
+STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+RUN_ID="${STAMP}_${OS_NAME}-${ARCH}_$(echo "$BRANCH" | tr '/' '-')_sha-${GIT_SHA}"
+BUNDLE="$BUILD_DIR/profiles/dispatcher/$RUN_ID"
+LOG_DIR="$BUNDLE/logs"
+mkdir -p "$LOG_DIR"
+LOG="$LOG_DIR/run.txt"
 
-echo "=================================================================="
-echo " Dispatcher profile capture"
-echo " Branch: $BRANCH  SHA: $GIT_SHA  Arch: $OS_NAME/$ARCH"
-echo " Runs: $RUNS  Large: $INCLUDE_LARGE  Sleep: ${SLEEP_SECONDS}s"
-echo "=================================================================="
-
-# ── RUN LOOP ─────────────────────────────────────────────────────────────────
-# PS1: for ($i = 1; $i -le $Runs; $i++) { ...
-#        $Timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH-mm-ssZ")
-#        $RunId     = "${Timestamp}_windows-x86_64_${Branch}_sha-${GitSha}"
-#        ... }
-LAST_TRACKED_DIR=""
-
-for (( i=1; i<=RUNS; i++ )); do
-    echo ""
-    echo "--- Run $i / $RUNS ---"
-
-    # Sleep before every run to let the thread pools drain and the CPU return
-    # to an idle thermal state between runs, minimising warm-pool bias.
-    # Use --sleep 0 to skip (quick smoke tests only).
-    if (( SLEEP_SECONDS > 0 )); then
-        echo "  Sleeping ${SLEEP_SECONDS}s before run $i (--sleep ${SLEEP_SECONDS} to adjust; --sleep 0 to skip)..."
-        sleep "$SLEEP_SECONDS"
-    fi
-
-    # Fresh timestamp per iteration guarantees unique directory names.
-    # PS1: $Timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH-mm-ssZ")
-    TIMESTAMP="$(date -u +"%Y-%m-%dT%H-%M-%SZ")"
-    RUN_ID="${TIMESTAMP}_${OS_NAME}-${ARCH}_${BRANCH}_sha-${GIT_SHA}"
-    RUN_DIR="$PROFILE_ROOT/$RUN_ID"
-    LOG_DIR="$RUN_DIR/logs"
-    mkdir -p "$LOG_DIR"
-
-    # Write metadata.json
-    # PS1: Set-Content "$RunDir\metadata.json" @"{ ... }"@
-    cat > "$RUN_DIR/metadata.json" <<METADATA_EOF
-{
-  "captured_at_utc": "$TIMESTAMP",
-  "run_id": "$RUN_ID",
-  "run_number": $i,
-  "total_runs": $RUNS,
-  "include_large": $INCLUDE_LARGE,
-  "git_branch": "$BRANCH",
-  "git_sha": "$GIT_SHA",
-  "project_root": "$PROJECT_ROOT",
-  "build_dir": "$BUILD_DIR",
-  "build_type": "$BUILD_TYPE",
-  "cxx_compiler": "$CXX_COMPILER",
-  "os": "$OS_NAME",
-  "arch": "$ARCH",
-  "cpu_brand": "$CPU_BRAND",
-  "physical_cores": "$PHYSICAL_CORES",
-  "logical_cores": "$LOGICAL_CORES"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
+load1() {
+    if [ "$OS_NAME" = linux ]; then cut -d' ' -f1 /proc/loadavg
+    else sysctl -n vm.loadavg | awk '{print $2}'; fi
 }
-METADATA_EOF
-
-    # Write manifest.txt
-    cat > "$RUN_DIR/manifest.txt" <<MANIFEST_EOF
-Dispatcher profile bundle
-=========================
-Run ID: $RUN_ID
-Captured at (UTC): $TIMESTAMP
-Run: $i of $RUNS
-
-Files:
-- metadata.json
-- summary.json
-- crossovers.csv          (derived: first batch where min(PARALLEL,WS) < VECTORIZED)
-- best_strategies.csv     (derived: best strategy at every measured batch size)
-- strategy_profile_results.csv  (canonical raw data)
-- logs/system_inspector_performance.txt
-- logs/strategy_profile.txt
-MANIFEST_EOF
-
-    # System capabilities snapshot
-    # PS1: .\build\tools\system_inspector.exe --performance | Out-File ...
-    "$SYSTEM_INSPECTOR" --performance > "$LOG_DIR/system_inspector_performance.txt" 2>&1
-
-    # Run the forced-strategy profiler (canonical raw measurement)
-    # PS1: .\build\tools\strategy_profile.exe --output-csv "$StrategyCsv" $LargeFlag
-    STRATEGY_CSV="$RUN_DIR/strategy_profile_results.csv"
-    # shellcheck disable=SC2086
-    "$STRATEGY_PROFILE" --output-csv "$STRATEGY_CSV" $LARGE_FLAG \
-        > "$LOG_DIR/strategy_profile.txt" 2>&1
-
-    if [ ! -f "$STRATEGY_CSV" ]; then
-        echo "Error: strategy_profile did not create $STRATEGY_CSV" >&2
-        exit 1
+# Ambient CPU % (100 - idle) over 10 s, all cores.
+cpu_pct() {
+    if [ "$OS_NAME" = linux ]; then
+        local a b
+        read -r -a a <<<"$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat)"
+        sleep 10
+        read -r -a b <<<"$(awk '/^cpu /{print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat)"
+        awk -v t="$((b[0] - a[0]))" -v i="$((b[1] - a[1]))" 'BEGIN { printf "%.1f", (t > 0 ? 100 * (t - i) / t : 100) }'
+    else
+        top -l 2 -s 10 -n 0 | awk '/^CPU usage/ { idle = $7 } END { sub("%", "", idle); printf "%.1f", 100 - idle }'
     fi
+}
+gate_sample() {
+    if [ "$GATE_KIND" = load ]; then sleep 10; load1; else cpu_pct; fi
+}
+below() {  # value, max: the load gate is <=, the cpu gate is <
+    if [ "$GATE_KIND" = load ]; then awk -v v="$1" -v m="$2" 'BEGIN { exit !(v <= m) }'
+    else awk -v v="$1" -v m="$2" 'BEGIN { exit !(v < m) }'; fi
+}
+wait_quiet() {
+    local deadline=$(( $(date +%s) + WAIT_MIN * 60 )) a b
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        a="$(gate_sample)"; b="$(gate_sample)"
+        if below "$a" "$GATE_MAX" && below "$b" "$GATE_MAX"; then log "$1 gate $GATE_KIND=$a,$b quiet"; return 0; fi
+        log "$1 gate $GATE_KIND=$a,$b waiting"
+        sleep 20
+    done
+    log "$1 gate did not settle ($GATE) in $WAIT_MIN min: ABORT, an unquiet run is not a record"
+    ps -Ao pcpu,comm | sort -rn | head -5 >>"$LOG"
+    return 1
+}
+# The load average and the three busiest processes over 1 s, the profiler excluded.
+noise_sample() {
+    local top3
+    if [ "$OS_NAME" = linux ]; then
+        top3="$(top -b -n 2 -d 1 -w 200 | awk '/^top -/{blk++} blk==2 && $1 ~ /^[0-9]+$/ {print $12, $9}' \
+            | grep -v '^strategy_prof' | head -3 | paste -sd, -)"
+    else
+        top3="$(top -l 2 -s 1 -n 4 -o cpu -stats command,cpu | tail -4 | grep -v '^strategy_prof' | head -3 \
+            | awk '{print $1, $NF}' | paste -sd, -)"
+    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S') load=$(load1) top3: $top3" >>"$1"
+}
+PROFILE_ARGS=(--gap-us "$GAP_US")
+$INCLUDE_LARGE && PROFILE_ARGS+=(--large)
+[ -n "$ONLY" ] && PROFILE_ARGS+=(--only "$ONLY")
 
-    # Derive crossovers.csv, best_strategies.csv, summary.json
-    # PS1: python scripts\summarize_dispatcher_profile.py "$RunDir"
-    python3 "$SUMMARIZER" "$RUN_DIR"
+# ── CAPTURE ──────────────────────────────────────────────────────────────────
+unset LIBSTATS_THREAD_COUNT
+RC=0
+RUN_STARTS=""
+log "==== capture $RUN_ID runs=$RUNS gap_us=$GAP_US large=$INCLUDE_LARGE gate=$GATE dirty=$DIRTY cap=$TIER_CAP smoke=$SMOKE"
+log "kernel=$(uname -srm) governor=$GOVERNOR caffeinated=${LIBSTATS_CAPTURE_CAFFEINATED:-no}"
+"$SYSTEM_INSPECTOR" --performance >"$LOG_DIR/system_inspector.txt" 2>&1
 
-    # Copy bundle to the version-controlled data directory
-    # PS1: Copy-Item -Recurse -Path "$RunDir" -Destination "$TrackedDir"
-    TRACKED_DIR="$PROJECT_ROOT/data/profiles/dispatcher/$RUN_ID"
-    cp -R "$RUN_DIR" "$TRACKED_DIR"
-    echo "  Tracked copy: $TRACKED_DIR"
-    LAST_TRACKED_DIR="$TRACKED_DIR"
+for (( i = 1; i <= RUNS; i++ )); do
+    wait_quiet "run $i" || { RC=2; break; }
+    if [ "$WARMUP" -gt 0 ]; then
+        "$STRATEGY_PROFILE" --output-csv "$BUNDLE/warmup_discard.csv" "${PROFILE_ARGS[@]}" >/dev/null 2>&1 &
+        wpid=$!
+        sleep "$WARMUP"
+        kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
+        rm -f "$BUNDLE/warmup_discard.csv"
+        log "run $i warm-up ${WARMUP}s discarded"
+    fi
+    csv="$BUNDLE/strategy_profile_run$i.csv"
+    t0="$(date +%s)"
+    RUN_STARTS="${RUN_STARTS:+$RUN_STARTS, }$(date -u +%H:%MZ)"
+    "$STRATEGY_PROFILE" --output-csv "$csv" "${PROFILE_ARGS[@]}" >"$LOG_DIR/strategy_profile_run$i.txt" 2>&1 &
+    pid=$!
+    log "run $i start load=$(load1)"
+    next=$(( t0 + 50 ))
+    while kill -0 "$pid" 2>/dev/null; do
+        sleep 1
+        if [ "$(date +%s)" -ge "$next" ] && kill -0 "$pid" 2>/dev/null; then
+            noise_sample "$LOG_DIR/noise_run$i.txt"; next=$(( $(date +%s) + 50 ))
+        fi
+    done
+    wait "$pid"; code=$?
+    lines=0; [ -f "$csv" ] && lines="$(wc -l <"$csv" | tr -d ' ')"
+    log "run $i end exit=$code csv_lines=$lines $(( $(date +%s) - t0 ))s load=$(load1)"
+    if [ "$code" -ne 0 ] || [ "$lines" -lt 2 ]; then log "run $i failed: ABORT"; RC=4; break; fi
 done
+log "==== capture end exit=$RC"
+if [ "$RC" -ne 0 ]; then echo "Partial bundle kept at $BUNDLE; nothing copied to data/." >&2; exit "$RC"; fi
 
-echo ""
-echo "=================================================================="
-echo " All $RUNS run(s) complete."
-echo " Latest bundle: $LAST_TRACKED_DIR"
-echo " Next step: apply derivation rules in scripts/PROFILING_METHOD.md"
-echo "=================================================================="
+# ── METADATA AND COPY ────────────────────────────────────────────────────────
+if [ "$OS_NAME" = darwin ]; then
+    CPU_BRAND="$(sysctl -n machdep.cpu.brand_string)"
+    PHYS="$(sysctl -n hw.physicalcpu)"; LOGI="$(sysctl -n hw.logicalcpu)"
+    OS_DESC="macOS $(sw_vers -productVersion)"
+else
+    CPU_BRAND="$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')"
+    PHYS="$(lscpu -p=core 2>/dev/null | grep -v '^#' | sort -u | wc -l | tr -d ' ')"; LOGI="$(nproc)"
+    OS_DESC="$(uname -sr)"
+fi
+json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+cat >"$BUNDLE/metadata.json" <<EOF
+{
+  "captured_at_utc": "$STAMP",
+  "run_id": "$RUN_ID",
+  "runs": $RUNS,
+  "run_starts_utc": "$RUN_STARTS",
+  "git_branch": "$(json "$BRANCH")",
+  "git_sha": "$GIT_SHA",
+  "tree_dirty": $DIRTY,
+  "project_root": "$(json "$PROJECT_ROOT")",
+  "build_dir": "$(json "$BUILD_DIR")",
+  "build_type": "$BUILD_TYPE",
+  "cxx_compiler": "$(json "$CXX_COMPILER")",
+  "timing_method": "sustained-v1",
+  "gap_us": $GAP_US,
+  "include_large": $INCLUDE_LARGE,
+  "warmup_s": $WARMUP,
+  "quiet_gate": "$GATE, two consecutive 10 s windows",
+  "governor": "$GOVERNOR",
+  "os": "$(json "$OS_NAME ($OS_DESC)")",
+  "arch": "$ARCH",
+  "simd_tier_capped": "$TIER_CAP",
+  "cpu_brand": "$(json "$CPU_BRAND")",
+  "physical_cores": $PHYS,
+  "logical_cores": $LOGI
+}
+EOF
+{
+    echo "Dispatcher profile bundle"
+    echo "========================="
+    echo
+    echo "Run ID: $RUN_ID"
+    echo "Captured at (UTC): $STAMP (script start; runs began $RUN_STARTS)"
+    echo
+    echo "Files:"
+    echo "- metadata.json"
+    for (( i = 1; i <= RUNS; i++ )); do echo "- strategy_profile_run$i.csv"; done
+    echo "- logs/run.txt                     (gates, warm-ups, run start/end)"
+    echo "- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)"
+    echo "- logs/strategy_profile_run<i>.txt (the profiler's console output)"
+    echo "- logs/system_inspector.txt"
+    echo
+    echo "Capture notes:"
+    echo "- Written by scripts/capture_dispatcher_profile.sh: $RUNS runs of"
+    echo "  \`strategy_profile ${PROFILE_ARGS[*]}\`, each behind the quiet gate in metadata.json"
+    echo "  and a ${WARMUP} s discarded warm-up$([ "$OS_NAME" = darwin ] && echo ', under caffeinate')."
+    echo "- [Add: machine, compiler, dependencies, quiet record, run-to-run spread.]"
+} >"$BUNDLE/manifest.txt"
+
+if $SMOKE; then echo "Smoke run: bundle at $BUNDLE, not copied to data/."; exit 0; fi
+TRACKED="$PROJECT_ROOT/data/profiles/dispatcher/$RUN_ID"
+cp -R "$BUNDLE" "$TRACKED"
+echo "Bundle: $TRACKED"
+echo "Next: complete manifest.txt's capture notes, then derive (PLAN.md, step 7 runbook)."

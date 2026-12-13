@@ -8,7 +8,11 @@ raw calibration data accumulates across machines via normal git workflow.
 
 There are two bundle classes:
 
-## Harness bundles (June 2026, `capture_dispatcher_profile.sh`)
+From v3.0.0 `scripts/capture_dispatcher_profile.sh` and `.ps1` write the
+direct-capture layout below (spaced runs, `Gap_us` in every CSV row), with
+`logs/run.txt` (gates, warm-ups, runs) and `logs/noise_run<i>.txt`.
+
+## Harness bundles (June 2026, the old `capture_dispatcher_profile.sh`)
 
 - `metadata.json` — machine, OS, SIMD level, compiler, git state
 - `manifest.txt` — file listing for the bundle
@@ -106,10 +110,8 @@ manifest which it is. A run is at least 0.4 s per cell, and the largest cells ta
 each whatever they cost: expect one to two hours for `--large`.
 
 ```bash
-# Build first (Release), then either use the harness:
-scripts/capture_dispatcher_profile.sh
-# ...or capture directly, three quiet runs (the v2.4.0 approach):
-./build-release/tools/strategy_profile --large -o run1.csv
-# Assemble manifest.txt + metadata.json per an existing 2026-09-04T* bundle,
-# commit and push the new bundle.
+# Build first (Release), then three spaced, gated runs into one bundle:
+scripts/capture_dispatcher_profile.sh --build-dir build-release
+# Windows: .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl
+# Complete the bundle's manifest.txt capture notes, then commit and push it.
 ```
