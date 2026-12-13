@@ -94,17 +94,24 @@ if(APPLE)
             "macOS deployment target: compiler default (supported: ${LIBSTATS_SUPPORTED_MACOS}+)"
         )
     endif()
-    # Darwin 24 is macOS 15. A host below it builds for its own release unless told otherwise.
-    if(CMAKE_HOST_SYSTEM_VERSION VERSION_LESS 24.0)
-        message(
-            WARNING
-            "This macOS host (Darwin ${CMAKE_HOST_SYSTEM_VERSION}) is below the supported floor "
-            "(macOS ${LIBSTATS_SUPPORTED_MACOS}): it builds, but is unsupported"
-        )
-    endif()
 endif()
 
 project(libstats VERSION 2.5.1 LANGUAGES CXX)
+
+# The host check follows project(): CMAKE_HOST_SYSTEM_VERSION is empty before it, and an empty
+# version compares below 24.0, so the warning fired on every Mac. Darwin 24 is macOS 15. A host
+# below it builds for its own release unless told otherwise.
+if(
+    CMAKE_HOST_APPLE
+    AND NOT "${CMAKE_HOST_SYSTEM_VERSION}" STREQUAL ""
+    AND CMAKE_HOST_SYSTEM_VERSION VERSION_LESS 24.0
+)
+    message(
+        WARNING
+        "This macOS host (Darwin ${CMAKE_HOST_SYSTEM_VERSION}) is below the supported floor "
+        "(macOS ${LIBSTATS_SUPPORTED_MACOS}): it builds, but is unsupported"
+    )
+endif()
 
 # GNUInstallDirs gives platform-correct, packager-overridable destinations (e.g. lib64 on some Linux
 # distros) instead of hardcoded lib/bin/include. Included here (rather than down by the install()

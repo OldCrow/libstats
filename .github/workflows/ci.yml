@@ -762,7 +762,7 @@ jobs:
   # "is the corvus pin still the RIGHT version?" — distinct from "does the
   # pinned version still build?", which every FetchContent leg answers. Two
   # coupled strings in cmake/FindOrFetchCorvus.cmake must agree with each
-  # other (find_package floor major.minor == GIT_TAG major.minor) and should
+  # other (find_package floor == GIT_TAG, the floor being the pin) and should
   # not fall behind corvus's newest release. Same shape as pylibstats'
   # pin-currency job for its libstats pin.
   # ---------------------------------------------------------------------------
@@ -798,9 +798,8 @@ jobs:
           echo "FetchContent tag:   ${tag}"
           echo "corvus latest:      ${latest}"
           rc=0
-          tag_mm=$(printf '%s' "${tag#v}" | cut -d. -f1,2)
-          if [ "${tag_mm}" != "${floor}" ]; then
-            echo "::error::internal mismatch — find_package floor ${floor} does not match GIT_TAG ${tag} (major.minor ${tag_mm})"
+          if [ "${tag#v}" != "${floor}" ]; then
+            echo "::error::internal mismatch — find_package floor ${floor} does not equal GIT_TAG ${tag}"
             rc=1
           fi
           if [ "$(printf '%s\n%s\n' "${tag#v}" "${latest#v}" | sort -V | tail -1)" != "${tag#v}" ]; then

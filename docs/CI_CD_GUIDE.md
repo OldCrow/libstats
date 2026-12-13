@@ -113,7 +113,7 @@ prefix, since the export exists only with a system corvus and `corvus::corvus`
 is itself an imported target of the class that guard watches; it now pins
 `corvus::corvus` in the export alongside `Threads::Threads`.
 `corvus-pin-currency` (monthly cron / manual dispatch)
-checks that the find_package floor and the FetchContent tag agree and that
+checks that the find_package floor equals the FetchContent tag and that
 the pin has not fallen behind corvus's newest release.
 
 ### AVX-512 compilation workflow
