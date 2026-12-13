@@ -1058,8 +1058,35 @@ one-element call).
    `LIBSTATS_MAX_SIMD_TIER` caps "arithmetic kernels only", but `exp`,
    `log`, `pow`, `sin` and `cos` are libstats kernels and are capped;
    only x86 `erf` and the special functions follow corvus's tier.
-   `docs/architecture-layers.svg` still shows the work-stealing pool,
-   and `libstats.h:15` says "Zero external dependencies" (#343).
+   `libstats.h:15` says "Zero external dependencies" (#343).
+   - **Regenerate the architecture diagram [OPEN; user, 2026-12-12; do
+     not draw it before the release tree is final].**
+     `docs/architecture-layers.svg` is replaced in place, so the
+     existing embeds stay as they are: README ("header layering", line
+     201) and `docs/HEADER_ARCHITECTURE_GUIDE.md` (line 5). Check that
+     both captions and the guide's text still match the new figure.
+     - *When*: after #343 and #344 (include cleanup) and the
+       WORK_STEALING removal have merged, and after any other change to
+       the include graph; before step 6's release PR.
+     - *Source of truth*: a fresh trace of the header dependencies on
+       that tree (the DAG levels, which headers each umbrella pulls in,
+       what links corvus). A draft drawn on another machine from the
+       2026-12 trace (the user has it; it is not in the repo) is a
+       layout reference only. It predates the finished pool and the
+       removal. Check each of its claims against the trace and the
+       code before reusing it: the corvus version (pin 1.2), 27
+       distributions in 7 families (7 derived headers at DAG L7, 20
+       base headers at L6), the DAG level numbers, what the default
+       and `LIBSTATS_FULL_INTERFACE` modes of `libstats.h` include,
+       the thread pool's description (guided pieces, not "64-element
+       aligned slices"), and the Threads, TBB, Highway and corvus link
+       scopes.
+     - *Style*: the same as corvus's `docs/architecture-layers.svg`
+       (layer bands, inner component boxes, the bottom row of
+       dependencies) and the draft. Title and footer say v3.0.0 as it
+       shipped, not "anticipated".
+     - *Generator*: a script beside `docs/UML/gen_dispatch.py`, so the
+       next change can regenerate the figure rather than hand-edit it.
 6. Release: PR to `main` closing every issue labelled
    `fixed-on-branch`; CI green; signed tag; GitHub release; close the
    milestone. Then pylibstats and libhmm (Cross-Repo).
