@@ -28,8 +28,21 @@ and only its special-function calls were re-pointed at corvus.
   selects PARALLEL, as before. `DispatchUtils::autoDispatch` takes three
   callables (scalar, batch, parallel), not four. Code that named the pool
   or the strategy no longer compiles; see `MIGRATION_GUIDE.md`.
+- Supported floors raised, with a separate enforced floor
+  (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
+  patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
+  Studio 2022 17.14 (19.38), Python 3.11 for the repository scripts (none
+  stated). Builds down to AppleClang 15, MSVC 19.38 and a macOS 13 target
+  still configure, with a warning; below them configure stops, as before.
+  GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- CI: pull requests into `dev/**` branches run the full workflow; new floor
+  legs (`macos-15` with Xcode 16.0, MSVC on `windows-2022`) each assert the
+  compiler they are named for; the scripts compile and self-test under
+  Python 3.11. The "Code Quality Checks" job is removed: clang-tidy and
+  cppcheck ran report-only and could never fail; an enforced cppcheck is
+  #349. The MSVC developer-environment action runs on the clang-cl leg only.
 - The global pool's worker threads are named `libstats-w0`, `libstats-w1`,
   ... for debuggers, profilers and traces (Windows, Linux, macOS).
 - Every `detail::` special function — erf/erfc/erf_inv, lgamma/lbeta,

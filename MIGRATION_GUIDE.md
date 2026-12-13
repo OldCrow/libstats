@@ -506,3 +506,20 @@ holds up a batch, which was the pool's purpose.
   oversubscribes: when no helper is free, the caller does the work itself.
 - Strategy profiles (`strategy_profile`) no longer have a `WORK_STEALING`
   column.
+
+### Supported floors raised
+
+v3.0.0 states two floors per item (`docs/BUILD_SYSTEM_GUIDE.md`,
+"Baseline"). The supported floor is what CI builds at and what issues are
+taken against; the enforced floor is where configure stops.
+
+| Item | v2.5 | v3.0.0 supported | v3.0.0 enforced |
+|---|---|---|---|
+| macOS | 13 | 15 | 13 (deployment target) |
+| AppleClang | 15 | 16 (Xcode 16) | 15 |
+| MSVC | 19.38 | 19.44 (VS 2022 17.14) | 19.38 |
+| Python (scripts) | unstated | 3.11 | none |
+
+A build between the two floors configures with a CMake warning and is
+unsupported: it works today, but an issue that reproduces only there may be
+closed. To build without the warning, move to the supported floor.
