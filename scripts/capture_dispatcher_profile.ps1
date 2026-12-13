@@ -96,9 +96,9 @@ if ($Dirty -gt 0 -and -not $AllowDirty) {
     Write-Error "The tree has $Dirty uncommitted tracked change(s); the bundle would not match a commit. Commit, or pass -AllowDirty."
     exit 1
 }
-$CodeCommit = ([string](git -C $ProjectRoot log -1 --format=%cI -- src include tools cmake CMakeLists.txt)).Trim()
+$CodeCommit = ([string](git -C $ProjectRoot log -1 --format=%cI -- src include cmake CMakeLists.txt tools/CMakeLists.txt tools/strategy_profile.cpp tools/bench/sustained_timing.h)).Trim()
 if ($CodeCommit -and (Get-Item $StrategyProfile).LastWriteTime -lt (Get-Date $CodeCommit)) {
-    Write-Warning "strategy_profile.exe is older than the last commit to src/, include/, tools/ or cmake/: rebuild."
+    Write-Warning "strategy_profile.exe is older than the last commit to the sources it is built from: rebuild."
 }
 
 $Arch = switch ($env:PROCESSOR_ARCHITECTURE) { 'AMD64' { 'x86_64' } 'ARM64' { 'arm64' } default { $env:PROCESSOR_ARCHITECTURE.ToLower() } }

@@ -144,10 +144,10 @@ if [ "$DIRTY" -gt 0 ] && ! $ALLOW_DIRTY; then
     echo "The tree has $DIRTY uncommitted tracked change(s); the bundle would not match a commit. Commit, or pass --allow-dirty." >&2
     exit 1
 fi
-CODE_TIME="$(git -C "$PROJECT_ROOT" log -1 --format=%ct -- src include tools cmake CMakeLists.txt)"
+CODE_TIME="$(git -C "$PROJECT_ROOT" log -1 --format=%ct -- src include cmake CMakeLists.txt tools/CMakeLists.txt tools/strategy_profile.cpp tools/bench/sustained_timing.h)"
 EXE_TIME="$(stat -c %Y "$STRATEGY_PROFILE" 2>/dev/null || stat -f %m "$STRATEGY_PROFILE")"
 if [ -n "$CODE_TIME" ] && [ "$EXE_TIME" -lt "$CODE_TIME" ]; then
-    echo "Warning: strategy_profile is older than the last commit to src/, include/, tools/ or cmake/: rebuild." >&2
+    echo "Warning: strategy_profile is older than the last commit to the sources it is built from: rebuild." >&2
 fi
 
 STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"

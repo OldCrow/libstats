@@ -4592,7 +4592,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    1. **Sync and build.** `git pull --rebase` on dev; rebuild Release
       (Z: `cmake --build build-clangcl` from a vcvars64 shell). The
       scripts warn when `strategy_profile` is older than the last commit
-      to `src/`, `include/`, `tools/` or `cmake/`.
+      to the sources it is built from (`src/`, `include/`, `cmake/`, the
+      CMake files, `tools/strategy_profile.cpp`, `sustained_timing.h`).
    2. **Smoke run, before anything is measured** (all four; required on
       I, K and M, where the `.sh` has never run):
       - I, K, M: `scripts/capture_dispatcher_profile.sh --build-dir <dir>
