@@ -309,6 +309,44 @@ if(TEST test_pool_submit_batch_rollback)
     set_tests_properties(test_pool_submit_batch_rollback PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
 endif()
 
+# A host unloads libstats with FreeLibrary after a PARALLEL batch started the global pool (pool
+# review, "Shutdown and unloading"). Windows only. The plugin is built against stats.dll and against
+# the static library; the control loads and unloads without a batch.
+if(WIN32)
+    foreach(_link shared static)
+        add_library(pool_unload_plugin_${_link} MODULE pool_unload_plugin.cpp)
+        target_link_libraries(pool_unload_plugin_${_link} PRIVATE libstats_${_link})
+        target_include_directories(pool_unload_plugin_${_link} PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
+        libstats_apply_warnings(pool_unload_plugin_${_link})
+        set_target_properties(
+            pool_unload_plugin_${_link}
+            PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+                       LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/tests/Release
+        )
+    endforeach()
+    add_executable(test_pool_unload_windows test_pool_unload_windows.cpp)
+    configure_common_test_settings(test_pool_unload_windows)
+    add_dependencies(test_pool_unload_windows pool_unload_plugin_shared pool_unload_plugin_static)
+    # The shared plugin needs stats.dll beside it.
+    add_custom_command(
+        TARGET pool_unload_plugin_shared
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:libstats_shared>
+                $<TARGET_FILE_DIR:pool_unload_plugin_shared>
+    )
+    set_tests_properties(test_pool_unload_windows PROPERTIES DISABLED TRUE) # the cases below run it
+    foreach(_case shared static)
+        add_test(NAME test_pool_unload_windows_${_case}
+                 COMMAND test_pool_unload_windows $<TARGET_FILE:pool_unload_plugin_${_case}>
+                         --watch $<TARGET_FILE_NAME:libstats_shared>)
+        add_test(NAME test_pool_unload_windows_${_case}_control
+                 COMMAND test_pool_unload_windows $<TARGET_FILE:pool_unload_plugin_${_case}>
+                         --no-batch)
+        set_tests_properties(test_pool_unload_windows_${_case} test_pool_unload_windows_${_case}_control
+                             PROPERTIES RUN_SERIAL TRUE TIMEOUT 60)
+    endforeach()
+endif()
+
 # =======================================================================
 # LEVEL 3 TESTS: Advanced Infrastructure
 # =======================================================================
