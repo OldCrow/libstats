@@ -43,10 +43,12 @@ namespace {
 thread_local bool t_poolWorker = false;
 
 /// Names the calling thread libstats-w<index> for debuggers, profilers and traces. Linux allows
-/// 15 characters; a failure only leaves the thread unnamed.
+/// 15 characters, so the name is cut there (index 99999 still fits); a failure only leaves the
+/// thread unnamed.
 void nameThisThread(std::size_t index) {
-    char name[16];
+    char name[32];  // room for any size_t, so GCC's -Wformat-truncation has nothing to flag
     std::snprintf(name, sizeof(name), "libstats-w%zu", index);
+    name[15] = '\0';
 #if defined(_WIN32)
     wchar_t wide[16];
     std::size_t i = 0;
