@@ -81,8 +81,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   "E4 across all four"]. **Gate (6) decided** [user, 2026-12-12;
   step 5's entry]. The `FreeLibrary` test on Z passes: no hang, the
   pool's DLL stays loaded ("Best-practice review of the pool", item 4;
-  prototype `41afeb6`). Next concrete step: the merge of the prototype
-  into dev**
+  prototype `41afeb6`). **The merge PR is #346** (prototype into dev;
+  CI green on `fca929c`, run 49046733727, every job, the `FreeLibrary`
+  cases on both Windows legs). Next concrete step: the user merges #346
+  (a merge commit), then the WORK_STEALING removal and step 6**
   ("Implementing the decided rule — who and in what order") (step 5's entry
   under "Pool design — decided" has the detail and stays the authority).
   After
@@ -4335,8 +4337,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
    done on the repeat (2026-12-12; "E4 on I"). Gate (6) decided (user,
    2026-12-12). No library change since
    `4466ec9`. E4 is closed, the 2 ms table kept (user, 2026-12-12). Next
-   concrete step: the merge (the `FreeLibrary` test passes on Z, no hang;
-   prototype `41afeb6`)**.
+   concrete step: the user merges #346 (CI green on `fca929c`, run
+   49046733727; the `FreeLibrary` test passes on Z and on both Windows
+   CI legs)**.
 6. **Dependency floors and minimum versions for the major release**
    [OPEN; user, 2026-11-28]. After the merge in step 5 and before the
    capture, so that step 7's L1 runs on the build contract that ships.
