@@ -98,9 +98,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   v1.2.1). corvus now refuses MSVC below 19.38 (was 19.30), for its next
   release notes. K gets two unsupported-floor warnings, one per library,
   and builds. libhmm, pylibhmm, pylibstats and ewcalc have not yet adopted
-  the two floors (standards lists them). Next
-  concrete step: the capture with L1 on every machine and L2 again on I,
-  K and M (step 7; "Three accuracy blocks" below), then "After the legs".
+  the two floors (standards lists them). **Next concrete step: step 7,
+  starting with its PR 7a** (the capture scripts pass `--spaced`, and
+  three small decisions); then one sitting per machine. All of it is in
+  the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
   the order of work ("Best-practice review of the pool" under "Pool
@@ -4536,6 +4537,72 @@ From the four L7 results and Z's `pool_wake_bench` run.
 7. **Capture**: every table again in the spaced mode (all existing
    tables were measured with the polling alive), then L1 on every
    machine and L2 on I, K and M ("Three accuracy blocks").
+   **Step 7 runbook [DERIVED from the tree at `8a3a79c`, 2026-12-13,
+   except where marked; nothing run yet].**
+   *Before any sitting: one small PR on dev (7a).* Without it no
+   bundle can be used:
+   - **The capture scripts do not pass `--spaced`.**
+     `scripts/capture_dispatcher_profile.sh` (line ~220) and `.ps1`
+     (line ~166) call `strategy_profile --output-csv` with no gap.
+     `derive_threshold_rows.py` refuses the 1.25 margin on a bundle
+     whose `Gap_us` is 0, so every bundle captured with today's scripts
+     is unusable. Fix: pass `--spaced` by default (2 ms,
+     `DEFAULT_SPACED_GAP_US` in `tools/strategy_profile.cpp`), with a
+     `--gap-us` passthrough.
+   - **[OPEN] The `.ps1` does not quiet the machine itself.** It tells
+     the user to opt out of power throttling and hold the display on,
+     but does neither. Decide: call `scripts/windows_quiet_run.ps1`
+     from it, or run it from a launcher that does (the earlier note
+     under "Measurements on the prototype").
+   - **[OPEN] `threshold_validator`** still reads the first crossing,
+     with no margin. Align it or leave it, before it is used to check
+     the new tables.
+   - **[OPEN] Row costs from a spaced bundle.** `derive_row_costs.py`
+     documents its cost as VECTORIZED ns per element, back to back. A
+     spaced bundle times the same calls with 2 ms of serial work between
+     them, which may leave caches colder. Decide: costs from the spaced
+     bundle, or one back-to-back run per machine for the costs.
+   *Who captures what* (one table per machine, as in the R8 capture):
+   Z → `kAvx512` (clang-cl Release; cl.exe only for correctness), K →
+   `kAvx2`, I → `kAvx`, M → `kNeon`. K's rows keep their direction check
+   against a Z bundle capped to the same tier
+   (`LIBSTATS_MAX_SIMD_TIER`), which must also be spaced.
+   *Each machine's sitting, in order*:
+   1. **L1** on the head that will be captured ("The steps"). Expect 0
+      warnings and every test passing (140 at E4).
+   2. **Spaced capture**: three runs, quiet, with the machine's usual
+      quiet gate (I: load ≤ 0.30 and `schedutil`; K: 2.0; M: its
+      ambient-CPU gate; Z: `windows_quiet_run.ps1`). `--large` only if a
+      run reports the 500,000 ceiling. Bundles go to
+      `data/profiles/dispatcher/` and are committed.
+   3. **L2**, I, K and M only ("Three accuracy blocks": 26,882 rows, 0
+      violations, only the banner and seven `cauchy` rows move).
+   4. **Floor spot-check**, K and I, after the new costs are in the
+      header: LogNormal 4,096 under the E4 gaps,
+      `batch_gap_bench --dist LogNormal --sizes 4096 --gaps 0,2000,20000`
+      and `--sleep --gaps 2000,20000`, read with `e4_analyze.py`
+      [ILLUSTRATIVE command: the E4 runbook's `e4_run.sh` lines, one
+      row]. It asks whether those cells stay inside E4's stated costs at
+      the captured costs.
+   *Deriving, on Z or any machine, once all four bundles are in*:
+   - Edit `TABLES` in `scripts/derive_threshold_rows.py`: each table's
+     `new=` becomes its spaced bundle and `prev=` its current `new=`;
+     K's Z-capped bundle likewise. Run it at the default margin (1.25)
+     and read `build-rows/summary.txt` and the per-table rows files.
+   - Settle CHANGE rows with `tools/bench/table_ab_bench.cpp`, old table
+     against new, as before (the L5 row of the legs table).
+   - `scripts/derive_row_costs.py kAvx512=<bundle> ...` replaces the
+     four `RowCostTable` definitions and the `PROVISIONAL` note at
+     `dispatch_thresholds.h` ~874. SSE2 and no-SIMD keep taking
+     `kAvx`'s.
+   - One PR: header, script and bundles together. Its CI must be green
+     and `--margin 1` must still reproduce the pre-v3.0.0 tables (the
+     self-test).
+   *Done*: four spaced bundles committed; the header carries the derived
+   rows and measured costs, with no `PROVISIONAL` row cost; L1 on four
+   machines and L2 on three recorded here; the spot-check result stated
+   for the release documents. Then step 8 and "After the legs" step 4
+   (the measurement audit) and step 5 (release docs).
 8. #52, #291, #323 and #333 close with the release.
 
 ### Best-practice review of the pool — gaps and when [I, 2026-12-09; scheduling user, 2026-12-09]
