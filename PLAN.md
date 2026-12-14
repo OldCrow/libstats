@@ -108,7 +108,16 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (3 runs, every gate passed, no standby, spread median 0.8%, p90
   7.8%; a transient WMI error after run 3 stopped the script's metadata
   step, finished by hand, and the script now retries it). Both are in `data/profiles/dispatcher/`,
-  not yet committed. Next concrete step: K, I and M sittings, each
+  not yet committed. K's sitting is under way [DERIVED, K,
+  2026-12-14]: L1 at `b24de37` (AppleClang 15.0.0, Release, Ninja; 0
+  compiler warnings, the two expected below-floor CMake warnings; AVX2 +
+  FMA; 139/139, Z's 143 less the four Windows-only
+  `test_pool_unload_windows_*`; GCD selected). Smoke run of the `.sh`
+  passed, its first run on macOS: `caffeinated=1`, gate, warm-up, `run 1
+  end exit=0` (Uniform 103 s), `top -l` names real processes,
+  `metadata.json` parses, cache sizes non-zero; the real gate
+  (`load:2.0 --wait-min 1`) read 2.21/2.02 and aborted with exit 2 as
+  designed. K's spaced capture is next. Then the I and M sittings, each
   starting with a smoke run of the script.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
