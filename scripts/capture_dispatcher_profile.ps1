@@ -110,6 +110,18 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $Log = Join-Path $LogDir 'run.txt'
 
 function Stamp { (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
+# The repository stores text as LF (.gitattributes) and pre-commit rejects
+# mixed endings, but nearly every writer here emits CRLF: the profiler and
+# inspector (C++ text mode), Add-Content, ConvertTo-Json and Set-Content's
+# final newline. One pass at the end turns CRLF into LF. Latin-1 maps each
+# byte to one char and back, so the encoding is left untouched.
+function ConvertTo-LfBundle {
+    $latin1 = [System.Text.Encoding]::Latin1
+    Get-ChildItem -Path $Bundle -Recurse -File -Include *.csv, *.txt, *.json | ForEach-Object {
+        $text = [System.IO.File]::ReadAllText($_.FullName, $latin1)
+        if ($text.Contains("`r`n")) { [System.IO.File]::WriteAllText($_.FullName, $text.Replace("`r`n", "`n"), $latin1) }
+    }
+}
 function Log($msg) { $line = "$(Stamp) $msg"; Add-Content -Path $Log -Value $line; Write-Host $line }
 function CpuPct {
     $s = Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 -MaxSamples 1 -ErrorAction SilentlyContinue
@@ -207,7 +219,7 @@ try {
 finally {
     Release-Awake
 }
-if ($exitCode -ne 0) { Write-Host "Partial bundle kept at $Bundle; nothing copied to data\."; exit $exitCode }
+if ($exitCode -ne 0) { ConvertTo-LfBundle; Write-Host "Partial bundle kept at $Bundle; nothing copied to data\."; exit $exitCode }
 
 # ── METADATA AND COPY ────────────────────────────────────────────────────────
 # WMI can fail transiently ("A general error occurred", seen 2026-12-14 after
@@ -277,6 +289,7 @@ Capture notes:
 - [Add: machine, compiler, dependencies, quiet record, run-to-run spread.]
 "@ | Set-Content -Path (Join-Path $Bundle 'manifest.txt') -Encoding utf8NoBOM
 
+ConvertTo-LfBundle
 if ($Smoke) { Write-Host "Smoke run: bundle at $Bundle, not copied to data\."; exit 0 }
 $Tracked = Join-Path $ProjectRoot "data\profiles\dispatcher\$RunId"
 Copy-Item -Recurse -Path $Bundle -Destination $Tracked
