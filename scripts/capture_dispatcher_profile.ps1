@@ -210,8 +210,25 @@ finally {
 if ($exitCode -ne 0) { Write-Host "Partial bundle kept at $Bundle; nothing copied to data\."; exit $exitCode }
 
 # ── METADATA AND COPY ────────────────────────────────────────────────────────
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-$os = Get-CimInstance Win32_OperatingSystem
+# WMI can fail transiently ("A general error occurred", seen 2026-12-14 after
+# a 2.5 h capture): retry, then fall back, so the runs are never lost to it.
+function Get-CimRetry([string]$Class) {
+    foreach ($try in 1..3) {
+        try { return Get-CimInstance $Class -ErrorAction Stop | Select-Object -First 1 }
+        catch { Log "metadata: Get-CimInstance $Class failed (try $try): $_"; Start-Sleep -Seconds 5 }
+    }
+    return $null
+}
+$cpu = Get-CimRetry Win32_Processor
+if (-not $cpu) {
+    $cpu = [pscustomobject]@{
+        Name                      = (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -Name ProcessorNameString).ProcessorNameString
+        NumberOfCores             = 'unknown'
+        NumberOfLogicalProcessors = [int]$env:NUMBER_OF_PROCESSORS
+    }
+}
+$os = Get-CimRetry Win32_OperatingSystem
+if (-not $os) { $os = [pscustomobject]@{ Caption = 'Windows'; Version = [Environment]::OSVersion.Version.ToString() } }
 $meta = [ordered]@{
     captured_at_utc  = $Stamp
     run_id           = $RunId

@@ -99,8 +99,17 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   release notes. K gets two unsupported-floor warnings, one per library,
   and builds. libhmm, pylibhmm, pylibstats and ewcalc have not yet adopted
   the two floors (standards lists them). **Step 7 is under way: 7a (the
-  capture scripts) is done on dev. Next concrete step: one sitting per
-  machine, each starting with a smoke run of the script.** All of it is in
+  capture scripts) is done on dev. Z's sitting is done [DERIVED, Z,
+  2026-12-13]: L1 at `850e05a` (clang-cl 23.1.7, 0 warnings, 143/143;
+  cl.exe 143/143, libstats warning-free) and the kAvx512 spaced bundle
+  `2026-12-14T00-34-17Z_…_sha-850e05a` (3 runs, every gate passed, no
+  standby, cells >= 5 µs spread median 2.3%, p90 14%) and the AVX2-capped
+  bundle for K's direction check `2026-12-14T03-38-09Z_…_sha-850e05a`
+  (3 runs, every gate passed, no standby, spread median 0.8%, p90
+  7.8%; a transient WMI error after run 3 stopped the script's metadata
+  step, finished by hand, and the script now retries it). Both are in `data/profiles/dispatcher/`,
+  not yet committed. Next concrete step: K, I and M sittings, each
+  starting with a smoke run of the script.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
@@ -4609,7 +4618,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
       once (`--gate load:0.30` etc., `--wait-min 1`) to see it read a
       sane value. Fix any script fault on dev before step 4.
    3. **L1** on the head that will be captured ("The steps"). Expect 0
-      warnings and every test passing (140 at E4).
+      warnings and every test passing (143 at `850e05a`; 140 at E4).
    4. **Spaced capture**, three runs, the machine's gate:
       - I: `scripts/capture_dispatcher_profile.sh --build-dir <dir>
         --gate load:0.30 --expect-governor schedutil`

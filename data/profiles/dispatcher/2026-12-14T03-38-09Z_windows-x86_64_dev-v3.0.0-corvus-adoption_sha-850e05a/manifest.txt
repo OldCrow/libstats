@@ -1,0 +1,42 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-14T03-38-09Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a
+Captured at (UTC): 2026-12-14T03-38-09Z (script start; runs began 03:39Z, 04:34Z, 05:29Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end, clock probe)
+- logs/noise_run<i>.txt            (other processes' CPU, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.ps1: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, opted out of power throttling, display held on.
+- K's direction-check bundle: the kAvx2 tier on Z, built with
+  -DLIBSTATS_MAX_SIMD_TIER=AVX2 (tests and examples off); system_inspector
+  reads "AVX2 SIMD", metadata simd_tier_capped AVX2.
+- Machine Z: AMD Ryzen 7 7445HS (Zen 4, 6C/12T), Windows 11 Pro 10.0.26300,
+  on mains, display held on, user away.
+- Compiler: clang-cl 23.1.7, preset windows-clang-cl, Release,
+  build-clangcl-avx2, clean tree at 850e05a (L1 passed there with the
+  uncapped build: 143/143 ctest -LE "timing|benchmark").
+- Dependencies: corvus v1.2.1 (FetchContent), Highway 1.4.0.
+- Quiet record: each gate passed below 8% (run 1 2.4/2.6%, run 2 3.9/2.5%,
+  run 3 3.3/3.3%). Other processes during runs, sampled each minute: mean
+  0.06-0.07 cores, p95 0.07-0.08; two samples above 0.2: firefox 0.38 cores
+  at 00:27:50 (last minute of run 2) and BackgroundDownload 0.65 at
+  00:32:15 (run 3). No standby event. Clock probe 126.8-127.2 ms/pass
+  before each run and after. Runs took 3,246 s each.
+- Run-to-run spread, (max-min)/median of each cell's median over the 3 runs:
+  all 6,804 cells median 0.7%, p90 9.1%, p99 33%; the 5,740 cells >= 5 µs
+  median 0.8%, p90 7.8%, p99 25%.
+- The script's metadata step failed after run 3 (Get-CimInstance
+  Win32_Processor: "A general error occurred"); the runs were complete. The
+  metadata and copy tail was re-run by hand at 03:22 local (logged in
+  logs/run.txt), and the script now retries that query and falls back.
