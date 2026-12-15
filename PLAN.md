@@ -138,8 +138,12 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (`claude-desktop`, `cinnamon`) with no `top` or profiler, `metadata.json`
   parses, cache sizes non-zero; the real gate (`load:0.30 --wait-min 1`)
   read 2.12/1.79 then 1.23/1.04 and aborted with exit 2 as designed.
-  I owes the spaced `kAvx` capture, L2 and the floor spot-check. Next:
-  I's capture, and the M sitting, starting with a smoke run.** All of it is in
+  I's spaced `kAvx` bundle `2026-12-15T03-44-20Z_…_sha-d5a5044` (3 runs
+  of 4,515 s, every gate passed below load 0.30, no run at the 500,000
+  ceiling; cells >= 5 µs spread median 0.7%, p90 7%; bursts of
+  apt-show-versions and the flatpak updaters in run 1, `manifest.txt`).
+  I owes L2 and the floor spot-check. Next: I's L2, and the M sitting,
+  starting with a smoke run.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in

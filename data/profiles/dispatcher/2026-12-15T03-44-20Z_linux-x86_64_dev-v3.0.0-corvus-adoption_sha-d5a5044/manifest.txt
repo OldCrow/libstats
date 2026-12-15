@@ -1,0 +1,42 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044
+Captured at (UTC): 2026-12-15T03-44-20Z (script start; runs began 03:45Z, 05:03Z, 06:21Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end)
+- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.sh: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up.
+- Machine I: Ivy Bridge i7-3820QM (4C/8T, AVX, no FMA -> kAvx), Linux
+  Mint 22.3, kernel 7.0.0-44-generic, governor schedutil, quiet conditions
+  set by the user; claude-desktop was running (see the quiet record).
+- Compiler: GCC 13.3.0, Release, Ninja, build-ivb-adopt, clean rebuild,
+  clean tree at d5a5044 (code as 3fbe1b0; L1 passed there: 0 compiler
+  warnings, 139/139 ctest -LE "timing|benchmark"; backend std::execution
+  with TBB).
+- Dependencies: corvus v1.2.1 and Highway 1.4.0 (FetchContent), system
+  oneTBB 2021.11.0.
+- Quiet record: each gate passed below load 0.30 (run 1 0.25/0.21 after
+  about 1 min, run 2 0.29/0.25 after about 1.5 min, run 3 0.23/0.20 after
+  about 2 min); runs started at load 0.56, 0.51, 0.47. Load during runs
+  (median 1.32-1.35, max 2.5-3.1) includes the profiler's own pools.
+  Three single-sample bursts: apt-show-versions 85.1% with the flatpak
+  updaters at 72.3% and 69.3% (run 1, 23:43 local), apt-show-versions
+  97.0% (run 1, 00:00), claude-desktop 29.7% (run 3, 02:23); every other
+  sample's busiest process below 6%. Runs took 4,514-4,517 s each. No
+  run reported the 500,000 ceiling (largest V->P crossover 100,000), so
+  no --large.
+- Run-to-run spread, (max-min)/median of each cell's median over the 3
+  runs: all 6,804 cells median 0.7%, p90 7%, p99 30%; the 6,313 cells
+  >= 5 us the same.

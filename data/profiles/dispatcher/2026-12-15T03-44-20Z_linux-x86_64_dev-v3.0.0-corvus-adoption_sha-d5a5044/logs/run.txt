@@ -1,0 +1,21 @@
+2026-12-14 22:44:20 ==== capture 2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044 runs=3 gap_us=2000 large=false gate=load:0.30 dirty=0 cap= smoke=false
+2026-12-14 22:44:20 kernel=Linux 7.0.0-44-generic x86_64 governor=schedutil caffeinated=no
+2026-12-14 22:44:40 run 1 gate load=0.50,0.42 waiting
+2026-12-14 22:45:20 run 1 gate load=0.25,0.21 quiet
+2026-12-14 22:45:45 run 1 warm-up 25s discarded
+2026-12-14 22:45:45 run 1 start load=0.56
+2026-12-15 00:01:02 run 1 end exit=0 csv_lines=6805 4517s load=1.33
+2026-12-15 00:01:22 run 2 gate load=1.12,0.95 waiting
+2026-12-15 00:02:02 run 2 gate load=0.57,0.48 waiting
+2026-12-15 00:02:43 run 2 gate load=0.29,0.25 quiet
+2026-12-15 00:03:08 run 2 warm-up 25s discarded
+2026-12-15 00:03:08 run 2 start load=0.51
+2026-12-15 01:18:22 run 2 end exit=0 csv_lines=6805 4514s load=2.05
+2026-12-15 01:18:42 run 3 gate load=1.73,1.46 waiting
+2026-12-15 01:19:22 run 3 gate load=0.89,0.75 waiting
+2026-12-15 01:20:02 run 3 gate load=0.45,0.38 waiting
+2026-12-15 01:20:42 run 3 gate load=0.23,0.20 quiet
+2026-12-15 01:21:07 run 3 warm-up 25s discarded
+2026-12-15 01:21:07 run 3 start load=0.47
+2026-12-15 02:36:22 run 3 end exit=0 csv_lines=6805 4515s load=1.69
+2026-12-15 02:36:22 ==== capture end exit=0
