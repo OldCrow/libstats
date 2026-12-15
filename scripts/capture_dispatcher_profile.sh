@@ -193,14 +193,15 @@ wait_quiet() {
     ps -Ao pcpu,comm | sort -rn | head -5 >>"$LOG"
     return 1
 }
-# The load average and the three busiest processes over 1 s, the profiler excluded.
+# The load average and the three busiest processes over 1 s, the profiler and the top sampler
+# itself excluded (top reads its own CPU at 13-14% on K, and led every sample).
 noise_sample() {
     local top3
     if [ "$OS_NAME" = linux ]; then
         top3="$(top -b -n 2 -d 1 -w 200 | awk '/^top -/{blk++} blk==2 && $1 ~ /^[0-9]+$/ {print $12, $9}' \
-            | grep -v '^strategy_prof' | head -3 | paste -sd, -)"
+            | grep -Ev '^(strategy_prof|top )' | head -3 | paste -sd, -)"
     else
-        top3="$(top -l 2 -s 1 -n 4 -o cpu -stats command,cpu | tail -4 | grep -v '^strategy_prof' | head -3 \
+        top3="$(top -l 2 -s 1 -n 6 -o cpu -stats command,cpu | tail -6 | grep -Ev '^(strategy_prof|top )' | head -3 \
             | awk '{print $1, $NF}' | paste -sd, -)"
     fi
     echo "$(date '+%Y-%m-%d %H:%M:%S') load=$(load1) top3: $top3" >>"$1"
