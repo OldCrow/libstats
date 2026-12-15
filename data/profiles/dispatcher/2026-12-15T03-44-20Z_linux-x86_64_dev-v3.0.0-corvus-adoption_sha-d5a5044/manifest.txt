@@ -19,8 +19,9 @@ Capture notes:
   `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
   and a 25 s discarded warm-up.
 - Machine I: Ivy Bridge i7-3820QM (4C/8T, AVX, no FMA -> kAvx), Linux
-  Mint 22.3, kernel 7.0.0-44-generic, governor schedutil, quiet conditions
-  set by the user; claude-desktop was running (see the quiet record).
+  Mint 22.3, kernel 7.0.0-44-generic, governor schedutil, Claude Desktop
+  closed; its background agent process (claude-desktop in the noise
+  logs) kept running.
 - Compiler: GCC 13.3.0, Release, Ninja, build-ivb-adopt, clean rebuild,
   clean tree at d5a5044 (code as 3fbe1b0; L1 passed there: 0 compiler
   warnings, 139/139 ctest -LE "timing|benchmark"; backend std::execution
