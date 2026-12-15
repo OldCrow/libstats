@@ -147,8 +147,17 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   against `allow_AVX.csv` 0 failing (26,301 scored, 3,039 matched). Only
   the AVX block's banner moves: I's Cauchy L2 was done on 2026-11-29 at
   `1eb88ab`, so its seven `cauchy` rows already read the v2.5.1 AVX
-  figures. I owes only the floor spot-check, after derivation. Next: the
-  M sitting, starting with a smoke run.** All of it is in
+  figures. I owes only the floor spot-check, after derivation. M's
+  sitting is under way [DERIVED, M, 2026-12-15]: L1 at `74a176b`
+  (AppleClang 21.0.0, Release, Ninja, clean rebuild; 0 compiler
+  warnings; NEON; 139/139; GCD, `test_parallel_backend_selection` 3 pass,
+  the OpenMP case skips). Smoke run of the `.sh` passed on arm64:
+  `caffeinated=1`, gate, warm-up, `run 1 end exit=0` (Uniform 101 s),
+  `noise_run1.txt` names real processes, `metadata.json` parses; the
+  real gate (`cpu:15 --wait-min 1`) read 14.3/13.2 with the desk in use
+  and passed, so `cpu:15` alone does not exclude a user at the machine.
+  Next on M: the spaced `kNeon` capture, then L2 (mpmath is not
+  installed here).** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
