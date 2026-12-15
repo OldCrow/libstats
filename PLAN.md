@@ -117,8 +117,15 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   end exit=0` (Uniform 103 s), `top -l` names real processes,
   `metadata.json` parses, cache sizes non-zero; the real gate
   (`load:2.0 --wait-min 1`) read 2.21/2.02 and aborted with exit 2 as
-  designed. K's spaced capture is next. Then the I and M sittings, each
-  starting with a smoke run of the script.** All of it is in
+  designed. K's spaced `kAvx2` bundle
+  `2026-12-14T21-01-41Z_…_sha-ca031b6` (3 runs of 3,737 s, every gate
+  passed below load 2.0, no run at the 500,000 ceiling; cells >= 5 µs
+  spread median 3.9%, p90 11%; three one-minute bursts of biomesyncd or
+  NewsToday2, `manifest.txt`). K's L2 at `ca031b6`: 26,882 rows, 0
+  contract violations, only the banner and the seven `cauchy` rows move,
+  to the "v2.5.1" AVX2 figures. K owes only the floor spot-check, after
+  derivation. Next: the I and M sittings, each starting with a smoke run
+  of the script.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in

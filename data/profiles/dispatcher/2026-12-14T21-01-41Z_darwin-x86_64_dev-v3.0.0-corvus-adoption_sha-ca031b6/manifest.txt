@@ -1,0 +1,41 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6
+Captured at (UTC): 2026-12-14T21-01-41Z (script start; runs began 21:03Z, 22:06Z, 23:11Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end)
+- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.sh: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, under caffeinate.
+- Machine K: MacBook Pro 14,1, Kaby Lake i7-7820HQ (4C/8T, AVX2+FMA ->
+  kAvx2), macOS 13.7.8, on mains, screen allowed to lock, user away.
+- Compiler: AppleClang 15.0.0 (below the supported floor of 16; builds),
+  preset release, Ninja, Release, build-release, clean tree at ca031b6
+  (code as b24de37; L1 passed there: 0 compiler warnings, 139/139 ctest
+  -LE "timing|benchmark", Z's 143 less the four Windows-only
+  test_pool_unload_windows_*; backend GCD).
+- Dependencies: corvus v1.2.1 (FetchContent), system Highway 1.4.0.
+- Quiet record: each gate passed below load 2.0 (run 1 1.63/1.90 after
+  about 1.5 min, run 2 1.81/1.77 at once, run 3 1.85/1.64 after about
+  1.5 min); runs started at load 1.86, 1.64, 1.64. Load during runs
+  (median 2.5-2.7, max 3.7-5.5) includes the profiler's own pools. The
+  busiest other process in a minute sample is the `top` sampler itself
+  (13-14%; the macOS branch does not exclude it). Three single-sample
+  bursts: biomesyncd 84.5% (run 2, 17:26) and 92.2% (run 3, 18:23),
+  NewsToday2 65.2% (run 2, 18:05); every other sample below 11%.
+  Runs took 3,736-3,737 s each. No run reported the 500,000 ceiling
+  (largest V->P crossover 20,480), so no --large.
+- Run-to-run spread, (max-min)/median of each cell's median over the 3
+  runs: all 6,804 cells median 4.1%, p90 12%, p99 30%; the 6,240 cells
+  >= 5 us median 3.9%, p90 11%, p99 24%.
