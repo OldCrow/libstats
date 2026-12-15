@@ -128,8 +128,18 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (`6c71f44`, CI green: it led every sample of K's bundle at 13-14%;
   macOS checked by a smoke run on K, Linux only on synthetic `top -b`
   output, so I's smoke run reads `noise_run1.txt` for real process names
-  and no `top`). Next: the I and M sittings, each starting with a smoke
-  run of the script.** All of it is in
+  and no `top`). I's sitting is under way [DERIVED, I, 2026-12-15]: L1
+  at `3fbe1b0` (GCC 13.3.0, Release, Ninja, clean rebuild; 0 compiler
+  warnings, only Highway's own CMP0111 deprecation at configure; AVX, no
+  FMA; 139/139; `LIBSTATS_HAS_TBB`, so `std::execution` with TBB). Smoke
+  run of the `.sh` passed, its first run on a real Linux build:
+  `governor=schedutil`, `/proc/stat` gate `cpu=6.1,7.7`, warm-up, `run 1
+  end exit=0` (Uniform 103 s), `noise_run1.txt` names real processes
+  (`claude-desktop`, `cinnamon`) with no `top` or profiler, `metadata.json`
+  parses, cache sizes non-zero; the real gate (`load:0.30 --wait-min 1`)
+  read 2.12/1.79 then 1.23/1.04 and aborted with exit 2 as designed.
+  I owes the spaced `kAvx` capture, L2 and the floor spot-check. Next:
+  I's capture, and the M sitting, starting with a smoke run.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
