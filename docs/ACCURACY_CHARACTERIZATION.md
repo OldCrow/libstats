@@ -1852,7 +1852,7 @@ Sweep banner: `commit=cfbb992  isa=NEON  date=2026-11-21`
 
 ## Generated tables: AVX
 
-Sweep banner: `commit=1eb88ab  isa=AVX  date=2026-11-29`
+Sweep banner: `commit=5210c0f  isa=AVX  date=2026-12-15`
 
 ### bernoulli
 

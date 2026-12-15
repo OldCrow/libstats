@@ -142,8 +142,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   of 4,515 s, every gate passed below load 0.30, no run at the 500,000
   ceiling; cells >= 5 µs spread median 0.7%, p90 7%; bursts of
   apt-show-versions and the flatpak updaters in run 1, `manifest.txt`).
-  I owes L2 and the floor spot-check. Next: I's L2, and the M sitting,
-  starting with a smoke run.** All of it is in
+  I's L2 at `5210c0f` (the code of `3fbe1b0`): 26,882 rows, 200
+  self-checks, 0 contract violations, 0 oracle fallbacks; row gate
+  against `allow_AVX.csv` 0 failing (26,301 scored, 3,039 matched). Only
+  the AVX block's banner moves: I's Cauchy L2 was done on 2026-11-29 at
+  `1eb88ab`, so its seven `cauchy` rows already read the v2.5.1 AVX
+  figures. I owes only the floor spot-check, after derivation. Next: the
+  M sitting, starting with a smoke run.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
