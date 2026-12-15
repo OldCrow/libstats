@@ -124,8 +124,12 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   NewsToday2, `manifest.txt`). K's L2 at `ca031b6`: 26,882 rows, 0
   contract violations, only the banner and the seven `cauchy` rows move,
   to the "v2.5.1" AVX2 figures. K owes only the floor spot-check, after
-  derivation. Next: the I and M sittings, each starting with a smoke run
-  of the script.** All of it is in
+  derivation. The `.sh` noise sampler now leaves out `top` itself
+  (`6c71f44`, CI green: it led every sample of K's bundle at 13-14%;
+  macOS checked by a smoke run on K, Linux only on synthetic `top -b`
+  output, so I's smoke run reads `noise_run1.txt` for real process names
+  and no `top`). Next: the I and M sittings, each starting with a smoke
+  run of the script.** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
