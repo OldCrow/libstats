@@ -1,0 +1,53 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87
+Captured at (UTC): 2026-12-16T20-24-46Z (script start; runs began 20:26Z, 21:22Z, 22:18Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end)
+- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.sh: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, under caffeinate.
+- Machine M: Mac mini (Macmini9,1), Apple M1 (4P+4E, NEON -> kNeon),
+  macOS 27.3, on mains. Launched as a launchd one-shot job, so it
+  outlived the Claude app (an app relaunch killed an earlier launch).
+- Compiler: AppleClang 21.0.0 (clang-2100.5.3.3), SDK 27.3, preset release,
+  Ninja, Release, build-release rebuilt clean after the macOS 27.3 update,
+  clean tree at 9aeeb87 (code as 74a176b; L1 passed there: 0 compiler
+  warnings, 139/139 ctest -LE "timing|benchmark"; backend GCD).
+- Dependencies: corvus v1.2.1 (FetchContent), system Highway 1.4.0.
+- Quiet method [user]: 19 user processes held stopped (SIGSTOP, re-sent
+  every 5 s) for the whole capture: mediaanalysisd, corespotlightd,
+  spotlightknowledged(.updater), mdworker_shared, storeuid, CGPDFService,
+  VTEncoder/VTDecoderXPCService, photolibraryd, photoanalysisd, OneDrive,
+  contactsd, AddressBookSourceSync, Bartender 7, FollowUpUI, Siri AI,
+  Siri, Grammarly Desktop Helper; siriactionsd likewise from 15:26:07
+  local (20 s into run 1's warm-up); all resumed at the end. Backblaze's
+  com.backblaze.bzserv LaunchDaemon booted out, Carbon Copy Cloner and
+  Time Machine paused.
+- Quiet record: run 1's gate waited about 1 min (21.2/22.9%, then
+  14.7/11.3%); runs 2 and 3 passed at once (5.2/7.1%, 4.3/5.0%). Runs
+  started at load 2.79, 2.48, 2.53. Load during runs (median 2.4-2.7,
+  max 3.7-4.6) includes the profiler's own threads. Samples >= 15% from
+  another process: WindowServer 17-45% in 14 samples across the runs,
+  launchd 15-16% (3), replicatord 21.0% (run 1, 16:15), and one burst,
+  softwareupdated 72.2% (run 2, 16:37 local, during Beta/ChiSquared).
+  Runs took 3,335-3,336 s each. No run reported the 500,000 ceiling
+  (largest V->P crossover 200,000), so no --large.
+- Run-to-run spread, (max-min)/median of each cell's median over the 3
+  runs: all 6,804 cells median 0.3%, p90 3%, p99 16%; the 5,884 cells
+  >= 5 us median 0.3%, p90 3%, p99 16%. Uniform (p90 15%) and Geometric
+  (13%) spread most in both M bundles, so their cheap kernels, not noise.
+- Supersedes M's first bundle 2026-12-16T12-29-05Z_..._sha-423b697 (not
+  committed): Backblaze's hourly bztransmit burst (~83% of a core)
+  struck every run there.

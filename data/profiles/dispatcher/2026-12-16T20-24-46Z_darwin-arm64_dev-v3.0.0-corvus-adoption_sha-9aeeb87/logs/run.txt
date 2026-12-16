@@ -1,0 +1,16 @@
+2026-12-16 15:24:46 ==== capture 2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87 runs=3 gap_us=2000 large=false gate=cpu:15 dirty=0 cap= smoke=false
+2026-12-16 15:24:46 kernel=Darwin 27.3.0 arm64 governor=n/a caffeinated=1
+2026-12-16 15:25:07 run 1 gate cpu=21.2,22.9 waiting
+2026-12-16 15:25:47 run 1 gate cpu=14.7,11.3 quiet
+2026-12-16 15:26:12 run 1 warm-up 25s discarded
+2026-12-16 15:26:12 run 1 start load=2.79
+2026-12-16 16:21:47 run 1 end exit=0 csv_lines=6805 3335s load=2.84
+2026-12-16 16:22:08 run 2 gate cpu=5.2,7.1 quiet
+2026-12-16 16:22:33 run 2 warm-up 25s discarded
+2026-12-16 16:22:33 run 2 start load=2.48
+2026-12-16 17:18:08 run 2 end exit=0 csv_lines=6805 3335s load=3.01
+2026-12-16 17:18:28 run 3 gate cpu=4.3,5.0 quiet
+2026-12-16 17:18:53 run 3 warm-up 25s discarded
+2026-12-16 17:18:53 run 3 start load=2.53
+2026-12-16 18:14:29 run 3 end exit=0 csv_lines=6805 3336s load=2.85
+2026-12-16 18:14:29 ==== capture end exit=0

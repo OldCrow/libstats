@@ -170,8 +170,13 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   elsewhere; CCC (76%) and `logd` (95%) bursts besides. **Decided [user,
   2026-12-16]: redo the whole capture** (one bundle, no merge for the
   derivation) with Backblaze's `com.backblaze.bzserv` LaunchDaemon booted
-  out and CCC paused for the run. Then L2 (mpmath in
-  `~/Development/libstats-venv`).** All of it is in
+  out and CCC paused for the run. **M's `kNeon` bundle is in [DERIVED, M,
+  2026-12-16]:** `2026-12-16T20-24-46Z_…_sha-9aeeb87`, 3 runs of
+  3,335–3,336 s, every gate passed, no run at the 500,000 ceiling (largest
+  V→P 200,000); spread all 6,804 cells median 0.3%, p90 3%, p99 16% (the
+  superseded bundle read 0.5/4/20%); one burst, `softwareupdated` 72% for
+  one sample in run 2. M owes L2 next (mpmath in
+  `~/Development/libstats-venv`). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
