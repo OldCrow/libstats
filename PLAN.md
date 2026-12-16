@@ -156,8 +156,22 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   `noise_run1.txt` names real processes, `metadata.json` parses; the
   real gate (`cpu:15 --wait-min 1`) read 14.3/13.2 with the desk in use
   and passed, so `cpu:15` alone does not exclude a user at the machine.
-  Next on M: the spaced `kNeon` capture, then L2 (mpmath is not
-  installed here).** All of it is in
+  M's first spaced `kNeon` bundle `2026-12-16T12-29-05Z_…_sha-423b697`
+  (superseded, not committed; kept outside the repo in
+  `~/Development/libstats-m-2026-12-15/`; macOS updated to 27.3 before it, so `build-release` was
+  rebuilt clean on SDK 27.3: 0 warnings, 139/139): 3 runs of 3,335–3,339 s,
+  every gate passed, no run at the 500,000 ceiling (largest V→P 200,000,
+  Uniform LogPDF); cells >= 5 µs spread median 0.6%, p90 4%. Launched
+  under launchd with 19 user processes suspended [user]: an app relaunch
+  killed the first launch from a Bash call at 17:19 on 2026-12-15.
+  Backblaze was not paused: `bztransmit` at ~83% of a core for 1–9 min at
+  about :08 past each hour, so on the same stretch of every run; Laplace,
+  Cauchy, Logistic and Gumbel read p90 spread 8–12% against 2–4%
+  elsewhere; CCC (76%) and `logd` (95%) bursts besides. **Decided [user,
+  2026-12-16]: redo the whole capture** (one bundle, no merge for the
+  derivation) with Backblaze's `com.backblaze.bzserv` LaunchDaemon booted
+  out and CCC paused for the run. Then L2 (mpmath in
+  `~/Development/libstats-venv`).** All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
