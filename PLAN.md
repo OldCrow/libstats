@@ -187,6 +187,21 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   floor spot-check needs no sitting. Next: each machine's A/B sitting,
   in any order** ("Deriving" in the runbook). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
+- **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
+  2026-12-16; a release gate].** Every decision on dispatch and
+  crossover profiling (what a row and a cost are keyed on, how they
+  are measured, derived and verified) must be settled and verified
+  correct for v3.0.0. v3.1.0 and later add distributions: new tables
+  for new distributions are expected, but re-deriving the whole profile
+  across the ISA fleet because of a design fault is not, since its cost
+  grows with every distribution and every ISA. Later releases may make
+  corrections, not redesigns. **When step 7 ends, take stock**: if
+  anything about dispatch is still uncertain, stop and plan its fix
+  before v3.0.0 ships. Open input: #353 (rows and costs are measured
+  at one parameter point per type; Bernoulli and Geometric dispatch on
+  Binomial's and NegBinomial's rows at 30–230× their own CDF cost). #353
+  is a v3.0.0 decision: a fix, or a verified decision that the per-type
+  design stands, with its bounds stated.
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
   the order of work ("Best-practice review of the pool" under "Pool
@@ -4826,8 +4841,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      changes nothing in either binary, so the old A/B could not see it;
      the judge labels such rows `PASS->NAME` (Bernoulli → Binomial;
      Erlang, InverseGamma PDF/LogPDF → Gamma) and gives them no DISPATCH
-     flag. [OPEN, user] whether Bernoulli should dispatch on its own row:
-     a library change, outside step 7.
+     flag (also Geometric → NegBinomial, ChiSquared → Gamma, Cauchy
+     LogPDF → StudentT, from the code). The design question, including
+     parameter-dependent cost in general, is #353, a v3.0.0 decision
+     ("Dispatch is settled in v3.0.0" in the status block).
      **Time per sitting [DERIVED from the bench on K: 102 s per case per
      run, spaced, all three ops; heavier rows and slower machines more]**:
      cases × 102 s × 4 runs, plus about 15 min of gates and warm-ups. Z
