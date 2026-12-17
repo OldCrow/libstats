@@ -107,8 +107,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   bundle for K's direction check `2026-12-14T03-38-09Z_…_sha-850e05a`
   (3 runs, every gate passed, no standby, spread median 0.8%, p90
   7.8%; a transient WMI error after run 3 stopped the script's metadata
-  step, finished by hand, and the script now retries it). Both are in `data/profiles/dispatcher/`,
-  not yet committed. K's sitting is under way [DERIVED, K,
+  step, finished by hand, and the script now retries it). Both are
+  committed (`71ea269`). K's sitting is under way [DERIVED, K,
   2026-12-14]: L1 at `b24de37` (AppleClang 15.0.0, Release, Ninja; 0
   compiler warnings, the two expected below-floor CMake warnings; AVX2 +
   FMA; 139/139, Z's 143 less the four Windows-only
