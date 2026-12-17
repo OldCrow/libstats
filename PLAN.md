@@ -4814,16 +4814,20 @@ From the four L7 results and Z's `pool_wake_bench` run.
      **Smoke on K [DERIVED, K, 2026-12-16; dirty tree, before the
      commit]**: both trees built with 0 warnings, gate, warm-up and noise
      log as in the capture, one case (Bernoulli) 103 s a run, judge
-     ran. **Finding [OPEN, user; not an A/B question]: Bernoulli's own
-     rows do not set its dispatch.** Its batch calls are Binomial's
-     (`← BINOMIAL(14)`), with Binomial's row and cost (kAvx2 4096 on
-     every op; CDF cost 785 ns/element), so AUTO sends a Bernoulli CDF
-     batch PARALLEL at 4,096, where it runs 2.37× slower than
-     VECTORIZED (1.11× at 12,288; PARALLEL first wins at 16,384–20,480);
-     LogPDF 1.13× at 4,096. The judge labels such rows `PASS->NAME`
-     (Bernoulli → Binomial; Erlang and InverseGamma PDF/LogPDF → Gamma)
-     and gives them no DISPATCH flag. Whether Bernoulli should dispatch
-     on its own row is a library change, outside step 7.
+     ran. **Seen again, not new: Bernoulli dispatches on Binomial's row**
+     (L5 on M, 2026-11-22: "a dispatch change, not a row; not acted
+     on"; the header has said "pure pass-through" since 2026-10-14). The
+     smoke measures its size on kAvx2, spaced: Binomial's row (4096) and
+     cost (CDF 785 ns/element, profiled at n = 20) send a Bernoulli CDF
+     batch PARALLEL at 4,096, where forced PARALLEL is 2.37× slower than
+     VECTORIZED (Bernoulli's own CDF cost is 8.71 ns/element; PARALLEL
+     first wins at 16,384–20,480); LogPDF 1.13× at 4,096. One ungated
+     smoke pass at load 3–5: the size is provisional. A Bernoulli row
+     changes nothing in either binary, so the old A/B could not see it;
+     the judge labels such rows `PASS->NAME` (Bernoulli → Binomial;
+     Erlang, InverseGamma PDF/LogPDF → Gamma) and gives them no DISPATCH
+     flag. [OPEN, user] whether Bernoulli should dispatch on its own row:
+     a library change, outside step 7.
      **Time per sitting [DERIVED from the bench on K: 102 s per case per
      run, spaced, all three ops; heavier rows and slower machines more]**:
      cases × 102 s × 4 runs, plus about 15 min of gates and warm-ups. Z
