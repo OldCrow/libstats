@@ -39,6 +39,15 @@ from collections import defaultdict
 FORKS = {"kAvx512": 8192, "kAvx2": 4096, "kAvx": 4096, "kNeon": 2048}
 OPS = {"PDF": "pdf", "LogPDF": "logpdf", "CDF": "cdf"}
 NEVER = float("inf")
+# Batch calls that forward to another distribution's span overload, so dispatch reads that row, not
+# their own (from the code: bernoulli.h, geometric.h, chi_squared.h, erlang.h/.cpp, cauchy.cpp,
+# inverse_gamma.cpp). The header's comments mark only some of them.
+DELEGATES = {
+    ("bernoulli", op): "BINOMIAL" for op in ("PDF", "LogPDF", "CDF")
+} | {("geometric", op): "NEGATIVE_BINOMIAL" for op in ("PDF", "LogPDF", "CDF")} | {
+    ("chisquared", op): "GAMMA" for op in ("PDF", "LogPDF", "CDF")
+} | {("erlang", op): "GAMMA" for op in ("PDF", "LogPDF", "CDF")} | {
+    ("inversegamma", "PDF"): "GAMMA", ("inversegamma", "LogPDF"): "GAMMA", ("cauchy", "LogPDF"): "STUDENT_T"}
 ROW = re.compile(r"(\w+)\s+(PDF|LogPDF|CDF)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+"
                  r"(KEEP \w+|CHANGE \w+|CHANGE|SKIP \w+)\s+(\S+)\s")
 
@@ -114,7 +123,7 @@ def main():
     fork = FORKS[table]
     # Delegation is in the code, the same on every tier; a marker missing from one table's comments
     # (kNeon's InverseGamma) is taken from the others.
-    passes = {}
+    passes = dict(DELEGATES)
     for t in (FORKS if a.header else ()):
         passes.update(pass_through(a.header, t))
     data, gaps = load_csvs(a.csvs)
