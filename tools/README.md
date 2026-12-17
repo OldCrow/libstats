@@ -27,7 +27,7 @@ Quick reference for the actively useful tools in `tools/`.
 ### Benches (`tools/bench/`)
 - `v242_cost_bench.cpp` — per-element cost of the paths v2.5.0 changed, built once against a v2.4.1 tree and once against this branch (build steps in its header comment)
 - `v242_compare.py` — joins the two CSVs and reports the rows that moved
-- `table_ab_bench.cpp` — AUTO against forced VECTORIZED and PARALLEL for every distribution's batch pdf/logpdf/cdf, built against two trees that differ only in `dispatch_thresholds.h`, to check a threshold-table change (build steps in its header comment)
+- `table_ab_bench.cpp` — AUTO against forced VECTORIZED and PARALLEL for every distribution's batch pdf/logpdf/cdf on the profiler's 28-size grid, built against two trees that differ only in `dispatch_thresholds.h`, to check a threshold-table change; `--gap-us 2000` times it spaced, as the v3.0.0 tables were captured. `scripts/table_ab_run.sh` builds and runs it behind the quiet gate and `scripts/table_ab_judge.py` rules on each changed row (build steps in its header comment)
 
 ### Header-analysis tools
 These remain useful for include and compilation-health work:

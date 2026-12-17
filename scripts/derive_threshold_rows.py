@@ -38,7 +38,15 @@ Per (distribution, operation) row, in order:
 For kAvx2 and kAvx, each CHANGE row reports whether Z's capped same-tier candidate moves in the same
 direction relative to the table (earlier, later, NEVER); rows where Z disagrees are flagged.
 
+v3.0.0 (step 7, user 2026-12-16): TABLES are the four spaced bundles, and rule 2 and the four decision
+sets (DROP_OVERRIDE, KEEP_ROW, TAKE_CANDIDATE, BENCH_CROSSOVER) do not apply: their evidence is from
+back-to-back captures before #320, at margin 1, with the polling pool. Every row that moves goes to the
+spaced table A/B (scripts/table_ab_run.sh, scripts/table_ab_judge.py). `--legacy` restores the
+pre-v3.0.0 configuration (TABLES_PRE_V300, rule 2 and the decision sets); with `--margin 1` it
+reproduces the earlier output byte for byte (the self-test).
+
 Usage: derive_threshold_rows.py [--header PATH] [--out DIR] [--tables kNeon,kAvx2,...] [--margin 1.25]
+                                [--legacy]
 Writes <out>/rows_<table>.txt (every row and its decision), <out>/summary.txt and
 <out>/dispatch_thresholds.h.proposed (the header with the CHANGE rows applied, comments untouched).
 """
@@ -56,7 +64,7 @@ NEVER, OPS, INF = ac.NEVER, ac.OPS, float("inf")
 MARGIN = ac.MARGIN  # set by --margin; every bundle a derivation reads uses the same rule
 
 # table -> (new bundle, previous bundle, fork value to encode, fork zone upper bound, Z direction bundle)
-TABLES = OrderedDict([
+TABLES_PRE_V300 = OrderedDict([
     ("kAvx512", dict(new="2026-11-24T07-53-40Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-164cbce",
                      prev="2026-10-14T02-41-05Z_windows-x86_64_dev-v2.4.2_sha-df78931",
                      fork=8192, fork_zone=8192, confirm=None, machine="Z (Zen 4, clang-cl)")),
@@ -87,7 +95,37 @@ TABLES = OrderedDict([
                      head="v3.0.0 corvus-adoption head (cfbb992) from the native bundle",
                      machine="M (M1, AppleClang 21)")),
 ])
+# v3.0.0: the step 7 spaced bundles (gap 2000 us); prev is each table's previous new (used only for the
+# "already overrode" note now that rule 2 is off); kAvx2's direction check is Z's AVX2-capped spaced bundle.
+TABLES_V300 = OrderedDict([
+    ("kAvx512", dict(new="2026-12-14T00-34-17Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a",
+                     prev="2026-11-24T07-53-40Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-164cbce",
+                     fork=8192, fork_zone=8192, confirm=None, machine="Z (Zen 4, clang-cl)",
+                     date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
+                     rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
+    ("kAvx2",   dict(new="2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6",
+                     prev="2026-10-13T13-11-55Z_darwin-x86_64_dev-v2.4.2_sha-d1adc95",
+                     fork=4096, fork_zone=6144,
+                     confirm="2026-12-14T03-38-09Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a",
+                     machine="K (Kaby Lake, AppleClang 15)",
+                     date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
+                     rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
+    ("kAvx",    dict(new="2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044",
+                     prev="2026-11-21T21-09-06Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-cfbb992",
+                     fork=4096, fork_zone=4096, confirm=None, machine="I (Ivy Bridge, GCC 13.3), native AVX",
+                     date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
+                     rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
+    ("kNeon",   dict(new="2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87",
+                     prev="2026-11-22T17-20-47Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-cfbb992",
+                     fork=2048, fork_zone=2048, confirm=None, machine="M (M1, AppleClang 21)",
+                     date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
+                     rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
+])
+TABLES = TABLES_V300
+LEGACY = False  # --legacy: TABLES_PRE_V300, rule 2 and the decision sets (pre-v3.0.0 behaviour)
+
 NAME_MAP = {"negbinomial": "negativebinomial"}  # CSV name -> header row name, after norm()
+# The four decision sets below hold pre-v3.0.0 evidence and apply only under --legacy.
 # Rows exempted from rule 2 (KEEP override) by the user's decision, with the reason recorded.
 DROP_OVERRIDE = {
     ("kNeon", "VonMises", "PDF"): "user 2026-10-14: the 100k override argued from the pre-#111 CDF; 25k measured 2026-10-05 and 2026-10-14; AUTO 1.4x behind PARALLEL at 1e5 (AB_RESULTS)",
@@ -259,29 +297,33 @@ def derive(table, cfg, header, grid_hint=None):
             sp = spread(vals)
             zdir = direction(ac.candidate(row_values(conf, dist, op)), t, grid) if conf else "-"
             note = ""
-            if (table, dist, op) in BENCH_CROSSOVER:
-                pick, ev = BENCH_CROSSOVER[(table, dist, op)]
+            if not LEGACY:
+                bench_x, take_c, keep_r, drop_o = {}, {}, {}, {}
+            else:
+                bench_x, take_c, keep_r, drop_o = BENCH_CROSSOVER, TAKE_CANDIDATE, KEEP_ROW, DROP_OVERRIDE
+            if (table, dist, op) in bench_x:
+                pick, ev = bench_x[(table, dist, op)]
                 decision, proposed = "CHANGE bench", pick
                 note = "bench crossover: " + ev
-            elif (table, dist, op) in TAKE_CANDIDATE:
+            elif (table, dist, op) in take_c:
                 pick = cand
                 if pick != NEVER and pick <= cfg["fork_zone"]:
                     pick = cfg["fork"]
                 decision, proposed = "CHANGE taken", pick
-                note = "candidate taken: " + TAKE_CANDIDATE[(table, dist, op)]
+                note = "candidate taken: " + take_c[(table, dist, op)]
             elif ac.within_one_step(grid, cand, t):
                 decision, proposed = "KEEP ok", t
-            elif (table, dist, op) in KEEP_ROW:
+            elif (table, dist, op) in keep_r:
                 decision, proposed = "KEEP judgment", t
-                note = KEEP_ROW[(table, dist, op)]
-            elif ac.within_one_step(grid, cand, pcand) and (table, dist, op) not in DROP_OVERRIDE \
+                note = keep_r[(table, dist, op)]
+            elif LEGACY and ac.within_one_step(grid, cand, pcand) and (table, dist, op) not in drop_o \
                     and not (t != NEVER and t < cfg["fork"]):
                 decision, proposed = "KEEP override", t
                 note = "measures as before; table comment stands unless stale" if has_comment else "measures as before; no comment on the row"
             else:
                 pick = cand
-                if (table, dist, op) in DROP_OVERRIDE:
-                    note = "override dropped: " + DROP_OVERRIDE[(table, dist, op)]
+                if (table, dist, op) in drop_o:
+                    note = "override dropped: " + drop_o[(table, dist, op)]
                 elif t != NEVER and t < cfg["fork"] and ac.within_one_step(grid, cand, pcand):
                     note = f"table {fmt(t)} is below the fork value {cfg['fork']}: not a measured crossover, so not an override"
                 if sp > ac.SPREAD_LIMIT:
@@ -364,7 +406,7 @@ def apply(header_text, table, cfg, rows):
         lines[i:j + 1] = [lines[i][:m.end()] + ", ".join(vals) + "}" + rest]
     note = (f"// {date}: rows re-derived at the {cfg.get('head', 'v2.5.0 head from the R8 bundle')}\n"
             f"// {cfg['new']}\n"
-            f"// by scripts/derive_threshold_rows.py (PLAN.md R8, the 2026-10-14 rules; fork value {cfg['fork']}).\n"
+            f"// by scripts/derive_threshold_rows.py ({cfg.get('rules', 'PLAN.md R8, the 2026-10-14 rules')}; fork value {cfg['fork']}).\n"
             f"// A row marked \"{date}:\" names its old and new values; the prose after the marker\n"
             f"// predates the re-derivation and describes the older measurement.\n")
     if n and not any(note.splitlines()[0].strip() in l for l in lines[max(0, start - 8):start]):
@@ -376,11 +418,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--header", default=HEADER)
     ap.add_argument("--out", default=os.path.join(REPO, "build-rows"))
-    ap.add_argument("--tables", default=",".join(TABLES))
+    ap.add_argument("--tables", default=None, help="comma-separated (default: every table)")
     ap.add_argument("--margin", type=float, default=ac.MARGIN,
                     help="PARALLEL wins when PARALLEL x margin <= VECTORIZED (default %(default)s; 1 = the earlier rule)")
+    ap.add_argument("--legacy", action="store_true",
+                    help="pre-v3.0.0 configuration: TABLES_PRE_V300, rule 2 and the decision sets")
     a = ap.parse_args()
-    global MARGIN
+    global MARGIN, TABLES, LEGACY
+    if a.legacy:
+        TABLES, LEGACY = TABLES_PRE_V300, True
+    if a.tables is None:
+        a.tables = ",".join(TABLES)
     if a.margin < 1.0:
         ap.error("--margin must be at least 1")
     MARGIN = a.margin

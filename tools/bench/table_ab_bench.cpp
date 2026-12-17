@@ -5,15 +5,24 @@
 // proposal). Parameters and input ranges follow tools/strategy_profile.cpp, so the rows map onto
 // the R8 bundles.
 //
-// Timing (#320): each cell runs its own work for 0.15 s, then is timed for at least 0.25 s in
-// blocks, and reports the fastest block (sustained_timing.h). The earlier five blocks of 200,000
-// elements were short enough to read the CPU clock the previous cell left behind: AUTO, timed
-// first at each size, read up to 1.7x slower than the strategy it had chosen.
+// Timing (#320): each cell runs its own work for 0.15 s, then is timed for at least 0.25 s.
+// Back to back (--gap-us 0, the default) it is timed in blocks and reports the fastest block
+// (sustained_timing.h). Spaced (--gap-us N > 0, v3.0.0's regime: 2000, as the capture script
+// passes to strategy_profile) each call is followed by N us of serial work on the calling thread,
+// only the call is timed, and the median call is reported, as strategy_profile reports it.
 //
-// Build (T = a tree with build-release/libstats.a):
-//   clang++ -std=c++20 -O2 -DNDEBUG -I$T/include -I$T/build-release/generated \
-//     tools/bench/table_ab_bench.cpp $T/build-release/libstats.a -lpthread -o table_ab_<tag>
-// Run: table_ab_old > old.csv; table_ab_new > new.csv (same CSV columns as v242_cost_bench).
+// Sizes: strategy_profile's 28-size grid (64 to 500,000; --large adds 750k to 2M), so every value
+// a derivation can propose is a timed size. --only NAME[,NAME...] runs those cases (the CSV names
+// below); the inputs do not depend on it or on --large.
+//
+// Build (T = a tree with build-release/libstats.a; corvus fetched, Highway from the system):
+//   clang++ -std=c++20 -O2 -DNDEBUG -I$T/include -I$T/build-release/generated -Itools \
+//     tools/bench/table_ab_bench.cpp $T/build-release/libstats.a \
+//     $T/build-release/_deps/corvus-build/libcorvus.a -L<libhwy dir> -lhwy -lhwy_contrib \
+//     -lpthread -o table_ab_<tag>
+// scripts/table_ab_run.sh builds both binaries this way.
+// Run: table_ab_old --gap-us 2000 > old.csv; table_ab_new --gap-us 2000 > new.csv
+// (columns case,op,n,strategy,ns_per_element,gap_us; scripts/table_ab_judge.py reads them).
 #include "libstats/distributions/bernoulli.h"
 #include "libstats/distributions/beta.h"
 #include "libstats/distributions/binomial.h"
@@ -47,8 +56,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <random>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -59,16 +70,27 @@ using Strategy = stats::detail::PerformanceHint::PreferredStrategy;
 
 volatile double sink = 0.0;
 constexpr double kPi = 3.14159265358979323846;
-constexpr std::size_t kSizes[] = {1024,  2048,  4096,   8192,   10000,
-                                  25000, 50000, 100000, 200000, 500000};
+// tools/strategy_profile.cpp's grid (initialize_batch_sizes), and its --large extension.
+std::vector<std::size_t> gSizes = {64,     128,    256,    512,    1024,   2048,   3072,
+                                   4096,   5120,   6144,   7168,   8192,   10000,  10240,
+                                   12288,  16384,  20480,  25000,  32768,  50000,  75000,
+                                   100000, 150000, 200000, 250000, 300000, 400000, 500000};
+constexpr std::size_t kLargeSizes[] = {750000, 1000000, 1500000, 2000000};
+constexpr std::size_t kInputLength = 2000000;  // the largest size; inputs never depend on flags
+
+double gGapUs = 0.0;
+std::set<std::string> gOnly;
+std::set<std::string> gKnown;  // every case name, to refuse an --only name that matches none
 
 template <class F>
 double nsPer(std::size_t n, F&& f) {
-    return bench_timing::timeCell(f).min_ns / static_cast<double>(n);
+    const double ns = gGapUs > 0.0 ? bench_timing::timeCellSpaced(f, gGapUs).median_ns
+                                   : bench_timing::timeCell(f).min_ns;
+    return ns / static_cast<double>(n);
 }
 
 void row(const char* name, const char* op, std::size_t n, const char* strategy, double ns) {
-    std::printf("%s,%s,%zu,%s,%.2f\n", name, op, n, strategy, ns);
+    std::printf("%s,%s,%zu,%s,%.2f,%.0f\n", name, op, n, strategy, ns, gGapUs);
     std::fflush(stdout);
 }
 
@@ -84,7 +106,7 @@ std::mt19937_64 rng(42);
 
 std::vector<double> uniformInputs(double lo, double hi, bool integer) {
     std::uniform_real_distribution<double> u(lo, hi);
-    std::vector<double> x(kSizes[sizeof kSizes / sizeof kSizes[0] - 1]);
+    std::vector<double> x(kInputLength);
     for (auto& v : x)
         v = integer ? std::round(u(rng)) : u(rng);
     return x;
@@ -92,8 +114,11 @@ std::vector<double> uniformInputs(double lo, double hi, bool integer) {
 
 template <class D>
 void bench(const char* name, const D& d, const std::vector<double>& x) {
+    gKnown.insert(name);
+    if (!gOnly.empty() && gOnly.count(name) == 0)
+        return;
     std::vector<double> y(x.size());
-    for (std::size_t n : kSizes) {
+    for (std::size_t n : gSizes) {
         const std::span<const double> xs(x.data(), n);
         const std::span<double> ys(y.data(), n);
         for (const Forced& f : kStrategies) {
@@ -116,8 +141,41 @@ void bench(const char* name, const D& d, const std::vector<double>& x) {
 
 }  // namespace
 
-int main() {
-    std::printf("case,op,n,strategy,ns_per_element\n");
+int usage(const char* argv0) {
+    std::fprintf(stderr,
+                 "usage: %s [--gap-us N] [--large] [--only NAME[,NAME...]]\n"
+                 "  --gap-us N  serial work after each call, whole us (0 = back to back, default;\n"
+                 "              2000 = v3.0.0's spaced regime)\n"
+                 "  --large     add 750k, 1M, 1.5M and 2M to the 28-size grid\n"
+                 "  --only      run only these cases (CSV names, e.g. Gaussian,LogNormal)\n",
+                 argv0);
+    return 2;
+}
+
+int main(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--large") {
+            gSizes.insert(gSizes.end(), std::begin(kLargeSizes), std::end(kLargeSizes));
+        } else if (arg == "--gap-us" && i + 1 < argc) {
+            char* end = nullptr;
+            const long v = std::strtol(argv[++i], &end, 10);
+            if (*end != '\0' || v < 0 || v > 10000000)
+                return usage(argv[0]);
+            gGapUs = static_cast<double>(v);
+        } else if (arg == "--only" && i + 1 < argc) {
+            std::string list = argv[++i];
+            for (std::size_t pos = 0; pos <= list.size();) {
+                const std::size_t comma = std::min(list.find(',', pos), list.size());
+                if (comma > pos)
+                    gOnly.insert(list.substr(pos, comma - pos));
+                pos = comma + 1;
+            }
+        } else {
+            return usage(argv[0]);
+        }
+    }
+    std::printf("case,op,n,strategy,ns_per_element,gap_us\n");
     bench("Uniform", stats::UniformDistribution::create(0.0, 1.0).unwrap(),
           uniformInputs(-0.5, 1.5, false));
     bench("Gaussian", stats::GaussianDistribution::create(0.0, 1.0).unwrap(),
@@ -173,5 +231,11 @@ int main() {
           uniformInputs(0.0, 5.0, false));
     bench("InverseGamma", stats::InverseGammaDistribution::create(3.0, 2.0).unwrap(),
           uniformInputs(0.05, 4.0, false));
+    for (const std::string& name : gOnly) {
+        if (gKnown.count(name) == 0) {
+            std::fprintf(stderr, "--only: no case named %s\n", name.c_str());
+            return 2;
+        }
+    }
     return sink == 12345.678 ? 1 : 0;
 }
