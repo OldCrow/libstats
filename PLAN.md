@@ -187,11 +187,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   floor spot-check needs no sitting. K's A/B ran [2026-12-16]: 25
   CONFIRM, 5 REFUSE, and a finding: the A/B bench's inputs differ from
   the capture's for half the distributions, so it cannot judge those
-  rows. Aligning them (done, not committed) exposed the Cauchy PDF
-  cause: on K the kernels' speed depends on the process's AVX
-  upper-register state (1.3–3.3×), so the capture's costs may not be
-  the ones users get. The A/B rerun and the other machines' A/Bs wait
-  for the user** ("K's A/B" in the runbook). All of it is in
+  rows. Aligning them (committed, 8948922) exposed a second cause: on
+  K a kernel's cost depends on where the linker places the library's
+  code (up to 1.3×; the JCC erratum), so the capture's costs may not be
+  the ones users get. A build-option fix is drafted, not applied. The
+  A/B rerun and the other machines' A/Bs wait for the user** ("K's A/B" in the runbook). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
@@ -4896,21 +4896,52 @@ From the four L7 results and Z's `pool_wake_bench` run.
      sizes its helpers from the header's row cost, so it is not the same
      code in the two binaries.
      **Finding, blocking the rerun [DERIVED, K, 2026-12-17; OPEN, user]:
-     on K, libstats' SSE-compiled kernels run 1.3–3.3× slower depending
-     on the process's AVX upper-register state**
-     (`docs/bench-evidence/2026-12-17-kabylake-avx-sse-state/`). Cauchy
-     PDF VECTORIZED: 1.6 ns/element in `strategy_profile`, 2.07 in the
-     bench (any flags, either library build), 5.2 in a minimal harness;
-     a `vzeroupper` before each call gives 1.6 in all of them, and so
-     does calling the profiler's start-up functions first. So the
-     capture measured the library in whatever state the profiler's
-     start-up left, and a user's process may be in another: every
-     tier-x86 row cost and crossover on Intel can depend on it. Not yet
-     known: which code leaves the state dirty (library, corvus,
-     Highway or the OS); whether I (Ivy Bridge, a per-transition
-     penalty) and Z (Zen 4) show it. This is a dispatch-design input
-     under "Dispatch is settled in v3.0.0": the costs the tables encode
-     must be the ones users get.
+     on K, a kernel's cost depends on where the linker places the
+     library's code** (`docs/bench-evidence/2026-12-17-kabylake-avx-sse-state/`,
+     whose first diagnosis, the AVX upper-register state, is retracted:
+     XINUSE read clean before every timed call, and a `vzeroupper` left a
+     slow binary slow). Cauchy PDF VECTORIZED runs at 1.6 or 2.3–2.5 ns
+     per element as a 16-byte shift in the link moves its loop; across 12
+     distributions × 3 ops, 13 of 72 cases move more than 10% with the
+     shift. Kaby Lake has the JCC erratum (no jump may cross or end on a
+     32-byte boundary in the uop cache). `-mbranches-within-32B-boundaries`
+     with `-falign-loops=64` held Cauchy at 1.64–1.73 at every offset and
+     cut the 13 to 6. So the capture and the A/B each measured one
+     placement, and a user's program gets another.
+     - [user, 2026-12-17] Decided: the library guarantees consistent
+       per-element cost within noise, built into the code, with no call
+       a user must make. The decision named a `vzeroupper` at dispatch
+       entry (Option A); that does not address this cause, and was not
+       implemented.
+     - [OPEN, user] Proposed instead: `cmake/CodeLayout.cmake` (written,
+       not yet included or committed) adds both options on x86-64 to
+       every target, corvus included when fetched. Open: the six residual
+       cases (Highway's prebuilt dylib is not reached; data placement
+       also moves); the options' cost on I and Z, which lack the
+       erratum; a regression guard (a link-offset sweep, `timing` label);
+       and whether K's capture must be redone with the options in place.
+     - [DERIVED, K, 2026-12-17] The six residuals are not layout. With
+       the options, the four padded binaries place every library symbol
+       at the same address (pads 16–48 have byte-identical code), yet
+       differ by 10–12%: whole runs shift together, compute-bound CDFs
+       included. Two environmental causes, measured with a reference
+       loop around each call (`layout/probe3*`): the core clock (3.49–3.89
+       GHz; Beta CDF holds 2,610–2,670 cycles per element while its ns
+       move), and a second thread on the same core (all 8 logical CPUs
+       busy: 1.18× Beta CDF, 1.37× Uniform PDF, 1.87× Cauchy PDF). One
+       round slowed Cauchy and Uniform in cycles with the clock normal;
+       it fits a sibling thread doing vector work but is not proven,
+       since macOS cannot pin threads. Neither is in the library's
+       control; both bear on how captures and A/Bs are taken.
+     - [DERIVED, K, 2026-12-17] corvus is not placement-sensitive on
+       the paths tested: Beta, StudentT, Poisson and Gamma CDF, in cycles
+       per element, move at most 0.6% across the four offsets with
+       neither library padded, and with only corvus padded. Cauchy PDF,
+       the control (a libstats kernel), moves 1.30× whenever libstats is
+       unpadded and 1.004× when it is padded (`layout/probe4*`). With the
+       options, StudentT CDF takes 1.6% more cycles; Beta, Poisson and
+       Gamma move under 0.5%. No corvus change or pin bump follows from
+       this; corvus's own SIMD kernels were not tested on their own.
      **Time per sitting [DERIVED from the bench on K: 102 s per case per
      run, spaced, all three ops; heavier rows and slower machines more]**:
      cases × 102 s × 4 runs, plus about 15 min of gates and warm-ups. Z
