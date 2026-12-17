@@ -4736,6 +4736,27 @@ From the four L7 results and Z's `pool_wake_bench` run.
      higher cost wakes more helpers for the same N; the K and I floor
      spot-check reads whether that holds. The 7a smoke's 0.359 was
      unquiet as well.
+     **Read against the four spaced bundles [DERIVED, K, 2026-12-16;
+     `derive_row_costs.py` at 10,000–100,000, printed, not applied]:**
+     against the header's costs, the median ratio is kAvx512 1.01 (Uniform
+     PDF 1.56, LogPDF 1.71, as Z's A/B), but kAvx2 0.91, kAvx 0.88 and
+     kNeon 0.93, with almost no row above 1.10 (LogNormal 0.87–0.94 on K
+     and I). Not like with like: K's, I's and M's header costs come from
+     bundles before #320 (`255e1fe`, `cfbb992`), Z's from one after it
+     (`164cbce`), so the profiler change and the gap are confounded off
+     Z. On K and I a lower cost wakes fewer helpers for the same N, the
+     opposite of the direction the spot-check was written to test.
+     **The cost statistic is fragile on stepped rows**: six kAvx512 rows
+     (Bernoulli CDF 4.0× from 10k to 100k; Cauchy, Exponential, Laplace
+     and Rayleigh CDF 2.3–2.7×; Bernoulli LogPDF) and two kNeon rows
+     (Uniform CDF 3.3×, Beta LogPDF) step inside the window, and the
+     median lands on the step. Z's Cauchy CDF reads 4.55 → 9.03 and
+     Laplace CDF 3.13 → 5.34 with both ends unchanged (Cauchy 4.5 ns at
+     10k and 12.8–13.1 ns at 100k in both bundles): the step moved from
+     25k–32k back to back to 12k–16k spaced, cause not known. kNeon
+     Uniform CDF 4.47 → 3.44 is the same effect. **[OPEN, user]: keep
+     the median for stepped rows, or a statistic tied to the sizes where
+     the floor sizes helpers; decide before the costs are pasted.**
    - One commit on dev: header, script and bundles together; then the
      CI run by `workflow_dispatch`, green, and `--margin 1` must still
      reproduce the pre-v3.0.0 tables (the self-test).
