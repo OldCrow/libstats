@@ -1493,7 +1493,7 @@ Sweep banner: `commit=ca031b6  isa=AVX2  date=2026-12-14`
 
 ## Generated tables: NEON
 
-Sweep banner: `commit=cfbb992  isa=NEON  date=2026-11-21`
+Sweep banner: `commit=01de45a  isa=NEON  date=2026-12-16`
 
 ### bernoulli
 
@@ -1538,13 +1538,13 @@ Sweep banner: `commit=cfbb992  isa=NEON  date=2026-11-21`
 
 | method | source | max_abs | max_rel | p99_rel | law_frac(cdf) | batch_vs_scalar | worst_x |
 |---|---|---|---|---|---|---|---|
-| cdf | scalar | 1.11e-16 | 2.847e-16 | 2.704e-16 | 0.06838 | - | -3.1831e+205 |
-| cdf | batch | 1.11e-16 | 2.847e-16 | 2.704e-16 | 0.06838 | abs=0, rel=0 | -3.1831e+205 |
-| logpdf | scalar | 2.336e-13 | 1.232e-15 | 1.168e-15 | - | - | -0.000318309 |
-| logpdf | batch | 2.336e-13 | 1.232e-15 | 1.168e-15 | - | abs=1.776e-15, rel=1.899e-16 | -0.000318309 |
-| pdf | scalar | 4.075e-11 | 4.713e-16 | 4.213e-16 | - | - | -2.18309e+08 |
-| pdf | batch | 4.075e-11 | 4.713e-16 | 4.213e-16 | - | abs=0, rel=0 | -2.18309e+08 |
-| quantile | scalar | 5.403e+289 | 2.774e-16 | 2.774e-16 | - | - | 0.01 |
+| cdf | scalar | 1.11e-16 | 2.904e-16 | 2.704e-16 | 0.06838 | - | -3.1831e+265 |
+| cdf | batch | 1.11e-16 | 2.904e-16 | 2.704e-16 | 0.06838 | abs=0, rel=0 | -3.1831e+265 |
+| logpdf | scalar | 2.333e-13 | 1.232e-15 | 1.168e-15 | - | - | -0.000318309 |
+| logpdf | batch | 2.333e-13 | 1.232e-15 | 1.168e-15 | - | abs=1.776e-15, rel=1.899e-16 | -0.000318309 |
+| pdf | scalar | 4.075e-11 | 4.713e-16 | 3.465e-16 | - | - | -2.18309e+08 |
+| pdf | batch | 4.075e-11 | 4.713e-16 | 3.465e-16 | - | abs=0, rel=0 | -2.18309e+08 |
+| quantile | scalar | 1.505e+289 | 2.774e-16 | 2.774e-16 | - | - | 0.01 |
 | survival | scalar | 1.027e-16 | 3.305e-16 | 2.281e-16 | 0.05127 | - | 3.07768e-06 |
 
 ### chi_squared
