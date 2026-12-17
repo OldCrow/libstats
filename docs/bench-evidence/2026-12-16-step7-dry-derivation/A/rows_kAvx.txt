@@ -1,0 +1,88 @@
+kAvx: rows derived from 2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044 (I (Ivy Bridge, GCC 13.3), native AVX)
+previous capture 2026-11-21T21-09-06Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-cfbb992; fork value 4096, fork zone <= 4096
+grid: 64 128 256 512 1024 2048 3072 4096 5120 6144 7168 8192 10k 10240 12288 16384 20480 25k 32768 50k 75k 100k 150k 200k 250k 300k 400k 500k
+
+Distribution    Op       table          run1/run2/run3    cand    prev  decision       proposed  cmt  Zdir    note
+Bernoulli       PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Bernoulli       LogPDF    4096          7168/7168/7168    7168    4096  CHANGE             7168  yes  -       
+Bernoulli       CDF       4096       10240/12288/10240   10240    8192  CHANGE            10240  yes  -       table already overrode the previous capture
+Beta            PDF       4096          5120/7168/7168    7168    4096  CHANGE             7168  yes  -       
+Beta            LogPDF    4096          8192/7168/8192    8192    4096  CHANGE             8192  yes  -       
+Beta            CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Binomial        PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Binomial        LogPDF    4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Binomial        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Cauchy          PDF        50k         25k/32768/32768   32768     50k  KEEP ok             50k  yes  -       
+Cauchy          LogPDF    8192       16384/20480/16384   16384     25k  CHANGE            16384  yes  -       table already overrode the previous capture
+Cauchy          CDF       6144          5120/5120/5120    5120    4096  KEEP ok            6144  yes  -       
+ChiSquared      PDF       4096           8192/10k/8192    8192    6144  CHANGE             8192  yes  -       table already overrode the previous capture
+ChiSquared      LogPDF    6144       16384/16384/16384   16384    8192  CHANGE            16384  yes  -       table already overrode the previous capture
+ChiSquared      CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Discrete        PDF        50k       20480/16384/20480   20480     25k  KEEP override       50k  -    -       measures as before; no comment on the row
+Discrete        LogPDF     50k       16384/16384/16384   16384     25k  CHANGE            16384  -    -       table already overrode the previous capture
+Discrete        CDF        50k       32768/32768/32768   32768     25k  KEEP ok             50k  -    -       
+Erlang          PDF       6144          8192/8192/8192    8192    6144  CHANGE             8192  yes  -       
+Erlang          LogPDF    6144       16384/16384/16384   16384    8192  CHANGE            16384  yes  -       table already overrode the previous capture
+Erlang          CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Exponential     PDF        25k             25k/25k/25k     25k     25k  KEEP ok             25k  yes  -       
+Exponential     LogPDF     50k             75k/75k/75k     75k     75k  KEEP ok             50k  yes  -       
+Exponential     CDF       8192          8192/7168/7168    7168    6144  CHANGE bench       8192  yes  -       bench crossover: user 2026-11-21 (I): table_ab ABAB 2026-11-21 on I (loaded, two passes per table; docs/bench-evidence/2026-11-21-ivybridge-threshold-rows/): the profile's sub-fork candidate would encode 4096, where PARALLEL is 1.17-1.35x slower than VECTORIZED in all four files; 0.73-0.79x at 8192; table already overrode the previous capture
+FisherF         PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+FisherF         LogPDF    4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+FisherF         CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Gamma           PDF       6144            8192/10k/10k     10k    6144  CHANGE              10k  yes  -       
+Gamma           LogPDF    6144       12288/12288/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+Gamma           CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Gaussian        PDF        50k             25k/25k/25k     25k     25k  KEEP override       50k  yes  -       measures as before; table comment stands unless stale
+Gaussian        LogPDF     50k             75k/75k/75k     75k     50k  KEEP ok             50k  yes  -       
+Gaussian        CDF       4096          5120/6144/5120    5120    6144  KEEP ok            4096  yes  -       
+Geometric       PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Geometric       LogPDF    4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Geometric       CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Gumbel          PDF       8192         10240/12288/10k   10240    6144  CHANGE            10240  yes  -       table already overrode the previous capture
+Gumbel          LogPDF    6144       16384/20480/16384   16384     25k  CHANGE            16384  yes  -       table already overrode the previous capture
+Gumbel          CDF       6144       12288/12288/12288   12288    8192  CHANGE            12288  yes  -       table already overrode the previous capture
+HalfNormal      PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  -       
+HalfNormal      LogPDF     50k             75k/75k/75k     75k     50k  KEEP ok             50k  yes  -       
+HalfNormal      CDF       4096       16384/16384/16384   16384     25k  CHANGE            16384  yes  -       table already overrode the previous capture
+InverseGamma    PDF       200k          500k/500k/500k    500k   2000k  KEEP judgment      200k  yes  -       user 2026-11-21 (I): table_ab ABAB 2026-11-21 on I (loaded, two passes per table; docs/bench-evidence/2026-11-21-ivybridge-threshold-rows/): PARALLEL 1.02-1.05x VECTORIZED at 8192, 0.99 at 10k, 0.86-0.94 at 25k-100k (the serial fixup loop bounds the gain), and AUTO reads 1.7x slower than either forced strategy wherever it goes multi-threaded; 200k kept
+InverseGamma    LogPDF     25k          500k/500k/500k    500k   2000k  KEEP judgment       25k  yes  -       user 2026-11-21 (I): table_ab ABAB 2026-11-21 on I (loaded, two passes per table; docs/bench-evidence/2026-11-21-ivybridge-threshold-rows/): PARALLEL 1.07-1.14x slower than VECTORIZED at 8192 and 10k; 25k kept
+InverseGamma    CDF       2048          4096/4096/4096    4096    4096  CHANGE fork        4096  yes  -       table 2048 is below the fork value 4096: not a measured crossover, so not an override; candidate 4096 in the fork zone: parallel once it forks; table already overrode the previous capture
+Laplace         PDF       6144       16384/16384/16384   16384     25k  CHANGE            16384  yes  -       table already overrode the previous capture
+Laplace         LogPDF     50k             50k/50k/50k     50k     50k  KEEP ok             50k  yes  -       
+Laplace         CDF       4096          7168/7168/7168    7168    6144  KEEP override      4096  yes  -       measures as before; table comment stands unless stale
+LogNormal       PDF       6144         7168/10240/7168    7168    6144  KEEP ok            6144  yes  -       
+LogNormal       LogPDF    8192       10240/16384/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+LogNormal       CDF       4096          5120/7168/7168    7168    4096  CHANGE             7168  yes  -       
+Logistic        PDF       4096          7168/6144/7168    7168    6144  KEEP override      4096  yes  -       measures as before; table comment stands unless stale
+Logistic        LogPDF    4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  -       table already overrode the previous capture
+Logistic        CDF       6144       10240/12288/12288   12288    8192  CHANGE            12288  yes  -       table already overrode the previous capture
+NegBinomial     PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+NegBinomial     LogPDF    4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+NegBinomial     CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Pareto          PDF       6144           10k/10240/10k     10k    8192  KEEP override      6144  yes  -       measures as before; table comment stands unless stale
+Pareto          LogPDF    8192       20480/20480/20480   20480     25k  KEEP override      8192  yes  -       measures as before; table comment stands unless stale
+Pareto          CDF       4096          4096/5120/6144    5120    4096  KEEP ok            4096  yes  -       
+Poisson         PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Poisson         LogPDF    4096          5120/5120/6144    5120    4096  KEEP ok            4096  yes  -       
+Poisson         CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Rayleigh        PDF       8192           8192/8192/10k    8192    6144  KEEP ok            8192  yes  -       
+Rayleigh        LogPDF    8192       12288/12288/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+Rayleigh        CDF       8192          6144/6144/7168    6144    4096  KEEP judgment      8192  yes  -       user 2026-11-21 (I): table_ab ABAB 2026-11-21 on I (loaded, two passes per table; docs/bench-evidence/2026-11-21-ivybridge-threshold-rows/): PARALLEL 0.95-1.12x VECTORIZED at 4096 (median 1.01), no gain from the fork value; 8192 kept
+StudentT        PDF       6144           8192/10k/8192    8192    6144  CHANGE             8192  yes  -       
+StudentT        LogPDF    6144       12288/16384/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+StudentT        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+TruncatedNormal PDF       6144       12288/12288/10240   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+TruncatedNormal LogPDF     50k       20480/20480/16384   20480     25k  KEEP override       50k  yes  -       measures as before; table comment stands unless stale
+TruncatedNormal CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Uniform         PDF        75k          150k/150k/150k    150k   NEVER  CHANGE             150k  yes  -       table already overrode the previous capture
+Uniform         LogPDF     75k          100k/100k/100k    100k   NEVER  KEEP ok             75k  yes  -       
+Uniform         CDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  -       
+VonMises        PDF       4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  -       table already overrode the previous capture
+VonMises        LogPDF    8192       16384/20480/16384   16384     25k  CHANGE            16384  yes  -       table already overrode the previous capture
+VonMises        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Weibull         PDF       4096          5120/8192/7168    7168    6144  KEEP override      4096  yes  -       measures as before; table comment stands unless stale
+Weibull         LogPDF    4096           6144/10k/7168    7168    6144  KEEP override      4096  yes  -       measures as before; table comment stands unless stale
+Weibull         CDF       4096          5120/6144/6144    6144    4096  CHANGE             6144  yes  -       
+
+CHANGE=29  CHANGE bench=1  CHANGE fork=1  KEEP judgment=3  KEEP ok=38  KEEP override=9  total=81

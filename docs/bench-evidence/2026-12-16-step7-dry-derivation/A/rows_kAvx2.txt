@@ -1,0 +1,88 @@
+kAvx2: rows derived from 2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6 (K (Kaby Lake, AppleClang 15))
+previous capture 2026-10-13T13-11-55Z_darwin-x86_64_dev-v2.4.2_sha-d1adc95; fork value 4096, fork zone <= 6144; Z direction from 2026-12-14T03-38-09Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a
+grid: 64 128 256 512 1024 2048 3072 4096 5120 6144 7168 8192 10k 10240 12288 16384 20480 25k 32768 50k 75k 100k 150k 200k 250k 300k 400k 500k
+
+Distribution    Op       table          run1/run2/run3    cand    prev  decision       proposed  cmt  Zdir    note
+Bernoulli       PDF       4096          7168/7168/6144    7168    4096  CHANGE             7168  yes  later   
+Bernoulli       LogPDF    4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  later   table already overrode the previous capture
+Bernoulli       CDF       4096       16384/20480/20480   20480    6144  CHANGE            20480  yes  later   table already overrode the previous capture
+Beta            PDF       4096       16384/12288/16384   16384    8192  CHANGE            16384  yes  later   table already overrode the previous capture
+Beta            LogPDF    8192       16384/16384/16384   16384     25k  CHANGE            16384  yes  later   table already overrode the previous capture
+Beta            CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Binomial        PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Binomial        LogPDF    4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Binomial        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Cauchy          PDF        75k          150k/150k/150k    150k     50k  CHANGE             150k  yes  same    Z direction same, DIFFERS
+Cauchy          LogPDF     75k             50k/50k/50k     50k     50k  KEEP ok             75k  yes  earlier 
+Cauchy          CDF       8192       12288/12288/12288   12288    8192  CHANGE            12288  yes  later   
+ChiSquared      PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  earlier 
+ChiSquared      LogPDF     25k           32768/25k/25k     25k     50k  KEEP ok             25k  yes  same    
+ChiSquared      CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Discrete        PDF        50k             75k/75k/75k     75k     50k  KEEP ok             50k  yes  later   
+Discrete        LogPDF     50k             75k/75k/75k     75k     50k  KEEP ok             50k  yes  later   
+Discrete        CDF        25k             75k/75k/75k     75k     50k  CHANGE bench        25k  yes  later   bench crossover: user 2026-10-15 (K): the profile's 50k measures PARALLEL; K's AUTO goes multi-threaded through WORK_STEALING, which table_ab ABAB 2026-10-15 on K (quiet, load < 2.0) shows 1.7x ahead of VECTORIZED at 25k (1.19 vs 2.05 ns) and behind it at 8192-10k; 25k as the compromise between K and the PARALLEL platforms; table already overrode the previous capture
+Erlang          PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  earlier 
+Erlang          LogPDF     25k       32768/32768/32768   32768     25k  KEEP ok             25k  yes  same    
+Erlang          CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Exponential     PDF        50k             50k/50k/50k     50k     50k  KEEP ok             50k  yes  same    
+Exponential     LogPDF     25k          150k/150k/150k    150k    150k  KEEP override       25k  yes  later   measures as before; table comment stands unless stale
+Exponential     CDF        25k       12288/12288/10240   12288     25k  CHANGE bench        25k  yes  earlier bench crossover: user 2026-10-15 (K): table_ab ABAB 2026-10-15 on K (quiet, load < 2.0): PARALLEL 1.4-1.5x behind VECTORIZED at 8192-10k, 0.78x at 25k, 0.45x at 50k; the rule's 8192 (max of a 1024/6144/8192 spread) would regress
+FisherF         PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+FisherF         LogPDF    4096          5120/5120/4096    5120    4096  CHANGE taken       4096  yes  later   candidate taken: user 2026-10-15 (K): candidate 4096; table_ab ABAB 2026-10-15 on K (quiet, load < 2.0): AUTO 1.7-1.8x behind PARALLEL at 4096 under both tables
+FisherF         CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Gamma           PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  earlier 
+Gamma           LogPDF     25k           25k/32768/25k     25k     25k  KEEP ok             25k  yes  same    
+Gamma           CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Gaussian        PDF        50k             75k/50k/75k     75k     50k  KEEP ok             50k  yes  same    
+Gaussian        LogPDF    100k         200k/200k/NEVER   NEVER    200k  CHANGE bench       100k  yes  later   bench crossover: user 2026-10-15 (K): table_ab ABAB 2026-10-15 on K (quiet, load < 2.0), round 2: at 150k AUTO stays VECTORIZED at 100k, where K's WORK_STEALING is 2.2x faster (0.34 vs 0.76 ns); PARALLEL/VECTORIZED at 100k 1.10 median (0.97-1.20) over eight passes, 0.52 at 200k: break-even for PARALLEL platforms; table already overrode the previous capture
+Gaussian        CDF       4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  later   table already overrode the previous capture
+Geometric       PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Geometric       LogPDF    4096          5120/5120/4096    5120    4096  KEEP ok            4096  yes  later   
+Geometric       CDF       4096          6144/6144/6144    6144    4096  KEEP ok            4096  yes  later   candidate in the fork zone; table already at the fork value
+Gumbel          PDF        25k             25k/25k/25k     25k     25k  CHANGE taken        25k  yes  earlier candidate taken: user 2026-10-15 (K): candidate 25k three times; table_ab ABAB 2026-10-15 on K (quiet, load < 2.0): AUTO 1.5x behind PARALLEL at 25k under both tables
+Gumbel          LogPDF     50k             50k/50k/50k     50k     50k  KEEP ok             50k  yes  earlier 
+Gumbel          CDF        25k           32768/25k/25k     25k     25k  KEEP ok             25k  yes  earlier 
+HalfNormal      PDF        50k             50k/50k/50k     50k     50k  CHANGE taken        50k  yes  same    candidate taken: user 2026-10-15 (K): candidate 50k three times; table_ab ABAB 2026-10-15 on K (quiet, load < 2.0): AUTO 1.7x behind PARALLEL at 50k under both tables
+HalfNormal      LogPDF     75k          100k/100k/100k    100k    150k  KEEP ok             75k  yes  same    
+HalfNormal      CDF       4096       16384/20480/20480   20480     25k  KEEP override      4096  yes  later   measures as before; table comment stands unless stale
+InverseGamma    PDF        25k         500k/500k/NEVER   NEVER    750k  CHANGE            NEVER  yes  later   runs spread infx; max NEVER still clears the table; table already overrode the previous capture
+InverseGamma    LogPDF     25k          400k/400k/400k    400k    500k  KEEP override       25k  yes  later   measures as before; table comment stands unless stale
+InverseGamma    CDF       2048          4096/4096/4096    4096    4096  CHANGE fork        4096  yes  later   table 2048 is below the fork value 4096: not a measured crossover, so not an override; candidate 4096 in the fork zone: parallel once it forks; table already overrode the previous capture
+Laplace         PDF        25k       32768/32768/32768   32768     50k  KEEP ok             25k  yes  same    
+Laplace         LogPDF     25k             75k/75k/75k     75k     50k  KEEP override       25k  yes  later   measures as before; table comment stands unless stale
+Laplace         CDF       8192       16384/16384/16384   16384     25k  CHANGE            16384  yes  later   table already overrode the previous capture
+LogNormal       PDF        25k           20480/25k/25k     25k     25k  CHANGE taken        25k  yes  earlier candidate taken: user 2026-10-15 (K): candidate 25k; table_ab ABAB 2026-10-15 on K (quiet, load < 2.0): AUTO 1.4-1.6x behind PARALLEL at 25k under both tables
+LogNormal       LogPDF     50k       32768/32768/32768   32768     50k  KEEP ok             50k  yes  earlier 
+LogNormal       CDF       4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  later   table already overrode the previous capture
+Logistic        PDF       4096       20480/20480/20480   20480     25k  KEEP override      4096  yes  later   measures as before; table comment stands unless stale
+Logistic        LogPDF     25k         25k/20480/16384   20480     25k  KEEP ok             25k  yes  earlier 
+Logistic        CDF        50k             50k/50k/50k     50k     50k  KEEP ok             50k  yes  earlier 
+NegBinomial     PDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+NegBinomial     LogPDF    4096          5120/5120/4096    5120    4096  KEEP ok            4096  yes  later   
+NegBinomial     CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Pareto          PDF        25k             25k/25k/25k     25k     25k  KEEP ok             25k  yes  same    
+Pareto          LogPDF     25k             50k/50k/50k     50k     50k  KEEP override       25k  yes  same    measures as before; table comment stands unless stale
+Pareto          CDF       4096             10k/10k/10k     10k    6144  CHANGE              10k  yes  later   table already overrode the previous capture
+Poisson         PDF       4096          7168/7168/7168    7168    4096  CHANGE             7168  yes  later   
+Poisson         LogPDF    4096       12288/12288/16384   12288    4096  CHANGE            12288  yes  later   
+Poisson         CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Rayleigh        PDF        25k             25k/25k/25k     25k     25k  KEEP ok             25k  yes  earlier 
+Rayleigh        LogPDF     25k         32768/50k/32768   32768     50k  KEEP ok             25k  yes  earlier 
+Rayleigh        CDF        25k       12288/12288/12288   12288    8192  CHANGE            12288  yes  earlier table already overrode the previous capture
+StudentT        PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  earlier 
+StudentT        LogPDF     25k       32768/32768/32768   32768     50k  KEEP ok             25k  yes  same    
+StudentT        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+TruncatedNormal PDF        50k         32768/25k/32768   32768     50k  KEEP ok             50k  -    earlier 
+TruncatedNormal LogPDF     50k           50k/32768/50k     50k     50k  KEEP ok             50k  -    same    
+TruncatedNormal CDF       4096          6144/5120/6144    6144    4096  KEEP ok            4096  -    later   candidate in the fork zone; table already at the fork value
+Uniform         PDF       250k          300k/400k/400k    400k   NEVER  CHANGE bench       250k  yes  later   bench crossover: user 2026-10-15 (K): table_ab ABAB 2026-10-15 on K (quiet, load < 2.0), rounds 1-2, eight passes per tier: PARALLEL/VECTORIZED 0.54-0.57 median at 500k on the AVX2, AVX and SSE2 trees (AUTO 1.9x behind), 0.80-0.88 median at 200k with passes to 1.23, 1.6-2.1 at 100k; the 2000k candidate is the max of a 10x spread (200k/2000k/250k); 250k is the median run; table already overrode the previous capture
+Uniform         LogPDF    200k          250k/300k/300k    300k   NEVER  CHANGE             300k  yes  later   table already overrode the previous capture
+Uniform         CDF        25k             25k/25k/25k     25k     50k  KEEP ok             25k  yes  later   
+VonMises        PDF        25k       20480/20480/20480   20480     25k  KEEP ok             25k  yes  earlier 
+VonMises        LogPDF     25k           50k/50k/32768     50k     50k  KEEP override       25k  yes  same    measures as before; table comment stands unless stale
+VonMises        CDF       4096          4096/4096/4096    4096    4096  KEEP ok            4096  yes  later   
+Weibull         PDF       8192       20480/20480/20480   20480     25k  KEEP override      8192  yes  later   measures as before; table comment stands unless stale
+Weibull         LogPDF     10k         20480/25k/20480   20480     25k  KEEP override       10k  yes  later   measures as before; table comment stands unless stale
+Weibull         CDF       4096           10k/10240/10k     10k    6144  CHANGE              10k  yes  later   table already overrode the previous capture
+
+CHANGE=17  CHANGE bench=4  CHANGE fork=1  CHANGE taken=4  KEEP ok=46  KEEP override=9  total=81

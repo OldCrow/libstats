@@ -179,8 +179,12 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   26,882 rows, 0 contract violations, 0 oracle fallbacks; only the
   banner and the seven `cauchy` rows move, to the same figures as the
   AVX and AVX2 blocks (NEON's `pdf` max_rel stays 4.713e-16). M owes
-  nothing more for step 7. All four bundles are in, so derivation can
-  start (Z or any machine). All of it is in
+  nothing more for step 7. All four bundles are in. **The dry-run
+  derivation is done [K, 2026-12-16]; it stops at two decisions and one
+  tool change before any A/B: derive from the new data alone (B) or as
+  the script stands (A); keep the median cost; and `table_ab_bench`
+  needs a gap and the profiler's size grid** ("Dry-run derivation"
+  under "Deriving" in the runbook). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **The pool was read against a list of general thread-pool practices
   [I, 2026-12-09]**: no bad choice found, five gaps, each with a place in
@@ -4714,12 +4718,67 @@ From the four L7 results and Z's `pool_wake_bench` run.
       row]. It asks whether those cells stay inside E4's stated costs at
       the captured costs.
    *Deriving, on Z or any machine, once all four bundles are in*:
-   - Edit `TABLES` in `scripts/derive_threshold_rows.py`: each table's
-     `new=` becomes its spaced bundle and `prev=` its current `new=`;
-     K's Z-capped bundle likewise. Run it at the default margin (1.25)
-     and read `build-rows/summary.txt` and the per-table rows files.
-   - Settle CHANGE rows with `tools/bench/table_ab_bench.cpp`, old table
-     against new, as before (the L5 row of the legs table).
+   - **Dry-run derivation [DERIVED, K, 2026-12-16; dev `f5fce24`;
+     `docs/bench-evidence/2026-12-16-step7-dry-derivation/`; nothing
+     applied, tracked script unchanged].** `TABLES` as this step says
+     (`new=` the spaced bundle, `prev=` the current `new=`, kAvx2's
+     `confirm=` Z's `2026-12-14T03-38-09Z_…`), margin 1.25, three
+     variants: **A** the script as it stands, 95 values change; **B**
+     the new data alone (rule 2 off, BENCH_CROSSOVER, TAKE_CANDIDATE,
+     KEEP_ROW and DROP_OVERRIDE empty), 119 change (Z 18, K 31, I 42,
+     M 28); **C** as B at margin 1, 149 change.
+     - **Every `prev` is back to back and, but for Z's `164cbce`, before
+       #320; every entry in the four decision sets is October–November
+       evidence: margin 1, back to back, the polling pool.** Under A, 52
+       rows differ from B only because of those: rule 2 keeps 36 table
+       values far from three agreeing spaced runs (kAvx2 InverseGamma
+       LogPDF 25k against 400k/400k/400k; Exponential LogPDF 25k
+       against 150k×3), BENCH_CROSSOVER forces 7, KEEP_ROW 5,
+       TAKE_CANDIDATE 4.
+     - **Direction**: 103 of B's 119 changes move later (median ×2.0–2.4
+       per table); the margin alone accounts for 38 (C keeps them).
+       AUTO stays VECTORIZED longer on every tier.
+     - **NEVER**: InverseGamma PDF goes to NEVER on Z, K and M and 500k on
+       I, InverseGamma LogPDF to 250k–500k on all four: one finding on
+       every tier, and I's 2026-11-21 A/B (the serial fixup loop bounds
+       the gain) agrees. Uniform LogPDF on Z and Gaussian LogPDF on K go
+       to NEVER on the maximum of a > 2× spread (one NEVER run); kNeon
+       Uniform PDF comes in from NEVER at 500k×3.
+     - **Z direction** differs on three kAvx2 changes (Cauchy PDF,
+       Pareto LogPDF, VonMises LogPDF: K later, capped Z same); K is the
+       native machine.
+     - **Recommendation [DERIVED; decision user]**: derive from B. Empty
+       the four decision sets and drop rule 2 for v3.0.0 (git keeps the
+       evidence text); every row whose B value differs from the table,
+       and the 4 that only A changes (123), goes to the A/B below, which
+       is the evidence for the rows that ship. Rows where A and B agree
+       with the table (201) keep their value.
+   - **`table_ab_bench` cannot settle these rows as it stands [DERIVED,
+     K, 2026-12-16]**, and the runbook's "as before" missed it: (1) it
+     has no gap (back to back only), so it would judge spaced-derived
+     rows in the regime they were not derived in; (2) it times 10 sizes
+     (1024–500k), and 78 of B's 119 proposals fall between them (7168,
+     12288, 16384, 20480, 32768, 75k, 150k, 300k, 400k). **Work it
+     implies (one change on dev, before any A/B):** `--gap-us N` (the
+     same serial work as `strategy_profile`'s, default 2000, 0 = back to
+     back) and the profiler's 28-size grid (`--large` to 2M), CI by
+     `workflow_dispatch`. The A/B then judges at margin 1.25 equivalent:
+     AUTO under the new table within 1.25× of the best forced strategy
+     wherever the old one was not. [OPEN, user: the A/B gap and
+     criterion.]
+   - **Candidate header**: B's rows (or the user's decision) and the
+     spaced row costs in one header, built as a tree beside the current
+     one; each machine's A/B and spot-check run against it.
+   - **Per machine, one quiet sitting** (any order: every tier reads only
+     its own table and costs, the kAvx2 direction check is already in
+     Z's bundle, and pass-through rows stay on their own tier; so the
+     four can run at once): `table_ab_bench` old and candidate trees,
+     ABAB, at the gap; then on K and I the floor spot-check (step 6 of
+     the sitting) against the candidate tree. A row the A/B refuses
+     takes the table value or the A/B's crossover, by the user.
+     [ILLUSTRATIVE] time: about 81 rows × 3 strategies × 28 sizes ×
+     0.4 s ≈ 45 min per binary per pass, so ABAB ≈ 3 h, plus gates;
+     restricting `--only` to the rows in the A/B set shortens it.
    - `scripts/derive_row_costs.py kAvx512=<bundle> ...` replaces the
      four `RowCostTable` definitions and the `PROVISIONAL` note at
      `dispatch_thresholds.h` ~874. SSE2 and no-SIMD keep taking
@@ -4754,9 +4813,14 @@ From the four L7 results and Z's `pool_wake_bench` run.
      Laplace CDF 3.13 → 5.34 with both ends unchanged (Cauchy 4.5 ns at
      10k and 12.8–13.1 ns at 100k in both bundles): the step moved from
      25k–32k back to back to 12k–16k spaced, cause not known. kNeon
-     Uniform CDF 4.47 → 3.44 is the same effect. **[OPEN, user]: keep
-     the median for stepped rows, or a statistic tied to the sizes where
-     the floor sizes helpers; decide before the costs are pasted.**
+     Uniform CDF 4.47 → 3.44 is the same effect. **It does not matter
+     for the floor [DERIVED, K, 2026-12-16]**: at each stepped row's
+     proposed threshold, the helpers the median gives and those a median
+     over [threshold, helper saturation] gives differ by under one on
+     seven rows and by 0.9 on Z's Bernoulli CDF (1.8 against 2.7). The
+     confounding invalidates no measurement: all five December bundles
+     share code, profiler, gap and gates. **Recommendation [DERIVED;
+     decision user]: keep the median.**
    - One commit on dev: header, script and bundles together; then the
      CI run by `workflow_dispatch`, green, and `--margin 1` must still
      reproduce the pre-v3.0.0 tables (the self-test).

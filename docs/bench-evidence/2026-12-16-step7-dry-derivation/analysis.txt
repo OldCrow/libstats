@@ -1,0 +1,81 @@
+== kAvx512: B changes 18 (later 15, earlier 3); to NEVER 2, from NEVER 0; spread-max picks 3
+   ratio proposed/table: median 2.14, range 0.44-4.00
+   to NEVER: InverseGamma PDF (25k; runs 500k/NEVER/500k), Uniform LogPDF (300k; runs 400k/NEVER/500k)
+   >=4x moves: Beta LogPDF 8192->32768 (32768/32768/25k)
+   spread picks: InverseGamma PDF 25k->NEVER (500k/NEVER/500k); Laplace PDF 35k->75k (32768/32768/75k); Uniform LogPDF 300k->NEVER (400k/NEVER/500k)
+   A≠B via KEEP override (6):
+       Bernoulli CDF: A 8192 / B 20480 (table 8192, runs 20480/20480/25k, prev 20480)
+       ChiSquared LogPDF: A 25k / B 50k (table 25k, runs 50k/32768/50k, prev 32768)
+       Erlang LogPDF: A 75k / B 32768 (table 75k, runs 32768/32768/50k, prev 32768)
+       InverseGamma LogPDF: A 200k / B 500k (table 200k, runs 500k/500k/500k, prev 750k)
+       Rayleigh LogPDF: A 25k / B 50k (table 25k, runs 32768/50k/50k, prev 32768)
+       Uniform LogPDF: A 300k / B NEVER (table 300k, runs 400k/NEVER/500k, prev NEVER)
+   A≠B via CHANGE bench (3):
+       Beta PDF: A 8192 / B 20480 (table 8192, runs 20480/20480/16384, prev 8192)
+       Beta LogPDF: A 8192 / B 32768 (table 8192, runs 32768/32768/25k, prev 10240)
+       Cauchy CDF: A 8192 / B 20480 (table 8192, runs 16384/20480/25k, prev 8192)
+   A≠B via CHANGE taken (1):
+       Gumbel CDF: A 32768 / B 25k (table 25k, runs 32768/32768/32768, prev 12288)
+== kAvx2: B changes 31 (later 29, earlier 2); to NEVER 2, from NEVER 0; spread-max picks 2
+   ratio proposed/table: median 2.44, range 0.49-16.00
+   to NEVER: Gaussian LogPDF (100k; runs 200k/200k/NEVER), InverseGamma PDF (25k; runs 500k/500k/NEVER)
+   >=4x moves: Bernoulli CDF 4096->20480 (16384/20480/20480); Beta PDF 4096->16384 (16384/12288/16384); Exponential LogPDF 25k->150k (150k/150k/150k); HalfNormal CDF 4096->20480 (16384/20480/20480); InverseGamma LogPDF 25k->400k (400k/400k/400k); Logistic PDF 4096->20480 (20480/20480/20480)
+   spread picks: Gaussian LogPDF 100k->NEVER (200k/200k/NEVER); InverseGamma PDF 25k->NEVER (500k/500k/NEVER)
+   Z differs: Cauchy PDF 75k->150k Z same; Pareto LogPDF 25k->50k Z same; VonMises LogPDF 25k->50k Z same
+   A≠B via CHANGE bench (4):
+       Discrete CDF: A 25k / B 75k (table 25k, runs 75k/75k/75k, prev 50k)
+       Exponential CDF: A 25k / B 12288 (table 25k, runs 12288/12288/10240, prev 25k)
+       Gaussian LogPDF: A 100k / B NEVER (table 100k, runs 200k/200k/NEVER, prev 200k)
+       Uniform PDF: A 250k / B 400k (table 250k, runs 300k/400k/400k, prev NEVER)
+   A≠B via KEEP override (9):
+       Exponential LogPDF: A 25k / B 150k (table 25k, runs 150k/150k/150k, prev 150k)
+       HalfNormal CDF: A 4096 / B 20480 (table 4096, runs 16384/20480/20480, prev 25k)
+       InverseGamma LogPDF: A 25k / B 400k (table 25k, runs 400k/400k/400k, prev 500k)
+       Laplace LogPDF: A 25k / B 75k (table 25k, runs 75k/75k/75k, prev 50k)
+       Logistic PDF: A 4096 / B 20480 (table 4096, runs 20480/20480/20480, prev 25k)
+       Pareto LogPDF: A 25k / B 50k (table 25k, runs 50k/50k/50k, prev 50k)
+       VonMises LogPDF: A 25k / B 50k (table 25k, runs 50k/50k/32768, prev 50k)
+       Weibull PDF: A 8192 / B 20480 (table 8192, runs 20480/20480/20480, prev 25k)
+       Weibull LogPDF: A 10k / B 20480 (table 10k, runs 20480/25k/20480, prev 25k)
+== kAvx: B changes 42 (later 37, earlier 5); to NEVER 0, from NEVER 0; spread-max picks 0
+   ratio proposed/table: median 2.00, range 0.33-20.00
+   >=4x moves: HalfNormal CDF 4096->16384 (16384/16384/16384); InverseGamma LogPDF 25k->500k (500k/500k/500k)
+   A≠B via KEEP override (9):
+       Discrete PDF: A 50k / B 20480 (table 50k, runs 20480/16384/20480, prev 25k)
+       Gaussian PDF: A 50k / B 25k (table 50k, runs 25k/25k/25k, prev 25k)
+       Laplace CDF: A 4096 / B 7168 (table 4096, runs 7168/7168/7168, prev 6144)
+       Logistic PDF: A 4096 / B 7168 (table 4096, runs 7168/6144/7168, prev 6144)
+       Pareto PDF: A 6144 / B 10k (table 6144, runs 10k/10240/10k, prev 8192)
+       Pareto LogPDF: A 8192 / B 20480 (table 8192, runs 20480/20480/20480, prev 25k)
+       TruncatedNormal LogPDF: A 50k / B 20480 (table 50k, runs 20480/20480/16384, prev 25k)
+       Weibull PDF: A 4096 / B 7168 (table 4096, runs 5120/8192/7168, prev 6144)
+       Weibull LogPDF: A 4096 / B 7168 (table 4096, runs 6144/10k/7168, prev 6144)
+   A≠B via KEEP judgment (3):
+       InverseGamma PDF: A 200k / B 500k (table 200k, runs 500k/500k/500k, prev 2000k)
+       InverseGamma LogPDF: A 25k / B 500k (table 25k, runs 500k/500k/500k, prev 2000k)
+       Rayleigh CDF: A 8192 / B 6144 (table 8192, runs 6144/6144/7168, prev 4096)
+== kNeon: B changes 28 (later 22, earlier 6); to NEVER 1, from NEVER 1; spread-max picks 0
+   ratio proposed/table: median 2.00, range 0.49-10.00
+   to NEVER: InverseGamma PDF (50k; runs NEVER/NEVER/NEVER)
+   from NEVER: Uniform PDF (->500k; runs 500k/500k/500k)
+   >=4x moves: InverseGamma LogPDF 25k->250k (250k/250k/250k); Poisson PDF 4096->16384 (16384/16384/16384)
+   A≠B via KEEP override (12):
+       Bernoulli PDF: A 2048 / B 5120 (table 2048, runs 5120/5120/5120, prev 4096)
+       Erlang CDF: A 4096 / B 2048 (table 4096, runs 2048/2048/2048, prev 2048)
+       FisherF LogPDF: A 2048 / B 5120 (table 2048, runs 5120/5120/5120, prev 6144)
+       Gamma LogPDF: A 25k / B 50k (table 25k, runs 50k/50k/50k, prev 75k)
+       InverseGamma PDF: A 50k / B NEVER (table 50k, runs NEVER/NEVER/NEVER, prev NEVER)
+       Laplace CDF: A 6144 / B 20480 (table 6144, runs 20480/12288/20480, prev 25k)
+       NegBinomial LogPDF: A 2048 / B 7168 (table 2048, runs 7168/7168/7168, prev 6144)
+       Pareto CDF: A 8192 / B 20480 (table 8192, runs 20480/20480/20480, prev 25k)
+       Poisson LogPDF: A 10k / B 20480 (table 10k, runs 20480/20480/20480, prev 25k)
+       StudentT LogPDF: A 25k / B 50k (table 25k, runs 50k/50k/50k, prev 50k)
+       TruncatedNormal CDF: A 4096 / B 7168 (table 4096, runs 7168/7168/7168, prev 6144)
+       Weibull CDF: A 8192 / B 20480 (table 8192, runs 20480/20480/20480, prev 25k)
+   A≠B via KEEP judgment (2):
+       Exponential CDF: A 25k / B 12288 (table 25k, runs 12288/12288/10240, prev 25k)
+       Rayleigh CDF: A 25k / B 12288 (table 25k, runs 12288/12288/12288, prev 25k)
+   A≠B via CHANGE taken (3):
+       Gaussian PDF: A 100k / B 75k (table 75k, runs 100k/100k/100k, prev 100k)
+       LogNormal PDF: A 32768 / B 25k (table 25k, runs 32768/32768/32768, prev 50k)
+       Logistic LogPDF: A 32768 / B 25k (table 25k, runs 32768/32768/32768, prev 75k)

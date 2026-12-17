@@ -1,0 +1,5 @@
+kAvx512  Z (Zen 4, clang-cl), margin 1.25, gap 2000 us: CHANGE 16, CHANGE fork 2, KEEP ok 63; 18 values written; 18 changed rows carry a comment to re-read; 12 changed rows already overrode the previous capture
+kAvx2    K (Kaby Lake, AppleClang 15), margin 1.25, gap 2000 us: CHANGE 30, CHANGE fork 1, KEEP ok 50; 31 values written; Z direction differs on 3; 31 changed rows carry a comment to re-read; 25 changed rows already overrode the previous capture
+kAvx     I (Ivy Bridge, GCC 13.3), native AVX, margin 1.25, gap 2000 us: CHANGE 41, CHANGE fork 1, KEEP ok 39; 42 values written; 40 changed rows carry a comment to re-read; 34 changed rows already overrode the previous capture
+kNeon    M (M1, AppleClang 21), margin 1.25, gap 2000 us: CHANGE 27, CHANGE fork 1, KEEP ok 53; 28 values written; 28 changed rows carry a comment to re-read; 21 changed rows already overrode the previous capture
+total values changed: 119

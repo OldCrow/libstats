@@ -1,0 +1,88 @@
+kNeon: rows derived from 2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87 (M (M1, AppleClang 21))
+previous capture 2026-11-22T17-20-47Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-cfbb992; fork value 2048, fork zone <= 2048
+grid: 64 128 256 512 1024 2048 3072 4096 5120 6144 7168 8192 10k 10240 12288 16384 20480 25k 32768 50k 75k 100k 150k 200k 250k 300k 400k 500k
+
+Distribution    Op       table          run1/run2/run3    cand    prev  decision       proposed  cmt  Zdir    note
+Bernoulli       PDF       2048          4096/4096/4096    4096    2048  CHANGE             4096  yes  -       
+Bernoulli       LogPDF    6144          5120/5120/5120    5120    6144  KEEP ok            6144  yes  -       
+Bernoulli       CDF       6144       12288/12288/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+Beta            PDF       8192       12288/12288/12288   12288     10k  CHANGE            12288  yes  -       
+Beta            LogPDF     10k       10240/16384/16384   16384     10k  CHANGE            16384  yes  -       
+Beta            CDF       2048            512/1024/512     512    2048  KEEP ok            2048  yes  -       candidate in the fork zone; table already at the fork value
+Binomial        PDF       2048          2048/2048/2048    2048    1024  KEEP ok            2048  yes  -       
+Binomial        LogPDF    2048          2048/2048/2048    2048    1024  KEEP ok            2048  yes  -       
+Binomial        CDF       2048          2048/1024/1024    1024    2048  KEEP ok            2048  yes  -       
+Cauchy          PDF       100k       32768/32768/32768   32768    100k  CHANGE            32768  yes  -       
+Cauchy          LogPDF     50k         16384/50k/16384     50k     50k  KEEP ok             50k  yes  -       
+Cauchy          CDF       8192             10k/10k/10k     10k    6144  KEEP ok            8192  yes  -       
+ChiSquared      PDF        25k       32768/32768/32768   32768     75k  KEEP ok             25k  yes  -       
+ChiSquared      LogPDF     50k           16384/50k/50k     50k     75k  KEEP ok             50k  yes  -       
+ChiSquared      CDF       2048          2048/2048/2048    2048    2048  KEEP ok            2048  yes  -       
+Discrete        PDF       200k             75k/75k/75k     75k    200k  CHANGE              75k  yes  -       
+Discrete        LogPDF    200k            75k/200k/75k    200k    150k  KEEP ok            200k  yes  -       
+Discrete        CDF        75k       32768/32768/32768   32768     75k  CHANGE            32768  yes  -       
+Erlang          PDF        50k       32768/10240/32768   32768     75k  KEEP ok             50k  yes  -       
+Erlang          LogPDF     75k           16384/50k/50k     50k     50k  KEEP ok             75k  yes  -       
+Erlang          CDF       4096          2048/2048/2048    2048    2048  CHANGE fork        2048  yes  -       candidate 2048 in the fork zone: parallel once it forks; table already overrode the previous capture
+Exponential     PDF        75k       32768/32768/32768   32768     75k  CHANGE            32768  yes  -       
+Exponential     LogPDF    200k          100k/100k/100k    100k    200k  CHANGE             100k  yes  -       
+Exponential     CDF        25k          8192/7168/8192    8192    8192  CHANGE             8192  yes  -       table already overrode the previous capture
+FisherF         PDF       2048          2048/2048/2048    2048    1024  KEEP ok            2048  yes  -       
+FisherF         LogPDF    2048          5120/5120/5120    5120    4096  CHANGE             5120  yes  -       table already overrode the previous capture
+FisherF         CDF       2048            512/256/2048    2048    2048  KEEP ok            2048  yes  -       
+Gamma           PDF        50k       12288/12288/32768   32768     25k  KEEP ok             50k  yes  -       
+Gamma           LogPDF     25k           50k/50k/16384     50k     75k  CHANGE              50k  yes  -       runs spread 3.1x; max 50k still clears the table; table already overrode the previous capture
+Gamma           CDF       2048            2048/512/128    2048    2048  KEEP ok            2048  yes  -       
+Gaussian        PDF        75k             50k/50k/50k     50k     75k  KEEP ok             75k  yes  -       
+Gaussian        LogPDF    200k          150k/150k/150k    150k    250k  KEEP ok            200k  yes  -       
+Gaussian        CDF        10k          8192/8192/8192    8192     25k  KEEP ok             10k  yes  -       
+Geometric       PDF       2048          2048/2048/2048    2048    2048  KEEP ok            2048  yes  -       
+Geometric       LogPDF    2048          2048/3072/3072    3072    2048  KEEP ok            2048  yes  -       
+Geometric       CDF       4096          5120/4096/4096    4096    4096  KEEP ok            4096  yes  -       
+Gumbel          PDF        25k       12288/12288/12288   12288     25k  CHANGE            12288  yes  -       
+Gumbel          LogPDF     50k         16384/25k/16384   16384     75k  CHANGE            16384  yes  -       
+Gumbel          CDF        50k       16384/16384/16384   16384     75k  CHANGE            16384  yes  -       
+HalfNormal      PDF       100k             25k/25k/25k     25k     75k  CHANGE              25k  yes  -       
+HalfNormal      LogPDF    200k             75k/75k/75k     75k    150k  CHANGE              75k  yes  -       
+HalfNormal      CDF        75k             25k/25k/25k     25k     75k  CHANGE              25k  yes  -       
+InverseGamma    PDF        50k             50k/50k/50k     50k     75k  KEEP ok             50k  yes  -       
+InverseGamma    LogPDF     25k             50k/50k/50k     50k     75k  CHANGE              50k  yes  -       table already overrode the previous capture
+InverseGamma    CDF       2048          2048/1024/2048    2048    2048  KEEP ok            2048  yes  -       
+Laplace         PDF        50k       20480/20480/20480   20480     75k  CHANGE            20480  yes  -       
+Laplace         LogPDF    100k             50k/50k/50k     50k    100k  CHANGE              50k  yes  -       
+Laplace         CDF       6144          7168/7168/6144    7168    8192  KEEP ok            6144  yes  -       
+LogNormal       PDF        25k       12288/32768/12288   32768     25k  KEEP ok             25k  yes  -       
+LogNormal       LogPDF     50k           16384/50k/50k     50k     50k  KEEP ok             50k  yes  -       
+LogNormal       CDF        25k           7168/10k/7168    7168    8192  CHANGE             7168  yes  -       table already overrode the previous capture
+Logistic        PDF        25k          8192/8192/8192    8192     25k  CHANGE             8192  yes  -       
+Logistic        LogPDF     25k             10k/10k/10k     10k     50k  CHANGE              10k  yes  -       table already overrode the previous capture
+Logistic        CDF        50k           25k/20480/25k     25k     50k  CHANGE              25k  yes  -       
+NegBinomial     PDF       2048          2048/2048/2048    2048    2048  KEEP ok            2048  yes  -       
+NegBinomial     LogPDF    2048          3072/3072/3072    3072    6144  KEEP ok            2048  yes  -       
+NegBinomial     CDF       2048           256/2048/2048    2048    2048  KEEP ok            2048  yes  -       
+Pareto          PDF        50k       16384/16384/16384   16384     75k  CHANGE            16384  yes  -       
+Pareto          LogPDF     50k       20480/20480/32768   20480     75k  CHANGE            20480  yes  -       
+Pareto          CDF       8192          6144/6144/6144    6144    8192  CHANGE             6144  yes  -       
+Poisson         PDF       4096          5120/6144/5120    5120    6144  KEEP ok            4096  yes  -       
+Poisson         LogPDF     10k            10k/7168/10k     10k     10k  KEEP ok             10k  yes  -       
+Poisson         CDF       2048          1024/1024/2048    1024    1024  KEEP ok            2048  yes  -       
+Rayleigh        PDF        20k             10k/10k/10k     10k     75k  CHANGE              10k  yes  -       table already overrode the previous capture
+Rayleigh        LogPDF     25k       12288/12288/16384   12288     75k  CHANGE            12288  yes  -       table already overrode the previous capture
+Rayleigh        CDF        25k          8192/8192/8192    8192    8192  CHANGE             8192  yes  -       table already overrode the previous capture
+StudentT        PDF        50k       12288/12288/12288   12288     25k  CHANGE            12288  yes  -       table already overrode the previous capture
+StudentT        LogPDF     25k       16384/16384/16384   16384     50k  CHANGE            16384  yes  -       table already overrode the previous capture
+StudentT        CDF       2048          2048/2048/2048    2048    2048  KEEP ok            2048  yes  -       
+TruncatedNormal PDF        50k             50k/50k/50k     50k     75k  KEEP ok             50k  yes  -       
+TruncatedNormal LogPDF     75k             75k/75k/75k     75k     75k  KEEP ok             75k  yes  -       
+TruncatedNormal CDF       4096          7168/7168/7168    7168    4096  CHANGE             7168  yes  -       
+Uniform         PDF      NEVER          200k/250k/200k    200k   NEVER  CHANGE             200k  yes  -       
+Uniform         LogPDF    500k          200k/200k/200k    200k    500k  CHANGE             200k  yes  -       
+Uniform         CDF        25k       12288/32768/12288   32768     25k  KEEP ok             25k  yes  -       
+VonMises        PDF        25k           8192/8192/10k    8192     25k  CHANGE             8192  yes  -       
+VonMises        LogPDF     25k       32768/32768/32768   32768     25k  KEEP ok             25k  yes  -       
+VonMises        CDF       2048            512/512/1024     512    2048  KEEP ok            2048  yes  -       candidate in the fork zone; table already at the fork value
+Weibull         PDF        25k          8192/8192/8192    8192    8192  CHANGE             8192  yes  -       table already overrode the previous capture
+Weibull         LogPDF     25k             10k/10k/10k     10k     10k  CHANGE              10k  yes  -       table already overrode the previous capture
+Weibull         CDF       8192          7168/7168/7168    7168    8192  KEEP ok            8192  yes  -       
+
+CHANGE=39  CHANGE fork=1  KEEP ok=41  total=81
