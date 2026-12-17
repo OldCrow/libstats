@@ -23,6 +23,7 @@
  * that caller, so its tables are captured in this mode.
  */
 
+#include "bench/profile_inputs.h"
 #include "bench/sustained_timing.h"
 #include "libstats/distributions/beta.h"
 #include "libstats/distributions/binomial.h"
@@ -312,121 +313,70 @@ class StrategyProfiler {
     void profile_uniform_distribution() {
         const auto uniform = stats::UniformDistribution::create(0.0, 1.0).unwrap();
         profile_distribution("Uniform", uniform, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-0.5, 1.5);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("Uniform", count, gen_);
         });
     }
 
     void profile_gaussian_distribution() {
         const auto gaussian = stats::GaussianDistribution::create(0.0, 1.0).unwrap();
-        profile_distribution("Gaussian", gaussian, [](std::size_t count) {
-            std::vector<double> values(count);
-            const double denominator =
-                static_cast<double>(std::max<std::size_t>(1, count > 0 ? count - 1 : 0));
-            for (std::size_t i = 0; i < count; ++i) {
-                values[i] = -4.0 + 8.0 * static_cast<double>(i) / denominator;
-            }
-            return values;
+        profile_distribution("Gaussian", gaussian, [this](std::size_t count) {
+            return profile_inputs::make("Gaussian", count, gen_);
         });
     }
 
     void profile_exponential_distribution() {
         const auto exponential = stats::ExponentialDistribution::create(1.0).unwrap();
         profile_distribution("Exponential", exponential, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::exponential_distribution<double> dist(1.0);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("Exponential", count, gen_);
         });
     }
 
     void profile_discrete_distribution() {
         const auto discrete = stats::DiscreteDistribution::create(0, 10).unwrap();
         profile_distribution("Discrete", discrete, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_int_distribution<int> dist(0, 10);
-            for (auto& value : values) {
-                value = static_cast<double>(dist(gen_));
-            }
-            return values;
+            return profile_inputs::make("Discrete", count, gen_);
         });
     }
 
     void profile_poisson_distribution() {
         const auto poisson = stats::PoissonDistribution::create(3.5).unwrap();
         profile_distribution("Poisson", poisson, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::poisson_distribution<int> dist(3);
-            for (auto& value : values) {
-                value = static_cast<double>(dist(gen_));
-            }
-            return values;
+            return profile_inputs::make("Poisson", count, gen_);
         });
     }
 
     void profile_gamma_distribution() {
         const auto gamma = stats::GammaDistribution::create(2.0, 1.0).unwrap();
         profile_distribution("Gamma", gamma, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::gamma_distribution<double> dist(1.5, 2.0);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("Gamma", count, gen_);
         });
     }
 
     void profile_student_t_distribution() {
         const auto student_t = stats::StudentTDistribution::create(5.0).unwrap();
         profile_distribution("StudentT", student_t, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::student_t_distribution<double> dist(5.0);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("StudentT", count, gen_);
         });
     }
 
     void profile_beta_distribution() {
         const auto beta = stats::BetaDistribution::create(2.0, 5.0).unwrap();
         profile_distribution("Beta", beta, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-0.1, 1.1);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("Beta", count, gen_);
         });
     }
 
     void profile_chi_squared_distribution() {
         const auto chi_squared = stats::ChiSquaredDistribution::create(4.0).unwrap();
         profile_distribution("ChiSquared", chi_squared, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::chi_squared_distribution<double> dist(4.0);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("ChiSquared", count, gen_);
         });
     }
 
     void profile_lognormal_distribution() {
         const auto lognormal = stats::LogNormalDistribution::create(ZERO_DOUBLE, ONE).unwrap();
         profile_distribution("LogNormal", lognormal, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::lognormal_distribution<double> dist(ZERO_DOUBLE, ONE);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("LogNormal", count, gen_);
         });
     }
 
@@ -434,24 +384,14 @@ class StrategyProfiler {
         // Pareto(scale=1, alpha=2): sample via inverse CDF X = scale / U^(1/alpha)
         const auto pareto = stats::ParetoDistribution::create(ONE, TWO).unwrap();
         profile_distribution("Pareto", pareto, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> unif(ZERO_DOUBLE, ONE);
-            for (auto& value : values) {
-                value = ONE / std::sqrt(unif(gen_));  // scale=1, alpha=2
-            }
-            return values;
+            return profile_inputs::make("Pareto", count, gen_);
         });
     }
 
     void profile_weibull_distribution() {
         const auto weibull = stats::WeibullDistribution::create(TWO, ONE).unwrap();
         profile_distribution("Weibull", weibull, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::weibull_distribution<double> dist(TWO, ONE);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("Weibull", count, gen_);
         });
     }
 
@@ -459,50 +399,28 @@ class StrategyProfiler {
         // Rayleigh(sigma=1): magnitude of 2D standard normal
         const auto rayleigh = stats::RayleighDistribution::create(ONE).unwrap();
         profile_distribution("Rayleigh", rayleigh, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::normal_distribution<double> norm(ZERO_DOUBLE, ONE);
-            for (auto& value : values) {
-                const double x = norm(gen_);
-                const double y = norm(gen_);
-                value = std::sqrt(x * x + y * y);
-            }
-            return values;
+            return profile_inputs::make("Rayleigh", count, gen_);
         });
     }
 
     void profile_von_mises_distribution() {
         const auto von_mises = stats::VonMisesDistribution::create(ZERO_DOUBLE, TWO).unwrap();
         profile_distribution("VonMises", von_mises, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-PI, PI);
-            for (auto& value : values) {
-                value = dist(gen_);
-            }
-            return values;
+            return profile_inputs::make("VonMises", count, gen_);
         });
     }
 
     void profile_binomial_distribution() {
         const auto binomial = stats::BinomialDistribution::create(20, HALF).unwrap();
         profile_distribution("Binomial", binomial, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::binomial_distribution<int> dist(20, HALF);
-            for (auto& value : values) {
-                value = static_cast<double>(dist(gen_));
-            }
-            return values;
+            return profile_inputs::make("Binomial", count, gen_);
         });
     }
 
     void profile_negative_binomial_distribution() {
         const auto neg_binom = stats::NegativeBinomialDistribution::create(5.0, HALF).unwrap();
         profile_distribution("NegBinomial", neg_binom, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::negative_binomial_distribution<int> dist(5, HALF);
-            for (auto& value : values) {
-                value = static_cast<double>(dist(gen_));
-            }
-            return values;
+            return profile_inputs::make("NegBinomial", count, gen_);
         });
     }
 
@@ -511,12 +429,7 @@ class StrategyProfiler {
         // Inputs: non-negative integers (failure counts).
         const auto geometric = stats::GeometricDistribution::create(HALF).unwrap();
         profile_distribution("Geometric", geometric, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::geometric_distribution<int> dist(HALF);
-            for (auto& value : values) {
-                value = static_cast<double>(dist(gen_));
-            }
-            return values;
+            return profile_inputs::make("Geometric", count, gen_);
         });
     }
 
@@ -524,11 +437,7 @@ class StrategyProfiler {
         // Laplace(mu=0, b=1): standard double-exponential, full real line.
         const auto laplace = stats::LaplaceDistribution::create(ZERO_DOUBLE, ONE).unwrap();
         profile_distribution("Laplace", laplace, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-5.0, 5.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("Laplace", count, gen_);
         });
     }
 
@@ -537,11 +446,7 @@ class StrategyProfiler {
         // Inputs: full real line; heavy tails — use wide uniform range.
         const auto cauchy = stats::CauchyDistribution::create(ZERO_DOUBLE, ONE).unwrap();
         profile_distribution("Cauchy", cauchy, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-10.0, 10.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("Cauchy", count, gen_);
         });
     }
 
@@ -556,11 +461,7 @@ class StrategyProfiler {
         // Logistic(mu=0, s=1): full real line, ~99.99% of mass within ±10s.
         const auto logistic = stats::LogisticDistribution::create(ZERO_DOUBLE, ONE).unwrap();
         profile_distribution("Logistic", logistic, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-10.0, 10.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("Logistic", count, gen_);
         });
     }
 
@@ -569,11 +470,7 @@ class StrategyProfiler {
         // heavy right tail.
         const auto gumbel = stats::GumbelDistribution::create(ZERO_DOUBLE, ONE).unwrap();
         profile_distribution("Gumbel", gumbel, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-3.0, 10.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("Gumbel", count, gen_);
         });
     }
 
@@ -581,11 +478,7 @@ class StrategyProfiler {
         // HalfNormal(sigma=1): support [0, inf), mass below ~4 sigma.
         const auto half_normal = stats::HalfNormalDistribution::create(ONE).unwrap();
         profile_distribution("HalfNormal", half_normal, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(0.0, 4.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("HalfNormal", count, gen_);
         });
     }
 
@@ -597,11 +490,7 @@ class StrategyProfiler {
         const auto truncated =
             stats::TruncatedNormalDistribution::create(ZERO_DOUBLE, ONE, -2.0, 2.0).unwrap();
         profile_distribution("TruncatedNormal", truncated, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(-2.5, 2.5);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("TruncatedNormal", count, gen_);
         });
     }
 
@@ -609,11 +498,7 @@ class StrategyProfiler {
         // Bernoulli(p=0.5): delegates to Binomial(n=1); lattice inputs {0, 1}.
         const auto bernoulli = stats::BernoulliDistribution::create(HALF).unwrap();
         profile_distribution("Bernoulli", bernoulli, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_int_distribution<int> dist(0, 1);
-            for (auto& value : values)
-                value = static_cast<double>(dist(gen_));
-            return values;
+            return profile_inputs::make("Bernoulli", count, gen_);
         });
     }
 
@@ -623,11 +508,7 @@ class StrategyProfiler {
         // directly readable by comparing the two sections.
         const auto erlang = stats::ErlangDistribution::create(2, ONE).unwrap();
         profile_distribution("Erlang", erlang, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::gamma_distribution<double> dist(2.0, 1.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("Erlang", count, gen_);
         });
     }
 
@@ -635,11 +516,7 @@ class StrategyProfiler {
         // F(d1=5, d2=10): support (0, inf), mass below ~5 at these dof.
         const auto fisher_f = stats::FDistribution::create(5.0, 10.0).unwrap();
         profile_distribution("FisherF", fisher_f, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(0.0, 5.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("FisherF", count, gen_);
         });
     }
 
@@ -648,11 +525,7 @@ class StrategyProfiler {
         // mass concentrated below ~4.
         const auto inverse_gamma = stats::InverseGammaDistribution::create(3.0, 2.0).unwrap();
         profile_distribution("InverseGamma", inverse_gamma, [this](std::size_t count) {
-            std::vector<double> values(count);
-            std::uniform_real_distribution<double> dist(0.05, 4.0);
-            for (auto& value : values)
-                value = dist(gen_);
-            return values;
+            return profile_inputs::make("InverseGamma", count, gen_);
         });
     }
 

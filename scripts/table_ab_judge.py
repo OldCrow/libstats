@@ -7,9 +7,10 @@ every CHANGE row, the affected sizes are the bench sizes n with min(old, new) <=
 and n >= the table's fork value (below it PARALLEL does not fork; NEVER counts as past the largest
 size). The two tables dispatch those sizes differently.
 
-At each size the forced timings of all files are pooled (the two binaries differ only in the
-table, so forced VECTORIZED and PARALLEL are the same code in both): V and P are their medians, and
-PARALLEL wins when P x margin <= V (margin 1.25, the derivation's rule). The A/B's crossover is the
+At each size V is the median forced VECTORIZED over all files (the same code in both binaries)
+and P the median forced PARALLEL over the new binary's files only: PARALLEL sizes its helpers from
+the header's row cost (elementsPerHelper), which the candidate changes, so forced PARALLEL is not
+the same code in the two binaries, and the new binary's is the one that ships. PARALLEL wins when P x margin <= V (margin 1.25, the derivation's rule). The A/B's crossover is the
 derivation's sustained one on that data: the smallest size from the fork up where PARALLEL wins
 there and at every larger size (NEVER if it does not win at the largest).
 
@@ -17,7 +18,7 @@ there and at every larger size (NEVER if it does not win at the largest).
   REFUSE    it is not; the A/B crossover is printed beside the old and new values
   UNTESTED  no affected size at or above the fork
 
-Per row it also prints: how many of the per-file (V, P) pairs agree with the pooled verdict at the
+Per row it also prints: how many of the new files' (V, P) pairs agree with the verdict at the
 affected sizes (a split pair marks a marginal size), and AUTO under the new table against the
 forced strategy the new table means at each affected size (DISPATCH when AUTO is more than 10%
 slower: the table is not doing what its value says).
@@ -133,7 +134,7 @@ def main():
     print(f"{table}: {len(rows)} changed rows; files {', '.join(tags)}; gap_us {'/'.join(sorted(gaps))}; "
           f"margin {a.margin:g}; fork {fork}")
     print(f"{'Distribution':16}{'Op':7}{'old':>7}{'new':>7}  {'verdict':9}{'A/B x':>7}  {'pairs':>7}  "
-          f"{'AUTO/meant':>11}  sizes (P/V pooled; * = disagrees with new)")
+          f"{'AUTO/meant':>11}  sizes (P new / V all; * = disagrees with new)")
     counts = defaultdict(int)
     for dist, op, old, new, _runs in rows:
         key = (dist, OPS[op])
@@ -143,7 +144,7 @@ def main():
             return statistics.median(vals) if vals else None
 
         def wins(n):
-            v, p = med(n, "vectorized"), med(n, "parallel")
+            v, p = med(n, "vectorized"), med(n, "parallel", new_tags)
             return None if v is None or p is None else p * a.margin <= v
 
         if not any((key + (n, "vectorized")) in data for n in sizes):
@@ -160,17 +161,17 @@ def main():
         for n in affected:
             w = wins(n)
             expect = n >= new
-            v, p = med(n, "vectorized"), med(n, "parallel")
+            v, p = med(n, "vectorized"), med(n, "parallel", new_tags)
             if v is None or p is None:
                 cells.append(f"{n}:-")
                 continue
             cells.append(f"{n}:{p / v:.2f}{'' if w == expect else '*'}")
-            for t in tags:
+            for t in new_tags:
                 pv, vv = data[key + (n, "parallel")].get(t), data[key + (n, "vectorized")].get(t)
                 if pv is not None and vv is not None:
                     pairs += 1
                     agree += (pv * a.margin <= vv) == w
-            meant = med(n, "parallel" if expect else "vectorized")
+            meant = med(n, "parallel", new_tags) if expect else med(n, "vectorized")
             auto = med(n, "auto", new_tags)
             if meant and auto:
                 worst_auto = max(worst_auto, auto / meant)

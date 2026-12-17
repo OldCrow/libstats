@@ -1,0 +1,51 @@
+-- macOS deployment target: compiler default (supported: 15.0+)
+CMake Warning at CMakeLists.txt:109 (message):
+  This macOS host (Darwin 22.6.0) is below the supported floor (macOS 15.0):
+  it builds, but is unsupported
+
+
+CMake Warning at CMakeLists.txt:137 (message):
+  AppleClang 15.0.0.15000100 is below the supported floor (16.0, Xcode 16):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  CMakeLists.txt:145 (libstats_check_compiler_floor)
+
+
+-- macOS: system AppleClang with libc++ (GCD parallel path active)
+-- corvus: using system Highway 1.4.0
+-- corvus: Highway include /usr/local/include is implicit for this compiler; passing -isystem explicitly so its headers stay system headers (#62)
+-- libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='AppleClang' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Runtime avx2 test: PASSED
+-- SIMD: AVX2 enabled (compiler + runtime)
+-- SIMDDetection: Checking AVX-512 support...
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: TRUE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_avx2.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- macOS detected with GCD available - TBB detection skipped (GCD preferred)
+--   To force TBB usage on macOS, set -DLIBSTATS_FORCE_TBB=ON
+-- Release build (AppleClang): Optimized for performance
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1;LIBSTATS_HAS_AVX2=1
+-- Test infrastructure disabled
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Disabled
+-- Configuring done (12.3s)
+-- Generating done (0.1s)
+-- Build files have been written to: /Users/wolfman/Development/libstats/.claude/worktrees/workplan-dependency-sync-5fc6c7/build-ab/old
+ninja: no work to do.

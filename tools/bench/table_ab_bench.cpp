@@ -2,8 +2,8 @@
 // pdf/logpdf/cdf at sizes straddling the dispatch-table thresholds. Built against two trees that
 // differ only in dispatch_thresholds.h, run back to back, it shows per (distribution, op, n)
 // whether AUTO under each table reaches the best forced strategy (PLAN.md R8, the 2026-10-14 row
-// proposal). Parameters and input ranges follow tools/strategy_profile.cpp, so the rows map onto
-// the R8 bundles.
+// proposal). Parameters follow tools/strategy_profile.cpp, and the inputs are its own generators
+// (profile_inputs.h, drawn per size), so each cell is the workload the tables were derived from.
 //
 // Timing (#320): each cell runs its own work for 0.15 s, then is timed for at least 0.25 s.
 // Back to back (--gap-us 0, the default) it is timed in blocks and reports the fastest block
@@ -13,7 +13,7 @@
 //
 // Sizes: strategy_profile's 28-size grid (64 to 500,000; --large adds 750k to 2M), so every value
 // a derivation can propose is a timed size. --only NAME[,NAME...] runs those cases (the CSV names
-// below); the inputs do not depend on it or on --large.
+// below); each case draws its inputs from its own seeded stream, so they do not depend on it.
 //
 // Build (T = a tree with build-release/libstats.a; corvus fetched, Highway from the system):
 //   clang++ -std=c++20 -O2 -DNDEBUG -I$T/include -I$T/build-release/generated -Itools \
@@ -50,6 +50,8 @@
 #include "libstats/distributions/uniform.h"
 #include "libstats/distributions/von_mises.h"
 #include "libstats/distributions/weibull.h"
+#include "libstats/libstats.h"  // initialize_performance_systems
+#include "profile_inputs.h"
 #include "sustained_timing.h"
 
 #include <algorithm>
@@ -69,14 +71,13 @@ namespace {
 using Strategy = stats::detail::PerformanceHint::PreferredStrategy;
 
 volatile double sink = 0.0;
-constexpr double kPi = 3.14159265358979323846;
 // tools/strategy_profile.cpp's grid (initialize_batch_sizes), and its --large extension.
 std::vector<std::size_t> gSizes = {64,     128,    256,    512,    1024,   2048,   3072,
                                    4096,   5120,   6144,   7168,   8192,   10000,  10240,
                                    12288,  16384,  20480,  25000,  32768,  50000,  75000,
                                    100000, 150000, 200000, 250000, 300000, 400000, 500000};
 constexpr std::size_t kLargeSizes[] = {750000, 1000000, 1500000, 2000000};
-constexpr std::size_t kInputLength = 2000000;  // the largest size; inputs never depend on flags
+constexpr unsigned kSeed = 42;  // strategy_profile's DEFAULT_RNG_SEED
 
 double gGapUs = 0.0;
 std::set<std::string> gOnly;
@@ -102,39 +103,33 @@ constexpr Forced kStrategies[] = {{"auto", Strategy::AUTO},
                                   {"vectorized", Strategy::FORCE_VECTORIZED},
                                   {"parallel", Strategy::FORCE_PARALLEL}};
 
-std::mt19937_64 rng(42);
-
-std::vector<double> uniformInputs(double lo, double hi, bool integer) {
-    std::uniform_real_distribution<double> u(lo, hi);
-    std::vector<double> x(kInputLength);
-    for (auto& v : x)
-        v = integer ? std::round(u(rng)) : u(rng);
-    return x;
-}
-
+// As strategy_profile's profile_distribution: inputs drawn per size by the profiler's own
+// generator (profile_inputs.h), then per op, per strategy, a fresh output of n values.
 template <class D>
-void bench(const char* name, const D& d, const std::vector<double>& x) {
+void bench(const char* name, const D& d) {
     gKnown.insert(name);
     if (!gOnly.empty() && gOnly.count(name) == 0)
         return;
-    std::vector<double> y(x.size());
+    std::mt19937 gen(kSeed);  // the profiler's seed; one stream per case, so --only changes nothing
     for (std::size_t n : gSizes) {
-        const std::span<const double> xs(x.data(), n);
-        const std::span<double> ys(y.data(), n);
-        for (const Forced& f : kStrategies) {
-            const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
-            row(name, "pdf", n, f.name, nsPer(n, [&] {
-                    d.getProbability(xs, ys, hint);
-                    sink = sink + y[n / 2];
-                }));
-            row(name, "logpdf", n, f.name, nsPer(n, [&] {
-                    d.getLogProbability(xs, ys, hint);
-                    sink = sink + y[n / 2];
-                }));
-            row(name, "cdf", n, f.name, nsPer(n, [&] {
-                    d.getCumulativeProbability(xs, ys, hint);
-                    sink = sink + y[n / 2];
-                }));
+        const std::vector<double> x = profile_inputs::make(name, n, gen);
+        const std::span<const double> xs(x);
+        for (const char* op : {"pdf", "logpdf", "cdf"}) {
+            for (const Forced& f : kStrategies) {
+                const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
+                std::vector<double> y(n);
+                const std::span<double> ys(y);
+                const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';
+                row(name, op, n, f.name, nsPer(n, [&] {
+                        if (o == 'p')
+                            d.getProbability(xs, ys, hint);
+                        else if (o == 'l')
+                            d.getLogProbability(xs, ys, hint);
+                        else
+                            d.getCumulativeProbability(xs, ys, hint);
+                        sink = sink + y[n / 2];
+                    }));
+            }
         }
     }
 }
@@ -175,62 +170,37 @@ int main(int argc, char** argv) {
             return usage(argv[0]);
         }
     }
+    // As strategy_profile (tool_utils.h runTool): the global pool starts before any timing.
+    stats::initialize_performance_systems();
     std::printf("case,op,n,strategy,ns_per_element,gap_us\n");
-    bench("Uniform", stats::UniformDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-0.5, 1.5, false));
-    bench("Gaussian", stats::GaussianDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-4.0, 4.0, false));
-    bench("Exponential", stats::ExponentialDistribution::create(1.0).unwrap(),
-          uniformInputs(0.0, 6.0, false));
-    bench("Discrete", stats::DiscreteDistribution::create(0, 10).unwrap(),
-          uniformInputs(0.0, 10.0, true));
-    bench("Poisson", stats::PoissonDistribution::create(3.5).unwrap(),
-          uniformInputs(0.0, 12.0, true));
-    bench("Gamma", stats::GammaDistribution::create(2.0, 1.0).unwrap(),
-          uniformInputs(0.05, 8.0, false));
-    bench("StudentT", stats::StudentTDistribution::create(5.0).unwrap(),
-          uniformInputs(-6.0, 6.0, false));
-    bench("Beta", stats::BetaDistribution::create(2.0, 5.0).unwrap(),
-          uniformInputs(-0.1, 1.1, false));
-    bench("ChiSquared", stats::ChiSquaredDistribution::create(4.0).unwrap(),
-          uniformInputs(0.05, 14.0, false));
-    bench("LogNormal", stats::LogNormalDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(0.05, 8.0, false));
-    bench("Pareto", stats::ParetoDistribution::create(1.0, 2.0).unwrap(),
-          uniformInputs(1.0, 10.0, false));
-    bench("Weibull", stats::WeibullDistribution::create(2.0, 1.0).unwrap(),
-          uniformInputs(0.0, 3.0, false));
-    bench("Rayleigh", stats::RayleighDistribution::create(1.0).unwrap(),
-          uniformInputs(0.0, 4.0, false));
-    bench("VonMises", stats::VonMisesDistribution::create(0.0, 2.0).unwrap(),
-          uniformInputs(-kPi, kPi, false));
-    bench("Binomial", stats::BinomialDistribution::create(20, 0.5).unwrap(),
-          uniformInputs(0.0, 20.0, true));
-    bench("NegBinomial", stats::NegativeBinomialDistribution::create(5.0, 0.5).unwrap(),
-          uniformInputs(0.0, 25.0, true));
-    bench("Geometric", stats::GeometricDistribution::create(0.5).unwrap(),
-          uniformInputs(0.0, 10.0, true));
-    bench("Laplace", stats::LaplaceDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-5.0, 5.0, false));
-    bench("Cauchy", stats::CauchyDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-10.0, 10.0, false));
-    bench("Logistic", stats::LogisticDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-10.0, 10.0, false));
-    bench("Gumbel", stats::GumbelDistribution::create(0.0, 1.0).unwrap(),
-          uniformInputs(-3.0, 10.0, false));
-    bench("HalfNormal", stats::HalfNormalDistribution::create(1.0).unwrap(),
-          uniformInputs(0.0, 4.0, false));
+    bench("Uniform", stats::UniformDistribution::create(0.0, 1.0).unwrap());
+    bench("Gaussian", stats::GaussianDistribution::create(0.0, 1.0).unwrap());
+    bench("Exponential", stats::ExponentialDistribution::create(1.0).unwrap());
+    bench("Discrete", stats::DiscreteDistribution::create(0, 10).unwrap());
+    bench("Poisson", stats::PoissonDistribution::create(3.5).unwrap());
+    bench("Gamma", stats::GammaDistribution::create(2.0, 1.0).unwrap());
+    bench("StudentT", stats::StudentTDistribution::create(5.0).unwrap());
+    bench("Beta", stats::BetaDistribution::create(2.0, 5.0).unwrap());
+    bench("ChiSquared", stats::ChiSquaredDistribution::create(4.0).unwrap());
+    bench("LogNormal", stats::LogNormalDistribution::create(0.0, 1.0).unwrap());
+    bench("Pareto", stats::ParetoDistribution::create(1.0, 2.0).unwrap());
+    bench("Weibull", stats::WeibullDistribution::create(2.0, 1.0).unwrap());
+    bench("Rayleigh", stats::RayleighDistribution::create(1.0).unwrap());
+    bench("VonMises", stats::VonMisesDistribution::create(0.0, 2.0).unwrap());
+    bench("Binomial", stats::BinomialDistribution::create(20, 0.5).unwrap());
+    bench("NegBinomial", stats::NegativeBinomialDistribution::create(5.0, 0.5).unwrap());
+    bench("Geometric", stats::GeometricDistribution::create(0.5).unwrap());
+    bench("Laplace", stats::LaplaceDistribution::create(0.0, 1.0).unwrap());
+    bench("Cauchy", stats::CauchyDistribution::create(0.0, 1.0).unwrap());
+    bench("Logistic", stats::LogisticDistribution::create(0.0, 1.0).unwrap());
+    bench("Gumbel", stats::GumbelDistribution::create(0.0, 1.0).unwrap());
+    bench("HalfNormal", stats::HalfNormalDistribution::create(1.0).unwrap());
     bench("TruncatedNormal",
-          stats::TruncatedNormalDistribution::create(0.0, 1.0, -2.0, 2.0).unwrap(),
-          uniformInputs(-2.5, 2.5, false));
-    bench("Bernoulli", stats::BernoulliDistribution::create(0.5).unwrap(),
-          uniformInputs(0.0, 1.0, true));
-    bench("Erlang", stats::ErlangDistribution::create(2, 1.0).unwrap(),
-          uniformInputs(0.05, 8.0, false));
-    bench("FisherF", stats::FDistribution::create(5.0, 10.0).unwrap(),
-          uniformInputs(0.0, 5.0, false));
-    bench("InverseGamma", stats::InverseGammaDistribution::create(3.0, 2.0).unwrap(),
-          uniformInputs(0.05, 4.0, false));
+          stats::TruncatedNormalDistribution::create(0.0, 1.0, -2.0, 2.0).unwrap());
+    bench("Bernoulli", stats::BernoulliDistribution::create(0.5).unwrap());
+    bench("Erlang", stats::ErlangDistribution::create(2, 1.0).unwrap());
+    bench("FisherF", stats::FDistribution::create(5.0, 10.0).unwrap());
+    bench("InverseGamma", stats::InverseGammaDistribution::create(3.0, 2.0).unwrap());
     for (const std::string& name : gOnly) {
         if (gKnown.count(name) == 0) {
             std::fprintf(stderr, "--only: no case named %s\n", name.c_str());
