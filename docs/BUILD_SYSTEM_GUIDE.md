@@ -260,10 +260,12 @@ corvus and Highway are not built with them: corvus's CDF paths showed no
 offset effect, its cheap span kernels are untested (OldCrow/corvus#127), and
 Highway is prebuilt.
 
-`test_code_layout` (label `timing`; x86-64, GCC or Clang, static library)
-links one probe at four offsets and fails if any of seven cheap kernels
-differs by more than 8% between them. With the options off it failed every
-run on K (Cauchy PDF 1.30×); with them on the largest difference was 1.03×.
+`test_code_layout` (label `timing`; x86-64 or AArch64, GCC or Clang, static
+library) links one probe at four offsets and fails if any of seven cheap
+kernels differs by more than 8% between them. With the options off it failed
+every run on K (Cauchy PDF 1.30×); with them on the largest difference was
+1.03×. On AArch64, where no options are applied, it checks that none are
+needed.
 
 ## Threading detection
 

@@ -11,8 +11,8 @@
 // minimum per pad over the rounds, and fails if any kernel's largest minimum exceeds its smallest
 // by more than kMaxRatio. The minimum, because interference (a busy sibling hyperthread, a clock
 // dip inside a call) only adds time and can last through several of a 2-second test's rounds, while
-// a placement effect is present in every round. On a CPU without the erratum it passes either way;
-// it guards on one that has it.
+// a placement effect is present in every round. On x86-64 it guards cmake/CodeLayout.cmake's
+// options; on AArch64, where none are applied, it checks that none are needed.
 
 #include <algorithm>
 #include <cstdio>

@@ -1006,16 +1006,17 @@ add_custom_target(
 )
 
 # test_code_layout: kernel costs must not depend on where the linker places the library (the JCC
-# erratum; cmake/CodeLayout.cmake). Four copies of one probe, each linked with a different pad ahead
-# of the static library, and a driver that compares them. Needs x86-64, a GNU-compatible assembler
-# for the pad (not cl.exe) and the static library: a shared library's placement does not move with
-# the executable. Labelled timing: it measures, so it needs a quiet machine.
+# erratum on x86-64; cmake/CodeLayout.cmake). Four copies of one probe, each linked with a different
+# pad ahead of the static library, and a driver that compares them. Needs x86-64 or AArch64 (the pad
+# is assembly for each), a GNU-compatible assembler (not cl.exe) and the static library: a shared
+# library's placement does not move with the executable. On AArch64, where no layout options are
+# applied, it checks that none are needed. Labelled timing: it measures, so it needs a quiet machine.
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _layout_proc)
 if(APPLE AND CMAKE_OSX_ARCHITECTURES)
     string(TOLOWER "${CMAKE_OSX_ARCHITECTURES}" _layout_proc)
 endif()
 if(
-    _layout_proc MATCHES "^(x86_64|amd64|x64)$"
+    _layout_proc MATCHES "^(x86_64|amd64|x64|arm64|aarch64)$"
     AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU"
     AND TARGET libstats_static
 )

@@ -191,9 +191,12 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   K a kernel's cost depends on where the linker places the library's
   code (up to 1.3×; the JCC erratum), so the capture's costs may not be
   the ones users get. Fixed by build options with a regression guard
-  (`cmake/CodeLayout.cmake`, `test_code_layout`); their cost on I and Z
-  and a K re-capture are open. The A/B rerun and the other machines'
-  A/Bs wait on those** ("K's A/B" in the runbook). All of it is in
+  (`cmake/CodeLayout.cmake`, `test_code_layout`, `7417bc2`). Z, K and I
+  now re-capture with them, measuring the options' cost on I and Z in
+  the same sitting, then run their A/Bs. M checks that it needs no
+  layout options (the guard now runs on AArch64), then keeps its bundle
+  and runs its A/B. No order is required; K goes first** (runbook "7b"
+  and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
@@ -1170,6 +1173,12 @@ one-element call).
    step 3's table capture and before step 5 states any timing: the
    sittings already in go into the release docs only where they meet
    the rules, and are taken again where they do not.
+   **Rules 9 and 10 [standards `e55e631`, 2026-12-17]** came from this
+   repo's K incident and bind libstats now: `test_code_layout` follows
+   both. The capture and A/B tools do not yet follow rule 10: they
+   record no clock, so a run taken in a slower clock state (on K, 3.49
+   against 3.89 GHz, about 12%) is indistinguishable from a slower
+   library. [OPEN, user] whether the 7b re-captures record it first.
 5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines. Also
@@ -4741,6 +4750,81 @@ From the four L7 results and Z's `pool_wake_bench` run.
       [ILLUSTRATIVE command: the E4 runbook's `e4_run.sh` lines, one
       row]. It asks whether those cells stay inside E4's stated costs at
       the captured costs.
+   *7b: re-capture Z, K and I with the code-layout options, before any
+   further A/B [user, 2026-12-17: "if the best solution is to just rerun
+   all machines, that's fine"].* From `7417bc2` libstats' x86-64 code is
+   built with branch padding and 64-byte loop alignment
+   (`cmake/CodeLayout.cmake`, `docs/BUILD_SYSTEM_GUIDE.md` "Code
+   layout"), so the December bundles of Z, K and I, and Z's AVX2-capped
+   one, measured code that no longer ships. Their rows and costs come
+   from new bundles. **M keeps its bundle if its layout check passes**:
+   the options do not apply on ARM, and nothing else in the library or
+   the profiler has changed since `9aeeb87` (the profiler's input
+   generators moved to `tools/bench/profile_inputs.h` unchanged; at -O2
+   Weibull's differ in the last bits). The JCC erratum is Intel's, but
+   an ARM core can have its own alignment effects, so M measures rather
+   than assumes (rule 9 of Standards' `PERFORMANCE-MEASUREMENT.md`):
+   `test_code_layout` now builds on AArch64 too. **L2 stands on every
+   machine**: the options add padding and alignment, not different
+   arithmetic.
+   *Order [DERIVED, K, 2026-12-17]: none required.* No machine's step
+   reads another's result: kAvx2's `confirm=` (Z's capped bundle) only
+   adds a "Z direction differs" note to the derivation report and
+   changes no row, and each A/B judges its own table. The four sittings
+   can run in any order or at once; only the final derivation commit
+   waits for all four. K goes first, being ready.
+   *M's sitting*: sync and build Release; the layout check as step 2
+   below, on that one tree only (there is nothing to turn off), three
+   runs behind `--gate cpu:15`'s conditions. **A pass means M's bundle
+   stands; then its A/B. A failure is a finding: stop.** The response
+   would be a loop-alignment option on AArch64 and a re-capture.
+   Each x86-64 sitting, in order:
+   1. **Sync and build** Release at the head, as step 1 above. Configure
+      prints `Code layout:` and the options (Z clang-cl
+      `/clang:-mbranches-within-32B-boundaries;/clang:-falign-loops=64`,
+      I GCC `-Wa,-mbranches-within-32B-boundaries;-falign-loops=64`); a
+      line saying none applied, or a compiler warning that rejects one,
+      is a finding. Also a tree without them, guard targets only:
+      `cmake -S . -B build-layout-off -DCMAKE_BUILD_TYPE=Release
+      -DLIBSTATS_STABLE_CODE_LAYOUT=OFF` (Z: clang-cl and Ninja, as
+      `build-clangcl`), then `cmake --build build-layout-off --target
+      test_code_layout code_layout_probe_pad0 code_layout_probe_pad16
+      code_layout_probe_pad32 code_layout_probe_pad48`.
+   2. **Layout check**, behind the machine's gate, a few minutes: run
+      `ctest --test-dir <tree> -R '^test_code_layout$' -V` six times,
+      alternating the tree without the options and the tree with them
+      (off, on, off, on, off, on), and keep the table each prints
+      (kernel cost per offset in reference-loop units, and max/min).
+      **With the options it must pass; a failure is a finding: stop.**
+      Without them it records whether placement moves cost on this CPU
+      (K: Cauchy PDF 1.30×, Exponential LogPDF 1.11×). The options' cost
+      on this CPU is each kernel's value with them against its median
+      over the four offsets without them: the open question of whether
+      the options cost anything where there is no erratum (I, Z), and
+      what Standards' build rule waits on. On Z the guard has been
+      built (CI, clang-cl) but never run: run it once ungated first, and
+      then opted out of power throttling as for the capture. K's check
+      is done (2026-12-17: without the options 6 of 6 runs failed, with
+      them 6 of 6 passed, largest 1.03×).
+   3. **L1** at the head (step 3 above).
+   4. **Spaced capture** (step 4 above; on Z the AVX2-capped build as
+      well). Commit the bundle and push.
+   5. **Candidate**: point the machine's entry in `TABLES_V300`
+      (`scripts/derive_threshold_rows.py`) at the new bundle (`new=`;
+      Z's capped bundle is kAvx2's `confirm=`) and run
+      `scripts/make_candidate_header.py`, which rebuilds the candidate
+      from `TABLES` (rows from the derivation, costs from
+      `derive_row_costs.py`; checked byte for byte against the
+      2026-12-16 candidate). `--check` says whether a candidate is
+      current. Commit both; a conflict between machines in the
+      candidate is resolved by rerunning the script.
+   6. **A/B** ("Per machine, one quiet sitting" below) against that
+      candidate. On K that is the rerun with the aligned inputs.
+   *Time*: K about 3 h 20 min for the capture (62 min a run in
+   December) and 2 h 15 min for the A/B; I and Z as step 4 and the A/B
+   estimates below. The capture and the A/B can run in one sitting with
+   step 5 between them, the A/B passing `--allow-dirty` for the two
+   tracked files step 5 changes; its log records the dirty count.
    *Deriving, on Z or any machine, once all four bundles are in*:
    - **Dry-run derivation [DERIVED, K, 2026-12-16; dev `f5fce24`;
      `docs/bench-evidence/2026-12-16-step7-dry-derivation/`; nothing
@@ -4888,8 +4972,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        (uniform ±10) and parameters, yet VECTORIZED costs 1.6 ns in the
        capture and 2.1 in the A/B, and the A/B's P/V is not monotonic
        (0.78 at 8192, 1.21 at 16384, 0.66 at 75k).
-     Decided [user, 2026-12-17]: align the inputs and rerun K. Done in
-     the tree, not committed: `tools/bench/profile_inputs.h` holds the
+     Decided [user, 2026-12-17]: align the inputs and rerun K. Done
+     (`8948922`): `tools/bench/profile_inputs.h` holds the
      profiler's 27 generators, moved unchanged (bit-identical at -O0;
      at -O2 only Weibull differs, in the last bits, from `pow`
      inlining); `strategy_profile` and `table_ab_bench` both call it,
@@ -4924,9 +5008,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
        and passed 6 of 6 with them on (largest 1.03×). With them, Cauchy
        PDF costs 3% more than its best unpadded placement and 21% less
        than its worst. `docs/BUILD_SYSTEM_GUIDE.md`, "Code layout".
-     - [OPEN] Still to do: the options' cost on I and Z, which lack the
-       erratum; and whether K's capture must be redone with them (its
-       costs came from one placement of an unpadded library).
+     - Decided [user, 2026-12-17]: Z, K and I re-capture with the
+       options, and the options' cost on I and Z is measured in the same
+       sitting ("7b" above).
      - [DERIVED, K, 2026-12-17] The six residuals are not layout. With
        the options, the four padded binaries place every library symbol
        at the same address (pads 16–48 have byte-identical code), yet
@@ -5004,7 +5088,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
      evidence; then the CI run by `workflow_dispatch`, green, and
      `derive_threshold_rows.py --legacy --margin 1` must still reproduce
      the pre-v3.0.0 tables (the self-test).
-   *Done*: four spaced bundles (and Z's AVX2-capped one) committed; the
+   *Done*: four spaced bundles (Z's, K's and I's, and Z's AVX2-capped
+   one, at or after `7417bc2`; M's of 2026-12-16) committed; the
    header carries the derived rows and measured costs, with no
    `PROVISIONAL` row cost; L1 on four machines and L2 on three recorded
    here; the spot-check result stated for the release documents. Then
