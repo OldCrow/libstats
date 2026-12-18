@@ -1005,6 +1005,47 @@ add_custom_target(
     VERBATIM
 )
 
+# test_code_layout: kernel costs must not depend on where the linker places the library (the JCC
+# erratum; cmake/CodeLayout.cmake). Four copies of one probe, each linked with a different pad ahead
+# of the static library, and a driver that compares them. Needs x86-64, a GNU-compatible assembler
+# for the pad (not cl.exe) and the static library: a shared library's placement does not move with
+# the executable. Labelled timing: it measures, so it needs a quiet machine.
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _layout_proc)
+if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+    string(TOLOWER "${CMAKE_OSX_ARCHITECTURES}" _layout_proc)
+endif()
+if(
+    _layout_proc MATCHES "^(x86_64|amd64|x64)$"
+    AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU"
+    AND TARGET libstats_static
+)
+    set(_layout_probes "")
+    foreach(_pad 0 16 32 48)
+        set(_probe code_layout_probe_pad${_pad})
+        # The pad source comes first so its object precedes the probe's; both precede the library.
+        add_executable(${_probe} code_layout_pad.cpp code_layout_probe.cpp)
+        # Per target, so each probe compiles its own pad object (a source-file property would be
+        # shared by all four).
+        target_compile_definitions(${_probe} PRIVATE LIBSTATS_LAYOUT_PAD=${_pad})
+        target_link_libraries(${_probe} PRIVATE libstats_static)
+        target_include_directories(${_probe} PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
+        libstats_apply_warnings(${_probe})
+        set_target_properties(
+            ${_probe}
+            PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+        )
+        list(APPEND _layout_probes $<TARGET_FILE:${_probe}>)
+    endforeach()
+    add_executable(test_code_layout code_layout_guard.cpp)
+    libstats_apply_warnings(test_code_layout)
+    set_target_properties(
+        test_code_layout
+        PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+    )
+    add_test(NAME test_code_layout COMMAND test_code_layout ${_layout_probes})
+    set_tests_properties(test_code_layout PROPERTIES LABELS "timing")
+endif()
+
 # Timing validation target — runs serially for accurate measurement
 add_custom_target(
     run_tests_timing

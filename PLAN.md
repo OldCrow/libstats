@@ -190,8 +190,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   rows. Aligning them (committed, 8948922) exposed a second cause: on
   K a kernel's cost depends on where the linker places the library's
   code (up to 1.3×; the JCC erratum), so the capture's costs may not be
-  the ones users get. A build-option fix is drafted, not applied. The
-  A/B rerun and the other machines' A/Bs wait for the user** ("K's A/B" in the runbook). All of it is in
+  the ones users get. Fixed by build options with a regression guard
+  (`cmake/CodeLayout.cmake`, `test_code_layout`); their cost on I and Z
+  and a K re-capture are open. The A/B rerun and the other machines'
+  A/Bs wait on those** ("K's A/B" in the runbook). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
@@ -4913,13 +4915,18 @@ From the four L7 results and Z's `pool_wake_bench` run.
        a user must make. The decision named a `vzeroupper` at dispatch
        entry (Option A); that does not address this cause, and was not
        implemented.
-     - [OPEN, user] Proposed instead: `cmake/CodeLayout.cmake` (written,
-       not yet included or committed) adds both options on x86-64 to
-       every target, corvus included when fetched. Open: the six residual
-       cases (Highway's prebuilt dylib is not reached; data placement
-       also moves); the options' cost on I and Z, which lack the
-       erratum; a regression guard (a link-offset sweep, `timing` label);
-       and whether K's capture must be redone with the options in place.
+     - [user, 2026-12-17] Adopted: `cmake/CodeLayout.cmake`
+       (`LIBSTATS_STABLE_CODE_LAYOUT`, default ON) gives libstats' seven
+       object libraries both options on x86-64; corvus and Highway are
+       not built with them (below). Guard `test_code_layout` (label
+       `timing`) links one probe at four offsets and fails above 8%: on
+       K it failed 6 of 6 runs with the options off (Cauchy PDF 1.30×)
+       and passed 6 of 6 with them on (largest 1.03×). With them, Cauchy
+       PDF costs 3% more than its best unpadded placement and 21% less
+       than its worst. `docs/BUILD_SYSTEM_GUIDE.md`, "Code layout".
+     - [OPEN] Still to do: the options' cost on I and Z, which lack the
+       erratum; and whether K's capture must be redone with them (its
+       costs came from one placement of an unpadded library).
      - [DERIVED, K, 2026-12-17] The six residuals are not layout. With
        the options, the four padded binaries place every library symbol
        at the same address (pads 16–48 have byte-identical code), yet
@@ -4941,7 +4948,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
        unpadded and 1.004× when it is padded (`layout/probe4*`). With the
        options, StudentT CDF takes 1.6% more cycles; Beta, Poisson and
        Gamma move under 0.5%. No corvus change or pin bump follows from
-       this; corvus's own SIMD kernels were not tested on their own.
+       this; corvus's cheap span kernels were not tested on their own
+       (OldCrow/corvus#127, low priority).
      **Time per sitting [DERIVED from the bench on K: 102 s per case per
      run, spaced, all three ops; heavier rows and slower machines more]**:
      cases × 102 s × 4 runs, plus about 15 min of gates and warm-ups. Z

@@ -260,6 +260,9 @@ else()
 endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CompilerFlags.cmake")
+# cmake/CodeLayout.cmake — x86-64 branch padding and loop alignment for libstats' own targets, so
+# kernel costs do not depend on link placement (JCC erratum).
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CodeLayout.cmake")
 
 # =============================================================================
 # SIMD COMPILATION FLAGS - TRADITIONAL APPROACH (MODERNIZED)
@@ -559,42 +562,49 @@ configure_file(
 add_library(libstats_foundation_obj OBJECT ${LIBSTATS_FOUNDATION_SOURCES})
 target_include_directories(libstats_foundation_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_foundation_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_foundation_obj)
 # SIMD definitions will be linked through interface target
 
 # Core utilities object library (Level 2)
 add_library(libstats_core_utilities_obj OBJECT ${LIBSTATS_CORE_UTILITIES_SOURCES})
 target_include_directories(libstats_core_utilities_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_core_utilities_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_core_utilities_obj)
 # SIMD definitions will be linked through interface target
 
 # Platform capabilities object library (Level 2)
 add_library(libstats_platform_obj OBJECT ${LIBSTATS_PLATFORM_SOURCES})
 target_include_directories(libstats_platform_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_platform_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_platform_obj)
 # SIMD definitions will be linked through interface target
 
 # Advanced infrastructure object library (Level 3)
 add_library(libstats_infrastructure_obj OBJECT ${LIBSTATS_INFRASTRUCTURE_SOURCES})
 target_include_directories(libstats_infrastructure_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_infrastructure_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_infrastructure_obj)
 # SIMD definitions will be linked through interface target
 
 # Distribution framework object library (Level 4)
 add_library(libstats_framework_obj OBJECT ${LIBSTATS_FRAMEWORK_SOURCES})
 target_include_directories(libstats_framework_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_framework_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_framework_obj)
 # SIMD definitions will be linked through interface target
 
 # Distribution implementations object library (Level 5)
 add_library(libstats_distributions_obj OBJECT ${LIBSTATS_DISTRIBUTIONS_SOURCES})
 target_include_directories(libstats_distributions_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_distributions_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_distributions_obj)
 # SIMD definitions will be linked through interface target
 
 # SIMD object library (Platform-dependent, can compile in parallel)
 add_library(libstats_simd_obj OBJECT ${LIBSTATS_SIMD_SOURCES})
 target_include_directories(libstats_simd_obj PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
 libstats_apply_warnings(libstats_simd_obj) # Phase 3B/B5
+libstats_apply_code_layout(libstats_simd_obj)
 # SIMD definitions will be linked through interface target
 
 # =============================================================================

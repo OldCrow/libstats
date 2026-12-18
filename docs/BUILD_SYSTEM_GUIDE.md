@@ -135,6 +135,10 @@ cmake -B build -DBUILD_DOCS=ON
 # cap covers libstats' arithmetic kernels only; exp/log/erf/cos/sin and the
 # special functions are corvus kernels on corvus's own dispatch.
 cmake -B build-avx-cap -DCMAKE_BUILD_TYPE=Release -DLIBSTATS_MAX_SIMD_TIER=AVX
+
+# Experiments only: drop the x86-64 branch padding and loop alignment ("Code layout").
+# Every row cost and dispatch threshold assumes them.
+cmake -B build-layout-off -DCMAKE_BUILD_TYPE=Release -DLIBSTATS_STABLE_CODE_LAYOUT=OFF
 ```
 
 Environment, read at run time by `tests/test_concurrency_stress.cpp`:
@@ -237,6 +241,29 @@ The three compensated sequences in `src/simd_neon.cpp` are safe under
 contraction (#84, audited 2026-08-16): every fusion is an explicit
 `vfmaq_f64`/`vfmsq_f64`, and the one remaining multiply-then-add is exact
 by construction.
+
+## Code layout
+
+On x86-64, libstats' seven object libraries compile with branches padded off
+32-byte boundaries and loops aligned to 64 bytes (`cmake/CodeLayout.cmake`):
+`-mbranches-within-32B-boundaries -falign-loops=64` under Clang and
+AppleClang, the same through `/clang:` under clang-cl,
+`-Wa,-mbranches-within-32B-boundaries -falign-loops=64` under GCC, and
+`/QIntel-jcc-erratum` under cl.exe, which has no loop-alignment option. A
+multi-architecture macOS build gets none.
+
+Without them, on Skylake-family Intel CPUs (the JCC erratum), a kernel's cost
+depends on where the linker places libstats in each program: on K, Cauchy
+PDF took 1.30× as many cycles at some link offsets as at others. With them it
+moved 0.6% at most (`docs/bench-evidence/2026-12-17-kabylake-avx-sse-state/`).
+corvus and Highway are not built with them: corvus's CDF paths showed no
+offset effect, its cheap span kernels are untested (OldCrow/corvus#127), and
+Highway is prebuilt.
+
+`test_code_layout` (label `timing`; x86-64, GCC or Clang, static library)
+links one probe at four offsets and fails if any of seven cheap kernels
+differs by more than 8% between them. With the options off it failed every
+run on K (Cauchy PDF 1.30×); with them on the largest difference was 1.03×.
 
 ## Threading detection
 
@@ -354,8 +381,9 @@ conforms: GNUInstallDirs, the `libstats-targets` export (namespace
 deviations are the grandfathered `Dev`/`Strict` build types ("Build types")
 and the `release` preset directory ("Presets").
 
-Threading detection and compiler-flag/warning-set logic live in
-`cmake/Threading.cmake` and `cmake/CompilerFlags.cmake`; tests and tools are registered from their own
+Threading detection, compiler-flag/warning-set logic and the x86-64 code-layout
+options live in `cmake/Threading.cmake`, `cmake/CompilerFlags.cmake` and
+`cmake/CodeLayout.cmake`; tests and tools are registered from their own
 `tests/CMakeLists.txt` and `tools/CMakeLists.txt` via `add_subdirectory`.
 Warnings are applied PRIVATE per-target through `libstats_apply_warnings(target)`
 (defined in `cmake/CompilerFlags.cmake`), called on every object library,
