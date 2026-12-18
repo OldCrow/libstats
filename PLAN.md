@@ -196,7 +196,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the same sitting, then run their A/Bs. M checks that it needs no
   layout options (the guard now runs on AArch64), then keeps its bundle
   and runs its A/B: the check passed (1.008×), so the bundle stands; the
-  A/B is done: 23 CONFIRM, 5 REFUSE, which wait for the user [M, 2026-12-18]. No order is required; K goes first** (runbook "7b"
+  A/B is done: 23 CONFIRM, 5 REFUSE, decided (four take the A/B
+  crossover, Uniform PDF keeps 500000) [M, user, 2026-12-18]. No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
@@ -4799,13 +4800,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
    across the runs" (1.5564 ns per step in all four). Noise bursts
    ≥ 20% are single samples only (`installd` 2, `media-indexer`,
    `logd`, `diskarbitrationd`, `launchd`, `runningboardd`); peak load
-   8.15. Judge: **CONFIRM 23, REFUSE 5 [OPEN, user: table value or
-   A/B crossover]**:
-   - Exponential CDF 25000→12288, A/B 20480 (5/6 pairs).
-   - FisherF LogPDF 2048→5120, A/B 3072 (6/6).
-   - Laplace CDF 6144→20480, A/B 12288 (10/14).
-   - Rayleigh CDF 25000→12288, A/B 10000 (5/6).
-   - Uniform PDF NEVER→500000, A/B 300000 (2/2).
+   8.15. Judge: CONFIRM 23, REFUSE 5. **The REFUSE rows are decided
+   [user, 2026-12-18]** (P/V = forced PARALLEL over VECTORIZED, both
+   files; the margin is 0.80):
+   - Exponential CDF 25000→12288, A/B 20480 (5/6 pairs): **20480**.
+     P/V < 1 from 8192 up, but 0.93/0.93 at 16384 and 0.73/0.89 at
+     12288; the rule's crossover is 20480.
+   - FisherF LogPDF 2048→5120, A/B 3072 (6/6): **3072**. 0.80/0.80 at
+     3072, 0.69/0.70 at 4096; 5120 would leave that win unused.
+   - Laplace CDF 6144→20480, A/B 12288 (10/14): **12288**. 0.69/0.71
+     at 12288, 0.70/0.86 at 16384; the disagreements are below 12288.
+   - Rayleigh CDF 25000→12288, A/B 10000 (5/6): **10000**. Every size
+     from 10000 passes in both files (0.72–0.78).
+   - Uniform PDF NEVER→500000, A/B 300000 (2/2): **500000** (the
+     table). VECTORIZED is a flat 0.24 ns/element, recorded to two
+     decimals, so 300000's 0.79 is within that rounding of the margin;
+     400000 and 500000 pass clearly. About 15 µs per call is at stake.
    Each x86-64 sitting, in order:
    1. **Sync and build** Release at the head, as step 1 above. Configure
       prints `Code layout:` and the options (Z clang-cl
