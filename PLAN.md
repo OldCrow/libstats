@@ -195,7 +195,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   now re-capture with them, measuring the options' cost on I and Z in
   the same sitting, then run their A/Bs. M checks that it needs no
   layout options (the guard now runs on AArch64), then keeps its bundle
-  and runs its A/B. No order is required; K goes first** (runbook "7b"
+  and runs its A/B: the check passed (1.008×), so the bundle stands; the
+  A/B is owed [M, 2026-12-18]. No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
@@ -4781,6 +4782,17 @@ From the four L7 results and Z's `pool_wake_bench` run.
    runs behind `--gate cpu:15`'s conditions. **A pass means M's bundle
    stands; then its A/B. A failure is a finding: stop.** The response
    would be a loop-alignment option on AArch64 and a re-capture.
+   **M's layout check passed [DERIVED, M, 2026-12-17]: M's bundle
+   stands.** At `67111fe` (AppleClang 21.0.0, `build-release` rebuilt
+   clean; configure: "Code layout: not a single x86-64 target (arm64);
+   none applied"; L1 0 warnings, 139/139, GCD), the four probes place
+   the library 16, 32 and 48 bytes apart (`nm`), and three gated runs
+   (gates 14.1/10.1, then quiet) passed with every kernel within 1.008×
+   (an ungated run: 1.010×). So no layout option is needed on M1. M's
+   A/B smoke passed (both trees 0 warnings, clock check OK). **M's A/B
+   is still owed**: the first run died at 22:40 on 2026-12-17, 10 min
+   in, when the Claude app relaunched for an update and took its
+   launchd job with it; it reruns from Terminal.app.
    Each x86-64 sitting, in order:
    1. **Sync and build** Release at the head, as step 1 above. Configure
       prints `Code layout:` and the options (Z clang-cl
