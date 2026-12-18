@@ -1175,10 +1175,13 @@ one-element call).
    the rules, and are taken again where they do not.
    **Rules 9 and 10 [standards `e55e631`, 2026-12-17]** came from this
    repo's K incident and bind libstats now: `test_code_layout` follows
-   both. The capture and A/B tools do not yet follow rule 10: they
-   record no clock, so a run taken in a slower clock state (on K, 3.49
-   against 3.89 GHz, about 12%) is indistinguishable from a slower
-   library. [OPEN, user] whether the 7b re-captures record it first.
+   both. The capture and A/B tools now follow rule 10 [user,
+   2026-12-17: "record clock first"]: every cell carries a
+   reference-clock sample (`RefStep_ns`, `ref_step_ns`;
+   `tools/bench/sustained_timing.h`), and `scripts/check_run_clock.py`
+   flags a run whose median sample differs from the others' by more
+   than 3%, a run taken at another clock state (on K, 3.49 against
+   3.89 GHz, about 12%). Bundles before this have no such column.
 5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines. Also
@@ -4808,7 +4811,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
       them 6 of 6 passed, largest 1.03×).
    3. **L1** at the head (step 3 above).
    4. **Spaced capture** (step 4 above; on Z the AVX2-capped build as
-      well). Commit the bundle and push.
+      well). The script ends with `clock check` in `logs/run.txt`
+      (detail in `logs/clock_check.txt`). **A FLAGGED run is a finding:
+      stop and report**; retaking it is the user's call. Commit the
+      bundle and push.
    5. **Candidate**: point the machine's entry in `TABLES_V300`
       (`scripts/derive_threshold_rows.py`) at the new bundle (`new=`;
       Z's capped bundle is kAvx2's `confirm=`) and run
@@ -4819,7 +4825,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
       current. Commit both; a conflict between machines in the
       candidate is resolved by rerunning the script.
    6. **A/B** ("Per machine, one quiet sitting" below) against that
-      candidate. On K that is the rerun with the aligned inputs.
+      candidate; its log ends with `clock check`, read as in step 4. On
+      K that is the rerun with the aligned inputs.
    *Time*: K about 3 h 20 min for the capture (62 min a run in
    December) and 2 h 15 min for the A/B; I and Z as step 4 and the A/B
    estimates below. The capture and the A/B can run in one sitting with

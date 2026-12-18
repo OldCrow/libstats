@@ -215,6 +215,15 @@ try {
     }
     ClockCheck 'after'
     Log "==== capture end exit=$exitCode cpu=$(CpuPct)%"
+    if ($exitCode -eq 0) {
+        # Rule 10: did the runs see one clock? Recorded, not enforced (scripts/check_run_clock.py).
+        $py = Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1
+        $clockLog = Join-Path $LogDir 'clock_check.txt'
+        if ($py) {
+            & $py.Source (Join-Path $PSScriptRoot 'check_run_clock.py') --bundle $Bundle *> $clockLog
+            Log "clock check exit=$LASTEXITCODE -> logs\clock_check.txt: $((Get-Content $clockLog)[-1])"
+        } else { Log "clock check skipped: no python on PATH" }
+    }
 }
 finally {
     Release-Awake

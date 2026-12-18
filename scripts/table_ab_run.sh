@@ -264,6 +264,9 @@ if [ "$RC" -eq 0 ]; then
     "$PY" "$ROOT/scripts/table_ab_judge.py" --rows "$OUT/derive/rows_$TABLE.txt" --header "$CANDIDATE" "$OUT"/tab_*.csv \
         >"$OUT/judge.txt" 2>&1
     log "judge exit=$? -> judge.txt"
+    # Rule 10: did the passes see one clock? Recorded, not enforced (scripts/check_run_clock.py).
+    "$PY" "$ROOT/scripts/check_run_clock.py" "$OUT"/tab_*.csv >"$OUT/clock_check.txt" 2>&1
+    log "clock check exit=$? -> clock_check.txt: $(tail -1 "$OUT/clock_check.txt")"
 fi
 log "==== table A/B end exit=$RC"
 echo "Run directory: $OUT"

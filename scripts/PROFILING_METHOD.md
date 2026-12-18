@@ -154,7 +154,12 @@ them and for the clock their cores dropped to. That is the caller v3.0.0's
 thresholds are set for. The warm-up and timed budgets are wall time of the
 pattern, gaps included, so a run takes about as long as a back-to-back one.
 The log header prints `Timing method: spaced-v1` with the gap, and the CSV's
-last column, `Gap_us`, holds it (0 for a back-to-back capture). Since v3.0.0
+column `Gap_us` holds it (0 for a back-to-back capture). The last column,
+`RefStep_ns` (from 2026-12-17), is the cell's reference-clock sample: ns per
+step of a fixed dependent chain, which tracks the core's clock.
+`scripts/check_run_clock.py` flags a run whose median sample differs from the
+others' by more than 3%: a run at another clock state, which reads as a slower
+library (Standards `PERFORMANCE-MEASUREMENT.md`, rule 10). Since v3.0.0
 the WORK_STEALING column repeats PARALLEL on every machine; leave it out with
 `--strategies SCALAR,VECTORIZED,PARALLEL`.
 

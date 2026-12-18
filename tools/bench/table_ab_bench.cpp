@@ -80,18 +80,20 @@ constexpr std::size_t kLargeSizes[] = {750000, 1000000, 1500000, 2000000};
 constexpr unsigned kSeed = 42;  // strategy_profile's DEFAULT_RNG_SEED
 
 double gGapUs = 0.0;
+double gRefStepNs = 0.0;  // the last cell's reference-clock sample (sustained_timing.h)
 std::set<std::string> gOnly;
 std::set<std::string> gKnown;  // every case name, to refuse an --only name that matches none
 
 template <class F>
 double nsPer(std::size_t n, F&& f) {
-    const double ns = gGapUs > 0.0 ? bench_timing::timeCellSpaced(f, gGapUs).median_ns
-                                   : bench_timing::timeCell(f).min_ns;
-    return ns / static_cast<double>(n);
+    const bench_timing::CellTiming t =
+        gGapUs > 0.0 ? bench_timing::timeCellSpaced(f, gGapUs) : bench_timing::timeCell(f);
+    gRefStepNs = t.ref_step_ns;
+    return (gGapUs > 0.0 ? t.median_ns : t.min_ns) / static_cast<double>(n);
 }
 
 void row(const char* name, const char* op, std::size_t n, const char* strategy, double ns) {
-    std::printf("%s,%s,%zu,%s,%.2f,%.0f\n", name, op, n, strategy, ns, gGapUs);
+    std::printf("%s,%s,%zu,%s,%.2f,%.0f,%.5f\n", name, op, n, strategy, ns, gGapUs, gRefStepNs);
     std::fflush(stdout);
 }
 
@@ -172,7 +174,7 @@ int main(int argc, char** argv) {
     }
     // As strategy_profile (tool_utils.h runTool): the global pool starts before any timing.
     stats::initialize_performance_systems();
-    std::printf("case,op,n,strategy,ns_per_element,gap_us\n");
+    std::printf("case,op,n,strategy,ns_per_element,gap_us,ref_step_ns\n");
     bench("Uniform", stats::UniformDistribution::create(0.0, 1.0).unwrap());
     bench("Gaussian", stats::GaussianDistribution::create(0.0, 1.0).unwrap());
     bench("Exponential", stats::ExponentialDistribution::create(1.0).unwrap());

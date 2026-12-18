@@ -247,6 +247,11 @@ for (( i = 1; i <= RUNS; i++ )); do
     if [ "$code" -ne 0 ] || [ "$lines" -lt 2 ]; then log "run $i failed: ABORT"; RC=4; break; fi
 done
 log "==== capture end exit=$RC"
+if [ "$RC" -eq 0 ]; then
+    # Rule 10: did the runs see one clock? Recorded, not enforced (scripts/check_run_clock.py).
+    python3 "$SCRIPT_DIR/check_run_clock.py" --bundle "$BUNDLE" >"$LOG_DIR/clock_check.txt" 2>&1
+    log "clock check exit=$? -> logs/clock_check.txt: $(tail -1 "$LOG_DIR/clock_check.txt")"
+fi
 if [ "$RC" -ne 0 ]; then echo "Partial bundle kept at $BUNDLE; nothing copied to data/." >&2; exit "$RC"; fi
 
 # ── METADATA AND COPY ────────────────────────────────────────────────────────
@@ -298,6 +303,7 @@ EOF
     echo "- metadata.json"
     for (( i = 1; i <= RUNS; i++ )); do echo "- strategy_profile_run$i.csv"; done
     echo "- logs/run.txt                     (gates, warm-ups, run start/end)"
+    echo "- logs/clock_check.txt             (scripts/check_run_clock.py: one clock across runs?)"
     echo "- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)"
     echo "- logs/strategy_profile_run<i>.txt (the profiler's console output)"
     echo "- logs/system_inspector.txt"

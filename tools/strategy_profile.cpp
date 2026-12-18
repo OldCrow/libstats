@@ -85,6 +85,7 @@ struct StrategyProfileResult {
     double min_time_us;
     double mean_time_us;  // total timed time over total calls: the sustained cost
     std::size_t blocks;
+    double ref_step_ns;  // the cell's reference-clock sample (sustained_timing.h)
 };
 
 std::string operation_to_string(ProfileOperation operation) {
@@ -255,7 +256,7 @@ class StrategyProfiler {
                     results_.push_back({distribution_name, operation_to_string(operation),
                                         batch_size, strategy, timing.median_ns / 1000.0,
                                         timing.min_ns / 1000.0, timing.mean_ns / 1000.0,
-                                        timing.blocks});
+                                        timing.blocks, timing.ref_step_ns});
                 }
             }
 
@@ -622,9 +623,11 @@ class StrategyProfiler {
         std::ofstream csv_file(output_csv_path);
         // The first five columns are the format every reader knows (threshold_validator reads
         // them by position, the scripts by name); the rest are appended and optional.
-        // Gap_us is the serial work between calls: 0 for a back-to-back capture.
+        // Gap_us is the serial work between calls: 0 for a back-to-back capture. RefStep_ns is the
+        // cell's reference-clock sample, for comparing runs on one machine
+        // (scripts/check_run_clock.py); it is last so positional readers are unaffected.
         csv_file << "Distribution,Operation,BatchSize,Strategy,MedianTime_us,MinTime_us,"
-                    "MeanTime_us,Blocks,Gap_us\n";
+                    "MeanTime_us,Blocks,Gap_us,RefStep_ns\n";
         csv_file << std::fixed << std::setprecision(6);
 
         for (const auto& result : results_) {
@@ -632,7 +635,7 @@ class StrategyProfiler {
                      << "," << stats::detail::detail::strategyToString(result.strategy) << ","
                      << result.median_time_us << "," << result.min_time_us << ","
                      << result.mean_time_us << "," << result.blocks << ","
-                     << static_cast<long long>(gap_us_) << "\n";
+                     << static_cast<long long>(gap_us_) << "," << result.ref_step_ns << "\n";
         }
 
         std::cout << "Results saved to " << output_csv_path << "\n";

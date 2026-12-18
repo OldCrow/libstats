@@ -20,6 +20,14 @@
 // timeCellSpaced is the second method: the same cell with serial work between calls, for callers
 // whose batches do not arrive back to back. See its comment.
 //
+// The reference clock (Standards PERFORMANCE-MEASUREMENT.md, rule 10). Each cell also records
+// ref_step_ns: the time of one step of a dependent xorshift-multiply chain, a fixed number of
+// cycles, so it tracks the calling core's clock. A laptop's clock moves 10% or more between minutes
+// (K, Kaby Lake: 3.49 against 3.89 GHz, 2026-12-17), which a cell's ns cannot show apart from a
+// slower library. Spaced cells sample it at the start of every gap; back-to-back cells before and
+// after their timed blocks (five samples each, median). Compare it within one machine only: steps
+// cost different cycles on different cores.
+//
 // Environment (seconds, for quick smoke runs or longer windows):
 //   LIBSTATS_BENCH_CELL_WARMUP_SECONDS (default 0.15), LIBSTATS_BENCH_CELL_SECONDS (default 0.25).
 #pragma once
@@ -27,6 +35,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -75,12 +84,36 @@ inline CellBudget cellBudgetFromEnv() {
 
 /// Per-call times in nanoseconds over the timed blocks.
 struct CellTiming {
-    double median_ns = 0.0;  // median block
-    double min_ns = 0.0;     // fastest block
-    double mean_ns = 0.0;    // total timed time over total calls: the sustained cost
-    std::size_t calls = 0;   // timed calls
-    std::size_t blocks = 0;  // timed blocks
+    double median_ns = 0.0;    // median block
+    double min_ns = 0.0;       // fastest block
+    double mean_ns = 0.0;      // total timed time over total calls: the sustained cost
+    std::size_t calls = 0;     // timed calls
+    std::size_t blocks = 0;    // timed blocks
+    double ref_step_ns = 0.0;  // median reference-clock sample: ns per step (see the file comment)
 };
+
+/// Reference-clock steps per sample: about 6 us at 3.5 GHz, long against the clock read.
+inline constexpr int kRefSteps = 4096;
+
+/// One reference-clock sample: ns per step of a dependent xorshift-multiply chain (shift, xor,
+/// 64-bit multiply: about 5 cycles). Not an LCG: a compiler steps an affine recurrence several at
+/// a time (AppleClang 15 ran one at half a cycle a step), which a nonlinear step prevents.
+inline double refStepNs() {
+    using clk = std::chrono::steady_clock;
+    static volatile std::uint64_t sink = 0;
+    std::uint64_t a = sink | 1;
+    const auto t0 = clk::now();
+    for (int i = 0; i < kRefSteps; ++i)
+        a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
+    const double ns = std::chrono::duration<double, std::nano>(clk::now() - t0).count();
+    sink = a;
+    return ns / kRefSteps;
+}
+
+inline double medianOf(std::vector<double>& v) {
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2), v.end());
+    return v[v.size() / 2];
+}
 
 template <class F>
 CellTiming timeCell(F&& f, const CellBudget& budget = cellBudgetFromEnv()) {
@@ -104,6 +137,10 @@ CellTiming timeCell(F&& f, const CellBudget& budget = cellBudgetFromEnv()) {
     if (est_call_s > 0.0 && est_call_s < budget.block_s)
         reps = static_cast<std::size_t>(budget.block_s / est_call_s) + 1;
 
+    // Five samples before the timed blocks and five after: one 5 us sample can catch an interrupt.
+    std::vector<double> ref_ns;
+    for (int i = 0; i < 5; ++i)
+        ref_ns.push_back(refStepNs());
     std::vector<double> block_ns;
     block_ns.reserve(1024);
     double total_s = 0.0;
@@ -115,8 +152,11 @@ CellTiming timeCell(F&& f, const CellBudget& budget = cellBudgetFromEnv()) {
         total_s += s;
         block_ns.push_back(s * 1e9 / static_cast<double>(reps));
     }
+    for (int i = 0; i < 5; ++i)
+        ref_ns.push_back(refStepNs());
 
     CellTiming out;
+    out.ref_step_ns = medianOf(ref_ns);
     out.blocks = block_ns.size();
     out.calls = out.blocks * reps;
     out.mean_ns = total_s * 1e9 / static_cast<double>(out.calls);
@@ -160,6 +200,8 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
 
     std::vector<double> call_ns;
     call_ns.reserve(1024);
+    std::vector<double> ref_ns;
+    ref_ns.reserve(1024);
     double total_ns = 0.0;
     for (const auto t0 = clk::now();
          call_ns.size() < kSpacedMinCalls || seconds(clk::now() - t0) < budget.timed_s;) {
@@ -168,7 +210,10 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
         const double ns = std::chrono::duration<double, std::nano>(clk::now() - a).count();
         total_ns += ns;
         call_ns.push_back(ns);
-        busyGap(gap_us);
+        // The gap's first few us sample the reference clock; the gap's length is unchanged.
+        const auto g = clk::now();
+        ref_ns.push_back(refStepNs());
+        busyGap(gap_us - std::chrono::duration<double, std::micro>(clk::now() - g).count());
     }
 
     CellTiming out;
@@ -179,6 +224,7 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
     std::nth_element(call_ns.begin(), call_ns.begin() + static_cast<std::ptrdiff_t>(out.blocks / 2),
                      call_ns.end());
     out.median_ns = call_ns[out.blocks / 2];
+    out.ref_step_ns = medianOf(ref_ns);
     return out;
 }
 
