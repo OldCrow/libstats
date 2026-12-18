@@ -196,7 +196,7 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the same sitting, then run their A/Bs. M checks that it needs no
   layout options (the guard now runs on AArch64), then keeps its bundle
   and runs its A/B: the check passed (1.008×), so the bundle stands; the
-  A/B is owed [M, 2026-12-18]. No order is required; K goes first** (runbook "7b"
+  A/B is done: 23 CONFIRM, 5 REFUSE, which wait for the user [M, 2026-12-18]. No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
@@ -4789,10 +4789,23 @@ From the four L7 results and Z's `pool_wake_bench` run.
    the library 16, 32 and 48 bytes apart (`nm`), and three gated runs
    (gates 14.1/10.1, then quiet) passed with every kernel within 1.008×
    (an ungated run: 1.010×). So no layout option is needed on M1. M's
-   A/B smoke passed (both trees 0 warnings, clock check OK). **M's A/B
-   is still owed**: the first run died at 22:40 on 2026-12-17, 10 min
-   in, when the Claude app relaunched for an update and took its
-   launchd job with it; it reruns from Terminal.app.
+   A/B smoke passed (both trees 0 warnings, clock check OK). The first
+   A/B run died at 22:40 on 2026-12-17, 10 min in, when the Claude app
+   relaunched for an update and took its launchd job with it.
+   **M's A/B, done 2026-12-18 08:58–11:29 at `6e1fc7c`
+   (`docs/bench-evidence/2026-12-16-step7-table-ab/M/`)**, started from
+   Terminal.app: four runs, 2209–2213 s each, gates 14.1, 6.3, 5.5,
+   7.9 (no waits), exit 0, 0 warnings, clock check "OK: one clock
+   across the runs" (1.5564 ns per step in all four). Noise bursts
+   ≥ 20% are single samples only (`installd` 2, `media-indexer`,
+   `logd`, `diskarbitrationd`, `launchd`, `runningboardd`); peak load
+   8.15. Judge: **CONFIRM 23, REFUSE 5 [OPEN, user: table value or
+   A/B crossover]**:
+   - Exponential CDF 25000→12288, A/B 20480 (5/6 pairs).
+   - FisherF LogPDF 2048→5120, A/B 3072 (6/6).
+   - Laplace CDF 6144→20480, A/B 12288 (10/14).
+   - Rayleigh CDF 25000→12288, A/B 10000 (5/6).
+   - Uniform PDF NEVER→500000, A/B 300000 (2/2).
    Each x86-64 sitting, in order:
    1. **Sync and build** Release at the head, as step 1 above. Configure
       prints `Code layout:` and the options (Z clang-cl

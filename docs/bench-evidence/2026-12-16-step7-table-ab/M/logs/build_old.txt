@@ -1,0 +1,38 @@
+-- macOS deployment target: compiler default (supported: 15.0+)
+-- macOS: system AppleClang with libc++ (GCD parallel path active)
+-- corvus: using system Highway 1.4.0
+-- libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='AppleClang' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- SIMD: SSE2 disabled (compiler not supported)
+-- SIMD: AVX disabled (compiler not supported)
+-- SIMD: AVX2 disabled (compiler not supported)
+-- SIMDDetection: Checking AVX-512 support...
+-- SIMD: AVX-512 disabled (compiler does not support -mavx512f -mavx512dq)
+-- SIMD: NEON available on AArch64 (no special flags needed)
+-- Runtime neon test: PASSED
+-- SIMD: NEON enabled (compiler + runtime)
+-- SIMD detection complete:
+--   SSE2: FALSE
+--   AVX:  FALSE
+--   AVX2: FALSE
+--   AVX-512: FALSE
+--   NEON: TRUE
+--   Sources: src/simd_neon.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- macOS detected with GCD available - TBB detection skipped (GCD preferred)
+--   To force TBB usage on macOS, set -DLIBSTATS_FORCE_TBB=ON
+-- Code layout: not a single x86-64 target (arm64); none applied
+-- Release build (AppleClang): Optimized for performance
+-- SIMD: NEON enabled (AppleClang ARM64)
+-- SIMD interface target created with definitions: LIBSTATS_HAS_NEON=1
+-- Test infrastructure disabled
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Disabled
+-- Configuring done (2.6s)
+-- Generating done (0.1s)
+-- Build files have been written to: /Users/wolfman/Development/libstats/build-ab/old
+ninja: no work to do.

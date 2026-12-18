@@ -1,0 +1,6 @@
+reference clock, ns per step (median over all files 1.55640); tolerance 3%
+  tab_new_1.csv: 1.55640 (+0.0%); 86 of 5040 cells beyond it
+  tab_new_2.csv: 1.55640 (+0.0%); 91 of 5040 cells beyond it
+  tab_old_1.csv: 1.55640 (+0.0%); 125 of 5040 cells beyond it
+  tab_old_2.csv: 1.55640 (+0.0%); 86 of 5040 cells beyond it
+OK: one clock across the runs

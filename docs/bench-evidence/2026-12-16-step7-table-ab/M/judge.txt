@@ -1,0 +1,32 @@
+kNeon: 28 changed rows; files new_1, new_2, old_1, old_2; gap_us 2000; margin 1.25; fork 2048
+Distribution    Op         old    new  verdict    A/B x    pairs   AUTO/meant  sizes (P new / V all; * = disagrees with new)
+Bernoulli       PDF       2048   5120  CONFIRM     5120    6/6          1.61 PASS->BINOMIAL  2048:1.55 3072:1.10 4096:0.91
+Bernoulli       LogPDF    6144   8192  CONFIRM     8192    3/4          0.94 PASS->BINOMIAL  6144:0.88 7168:0.81
+Bernoulli       CDF       6144  16384  CONFIRM    16384   12/12         2.91 PASS->BINOMIAL  6144:2.70 7168:1.81 8192:1.48 10000:1.33 10240:1.20 12288:0.99
+Beta            PDF       8192  12288  CONFIRM    16384    6/6          1.09  8192:0.76* 10000:0.71* 10240:0.68*
+Beta            LogPDF   10000  16384  CONFIRM    12288    6/6          1.08  10000:0.92 10240:0.87 12288:0.71*
+Erlang          CDF       4096   2048  CONFIRM     2048    4/4          1.01 PASS->GAMMA  2048:0.34 3072:0.29
+Exponential     CDF      25000  12288  REFUSE     20480    5/6          1.00  12288:0.81* 16384:0.93* 20480:0.67
+FisherF         LogPDF    2048   5120  REFUSE      3072    6/6          1.04  2048:0.93 3072:0.80* 4096:0.69*
+Gamma           LogPDF   25000  50000  CONFIRM    32768    3/4          1.00  25000:0.80 32768:0.72*
+Gaussian        CDF      10000  25000  CONFIRM    25000   10/10         1.00  10000:0.89 10240:0.90 12288:0.80* 16384:0.69* 20480:0.98
+Geometric       LogPDF    2048   4096  CONFIRM     4096    4/4          1.01 PASS->NEGATIVE_BINOMIAL  2048:1.09 3072:0.86
+Geometric       CDF       4096   6144  CONFIRM     6144    4/4          1.01 PASS->NEGATIVE_BINOMIAL  4096:1.03 5120:0.85
+Gumbel          PDF      25000  50000  CONFIRM    50000    4/4          1.00  25000:0.74* 32768:0.86
+HalfNormal      PDF     100000  50000  CONFIRM    50000    4/4          1.00  50000:0.76 75000:0.70
+HalfNormal      LogPDF  200000 100000  CONFIRM   100000    3/4          1.04  100000:0.79 150000:0.72
+InverseGamma    PDF      50000  NEVER  CONFIRM    NEVER   18/18         0.97 PASS->GAMMA  50000:0.97 75000:0.93 100000:0.89 150000:0.88 200000:0.87 250000:0.86 300000:0.85 400000:0.84 500000:0.83
+InverseGamma    LogPDF   25000 250000  CONFIRM   250000   14/14         1.00 PASS->GAMMA  25000:0.95 32768:0.92 50000:0.91 75000:0.88 100000:0.85 150000:0.82 200000:0.81
+Laplace         CDF       6144  20480  REFUSE     12288   10/14         1.08  6144:1.05 7168:0.92 8192:0.89 10000:0.81 10240:0.80 12288:0.70* 16384:0.78*
+NegBinomial     LogPDF    2048   7168  CONFIRM     7168   10/10         1.00  2048:1.02 3072:0.86 4096:0.77* 5120:0.66* 6144:0.88
+Pareto          CDF       8192  20480  CONFIRM    20480    9/10         1.00  8192:0.92 10000:0.80* 10240:0.80 12288:0.71* 16384:0.85
+Poisson         PDF       4096  16384  CONFIRM    16384   16/16         1.00  4096:1.02 5120:0.94 6144:0.88 7168:0.82 8192:0.78* 10000:0.67* 10240:0.66* 12288:0.89
+Poisson         LogPDF   10000  20480  CONFIRM    25000    8/8          1.00  10000:0.86 10240:0.86 12288:0.78* 16384:0.65*
+Rayleigh        PDF      20000  25000  CONFIRM    25000    2/2          1.00  20480:0.99
+Rayleigh        CDF      25000  12288  REFUSE     10000    5/6          1.02  12288:0.74 16384:0.78 20480:0.64
+StudentT        LogPDF   25000  50000  CONFIRM    50000    4/4          1.00  25000:0.75* 32768:0.91
+TruncatedNormal CDF       4096   7168  CONFIRM     8192    6/6          1.03  4096:0.89 5120:0.79* 6144:0.92
+Uniform         PDF      NEVER 500000  REFUSE    300000    2/2          1.06  500000:0.73
+Weibull         CDF       8192  20480  CONFIRM    20480   10/10         1.00  8192:0.91 10000:0.83 10240:0.83 12288:0.74* 16384:0.87
+
+CONFIRM=23  REFUSE=5  total=28
