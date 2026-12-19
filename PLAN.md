@@ -5293,6 +5293,33 @@ From the four L7 results and Z's `pool_wake_bench` run.
        K's capture and A/B with it (the 2026-12-18 overnight bundle, its
        candidate and A/B run stay uncommitted and are superseded), then
        Z and I per runbook 7b.
+       [DERIVED, K, 2026-12-19] Which sittings spaced-v2 voids. Every
+       bundle and A/B timed before `6b5829a` used spaced-v1: fixed
+       inputs (the branch predictor memorises them: Uniform CDF 1024 on
+       K read 3.6 µs against 6.3 with fresh inputs), no vector warm-up,
+       and no clock pin. Fresh inputs apply on every ISA, so:
+       (1) I: redo the bundle (`13220b8`, captured at `ee154c8`) and its
+       A/B (`fe8922d`; the
+       three REFUSE decisions of `99c19a7` fall with it). The layout
+       check and the options' cost stand (layout, not timing method),
+       and so does the floor spot-check (`batch_gap_bench`, its own
+       timing).
+       (2) Z: capture and A/B as runbook 7b already requires; the
+       AVX2-capped `confirm=` bundle too, if it is to stay in kAvx2's
+       report.
+       (3) M: redo the bundle and its A/B (`362e09c`, decisions
+       `aed19ab`). The layout check (1.008×) stands. M gets fresh
+       inputs only: no AVX warm-up (not x86) and no pin (default 0
+       off x86-64).
+       (4) K: capture and A/B here.
+       Check each sitting's logs for "Timing method: spaced-v2" and a
+       "clock pin (end)" line with "waits for the level", and run
+       `check_run_clock.py --bundle` on the bundle. The pin, the AVX
+       warm-up and the level wait are verified on K only: on Z (Zen 4,
+       15 spinners by default) and I (Ivy Bridge, AVX1) a flag or an
+       irregular share well above K's 0.7–1.3% is a finding to report
+       before the A/B. table_ab_run.sh's clock check reads only the
+       latency column; the pin lines are in each pass's `.err`.
        [OPEN, 2026-12-19] Whether the irregular count should gate a run
        (check_run_clock --irregular-max): clean runs now sit at 0.7–1.3%,
        and the disturbed smoke run read 83%.
