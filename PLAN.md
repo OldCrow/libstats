@@ -4966,7 +4966,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      at LogNormal PDF 4,096 the candidate costs wake the same helpers as
      the current header on K (1, cost 7.19 → 6.79) and on I (2, 13.8 →
      12.5), so the library runs that cell exactly as in E4 and E4's
-     results stand. The release documents say so. Where the costs do
+     results stand. I's 7b bundle gives 12.4: still 2 helpers
+     (25,000 / 12.4 = 2,016 elements a helper), 1.6% above the 12.21
+     at which it drops to 1 [DERIVED, I, 2026-12-19]; K's 7b cost is
+     still to be read the same way. The release documents say so. Where the costs do
      move a helper count: K Poisson PDF 4,096 (4 → 3), M LogNormal PDF
      25,000 (4 → 3), Z Poisson PDF 10,000 and 25,000 (3 → 4, 8 → 11).
    - **Per machine, one quiet sitting, in any order**: each tier reads
