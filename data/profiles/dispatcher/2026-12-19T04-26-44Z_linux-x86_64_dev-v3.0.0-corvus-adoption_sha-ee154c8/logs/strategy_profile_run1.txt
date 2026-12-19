@@ -1,0 +1,3215 @@
+
+====================
+  Strategy Profile
+====================
+
+Forced-strategy timing profiler for dispatcher threshold tuning
+
+System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+
+Batch sizes: 64 128 256 512 1024 2048 3072 4096 5120 6144 7168 8192 10000 10240 12288 16384 20480 25000 32768 50000 75000 100000 150000 200000 250000 300000 400000 500000
+Timing method: spaced-v1 (per cell: a call, then 2000 us of serial work on the calling thread, repeated; 0.15 s of the pattern unmeasured, then at least 0.25 s; median call, gaps not counted)
+
+
+--- Uniform Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Gaussian Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Exponential Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Discrete Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Poisson Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Gamma Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- StudentT Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Beta Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- ChiSquared Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- LogNormal Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Pareto Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Weibull Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Rayleigh Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- VonMises Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Binomial Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- NegBinomial Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Geometric Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Laplace Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Cauchy Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Logistic Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Gumbel Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- HalfNormal Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- TruncatedNormal Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Bernoulli Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- Erlang Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- FisherF Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+--- InverseGamma Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+
+=========================
+  Best Strategy Summary
+=========================
+
+Distribution  Operation Size      Best Strategy   Time (μs)    
+----------------------------------------------------------------
+Bernoulli     CDF       64        Vectorized      0.39          
+Bernoulli     CDF       128       Vectorized      0.76          
+Bernoulli     CDF       256       Vectorized      1.95          
+Bernoulli     CDF       512       Vectorized      4.52          
+Bernoulli     CDF       1024      Vectorized      8.78          
+Bernoulli     CDF       2048      Vectorized      17.88         
+Bernoulli     CDF       3072      Vectorized      26.88         
+Bernoulli     CDF       4096      Vectorized      35.63         
+Bernoulli     CDF       5120      Vectorized      45.02         
+Bernoulli     CDF       6144      Vectorized      54.16         
+Bernoulli     CDF       7168      Vectorized      66.56         
+Bernoulli     CDF       8192      Parallel        75.64         
+Bernoulli     CDF       10000     Parallel        78.88         
+Bernoulli     CDF       10240     Parallel        80.07         
+Bernoulli     CDF       12288     Parallel        84.22         
+Bernoulli     CDF       16384     Parallel        90.03         
+Bernoulli     CDF       20480     Parallel        98.65         
+Bernoulli     CDF       25000     Parallel        105.59        
+Bernoulli     CDF       32768     Parallel        119.43        
+Bernoulli     CDF       50000     Parallel        143.10        
+Bernoulli     CDF       75000     Parallel        190.54        
+Bernoulli     CDF       100000    Parallel        234.12        
+Bernoulli     CDF       150000    Parallel        318.91        
+Bernoulli     CDF       200000    Parallel        401.70        
+Bernoulli     CDF       250000    Parallel        490.28        
+Bernoulli     CDF       300000    Parallel        573.17        
+Bernoulli     CDF       400000    Parallel        751.62        
+Bernoulli     CDF       500000    Parallel        924.31        
+Bernoulli     LogPDF    64        Vectorized      1.04          
+Bernoulli     LogPDF    128       Vectorized      2.10          
+Bernoulli     LogPDF    256       Vectorized      4.21          
+Bernoulli     LogPDF    512       Vectorized      8.61          
+Bernoulli     LogPDF    1024      Vectorized      17.23         
+Bernoulli     LogPDF    2048      Vectorized      35.06         
+Bernoulli     LogPDF    3072      Vectorized      52.50         
+Bernoulli     LogPDF    4096      Vectorized      70.55         
+Bernoulli     LogPDF    5120      Parallel        83.36         
+Bernoulli     LogPDF    6144      Parallel        88.48         
+Bernoulli     LogPDF    7168      Parallel        92.28         
+Bernoulli     LogPDF    8192      Parallel        97.15         
+Bernoulli     LogPDF    10000     Parallel        103.56        
+Bernoulli     LogPDF    10240     Parallel        104.28        
+Bernoulli     LogPDF    12288     Parallel        111.49        
+Bernoulli     LogPDF    16384     Parallel        128.07        
+Bernoulli     LogPDF    20480     Parallel        144.84        
+Bernoulli     LogPDF    25000     Parallel        162.28        
+Bernoulli     LogPDF    32768     Parallel        192.01        
+Bernoulli     LogPDF    50000     Parallel        261.00        
+Bernoulli     LogPDF    75000     Parallel        355.76        
+Bernoulli     LogPDF    100000    Parallel        455.21        
+Bernoulli     LogPDF    150000    Parallel        651.90        
+Bernoulli     LogPDF    200000    Parallel        846.67        
+Bernoulli     LogPDF    250000    Parallel        1044.17       
+Bernoulli     LogPDF    300000    Parallel        1236.57       
+Bernoulli     LogPDF    400000    Parallel        1629.81       
+Bernoulli     LogPDF    500000    Parallel        2021.65       
+Bernoulli     PDF       64        Vectorized      1.96          
+Bernoulli     PDF       128       Vectorized      3.72          
+Bernoulli     PDF       256       Vectorized      7.40          
+Bernoulli     PDF       512       Vectorized      14.67         
+Bernoulli     PDF       1024      Vectorized      29.35         
+Bernoulli     PDF       2048      Vectorized      58.80         
+Bernoulli     PDF       3072      Vectorized      88.17         
+Bernoulli     PDF       4096      Parallel        91.64         
+Bernoulli     PDF       5120      Parallel        92.28         
+Bernoulli     PDF       6144      Parallel        105.15        
+Bernoulli     PDF       7168      Parallel        109.56        
+Bernoulli     PDF       8192      Parallel        118.45        
+Bernoulli     PDF       10000     Parallel        128.40        
+Bernoulli     PDF       10240     Parallel        129.97        
+Bernoulli     PDF       12288     Parallel        143.19        
+Bernoulli     PDF       16384     Parallel        170.80        
+Bernoulli     PDF       20480     Parallel        197.46        
+Bernoulli     PDF       25000     Parallel        225.00        
+Bernoulli     PDF       32768     Parallel        276.51        
+Bernoulli     PDF       50000     Parallel        386.09        
+Bernoulli     PDF       75000     Parallel        542.42        
+Bernoulli     PDF       100000    Parallel        703.77        
+Bernoulli     PDF       150000    Parallel        1024.59       
+Bernoulli     PDF       200000    Parallel        1338.30       
+Bernoulli     PDF       250000    Parallel        1659.56       
+Bernoulli     PDF       300000    Parallel        1974.23       
+Bernoulli     PDF       400000    Parallel        2616.16       
+Bernoulli     PDF       500000    Parallel        3261.02       
+Beta          CDF       64        Parallel        113.03        
+Beta          CDF       128       Parallel        231.18        
+Beta          CDF       256       Vectorized      446.81        
+Beta          CDF       512       Parallel        922.73        
+Beta          CDF       1024      Vectorized      1805.86       
+Beta          CDF       2048      Vectorized      3667.38       
+Beta          CDF       3072      Parallel        5432.60       
+Beta          CDF       4096      Parallel        1521.26       
+Beta          CDF       5120      Parallel        2136.74       
+Beta          CDF       6144      Parallel        2318.40       
+Beta          CDF       7168      Parallel        2801.32       
+Beta          CDF       8192      Parallel        3013.07       
+Beta          CDF       10000     Parallel        3509.99       
+Beta          CDF       10240     Parallel        3494.31       
+Beta          CDF       12288     Parallel        4408.14       
+Beta          CDF       16384     Parallel        5635.44       
+Beta          CDF       20480     Parallel        7116.39       
+Beta          CDF       25000     Parallel        8446.71       
+Beta          CDF       32768     Parallel        11188.85      
+Beta          CDF       50000     Parallel        16719.68      
+Beta          CDF       75000     Parallel        24787.74      
+Beta          CDF       100000    Parallel        33053.39      
+Beta          CDF       150000    Parallel        49614.22      
+Beta          CDF       200000    Parallel        65740.96      
+Beta          CDF       250000    Parallel        82240.03      
+Beta          CDF       300000    Parallel        98702.36      
+Beta          CDF       400000    Parallel        131461.51     
+Beta          CDF       500000    Parallel        164385.96     
+Beta          LogPDF    64        Vectorized      1.71          
+Beta          LogPDF    128       Vectorized      2.84          
+Beta          LogPDF    256       Vectorized      5.45          
+Beta          LogPDF    512       Vectorized      10.14         
+Beta          LogPDF    1024      Parallel        16.89         
+Beta          LogPDF    2048      Vectorized      30.66         
+Beta          LogPDF    3072      Vectorized      45.92         
+Beta          LogPDF    4096      Vectorized      61.72         
+Beta          LogPDF    5120      Vectorized      73.86         
+Beta          LogPDF    6144      Parallel        83.65         
+Beta          LogPDF    7168      Parallel        96.06         
+Beta          LogPDF    8192      Parallel        99.58         
+Beta          LogPDF    10000     Parallel        101.67        
+Beta          LogPDF    10240     Parallel        105.83        
+Beta          LogPDF    12288     Parallel        109.74        
+Beta          LogPDF    16384     Parallel        126.20        
+Beta          LogPDF    20480     Parallel        139.69        
+Beta          LogPDF    25000     Parallel        158.83        
+Beta          LogPDF    32768     Parallel        183.49        
+Beta          LogPDF    50000     Parallel        243.04        
+Beta          LogPDF    75000     Parallel        330.86        
+Beta          LogPDF    100000    Parallel        417.67        
+Beta          LogPDF    150000    Parallel        591.90        
+Beta          LogPDF    200000    Parallel        761.59        
+Beta          LogPDF    250000    Parallel        943.01        
+Beta          LogPDF    300000    Parallel        1109.41       
+Beta          LogPDF    400000    Parallel        1464.31       
+Beta          LogPDF    500000    Parallel        1818.94       
+Beta          PDF       64        Vectorized      2.22          
+Beta          PDF       128       Vectorized      3.81          
+Beta          PDF       256       Vectorized      7.42          
+Beta          PDF       512       Vectorized      12.50         
+Beta          PDF       1024      Vectorized      22.75         
+Beta          PDF       2048      Vectorized      42.30         
+Beta          PDF       3072      Vectorized      63.99         
+Beta          PDF       4096      Vectorized      85.37         
+Beta          PDF       5120      Parallel        89.23         
+Beta          PDF       6144      Parallel        100.39        
+Beta          PDF       7168      Parallel        104.25        
+Beta          PDF       8192      Parallel        107.38        
+Beta          PDF       10000     Parallel        116.75        
+Beta          PDF       10240     Parallel        116.78        
+Beta          PDF       12288     Parallel        124.47        
+Beta          PDF       16384     Parallel        145.31        
+Beta          PDF       20480     Parallel        163.73        
+Beta          PDF       25000     Parallel        186.70        
+Beta          PDF       32768     Parallel        221.58        
+Beta          PDF       50000     Parallel        300.10        
+Beta          PDF       75000     Parallel        412.70        
+Beta          PDF       100000    Parallel        525.13        
+Beta          PDF       150000    Parallel        758.68        
+Beta          PDF       200000    Parallel        979.68        
+Beta          PDF       250000    Parallel        1213.90       
+Beta          PDF       300000    Parallel        1427.07       
+Beta          PDF       400000    Parallel        1887.36       
+Beta          PDF       500000    Parallel        2353.51       
+Binomial      CDF       64        Parallel        137.63        
+Binomial      CDF       128       Vectorized      274.38        
+Binomial      CDF       256       Vectorized      547.09        
+Binomial      CDF       512       Parallel        1099.41       
+Binomial      CDF       1024      Vectorized      2196.60       
+Binomial      CDF       2048      Vectorized      4387.40       
+Binomial      CDF       3072      Vectorized      6569.88       
+Binomial      CDF       4096      Parallel        1821.57       
+Binomial      CDF       5120      Parallel        2809.74       
+Binomial      CDF       6144      Parallel        2886.85       
+Binomial      CDF       7168      Parallel        3486.63       
+Binomial      CDF       8192      Parallel        3825.51       
+Binomial      CDF       10000     Parallel        4454.94       
+Binomial      CDF       10240     Parallel        4468.86       
+Binomial      CDF       12288     Parallel        5501.12       
+Binomial      CDF       16384     Parallel        7123.50       
+Binomial      CDF       20480     Parallel        9105.38       
+Binomial      CDF       25000     Parallel        10835.09      
+Binomial      CDF       32768     Parallel        14178.70      
+Binomial      CDF       50000     Parallel        21382.75      
+Binomial      CDF       75000     Parallel        31735.47      
+Binomial      CDF       100000    Parallel        42378.92      
+Binomial      CDF       150000    Parallel        63178.82      
+Binomial      CDF       200000    Parallel        89459.04      
+Binomial      CDF       250000    Parallel        110846.46     
+Binomial      CDF       300000    Parallel        133993.53     
+Binomial      CDF       400000    Parallel        168047.42     
+Binomial      CDF       500000    Parallel        209931.94     
+Binomial      LogPDF    64        Vectorized      8.84          
+Binomial      LogPDF    128       Vectorized      17.57         
+Binomial      LogPDF    256       Vectorized      35.05         
+Binomial      LogPDF    512       Vectorized      69.95         
+Binomial      LogPDF    1024      Vectorized      139.44        
+Binomial      LogPDF    2048      Vectorized      278.95        
+Binomial      LogPDF    3072      Parallel        418.67        
+Binomial      LogPDF    4096      Parallel        294.86        
+Binomial      LogPDF    5120      Parallel        280.97        
+Binomial      LogPDF    6144      Parallel        324.91        
+Binomial      LogPDF    7168      Parallel        288.03        
+Binomial      LogPDF    8192      Parallel        340.67        
+Binomial      LogPDF    10000     Parallel        379.57        
+Binomial      LogPDF    10240     Parallel        381.17        
+Binomial      LogPDF    12288     Parallel        511.21        
+Binomial      LogPDF    16384     Parallel        576.27        
+Binomial      LogPDF    20480     Parallel        740.32        
+Binomial      LogPDF    25000     Parallel        833.68        
+Binomial      LogPDF    32768     Parallel        1104.09       
+Binomial      LogPDF    50000     Parallel        1615.25       
+Binomial      LogPDF    75000     Parallel        2335.51       
+Binomial      LogPDF    100000    Parallel        3100.62       
+Binomial      LogPDF    150000    Parallel        4623.21       
+Binomial      LogPDF    200000    Parallel        6100.69       
+Binomial      LogPDF    250000    Parallel        8873.42       
+Binomial      LogPDF    300000    Parallel        9144.87       
+Binomial      LogPDF    400000    Parallel        12312.62      
+Binomial      LogPDF    500000    Parallel        15211.92      
+Binomial      PDF       64        Vectorized      10.02         
+Binomial      PDF       128       Vectorized      19.90         
+Binomial      PDF       256       Vectorized      39.73         
+Binomial      PDF       512       Vectorized      79.32         
+Binomial      PDF       1024      Vectorized      158.13        
+Binomial      PDF       2048      Vectorized      316.37        
+Binomial      PDF       3072      Parallel        474.87        
+Binomial      PDF       4096      Parallel        317.30        
+Binomial      PDF       5120      Parallel        297.80        
+Binomial      PDF       6144      Parallel        336.09        
+Binomial      PDF       7168      Parallel        317.21        
+Binomial      PDF       8192      Parallel        365.00        
+Binomial      PDF       10000     Parallel        405.31        
+Binomial      PDF       10240     Parallel        410.09        
+Binomial      PDF       12288     Parallel        577.95        
+Binomial      PDF       16384     Parallel        627.48        
+Binomial      PDF       20480     Parallel        798.11        
+Binomial      PDF       25000     Parallel        900.88        
+Binomial      PDF       32768     Parallel        1184.84       
+Binomial      PDF       50000     Parallel        1748.17       
+Binomial      PDF       75000     Parallel        2539.97       
+Binomial      PDF       100000    Parallel        3378.24       
+Binomial      PDF       150000    Parallel        5030.02       
+Binomial      PDF       200000    Parallel        6643.60       
+Binomial      PDF       250000    Parallel        9163.20       
+Binomial      PDF       300000    Parallel        9970.52       
+Binomial      PDF       400000    Parallel        13430.04      
+Binomial      PDF       500000    Parallel        16587.12      
+Cauchy        CDF       64        Vectorized      1.21          
+Cauchy        CDF       128       Vectorized      2.32          
+Cauchy        CDF       256       Vectorized      4.65          
+Cauchy        CDF       512       Vectorized      10.23         
+Cauchy        CDF       1024      Parallel        19.45         
+Cauchy        CDF       2048      Parallel        40.32         
+Cauchy        CDF       3072      Parallel        61.27         
+Cauchy        CDF       4096      Vectorized      83.35         
+Cauchy        CDF       5120      Parallel        83.63         
+Cauchy        CDF       6144      Parallel        93.38         
+Cauchy        CDF       7168      Parallel        95.63         
+Cauchy        CDF       8192      Parallel        99.31         
+Cauchy        CDF       10000     Parallel        109.49        
+Cauchy        CDF       10240     Parallel        110.06        
+Cauchy        CDF       12288     Parallel        117.48        
+Cauchy        CDF       16384     Parallel        138.56        
+Cauchy        CDF       20480     Parallel        155.69        
+Cauchy        CDF       25000     Parallel        175.91        
+Cauchy        CDF       32768     Parallel        200.19        
+Cauchy        CDF       50000     Parallel        286.69        
+Cauchy        CDF       75000     Parallel        395.17        
+Cauchy        CDF       100000    Parallel        506.62        
+Cauchy        CDF       150000    Parallel        733.30        
+Cauchy        CDF       200000    Parallel        950.58        
+Cauchy        CDF       250000    Parallel        1174.86       
+Cauchy        CDF       300000    Parallel        1394.17       
+Cauchy        CDF       400000    Parallel        1840.96       
+Cauchy        CDF       500000    Parallel        2289.18       
+Cauchy        LogPDF    64        Vectorized      1.73          
+Cauchy        LogPDF    128       Vectorized      2.70          
+Cauchy        LogPDF    256       Vectorized      5.18          
+Cauchy        LogPDF    512       Vectorized      9.96          
+Cauchy        LogPDF    1024      Vectorized      13.60         
+Cauchy        LogPDF    2048      Vectorized      24.90         
+Cauchy        LogPDF    3072      Parallel        36.49         
+Cauchy        LogPDF    4096      Vectorized      47.10         
+Cauchy        LogPDF    5120      Vectorized      54.64         
+Cauchy        LogPDF    6144      Vectorized      64.68         
+Cauchy        LogPDF    7168      Vectorized      80.83         
+Cauchy        LogPDF    8192      Vectorized      92.13         
+Cauchy        LogPDF    10000     Vectorized      111.95        
+Cauchy        LogPDF    10240     Vectorized      114.43        
+Cauchy        LogPDF    12288     Parallel        126.22        
+Cauchy        LogPDF    16384     Parallel        146.56        
+Cauchy        LogPDF    20480     Parallel        166.88        
+Cauchy        LogPDF    25000     Parallel        185.38        
+Cauchy        LogPDF    32768     Parallel        219.01        
+Cauchy        LogPDF    50000     Parallel        297.26        
+Cauchy        LogPDF    75000     Parallel        393.61        
+Cauchy        LogPDF    100000    Parallel        499.84        
+Cauchy        LogPDF    150000    Parallel        741.58        
+Cauchy        LogPDF    200000    Parallel        971.99        
+Cauchy        LogPDF    250000    Parallel        1217.69       
+Cauchy        LogPDF    300000    Parallel        1477.19       
+Cauchy        LogPDF    400000    Parallel        2009.70       
+Cauchy        LogPDF    500000    Parallel        2662.09       
+Cauchy        PDF       64        Vectorized      0.32          
+Cauchy        PDF       128       Vectorized      0.56          
+Cauchy        PDF       256       Vectorized      1.04          
+Cauchy        PDF       512       Vectorized      2.01          
+Cauchy        PDF       1024      Vectorized      3.96          
+Cauchy        PDF       2048      Vectorized      7.84          
+Cauchy        PDF       3072      Vectorized      11.73         
+Cauchy        PDF       4096      Vectorized      15.61         
+Cauchy        PDF       5120      Vectorized      19.49         
+Cauchy        PDF       6144      Vectorized      23.37         
+Cauchy        PDF       7168      Vectorized      27.26         
+Cauchy        PDF       8192      Vectorized      31.14         
+Cauchy        PDF       10000     Vectorized      38.02         
+Cauchy        PDF       10240     Vectorized      38.92         
+Cauchy        PDF       12288     Vectorized      46.70         
+Cauchy        PDF       16384     Vectorized      62.24         
+Cauchy        PDF       20480     Vectorized      77.78         
+Cauchy        PDF       25000     Parallel        82.80         
+Cauchy        PDF       32768     Parallel        93.07         
+Cauchy        PDF       50000     Parallel        112.52        
+Cauchy        PDF       75000     Parallel        134.00        
+Cauchy        PDF       100000    Parallel        162.97        
+Cauchy        PDF       150000    Parallel        210.01        
+Cauchy        PDF       200000    Parallel        258.61        
+Cauchy        PDF       250000    Parallel        315.22        
+Cauchy        PDF       300000    Parallel        364.97        
+Cauchy        PDF       400000    Parallel        461.48        
+Cauchy        PDF       500000    Parallel        572.28        
+ChiSquared    CDF       64        Vectorized      48.59         
+ChiSquared    CDF       128       Parallel        101.10        
+ChiSquared    CDF       256       Parallel        196.91        
+ChiSquared    CDF       512       Parallel        388.78        
+ChiSquared    CDF       1024      Parallel        780.74        
+ChiSquared    CDF       2048      Vectorized      1553.69       
+ChiSquared    CDF       3072      Parallel        2332.12       
+ChiSquared    CDF       4096      Parallel        695.50        
+ChiSquared    CDF       5120      Parallel        941.43        
+ChiSquared    CDF       6144      Parallel        1041.01       
+ChiSquared    CDF       7168      Parallel        1416.58       
+ChiSquared    CDF       8192      Parallel        1350.01       
+ChiSquared    CDF       10000     Parallel        1470.85       
+ChiSquared    CDF       10240     Parallel        1467.30       
+ChiSquared    CDF       12288     Parallel        1927.88       
+ChiSquared    CDF       16384     Parallel        2323.69       
+ChiSquared    CDF       20480     Parallel        2928.77       
+ChiSquared    CDF       25000     Parallel        3473.01       
+ChiSquared    CDF       32768     Parallel        4602.22       
+ChiSquared    CDF       50000     Parallel        6790.18       
+ChiSquared    CDF       75000     Parallel        10039.91      
+ChiSquared    CDF       100000    Parallel        13468.34      
+ChiSquared    CDF       150000    Parallel        20070.92      
+ChiSquared    CDF       200000    Parallel        26668.43      
+ChiSquared    CDF       250000    Parallel        33319.39      
+ChiSquared    CDF       300000    Parallel        39978.67      
+ChiSquared    CDF       400000    Parallel        53207.44      
+ChiSquared    CDF       500000    Parallel        66413.78      
+ChiSquared    LogPDF    64        Vectorized      1.22          
+ChiSquared    LogPDF    128       Vectorized      2.01          
+ChiSquared    LogPDF    256       Vectorized      3.86          
+ChiSquared    LogPDF    512       Vectorized      7.22          
+ChiSquared    LogPDF    1024      Vectorized      11.72         
+ChiSquared    LogPDF    2048      Parallel        19.46         
+ChiSquared    LogPDF    3072      Vectorized      28.81         
+ChiSquared    LogPDF    4096      Vectorized      37.56         
+ChiSquared    LogPDF    5120      Vectorized      45.19         
+ChiSquared    LogPDF    6144      Vectorized      53.86         
+ChiSquared    LogPDF    7168      Vectorized      65.71         
+ChiSquared    LogPDF    8192      Vectorized      74.65         
+ChiSquared    LogPDF    10000     Parallel        76.13         
+ChiSquared    LogPDF    10240     Parallel        83.01         
+ChiSquared    LogPDF    12288     Parallel        95.27         
+ChiSquared    LogPDF    16384     Parallel        103.12        
+ChiSquared    LogPDF    20480     Parallel        109.38        
+ChiSquared    LogPDF    25000     Parallel        119.36        
+ChiSquared    LogPDF    32768     Parallel        137.00        
+ChiSquared    LogPDF    50000     Parallel        167.89        
+ChiSquared    LogPDF    75000     Parallel        215.35        
+ChiSquared    LogPDF    100000    Parallel        263.99        
+ChiSquared    LogPDF    150000    Parallel        358.22        
+ChiSquared    LogPDF    200000    Parallel        451.50        
+ChiSquared    LogPDF    250000    Parallel        550.28        
+ChiSquared    LogPDF    300000    Parallel        646.44        
+ChiSquared    LogPDF    400000    Parallel        840.03        
+ChiSquared    LogPDF    500000    Parallel        1033.96       
+ChiSquared    PDF       64        Vectorized      1.54          
+ChiSquared    PDF       128       Vectorized      2.62          
+ChiSquared    PDF       256       Vectorized      5.05          
+ChiSquared    PDF       512       Vectorized      9.53          
+ChiSquared    PDF       1024      Vectorized      15.67         
+ChiSquared    PDF       2048      Vectorized      27.61         
+ChiSquared    PDF       3072      Vectorized      40.85         
+ChiSquared    PDF       4096      Vectorized      53.64         
+ChiSquared    PDF       5120      Vectorized      64.12         
+ChiSquared    PDF       6144      Vectorized      76.68         
+ChiSquared    PDF       7168      Parallel        82.20         
+ChiSquared    PDF       8192      Parallel        84.68         
+ChiSquared    PDF       10000     Parallel        99.83         
+ChiSquared    PDF       10240     Parallel        100.65        
+ChiSquared    PDF       12288     Parallel        105.01        
+ChiSquared    PDF       16384     Parallel        116.87        
+ChiSquared    PDF       20480     Parallel        120.13        
+ChiSquared    PDF       25000     Parallel        140.26        
+ChiSquared    PDF       32768     Parallel        164.31        
+ChiSquared    PDF       50000     Parallel        210.04        
+ChiSquared    PDF       75000     Parallel        277.80        
+ChiSquared    PDF       100000    Parallel        347.08        
+ChiSquared    PDF       150000    Parallel        484.94        
+ChiSquared    PDF       200000    Parallel        620.19        
+ChiSquared    PDF       250000    Parallel        759.63        
+ChiSquared    PDF       300000    Parallel        892.39        
+ChiSquared    PDF       400000    Parallel        1177.96       
+ChiSquared    PDF       500000    Parallel        1453.00       
+Discrete      CDF       64        Vectorized      0.31          
+Discrete      CDF       128       Vectorized      0.57          
+Discrete      CDF       256       Vectorized      1.06          
+Discrete      CDF       512       Vectorized      2.25          
+Discrete      CDF       1024      Vectorized      3.98          
+Discrete      CDF       2048      Vectorized      8.00          
+Discrete      CDF       3072      Vectorized      12.34         
+Discrete      CDF       4096      Vectorized      16.64         
+Discrete      CDF       5120      Vectorized      21.16         
+Discrete      CDF       6144      Vectorized      25.67         
+Discrete      CDF       7168      Vectorized      30.28         
+Discrete      CDF       8192      Vectorized      41.50         
+Discrete      CDF       10000     Vectorized      42.51         
+Discrete      CDF       10240     Vectorized      51.72         
+Discrete      CDF       12288     Vectorized      62.90         
+Discrete      CDF       16384     Parallel        83.73         
+Discrete      CDF       20480     Parallel        81.65         
+Discrete      CDF       25000     Parallel        92.48         
+Discrete      CDF       32768     Parallel        97.54         
+Discrete      CDF       50000     Parallel        113.03        
+Discrete      CDF       75000     Parallel        143.58        
+Discrete      CDF       100000    Parallel        174.51        
+Discrete      CDF       150000    Parallel        229.77        
+Discrete      CDF       200000    Parallel        278.00        
+Discrete      CDF       250000    Parallel        340.90        
+Discrete      CDF       300000    Parallel        393.09        
+Discrete      CDF       400000    Parallel        506.22        
+Discrete      CDF       500000    Parallel        617.54        
+Discrete      LogPDF    64        Vectorized      0.47          
+Discrete      LogPDF    128       Vectorized      0.88          
+Discrete      LogPDF    256       Vectorized      1.65          
+Discrete      LogPDF    512       Vectorized      3.30          
+Discrete      LogPDF    1024      Vectorized      6.49          
+Discrete      LogPDF    2048      Vectorized      13.03         
+Discrete      LogPDF    3072      Vectorized      19.34         
+Discrete      LogPDF    4096      Vectorized      25.69         
+Discrete      LogPDF    5120      Vectorized      32.13         
+Discrete      LogPDF    6144      Vectorized      38.74         
+Discrete      LogPDF    7168      Vectorized      45.02         
+Discrete      LogPDF    8192      Vectorized      51.74         
+Discrete      LogPDF    10000     Vectorized      63.06         
+Discrete      LogPDF    10240     Parallel        63.92         
+Discrete      LogPDF    12288     Vectorized      77.48         
+Discrete      LogPDF    16384     Parallel        78.33         
+Discrete      LogPDF    20480     Parallel        90.13         
+Discrete      LogPDF    25000     Parallel        95.70         
+Discrete      LogPDF    32768     Parallel        102.16        
+Discrete      LogPDF    50000     Parallel        118.89        
+Discrete      LogPDF    75000     Parallel        156.30        
+Discrete      LogPDF    100000    Parallel        191.84        
+Discrete      LogPDF    150000    Parallel        252.41        
+Discrete      LogPDF    200000    Parallel        310.98        
+Discrete      LogPDF    250000    Parallel        381.25        
+Discrete      LogPDF    300000    Parallel        442.05        
+Discrete      LogPDF    400000    Parallel        571.70        
+Discrete      LogPDF    500000    Parallel        700.18        
+Discrete      PDF       64        Vectorized      0.48          
+Discrete      PDF       128       Vectorized      0.91          
+Discrete      PDF       256       Vectorized      1.68          
+Discrete      PDF       512       Vectorized      3.36          
+Discrete      PDF       1024      Vectorized      6.62          
+Discrete      PDF       2048      Vectorized      13.35         
+Discrete      PDF       3072      Vectorized      19.81         
+Discrete      PDF       4096      Vectorized      26.33         
+Discrete      PDF       5120      Vectorized      32.99         
+Discrete      PDF       6144      Vectorized      39.77         
+Discrete      PDF       7168      Vectorized      46.16         
+Discrete      PDF       8192      Vectorized      53.05         
+Discrete      PDF       10000     Vectorized      64.64         
+Discrete      PDF       10240     Parallel        65.40         
+Discrete      PDF       12288     Vectorized      79.42         
+Discrete      PDF       16384     Parallel        82.06         
+Discrete      PDF       20480     Parallel        96.23         
+Discrete      PDF       25000     Parallel        103.89        
+Discrete      PDF       32768     Parallel        115.58        
+Discrete      PDF       50000     Parallel        134.93        
+Discrete      PDF       75000     Parallel        182.17        
+Discrete      PDF       100000    Parallel        222.08        
+Discrete      PDF       150000    Parallel        302.56        
+Discrete      PDF       200000    Parallel        379.71        
+Discrete      PDF       250000    Parallel        461.22        
+Discrete      PDF       300000    Parallel        540.05        
+Discrete      PDF       400000    Parallel        701.11        
+Discrete      PDF       500000    Parallel        864.16        
+Erlang        CDF       64        Vectorized      47.77         
+Erlang        CDF       128       Parallel        98.96         
+Erlang        CDF       256       Vectorized      204.16        
+Erlang        CDF       512       Parallel        386.95        
+Erlang        CDF       1024      Vectorized      762.15        
+Erlang        CDF       2048      Parallel        1527.63       
+Erlang        CDF       3072      Vectorized      2297.41       
+Erlang        CDF       4096      Parallel        698.54        
+Erlang        CDF       5120      Parallel        926.03        
+Erlang        CDF       6144      Parallel        1077.32       
+Erlang        CDF       7168      Parallel        1420.02       
+Erlang        CDF       8192      Parallel        1384.49       
+Erlang        CDF       10000     Parallel        1510.45       
+Erlang        CDF       10240     Parallel        1453.62       
+Erlang        CDF       12288     Parallel        1916.55       
+Erlang        CDF       16384     Parallel        2354.49       
+Erlang        CDF       20480     Parallel        2970.14       
+Erlang        CDF       25000     Parallel        3503.89       
+Erlang        CDF       32768     Parallel        4595.14       
+Erlang        CDF       50000     Parallel        6826.34       
+Erlang        CDF       75000     Parallel        10079.84      
+Erlang        CDF       100000    Parallel        13488.69      
+Erlang        CDF       150000    Parallel        20096.06      
+Erlang        CDF       200000    Parallel        26625.93      
+Erlang        CDF       250000    Parallel        33333.05      
+Erlang        CDF       300000    Parallel        39963.88      
+Erlang        CDF       400000    Parallel        53184.03      
+Erlang        CDF       500000    Parallel        66537.95      
+Erlang        LogPDF    64        Vectorized      1.26          
+Erlang        LogPDF    128       Vectorized      2.00          
+Erlang        LogPDF    256       Vectorized      3.91          
+Erlang        LogPDF    512       Vectorized      7.45          
+Erlang        LogPDF    1024      Vectorized      11.67         
+Erlang        LogPDF    2048      Vectorized      19.56         
+Erlang        LogPDF    3072      Vectorized      29.02         
+Erlang        LogPDF    4096      Vectorized      35.96         
+Erlang        LogPDF    5120      Vectorized      46.95         
+Erlang        LogPDF    6144      Vectorized      56.04         
+Erlang        LogPDF    7168      Vectorized      65.55         
+Erlang        LogPDF    8192      Vectorized      74.44         
+Erlang        LogPDF    10000     Parallel        81.78         
+Erlang        LogPDF    10240     Parallel        85.12         
+Erlang        LogPDF    12288     Parallel        98.30         
+Erlang        LogPDF    16384     Parallel        104.95        
+Erlang        LogPDF    20480     Parallel        110.83        
+Erlang        LogPDF    25000     Parallel        121.04        
+Erlang        LogPDF    32768     Parallel        137.83        
+Erlang        LogPDF    50000     Parallel        167.44        
+Erlang        LogPDF    75000     Parallel        215.67        
+Erlang        LogPDF    100000    Parallel        264.16        
+Erlang        LogPDF    150000    Parallel        367.81        
+Erlang        LogPDF    200000    Parallel        463.70        
+Erlang        LogPDF    250000    Parallel        565.49        
+Erlang        LogPDF    300000    Parallel        662.09        
+Erlang        LogPDF    400000    Parallel        862.03        
+Erlang        LogPDF    500000    Parallel        1060.02       
+Erlang        PDF       64        Vectorized      1.60          
+Erlang        PDF       128       Vectorized      2.62          
+Erlang        PDF       256       Vectorized      5.10          
+Erlang        PDF       512       Vectorized      9.84          
+Erlang        PDF       1024      Vectorized      15.65         
+Erlang        PDF       2048      Vectorized      27.58         
+Erlang        PDF       3072      Vectorized      41.11         
+Erlang        PDF       4096      Vectorized      51.20         
+Erlang        PDF       5120      Vectorized      67.01         
+Erlang        PDF       6144      Vectorized      79.94         
+Erlang        PDF       7168      Parallel        83.79         
+Erlang        PDF       8192      Parallel        87.67         
+Erlang        PDF       10000     Parallel        100.87        
+Erlang        PDF       10240     Parallel        98.15         
+Erlang        PDF       12288     Parallel        107.36        
+Erlang        PDF       16384     Parallel        118.78        
+Erlang        PDF       20480     Parallel        121.83        
+Erlang        PDF       25000     Parallel        142.13        
+Erlang        PDF       32768     Parallel        164.96        
+Erlang        PDF       50000     Parallel        209.81        
+Erlang        PDF       75000     Parallel        278.24        
+Erlang        PDF       100000    Parallel        346.74        
+Erlang        PDF       150000    Parallel        497.37        
+Erlang        PDF       200000    Parallel        637.66        
+Erlang        PDF       250000    Parallel        782.07        
+Erlang        PDF       300000    Parallel        921.80        
+Erlang        PDF       400000    Parallel        1210.68       
+Erlang        PDF       500000    Parallel        1495.02       
+Exponential   CDF       64        Vectorized      1.49          
+Exponential   CDF       128       Vectorized      2.71          
+Exponential   CDF       256       Vectorized      4.52          
+Exponential   CDF       512       Vectorized      9.79          
+Exponential   CDF       1024      Vectorized      15.00         
+Exponential   CDF       2048      Vectorized      28.72         
+Exponential   CDF       3072      Parallel        44.38         
+Exponential   CDF       4096      Vectorized      59.26         
+Exponential   CDF       5120      Vectorized      76.78         
+Exponential   CDF       6144      Parallel        83.47         
+Exponential   CDF       7168      Parallel        86.41         
+Exponential   CDF       8192      Parallel        96.73         
+Exponential   CDF       10000     Parallel        102.06        
+Exponential   CDF       10240     Parallel        104.15        
+Exponential   CDF       12288     Parallel        105.77        
+Exponential   CDF       16384     Parallel        119.21        
+Exponential   CDF       20480     Parallel        131.29        
+Exponential   CDF       25000     Parallel        141.25        
+Exponential   CDF       32768     Parallel        170.06        
+Exponential   CDF       50000     Parallel        214.89        
+Exponential   CDF       75000     Parallel        289.34        
+Exponential   CDF       100000    Parallel        364.65        
+Exponential   CDF       150000    Parallel        511.42        
+Exponential   CDF       200000    Parallel        661.28        
+Exponential   CDF       250000    Parallel        811.34        
+Exponential   CDF       300000    Parallel        958.16        
+Exponential   CDF       400000    Parallel        1261.35       
+Exponential   CDF       500000    Parallel        1565.65       
+Exponential   LogPDF    64        Vectorized      0.35          
+Exponential   LogPDF    128       Vectorized      0.54          
+Exponential   LogPDF    256       Vectorized      0.96          
+Exponential   LogPDF    512       Vectorized      1.79          
+Exponential   LogPDF    1024      Vectorized      3.47          
+Exponential   LogPDF    2048      Vectorized      7.15          
+Exponential   LogPDF    3072      Vectorized      9.95          
+Exponential   LogPDF    4096      Vectorized      10.81         
+Exponential   LogPDF    5120      Vectorized      11.71         
+Exponential   LogPDF    6144      Vectorized      12.57         
+Exponential   LogPDF    7168      Parallel        13.54         
+Exponential   LogPDF    8192      Vectorized      13.99         
+Exponential   LogPDF    10000     Vectorized      15.76         
+Exponential   LogPDF    10240     Vectorized      16.04         
+Exponential   LogPDF    12288     Vectorized      18.16         
+Exponential   LogPDF    16384     Parallel        22.71         
+Exponential   LogPDF    20480     Vectorized      27.74         
+Exponential   LogPDF    25000     Vectorized      33.80         
+Exponential   LogPDF    32768     Vectorized      44.70         
+Exponential   LogPDF    50000     Vectorized      68.67         
+Exponential   LogPDF    75000     Parallel        81.88         
+Exponential   LogPDF    100000    Parallel        93.95         
+Exponential   LogPDF    150000    Parallel        109.30        
+Exponential   LogPDF    200000    Parallel        123.98        
+Exponential   LogPDF    250000    Parallel        139.71        
+Exponential   LogPDF    300000    Parallel        155.05        
+Exponential   LogPDF    400000    Parallel        189.90        
+Exponential   LogPDF    500000    Parallel        257.24        
+Exponential   PDF       64        Vectorized      0.67          
+Exponential   PDF       128       Vectorized      1.10          
+Exponential   PDF       256       Vectorized      1.99          
+Exponential   PDF       512       Vectorized      4.08          
+Exponential   PDF       1024      Vectorized      7.98          
+Exponential   PDF       2048      Vectorized      12.37         
+Exponential   PDF       3072      Vectorized      17.72         
+Exponential   PDF       4096      Vectorized      23.22         
+Exponential   PDF       5120      Vectorized      28.84         
+Exponential   PDF       6144      Vectorized      34.44         
+Exponential   PDF       7168      Vectorized      37.17         
+Exponential   PDF       8192      Vectorized      42.25         
+Exponential   PDF       10000     Vectorized      51.29         
+Exponential   PDF       10240     Vectorized      52.44         
+Exponential   PDF       12288     Vectorized      62.62         
+Exponential   PDF       16384     Parallel        81.81         
+Exponential   PDF       20480     Parallel        92.23         
+Exponential   PDF       25000     Parallel        96.89         
+Exponential   PDF       32768     Parallel        104.18        
+Exponential   PDF       50000     Parallel        123.47        
+Exponential   PDF       75000     Parallel        152.36        
+Exponential   PDF       100000    Parallel        182.92        
+Exponential   PDF       150000    Parallel        235.63        
+Exponential   PDF       200000    Parallel        288.03        
+Exponential   PDF       250000    Parallel        352.13        
+Exponential   PDF       300000    Parallel        401.04        
+Exponential   PDF       400000    Parallel        519.73        
+Exponential   PDF       500000    Parallel        646.96        
+FisherF       CDF       64        Parallel        184.34        
+FisherF       CDF       128       Parallel        351.52        
+FisherF       CDF       256       Parallel        695.07        
+FisherF       CDF       512       Vectorized      1419.27       
+FisherF       CDF       1024      Vectorized      2928.45       
+FisherF       CDF       2048      Parallel        5759.81       
+FisherF       CDF       3072      Vectorized      8734.65       
+FisherF       CDF       4096      Parallel        2348.05       
+FisherF       CDF       5120      Parallel        3461.39       
+FisherF       CDF       6144      Parallel        3658.43       
+FisherF       CDF       7168      Parallel        4321.67       
+FisherF       CDF       8192      Parallel        4799.57       
+FisherF       CDF       10000     Parallel        5558.42       
+FisherF       CDF       10240     Parallel        5661.74       
+FisherF       CDF       12288     Parallel        7021.02       
+FisherF       CDF       16384     Parallel        8996.46       
+FisherF       CDF       20480     Parallel        11556.97      
+FisherF       CDF       25000     Parallel        13664.58      
+FisherF       CDF       32768     Parallel        18039.03      
+FisherF       CDF       50000     Parallel        27134.26      
+FisherF       CDF       75000     Parallel        40034.93      
+FisherF       CDF       100000    Parallel        53589.22      
+FisherF       CDF       150000    Parallel        80360.27      
+FisherF       CDF       200000    Parallel        106605.88     
+FisherF       CDF       250000    Parallel        133490.56     
+FisherF       CDF       300000    Parallel        160173.13     
+FisherF       CDF       400000    Parallel        213541.02     
+FisherF       CDF       500000    Parallel        266710.49     
+FisherF       LogPDF    64        Vectorized      3.01          
+FisherF       LogPDF    128       Vectorized      5.83          
+FisherF       LogPDF    256       Parallel        11.80         
+FisherF       LogPDF    512       Vectorized      23.65         
+FisherF       LogPDF    1024      Vectorized      47.79         
+FisherF       LogPDF    2048      Vectorized      95.67         
+FisherF       LogPDF    3072      Parallel        144.20        
+FisherF       LogPDF    4096      Parallel        110.45        
+FisherF       LogPDF    5120      Parallel        121.31        
+FisherF       LogPDF    6144      Parallel        130.90        
+FisherF       LogPDF    7168      Parallel        139.07        
+FisherF       LogPDF    8192      Parallel        158.51        
+FisherF       LogPDF    10000     Parallel        171.01        
+FisherF       LogPDF    10240     Parallel        174.91        
+FisherF       LogPDF    12288     Parallel        193.92        
+FisherF       LogPDF    16384     Parallel        236.22        
+FisherF       LogPDF    20480     Parallel        282.83        
+FisherF       LogPDF    25000     Parallel        329.25        
+FisherF       LogPDF    32768     Parallel        410.17        
+FisherF       LogPDF    50000     Parallel        589.01        
+FisherF       LogPDF    75000     Parallel        843.07        
+FisherF       LogPDF    100000    Parallel        1105.37       
+FisherF       LogPDF    150000    Parallel        1623.64       
+FisherF       LogPDF    200000    Parallel        2134.20       
+FisherF       LogPDF    250000    Parallel        2654.06       
+FisherF       LogPDF    300000    Parallel        3168.66       
+FisherF       LogPDF    400000    Parallel        4207.90       
+FisherF       LogPDF    500000    Parallel        5243.39       
+FisherF       PDF       64        Vectorized      3.88          
+FisherF       PDF       128       Vectorized      7.65          
+FisherF       PDF       256       Vectorized      15.29         
+FisherF       PDF       512       Vectorized      30.46         
+FisherF       PDF       1024      Vectorized      61.57         
+FisherF       PDF       2048      Vectorized      122.95        
+FisherF       PDF       3072      Parallel        184.49        
+FisherF       PDF       4096      Parallel        120.45        
+FisherF       PDF       5120      Parallel        130.46        
+FisherF       PDF       6144      Parallel        149.00        
+FisherF       PDF       7168      Parallel        159.11        
+FisherF       PDF       8192      Parallel        178.53        
+FisherF       PDF       10000     Parallel        200.90        
+FisherF       PDF       10240     Parallel        209.52        
+FisherF       PDF       12288     Parallel        227.34        
+FisherF       PDF       16384     Parallel        279.03        
+FisherF       PDF       20480     Parallel        335.80        
+FisherF       PDF       25000     Parallel        395.19        
+FisherF       PDF       32768     Parallel        498.03        
+FisherF       PDF       50000     Parallel        722.60        
+FisherF       PDF       75000     Parallel        1039.21       
+FisherF       PDF       100000    Parallel        1366.30       
+FisherF       PDF       150000    Parallel        2011.66       
+FisherF       PDF       200000    Parallel        2651.35       
+FisherF       PDF       250000    Parallel        3304.16       
+FisherF       PDF       300000    Parallel        3947.05       
+FisherF       PDF       400000    Parallel        5248.76       
+FisherF       PDF       500000    Parallel        6557.68       
+Gamma         CDF       64        Vectorized      54.14         
+Gamma         CDF       128       Vectorized      99.69         
+Gamma         CDF       256       Vectorized      199.89        
+Gamma         CDF       512       Vectorized      402.83        
+Gamma         CDF       1024      Parallel        794.99        
+Gamma         CDF       2048      Parallel        1577.69       
+Gamma         CDF       3072      Vectorized      2404.79       
+Gamma         CDF       4096      Parallel        771.00        
+Gamma         CDF       5120      Parallel        1010.50       
+Gamma         CDF       6144      Parallel        1032.80       
+Gamma         CDF       7168      Parallel        1360.36       
+Gamma         CDF       8192      Parallel        1415.63       
+Gamma         CDF       10000     Parallel        1513.20       
+Gamma         CDF       10240     Parallel        1483.40       
+Gamma         CDF       12288     Parallel        1919.27       
+Gamma         CDF       16384     Parallel        2376.30       
+Gamma         CDF       20480     Parallel        3002.96       
+Gamma         CDF       25000     Parallel        3583.38       
+Gamma         CDF       32768     Parallel        4685.70       
+Gamma         CDF       50000     Parallel        7011.31       
+Gamma         CDF       75000     Parallel        10273.10      
+Gamma         CDF       100000    Parallel        13770.23      
+Gamma         CDF       150000    Parallel        20549.43      
+Gamma         CDF       200000    Parallel        27184.98      
+Gamma         CDF       250000    Parallel        33994.86      
+Gamma         CDF       300000    Parallel        40865.14      
+Gamma         CDF       400000    Parallel        54345.14      
+Gamma         CDF       500000    Parallel        67937.47      
+Gamma         LogPDF    64        Vectorized      1.21          
+Gamma         LogPDF    128       Vectorized      2.05          
+Gamma         LogPDF    256       Vectorized      3.84          
+Gamma         LogPDF    512       Vectorized      7.23          
+Gamma         LogPDF    1024      Parallel        12.12         
+Gamma         LogPDF    2048      Vectorized      19.51         
+Gamma         LogPDF    3072      Parallel        28.64         
+Gamma         LogPDF    4096      Vectorized      37.56         
+Gamma         LogPDF    5120      Vectorized      45.08         
+Gamma         LogPDF    6144      Vectorized      53.85         
+Gamma         LogPDF    7168      Vectorized      65.39         
+Gamma         LogPDF    8192      Vectorized      70.68         
+Gamma         LogPDF    10000     Parallel        80.85         
+Gamma         LogPDF    10240     Parallel        82.33         
+Gamma         LogPDF    12288     Parallel        95.68         
+Gamma         LogPDF    16384     Parallel        103.78        
+Gamma         LogPDF    20480     Parallel        109.95        
+Gamma         LogPDF    25000     Parallel        119.85        
+Gamma         LogPDF    32768     Parallel        136.51        
+Gamma         LogPDF    50000     Parallel        170.37        
+Gamma         LogPDF    75000     Parallel        219.33        
+Gamma         LogPDF    100000    Parallel        269.17        
+Gamma         LogPDF    150000    Parallel        367.01        
+Gamma         LogPDF    200000    Parallel        465.29        
+Gamma         LogPDF    250000    Parallel        564.61        
+Gamma         LogPDF    300000    Parallel        661.21        
+Gamma         LogPDF    400000    Parallel        857.68        
+Gamma         LogPDF    500000    Parallel        1057.19       
+Gamma         PDF       64        Vectorized      1.54          
+Gamma         PDF       128       Vectorized      2.69          
+Gamma         PDF       256       Vectorized      5.02          
+Gamma         PDF       512       Vectorized      9.51          
+Gamma         PDF       1024      Vectorized      15.69         
+Gamma         PDF       2048      Vectorized      27.62         
+Gamma         PDF       3072      Vectorized      40.36         
+Gamma         PDF       4096      Vectorized      52.80         
+Gamma         PDF       5120      Vectorized      64.26         
+Gamma         PDF       6144      Vectorized      76.73         
+Gamma         PDF       7168      Parallel        82.14         
+Gamma         PDF       8192      Parallel        84.33         
+Gamma         PDF       10000     Parallel        100.28        
+Gamma         PDF       10240     Parallel        99.04         
+Gamma         PDF       12288     Parallel        104.94        
+Gamma         PDF       16384     Parallel        117.66        
+Gamma         PDF       20480     Parallel        125.15        
+Gamma         PDF       25000     Parallel        141.46        
+Gamma         PDF       32768     Parallel        164.23        
+Gamma         PDF       50000     Parallel        212.44        
+Gamma         PDF       75000     Parallel        283.44        
+Gamma         PDF       100000    Parallel        355.56        
+Gamma         PDF       150000    Parallel        497.97        
+Gamma         PDF       200000    Parallel        638.19        
+Gamma         PDF       250000    Parallel        784.63        
+Gamma         PDF       300000    Parallel        921.75        
+Gamma         PDF       400000    Parallel        1213.16       
+Gamma         PDF       500000    Parallel        1500.44       
+Gaussian      CDF       64        Vectorized      2.62          
+Gaussian      CDF       128       Vectorized      5.00          
+Gaussian      CDF       256       Parallel        9.78          
+Gaussian      CDF       512       Vectorized      14.49         
+Gaussian      CDF       1024      Vectorized      24.00         
+Gaussian      CDF       2048      Vectorized      43.59         
+Gaussian      CDF       3072      Vectorized      62.96         
+Gaussian      CDF       4096      Vectorized      81.50         
+Gaussian      CDF       5120      Parallel        87.33         
+Gaussian      CDF       6144      Parallel        101.49        
+Gaussian      CDF       7168      Parallel        103.71        
+Gaussian      CDF       8192      Parallel        107.30        
+Gaussian      CDF       10000     Parallel        115.15        
+Gaussian      CDF       10240     Parallel        115.04        
+Gaussian      CDF       12288     Parallel        124.52        
+Gaussian      CDF       16384     Parallel        142.01        
+Gaussian      CDF       20480     Parallel        158.58        
+Gaussian      CDF       25000     Parallel        178.04        
+Gaussian      CDF       32768     Parallel        209.81        
+Gaussian      CDF       50000     Parallel        282.46        
+Gaussian      CDF       75000     Parallel        389.02        
+Gaussian      CDF       100000    Parallel        502.44        
+Gaussian      CDF       150000    Parallel        741.51        
+Gaussian      CDF       200000    Parallel        988.58        
+Gaussian      CDF       250000    Parallel        1221.72       
+Gaussian      CDF       300000    Parallel        1446.10       
+Gaussian      CDF       400000    Parallel        1902.42       
+Gaussian      CDF       500000    Parallel        2357.74       
+Gaussian      LogPDF    64        Vectorized      0.28          
+Gaussian      LogPDF    128       Vectorized      0.38          
+Gaussian      LogPDF    256       Vectorized      0.75          
+Gaussian      LogPDF    512       Vectorized      1.16          
+Gaussian      LogPDF    1024      Vectorized      2.17          
+Gaussian      LogPDF    2048      Vectorized      4.11          
+Gaussian      LogPDF    3072      Vectorized      6.07          
+Gaussian      LogPDF    4096      Vectorized      6.86          
+Gaussian      LogPDF    5120      Vectorized      9.88          
+Gaussian      LogPDF    6144      Parallel        11.06         
+Gaussian      LogPDF    7168      Vectorized      12.19         
+Gaussian      LogPDF    8192      Vectorized      13.34         
+Gaussian      LogPDF    10000     Vectorized      15.30         
+Gaussian      LogPDF    10240     Vectorized      15.49         
+Gaussian      LogPDF    12288     Vectorized      17.76         
+Gaussian      LogPDF    16384     Vectorized      22.77         
+Gaussian      LogPDF    20480     Vectorized      28.66         
+Gaussian      LogPDF    25000     Vectorized      34.93         
+Gaussian      LogPDF    32768     Vectorized      46.74         
+Gaussian      LogPDF    50000     Vectorized      72.11         
+Gaussian      LogPDF    75000     Parallel        76.10         
+Gaussian      LogPDF    100000    Parallel        88.66         
+Gaussian      LogPDF    150000    Parallel        101.63        
+Gaussian      LogPDF    200000    Parallel        115.60        
+Gaussian      LogPDF    250000    Parallel        127.38        
+Gaussian      LogPDF    300000    Parallel        140.72        
+Gaussian      LogPDF    400000    Parallel        177.11        
+Gaussian      LogPDF    500000    Parallel        286.27        
+Gaussian      PDF       64        Vectorized      0.62          
+Gaussian      PDF       128       Vectorized      1.00          
+Gaussian      PDF       256       Vectorized      2.03          
+Gaussian      PDF       512       Vectorized      3.51          
+Gaussian      PDF       1024      Vectorized      6.90          
+Gaussian      PDF       2048      Vectorized      12.35         
+Gaussian      PDF       3072      Parallel        17.62         
+Gaussian      PDF       4096      Vectorized      20.95         
+Gaussian      PDF       5120      Vectorized      29.14         
+Gaussian      PDF       6144      Vectorized      34.66         
+Gaussian      PDF       7168      Vectorized      40.15         
+Gaussian      PDF       8192      Vectorized      45.42         
+Gaussian      PDF       10000     Vectorized      54.58         
+Gaussian      PDF       10240     Vectorized      55.66         
+Gaussian      PDF       12288     Vectorized      65.92         
+Gaussian      PDF       16384     Parallel        84.44         
+Gaussian      PDF       20480     Parallel        95.09         
+Gaussian      PDF       25000     Parallel        97.96         
+Gaussian      PDF       32768     Parallel        105.36        
+Gaussian      PDF       50000     Parallel        123.92        
+Gaussian      PDF       75000     Parallel        152.03        
+Gaussian      PDF       100000    Parallel        180.89        
+Gaussian      PDF       150000    Parallel        227.48        
+Gaussian      PDF       200000    Parallel        285.60        
+Gaussian      PDF       250000    Parallel        344.80        
+Gaussian      PDF       300000    Parallel        397.57        
+Gaussian      PDF       400000    Parallel        508.50        
+Gaussian      PDF       500000    Parallel        631.27        
+Geometric     CDF       64        Vectorized      2.12          
+Geometric     CDF       128       Vectorized      4.12          
+Geometric     CDF       256       Parallel        8.18          
+Geometric     CDF       512       Vectorized      16.36         
+Geometric     CDF       1024      Vectorized      32.77         
+Geometric     CDF       2048      Vectorized      65.42         
+Geometric     CDF       3072      Parallel        97.66         
+Geometric     CDF       4096      Parallel        94.48         
+Geometric     CDF       5120      Parallel        96.96         
+Geometric     CDF       6144      Parallel        107.70        
+Geometric     CDF       7168      Parallel        113.00        
+Geometric     CDF       8192      Parallel        124.04        
+Geometric     CDF       10000     Parallel        135.34        
+Geometric     CDF       10240     Parallel        137.15        
+Geometric     CDF       12288     Parallel        149.32        
+Geometric     CDF       16384     Parallel        179.65        
+Geometric     CDF       20480     Parallel        210.04        
+Geometric     CDF       25000     Parallel        240.57        
+Geometric     CDF       32768     Parallel        296.31        
+Geometric     CDF       50000     Parallel        414.32        
+Geometric     CDF       75000     Parallel        584.44        
+Geometric     CDF       100000    Parallel        763.05        
+Geometric     CDF       150000    Parallel        1109.39       
+Geometric     CDF       200000    Parallel        1451.54       
+Geometric     CDF       250000    Parallel        1800.09       
+Geometric     CDF       300000    Parallel        2145.44       
+Geometric     CDF       400000    Parallel        2841.76       
+Geometric     CDF       500000    Parallel        3535.49       
+Geometric     LogPDF    64        Vectorized      2.34          
+Geometric     LogPDF    128       Vectorized      4.52          
+Geometric     LogPDF    256       Vectorized      9.73          
+Geometric     LogPDF    512       Parallel        19.38         
+Geometric     LogPDF    1024      Vectorized      40.23         
+Geometric     LogPDF    2048      Vectorized      83.22         
+Geometric     LogPDF    3072      Vectorized      123.14        
+Geometric     LogPDF    4096      Parallel        107.17        
+Geometric     LogPDF    5120      Parallel        113.53        
+Geometric     LogPDF    6144      Parallel        123.17        
+Geometric     LogPDF    7168      Parallel        129.91        
+Geometric     LogPDF    8192      Parallel        143.43        
+Geometric     LogPDF    10000     Parallel        157.75        
+Geometric     LogPDF    10240     Parallel        160.77        
+Geometric     LogPDF    12288     Parallel        175.02        
+Geometric     LogPDF    16384     Parallel        211.31        
+Geometric     LogPDF    20480     Parallel        256.22        
+Geometric     LogPDF    25000     Parallel        292.94        
+Geometric     LogPDF    32768     Parallel        364.59        
+Geometric     LogPDF    50000     Parallel        518.52        
+Geometric     LogPDF    75000     Parallel        738.98        
+Geometric     LogPDF    100000    Parallel        964.62        
+Geometric     LogPDF    150000    Parallel        1410.59       
+Geometric     LogPDF    200000    Parallel        1853.90       
+Geometric     LogPDF    250000    Parallel        2301.65       
+Geometric     LogPDF    300000    Parallel        2747.05       
+Geometric     LogPDF    400000    Parallel        3641.69       
+Geometric     LogPDF    500000    Parallel        4537.21       
+Geometric     PDF       64        Vectorized      3.29          
+Geometric     PDF       128       Vectorized      6.35          
+Geometric     PDF       256       Vectorized      13.16         
+Geometric     PDF       512       Vectorized      26.10         
+Geometric     PDF       1024      Parallel        53.37         
+Geometric     PDF       2048      Vectorized      108.52        
+Geometric     PDF       3072      Parallel        161.73        
+Geometric     PDF       4096      Parallel        115.71        
+Geometric     PDF       5120      Parallel        128.64        
+Geometric     PDF       6144      Parallel        140.63        
+Geometric     PDF       7168      Parallel        147.17        
+Geometric     PDF       8192      Parallel        168.29        
+Geometric     PDF       10000     Parallel        182.02        
+Geometric     PDF       10240     Parallel        191.16        
+Geometric     PDF       12288     Parallel        210.78        
+Geometric     PDF       16384     Parallel        252.35        
+Geometric     PDF       20480     Parallel        306.88        
+Geometric     PDF       25000     Parallel        353.76        
+Geometric     PDF       32768     Parallel        447.28        
+Geometric     PDF       50000     Parallel        645.88        
+Geometric     PDF       75000     Parallel        925.74        
+Geometric     PDF       100000    Parallel        1212.46       
+Geometric     PDF       150000    Parallel        1784.12       
+Geometric     PDF       200000    Parallel        2347.31       
+Geometric     PDF       250000    Parallel        2921.61       
+Geometric     PDF       300000    Parallel        3491.26       
+Geometric     PDF       400000    Parallel        4630.25       
+Geometric     PDF       500000    Parallel        5774.93       
+Gumbel        CDF       64        Vectorized      1.31          
+Gumbel        CDF       128       Vectorized      2.16          
+Gumbel        CDF       256       Vectorized      4.16          
+Gumbel        CDF       512       Vectorized      8.18          
+Gumbel        CDF       1024      Parallel        13.37         
+Gumbel        CDF       2048      Vectorized      24.04         
+Gumbel        CDF       3072      Vectorized      35.11         
+Gumbel        CDF       4096      Vectorized      43.74         
+Gumbel        CDF       5120      Vectorized      57.65         
+Gumbel        CDF       6144      Vectorized      68.84         
+Gumbel        CDF       7168      Vectorized      79.32         
+Gumbel        CDF       8192      Parallel        82.69         
+Gumbel        CDF       10000     Parallel        86.56         
+Gumbel        CDF       10240     Parallel        95.44         
+Gumbel        CDF       12288     Parallel        100.87        
+Gumbel        CDF       16384     Parallel        109.38        
+Gumbel        CDF       20480     Parallel        118.27        
+Gumbel        CDF       25000     Parallel        128.87        
+Gumbel        CDF       32768     Parallel        146.60        
+Gumbel        CDF       50000     Parallel        180.76        
+Gumbel        CDF       75000     Parallel        233.58        
+Gumbel        CDF       100000    Parallel        288.14        
+Gumbel        CDF       150000    Parallel        406.43        
+Gumbel        CDF       200000    Parallel        517.41        
+Gumbel        CDF       250000    Parallel        633.65        
+Gumbel        CDF       300000    Parallel        744.77        
+Gumbel        CDF       400000    Parallel        975.75        
+Gumbel        CDF       500000    Parallel        1207.28       
+Gumbel        LogPDF    64        Vectorized      1.13          
+Gumbel        LogPDF    128       Vectorized      1.80          
+Gumbel        LogPDF    256       Vectorized      3.37          
+Gumbel        LogPDF    512       Vectorized      6.53          
+Gumbel        LogPDF    1024      Vectorized      11.09         
+Gumbel        LogPDF    2048      Vectorized      17.19         
+Gumbel        LogPDF    3072      Vectorized      25.70         
+Gumbel        LogPDF    4096      Vectorized      31.27         
+Gumbel        LogPDF    5120      Vectorized      42.01         
+Gumbel        LogPDF    6144      Vectorized      49.98         
+Gumbel        LogPDF    7168      Vectorized      57.80         
+Gumbel        LogPDF    8192      Vectorized      65.83         
+Gumbel        LogPDF    10000     Vectorized      79.13         
+Gumbel        LogPDF    10240     Vectorized      80.90         
+Gumbel        LogPDF    12288     Parallel        83.97         
+Gumbel        LogPDF    16384     Parallel        99.24         
+Gumbel        LogPDF    20480     Parallel        103.29        
+Gumbel        LogPDF    25000     Parallel        111.78        
+Gumbel        LogPDF    32768     Parallel        123.53        
+Gumbel        LogPDF    50000     Parallel        146.03        
+Gumbel        LogPDF    75000     Parallel        182.04        
+Gumbel        LogPDF    100000    Parallel        217.85        
+Gumbel        LogPDF    150000    Parallel        301.90        
+Gumbel        LogPDF    200000    Parallel        374.16        
+Gumbel        LogPDF    250000    Parallel        450.14        
+Gumbel        LogPDF    300000    Parallel        525.14        
+Gumbel        LogPDF    400000    Parallel        681.61        
+Gumbel        LogPDF    500000    Parallel        839.15        
+Gumbel        PDF       64        Vectorized      1.47          
+Gumbel        PDF       128       Vectorized      2.41          
+Gumbel        PDF       256       Vectorized      4.57          
+Gumbel        PDF       512       Vectorized      8.94          
+Gumbel        PDF       1024      Vectorized      15.09         
+Gumbel        PDF       2048      Vectorized      25.33         
+Gumbel        PDF       3072      Vectorized      37.70         
+Gumbel        PDF       4096      Vectorized      46.28         
+Gumbel        PDF       5120      Vectorized      62.17         
+Gumbel        PDF       6144      Vectorized      73.75         
+Gumbel        PDF       7168      Vectorized      85.70         
+Gumbel        PDF       8192      Parallel        83.59         
+Gumbel        PDF       10000     Parallel        97.14         
+Gumbel        PDF       10240     Parallel        96.83         
+Gumbel        PDF       12288     Parallel        101.77        
+Gumbel        PDF       16384     Parallel        112.58        
+Gumbel        PDF       20480     Parallel        121.76        
+Gumbel        PDF       25000     Parallel        133.54        
+Gumbel        PDF       32768     Parallel        150.18        
+Gumbel        PDF       50000     Parallel        186.91        
+Gumbel        PDF       75000     Parallel        242.67        
+Gumbel        PDF       100000    Parallel        298.08        
+Gumbel        PDF       150000    Parallel        427.48        
+Gumbel        PDF       200000    Parallel        542.24        
+Gumbel        PDF       250000    Parallel        665.87        
+Gumbel        PDF       300000    Parallel        780.43        
+Gumbel        PDF       400000    Parallel        1019.54       
+Gumbel        PDF       500000    Parallel        1259.30       
+HalfNormal    CDF       64        Vectorized      1.25          
+HalfNormal    CDF       128       Vectorized      2.33          
+HalfNormal    CDF       256       Vectorized      4.52          
+HalfNormal    CDF       512       Vectorized      9.01          
+HalfNormal    CDF       1024      Vectorized      13.37         
+HalfNormal    CDF       2048      Vectorized      22.02         
+HalfNormal    CDF       3072      Parallel        31.36         
+HalfNormal    CDF       4096      Vectorized      40.01         
+HalfNormal    CDF       5120      Vectorized      49.37         
+HalfNormal    CDF       6144      Vectorized      58.48         
+HalfNormal    CDF       7168      Vectorized      67.45         
+HalfNormal    CDF       8192      Vectorized      75.64         
+HalfNormal    CDF       10000     Parallel        83.93         
+HalfNormal    CDF       10240     Parallel        85.58         
+HalfNormal    CDF       12288     Parallel        95.69         
+HalfNormal    CDF       16384     Parallel        103.55        
+HalfNormal    CDF       20480     Parallel        112.46        
+HalfNormal    CDF       25000     Parallel        121.18        
+HalfNormal    CDF       32768     Parallel        135.95        
+HalfNormal    CDF       50000     Parallel        167.17        
+HalfNormal    CDF       75000     Parallel        219.41        
+HalfNormal    CDF       100000    Parallel        269.16        
+HalfNormal    CDF       150000    Parallel        368.76        
+HalfNormal    CDF       200000    Parallel        467.60        
+HalfNormal    CDF       250000    Parallel        572.52        
+HalfNormal    CDF       300000    Parallel        673.38        
+HalfNormal    CDF       400000    Parallel        882.50        
+HalfNormal    CDF       500000    Parallel        1096.43       
+HalfNormal    LogPDF    64        Vectorized      0.41          
+HalfNormal    LogPDF    128       Vectorized      0.59          
+HalfNormal    LogPDF    256       Vectorized      1.15          
+HalfNormal    LogPDF    512       Vectorized      2.27          
+HalfNormal    LogPDF    1024      Vectorized      4.37          
+HalfNormal    LogPDF    2048      Vectorized      8.53          
+HalfNormal    LogPDF    3072      Parallel        10.92         
+HalfNormal    LogPDF    4096      Vectorized      11.75         
+HalfNormal    LogPDF    5120      Vectorized      13.05         
+HalfNormal    LogPDF    6144      Parallel        14.53         
+HalfNormal    LogPDF    7168      Vectorized      16.25         
+HalfNormal    LogPDF    8192      Vectorized      17.91         
+HalfNormal    LogPDF    10000     Vectorized      20.79         
+HalfNormal    LogPDF    10240     Vectorized      21.14         
+HalfNormal    LogPDF    12288     Vectorized      24.50         
+HalfNormal    LogPDF    16384     Vectorized      31.67         
+HalfNormal    LogPDF    20480     Vectorized      39.42         
+HalfNormal    LogPDF    25000     Vectorized      48.17         
+HalfNormal    LogPDF    32768     Vectorized      64.49         
+HalfNormal    LogPDF    50000     Vectorized      85.67         
+HalfNormal    LogPDF    75000     Parallel        92.45         
+HalfNormal    LogPDF    100000    Parallel        99.50         
+HalfNormal    LogPDF    150000    Parallel        121.54        
+HalfNormal    LogPDF    200000    Parallel        140.13        
+HalfNormal    LogPDF    250000    Parallel        159.84        
+HalfNormal    LogPDF    300000    Parallel        178.20        
+HalfNormal    LogPDF    400000    Parallel        222.17        
+HalfNormal    LogPDF    500000    Parallel        294.76        
+HalfNormal    PDF       64        Vectorized      0.76          
+HalfNormal    PDF       128       Parallel        1.23          
+HalfNormal    PDF       256       Vectorized      2.19          
+HalfNormal    PDF       512       Vectorized      4.66          
+HalfNormal    PDF       1024      Vectorized      9.11          
+HalfNormal    PDF       2048      Vectorized      13.53         
+HalfNormal    PDF       3072      Parallel        19.62         
+HalfNormal    PDF       4096      Vectorized      23.60         
+HalfNormal    PDF       5120      Vectorized      31.89         
+HalfNormal    PDF       6144      Vectorized      37.91         
+HalfNormal    PDF       7168      Vectorized      43.85         
+HalfNormal    PDF       8192      Vectorized      49.89         
+HalfNormal    PDF       10000     Vectorized      60.02         
+HalfNormal    PDF       10240     Vectorized      60.91         
+HalfNormal    PDF       12288     Vectorized      72.32         
+HalfNormal    PDF       16384     Parallel        84.43         
+HalfNormal    PDF       20480     Parallel        96.83         
+HalfNormal    PDF       25000     Parallel        100.25        
+HalfNormal    PDF       32768     Parallel        110.17        
+HalfNormal    PDF       50000     Parallel        122.52        
+HalfNormal    PDF       75000     Parallel        155.11        
+HalfNormal    PDF       100000    Parallel        186.75        
+HalfNormal    PDF       150000    Parallel        253.18        
+HalfNormal    PDF       200000    Parallel        310.77        
+HalfNormal    PDF       250000    Parallel        374.94        
+HalfNormal    PDF       300000    Parallel        434.55        
+HalfNormal    PDF       400000    Parallel        565.93        
+HalfNormal    PDF       500000    Parallel        702.38        
+InverseGamma  CDF       64        Vectorized      50.55         
+InverseGamma  CDF       128       Vectorized      96.56         
+InverseGamma  CDF       256       Vectorized      187.78        
+InverseGamma  CDF       512       Parallel        380.26        
+InverseGamma  CDF       1024      Vectorized      769.76        
+InverseGamma  CDF       2048      Vectorized      1529.25       
+InverseGamma  CDF       3072      Parallel        2303.29       
+InverseGamma  CDF       4096      Parallel        705.88        
+InverseGamma  CDF       5120      Parallel        1036.20       
+InverseGamma  CDF       6144      Parallel        1046.47       
+InverseGamma  CDF       7168      Parallel        1365.43       
+InverseGamma  CDF       8192      Parallel        1386.58       
+InverseGamma  CDF       10000     Parallel        1507.37       
+InverseGamma  CDF       10240     Parallel        1488.47       
+InverseGamma  CDF       12288     Parallel        1991.88       
+InverseGamma  CDF       16384     Parallel        2356.34       
+InverseGamma  CDF       20480     Parallel        2991.18       
+InverseGamma  CDF       25000     Parallel        3591.23       
+InverseGamma  CDF       32768     Parallel        4753.61       
+InverseGamma  CDF       50000     Parallel        7071.72       
+InverseGamma  CDF       75000     Parallel        10384.18      
+InverseGamma  CDF       100000    Parallel        13918.27      
+InverseGamma  CDF       150000    Parallel        20801.59      
+InverseGamma  CDF       200000    Parallel        27568.30      
+InverseGamma  CDF       250000    Parallel        34466.15      
+InverseGamma  CDF       300000    Parallel        41297.31      
+InverseGamma  CDF       400000    Parallel        55145.40      
+InverseGamma  CDF       500000    Parallel        68711.74      
+InverseGamma  LogPDF    64        Scalar          5.05          
+InverseGamma  LogPDF    128       Scalar          9.86          
+InverseGamma  LogPDF    256       Vectorized      19.48         
+InverseGamma  LogPDF    512       Parallel        32.90         
+InverseGamma  LogPDF    1024      Vectorized      59.62         
+InverseGamma  LogPDF    2048      Parallel        115.23        
+InverseGamma  LogPDF    3072      Vectorized      186.69        
+InverseGamma  LogPDF    4096      Vectorized      227.41        
+InverseGamma  LogPDF    5120      Vectorized      286.07        
+InverseGamma  LogPDF    6144      Vectorized      342.86        
+InverseGamma  LogPDF    7168      Vectorized      400.54        
+InverseGamma  LogPDF    8192      Vectorized      457.03        
+InverseGamma  LogPDF    10000     Vectorized      559.91        
+InverseGamma  LogPDF    10240     Vectorized      573.75        
+InverseGamma  LogPDF    12288     Vectorized      687.80        
+InverseGamma  LogPDF    16384     Vectorized      916.29        
+InverseGamma  LogPDF    20480     Parallel        1127.05       
+InverseGamma  LogPDF    25000     Parallel        1361.06       
+InverseGamma  LogPDF    32768     Parallel        1755.86       
+InverseGamma  LogPDF    50000     Parallel        2633.51       
+InverseGamma  LogPDF    75000     Parallel        3908.43       
+InverseGamma  LogPDF    100000    Parallel        5153.17       
+InverseGamma  LogPDF    150000    Parallel        7625.86       
+InverseGamma  LogPDF    200000    Parallel        10057.72      
+InverseGamma  LogPDF    250000    Parallel        12490.51      
+InverseGamma  LogPDF    300000    Parallel        14934.04      
+InverseGamma  LogPDF    400000    Parallel        19916.61      
+InverseGamma  LogPDF    500000    Parallel        24824.17      
+InverseGamma  PDF       64        Scalar          5.69          
+InverseGamma  PDF       128       Scalar          11.10         
+InverseGamma  PDF       256       Parallel        21.94         
+InverseGamma  PDF       512       Vectorized      37.65         
+InverseGamma  PDF       1024      Vectorized      69.20         
+InverseGamma  PDF       2048      Parallel        134.17        
+InverseGamma  PDF       3072      Vectorized      215.34        
+InverseGamma  PDF       4096      Vectorized      265.44        
+InverseGamma  PDF       5120      Vectorized      333.80        
+InverseGamma  PDF       6144      Vectorized      400.04        
+InverseGamma  PDF       7168      Vectorized      466.98        
+InverseGamma  PDF       8192      Vectorized      533.76        
+InverseGamma  PDF       10000     Vectorized      651.47        
+InverseGamma  PDF       10240     Vectorized      666.98        
+InverseGamma  PDF       12288     Vectorized      800.36        
+InverseGamma  PDF       16384     Vectorized      1067.17       
+InverseGamma  PDF       20480     Parallel        1325.39       
+InverseGamma  PDF       25000     Parallel        1597.79       
+InverseGamma  PDF       32768     Parallel        2067.82       
+InverseGamma  PDF       50000     Parallel        3090.02       
+InverseGamma  PDF       75000     Parallel        4613.79       
+InverseGamma  PDF       100000    Parallel        6089.91       
+InverseGamma  PDF       150000    Parallel        8986.26       
+InverseGamma  PDF       200000    Parallel        11893.96      
+InverseGamma  PDF       250000    Parallel        14781.49      
+InverseGamma  PDF       300000    Parallel        17693.63      
+InverseGamma  PDF       400000    Parallel        23585.42      
+InverseGamma  PDF       500000    Parallel        29428.43      
+Laplace       CDF       64        Vectorized      0.80          
+Laplace       CDF       128       Vectorized      1.54          
+Laplace       CDF       256       Vectorized      2.99          
+Laplace       CDF       512       Vectorized      6.96          
+Laplace       CDF       1024      Vectorized      13.51         
+Laplace       CDF       2048      Vectorized      28.31         
+Laplace       CDF       3072      Vectorized      42.79         
+Laplace       CDF       4096      Vectorized      57.31         
+Laplace       CDF       5120      Vectorized      71.82         
+Laplace       CDF       6144      Vectorized      86.21         
+Laplace       CDF       7168      Parallel        79.94         
+Laplace       CDF       8192      Parallel        89.66         
+Laplace       CDF       10000     Parallel        93.59         
+Laplace       CDF       10240     Parallel        94.39         
+Laplace       CDF       12288     Parallel        101.69        
+Laplace       CDF       16384     Parallel        113.89        
+Laplace       CDF       20480     Parallel        126.80        
+Laplace       CDF       25000     Parallel        140.04        
+Laplace       CDF       32768     Parallel        164.63        
+Laplace       CDF       50000     Parallel        214.63        
+Laplace       CDF       75000     Parallel        289.94        
+Laplace       CDF       100000    Parallel        369.68        
+Laplace       CDF       150000    Parallel        520.17        
+Laplace       CDF       200000    Parallel        671.98        
+Laplace       CDF       250000    Parallel        830.82        
+Laplace       CDF       300000    Parallel        982.73        
+Laplace       CDF       400000    Parallel        1292.43       
+Laplace       CDF       500000    Parallel        1605.70       
+Laplace       LogPDF    64        Vectorized      0.62          
+Laplace       LogPDF    128       Vectorized      0.93          
+Laplace       LogPDF    256       Vectorized      1.92          
+Laplace       LogPDF    512       Vectorized      3.51          
+Laplace       LogPDF    1024      Vectorized      6.74          
+Laplace       LogPDF    2048      Vectorized      11.15         
+Laplace       LogPDF    3072      Vectorized      13.52         
+Laplace       LogPDF    4096      Vectorized      16.42         
+Laplace       LogPDF    5120      Vectorized      19.11         
+Laplace       LogPDF    6144      Vectorized      21.78         
+Laplace       LogPDF    7168      Vectorized      24.80         
+Laplace       LogPDF    8192      Vectorized      27.30         
+Laplace       LogPDF    10000     Vectorized      31.64         
+Laplace       LogPDF    10240     Vectorized      32.28         
+Laplace       LogPDF    12288     Vectorized      37.31         
+Laplace       LogPDF    16384     Vectorized      47.53         
+Laplace       LogPDF    20480     Vectorized      59.18         
+Laplace       LogPDF    25000     Vectorized      73.25         
+Laplace       LogPDF    32768     Parallel        87.48         
+Laplace       LogPDF    50000     Parallel        104.95        
+Laplace       LogPDF    75000     Parallel        111.93        
+Laplace       LogPDF    100000    Parallel        123.86        
+Laplace       LogPDF    150000    Parallel        155.09        
+Laplace       LogPDF    200000    Parallel        189.27        
+Laplace       LogPDF    250000    Parallel        214.24        
+Laplace       LogPDF    300000    Parallel        250.09        
+Laplace       LogPDF    400000    Parallel        305.86        
+Laplace       LogPDF    500000    Parallel        398.07        
+Laplace       PDF       64        Vectorized      1.15          
+Laplace       PDF       128       Vectorized      1.86          
+Laplace       PDF       256       Vectorized      3.81          
+Laplace       PDF       512       Vectorized      7.50          
+Laplace       PDF       1024      Vectorized      12.38         
+Laplace       PDF       2048      Parallel        21.51         
+Laplace       PDF       3072      Vectorized      28.90         
+Laplace       PDF       4096      Vectorized      36.86         
+Laplace       PDF       5120      Vectorized      43.64         
+Laplace       PDF       6144      Vectorized      51.20         
+Laplace       PDF       7168      Vectorized      60.49         
+Laplace       PDF       8192      Vectorized      68.00         
+Laplace       PDF       10000     Vectorized      81.77         
+Laplace       PDF       10240     Vectorized      83.47         
+Laplace       PDF       12288     Parallel        86.13         
+Laplace       PDF       16384     Parallel        100.93        
+Laplace       PDF       20480     Parallel        107.81        
+Laplace       PDF       25000     Parallel        115.12        
+Laplace       PDF       32768     Parallel        125.71        
+Laplace       PDF       50000     Parallel        152.40        
+Laplace       PDF       75000     Parallel        192.86        
+Laplace       PDF       100000    Parallel        235.80        
+Laplace       PDF       150000    Parallel        320.88        
+Laplace       PDF       200000    Parallel        400.03        
+Laplace       PDF       250000    Parallel        486.91        
+Laplace       PDF       300000    Parallel        570.37        
+Laplace       PDF       400000    Parallel        742.24        
+Laplace       PDF       500000    Parallel        925.84        
+LogNormal     CDF       64        Vectorized      2.41          
+LogNormal     CDF       128       Vectorized      4.66          
+LogNormal     CDF       256       Vectorized      8.18          
+LogNormal     CDF       512       Parallel        13.07         
+LogNormal     CDF       1024      Parallel        21.07         
+LogNormal     CDF       2048      Vectorized      37.83         
+LogNormal     CDF       3072      Vectorized      56.38         
+LogNormal     CDF       4096      Vectorized      76.81         
+LogNormal     CDF       5120      Parallel        88.48         
+LogNormal     CDF       6144      Parallel        99.99         
+LogNormal     CDF       7168      Parallel        102.89        
+LogNormal     CDF       8192      Parallel        107.05        
+LogNormal     CDF       10000     Parallel        115.52        
+LogNormal     CDF       10240     Parallel        116.33        
+LogNormal     CDF       12288     Parallel        124.27        
+LogNormal     CDF       16384     Parallel        141.40        
+LogNormal     CDF       20480     Parallel        156.68        
+LogNormal     CDF       25000     Parallel        177.43        
+LogNormal     CDF       32768     Parallel        204.75        
+LogNormal     CDF       50000     Parallel        276.49        
+LogNormal     CDF       75000     Parallel        377.26        
+LogNormal     CDF       100000    Parallel        480.32        
+LogNormal     CDF       150000    Parallel        684.13        
+LogNormal     CDF       200000    Parallel        882.78        
+LogNormal     CDF       250000    Parallel        1092.25       
+LogNormal     CDF       300000    Parallel        1294.75       
+LogNormal     CDF       400000    Parallel        1707.04       
+LogNormal     CDF       500000    Parallel        2115.33       
+LogNormal     LogPDF    64        Vectorized      1.13          
+LogNormal     LogPDF    128       Vectorized      1.77          
+LogNormal     LogPDF    256       Vectorized      3.49          
+LogNormal     LogPDF    512       Vectorized      6.43          
+LogNormal     LogPDF    1024      Parallel        10.90         
+LogNormal     LogPDF    2048      Vectorized      17.24         
+LogNormal     LogPDF    3072      Vectorized      26.21         
+LogNormal     LogPDF    4096      Vectorized      34.84         
+LogNormal     LogPDF    5120      Vectorized      40.89         
+LogNormal     LogPDF    6144      Vectorized      48.94         
+LogNormal     LogPDF    7168      Parallel        67.33         
+LogNormal     LogPDF    8192      Parallel        89.44         
+LogNormal     LogPDF    10000     Vectorized      83.14         
+LogNormal     LogPDF    10240     Parallel        136.53        
+LogNormal     LogPDF    12288     Parallel        85.28         
+LogNormal     LogPDF    16384     Parallel        101.45        
+LogNormal     LogPDF    20480     Parallel        107.45        
+LogNormal     LogPDF    25000     Parallel        117.46        
+LogNormal     LogPDF    32768     Parallel        131.05        
+LogNormal     LogPDF    50000     Parallel        157.96        
+LogNormal     LogPDF    75000     Parallel        202.62        
+LogNormal     LogPDF    100000    Parallel        247.36        
+LogNormal     LogPDF    150000    Parallel        331.98        
+LogNormal     LogPDF    200000    Parallel        416.44        
+LogNormal     LogPDF    250000    Parallel        506.94        
+LogNormal     LogPDF    300000    Parallel        594.56        
+LogNormal     LogPDF    400000    Parallel        773.34        
+LogNormal     LogPDF    500000    Parallel        955.56        
+LogNormal     PDF       64        Vectorized      1.47          
+LogNormal     PDF       128       Vectorized      2.38          
+LogNormal     PDF       256       Vectorized      4.52          
+LogNormal     PDF       512       Vectorized      8.73          
+LogNormal     PDF       1024      Vectorized      14.98         
+LogNormal     PDF       2048      Vectorized      25.30         
+LogNormal     PDF       3072      Parallel        38.27         
+LogNormal     PDF       4096      Vectorized      50.70         
+LogNormal     PDF       5120      Vectorized      59.99         
+LogNormal     PDF       6144      Vectorized      71.67         
+LogNormal     PDF       7168      Parallel        102.15        
+LogNormal     PDF       8192      Parallel        85.08         
+LogNormal     PDF       10000     Parallel        99.61         
+LogNormal     PDF       10240     Parallel        103.47        
+LogNormal     PDF       12288     Parallel        105.84        
+LogNormal     PDF       16384     Parallel        116.58        
+LogNormal     PDF       20480     Parallel        126.52        
+LogNormal     PDF       25000     Parallel        140.07        
+LogNormal     PDF       32768     Parallel        159.48        
+LogNormal     PDF       50000     Parallel        201.23        
+LogNormal     PDF       75000     Parallel        262.43        
+LogNormal     PDF       100000    Parallel        329.42        
+LogNormal     PDF       150000    Parallel        457.45        
+LogNormal     PDF       200000    Parallel        585.13        
+LogNormal     PDF       250000    Parallel        720.16        
+LogNormal     PDF       300000    Parallel        847.48        
+LogNormal     PDF       400000    Parallel        1112.86       
+LogNormal     PDF       500000    Parallel        1376.52       
+Logistic      CDF       64        Vectorized      1.05          
+Logistic      CDF       128       Vectorized      1.84          
+Logistic      CDF       256       Vectorized      3.64          
+Logistic      CDF       512       Parallel        6.96          
+Logistic      CDF       1024      Vectorized      12.38         
+Logistic      CDF       2048      Vectorized      21.79         
+Logistic      CDF       3072      Parallel        31.91         
+Logistic      CDF       4096      Vectorized      41.66         
+Logistic      CDF       5120      Vectorized      53.59         
+Logistic      CDF       6144      Vectorized      64.16         
+Logistic      CDF       7168      Vectorized      74.66         
+Logistic      CDF       8192      Vectorized      84.44         
+Logistic      CDF       10000     Parallel        86.52         
+Logistic      CDF       10240     Parallel        88.01         
+Logistic      CDF       12288     Parallel        101.07        
+Logistic      CDF       16384     Parallel        107.07        
+Logistic      CDF       20480     Parallel        114.33        
+Logistic      CDF       25000     Parallel        124.65        
+Logistic      CDF       32768     Parallel        139.37        
+Logistic      CDF       50000     Parallel        173.58        
+Logistic      CDF       75000     Parallel        225.56        
+Logistic      CDF       100000    Parallel        276.30        
+Logistic      CDF       150000    Parallel        385.31        
+Logistic      CDF       200000    Parallel        481.63        
+Logistic      CDF       250000    Parallel        590.41        
+Logistic      CDF       300000    Parallel        694.17        
+Logistic      CDF       400000    Parallel        906.44        
+Logistic      CDF       500000    Parallel        1119.67       
+Logistic      LogPDF    64        Parallel        1.69          
+Logistic      LogPDF    128       Vectorized      2.72          
+Logistic      LogPDF    256       Vectorized      5.18          
+Logistic      LogPDF    512       Vectorized      10.27         
+Logistic      LogPDF    1024      Vectorized      16.15         
+Logistic      LogPDF    2048      Parallel        29.73         
+Logistic      LogPDF    3072      Vectorized      63.80         
+Logistic      LogPDF    4096      Vectorized      55.82         
+Logistic      LogPDF    5120      Vectorized      72.90         
+Logistic      LogPDF    6144      Vectorized      85.94         
+Logistic      LogPDF    7168      Parallel        88.82         
+Logistic      LogPDF    8192      Parallel        95.74         
+Logistic      LogPDF    10000     Parallel        100.18        
+Logistic      LogPDF    10240     Parallel        100.91        
+Logistic      LogPDF    12288     Parallel        107.74        
+Logistic      LogPDF    16384     Parallel        120.23        
+Logistic      LogPDF    20480     Parallel        125.86        
+Logistic      LogPDF    25000     Parallel        145.73        
+Logistic      LogPDF    32768     Parallel        167.41        
+Logistic      LogPDF    50000     Parallel        212.27        
+Logistic      LogPDF    75000     Parallel        278.77        
+Logistic      LogPDF    100000    Parallel        348.67        
+Logistic      LogPDF    150000    Parallel        507.58        
+Logistic      LogPDF    200000    Parallel        645.11        
+Logistic      LogPDF    250000    Parallel        790.70        
+Logistic      LogPDF    300000    Parallel        934.48        
+Logistic      LogPDF    400000    Parallel        1224.38       
+Logistic      LogPDF    500000    Parallel        1513.64       
+Logistic      PDF       64        Vectorized      2.02          
+Logistic      PDF       128       Vectorized      3.31          
+Logistic      PDF       256       Vectorized      6.37          
+Logistic      PDF       512       Vectorized      12.52         
+Logistic      PDF       1024      Parallel        20.15         
+Logistic      PDF       2048      Vectorized      37.86         
+Logistic      PDF       3072      Vectorized      75.84         
+Logistic      PDF       4096      Vectorized      70.75         
+Logistic      PDF       5120      Parallel        83.90         
+Logistic      PDF       6144      Parallel        90.00         
+Logistic      PDF       7168      Parallel        101.76        
+Logistic      PDF       8192      Parallel        101.21        
+Logistic      PDF       10000     Parallel        108.83        
+Logistic      PDF       10240     Parallel        109.31        
+Logistic      PDF       12288     Parallel        117.65        
+Logistic      PDF       16384     Parallel        134.66        
+Logistic      PDF       20480     Parallel        149.47        
+Logistic      PDF       25000     Parallel        167.62        
+Logistic      PDF       32768     Parallel        195.76        
+Logistic      PDF       50000     Parallel        253.79        
+Logistic      PDF       75000     Parallel        340.98        
+Logistic      PDF       100000    Parallel        433.50        
+Logistic      PDF       150000    Parallel        636.68        
+Logistic      PDF       200000    Parallel        819.59        
+Logistic      PDF       250000    Parallel        1003.72       
+Logistic      PDF       300000    Parallel        1192.60       
+Logistic      PDF       400000    Parallel        1564.83       
+Logistic      PDF       500000    Parallel        1941.69       
+NegBinomial   CDF       64        Parallel        138.27        
+NegBinomial   CDF       128       Vectorized      262.03        
+NegBinomial   CDF       256       Parallel        537.12        
+NegBinomial   CDF       512       Vectorized      1028.41       
+NegBinomial   CDF       1024      Vectorized      2153.18       
+NegBinomial   CDF       2048      Parallel        4247.21       
+NegBinomial   CDF       3072      Parallel        6367.61       
+NegBinomial   CDF       4096      Parallel        1732.60       
+NegBinomial   CDF       5120      Parallel        2480.86       
+NegBinomial   CDF       6144      Parallel        2680.31       
+NegBinomial   CDF       7168      Parallel        3315.97       
+NegBinomial   CDF       8192      Parallel        3582.65       
+NegBinomial   CDF       10000     Parallel        4212.66       
+NegBinomial   CDF       10240     Parallel        4168.81       
+NegBinomial   CDF       12288     Parallel        5310.91       
+NegBinomial   CDF       16384     Parallel        6733.60       
+NegBinomial   CDF       20480     Parallel        8417.26       
+NegBinomial   CDF       25000     Parallel        10120.52      
+NegBinomial   CDF       32768     Parallel        13314.50      
+NegBinomial   CDF       50000     Parallel        20044.46      
+NegBinomial   CDF       75000     Parallel        29833.83      
+NegBinomial   CDF       100000    Parallel        39743.40      
+NegBinomial   CDF       150000    Parallel        59416.03      
+NegBinomial   CDF       200000    Parallel        78900.25      
+NegBinomial   CDF       250000    Parallel        98661.83      
+NegBinomial   CDF       300000    Parallel        118156.51     
+NegBinomial   CDF       400000    Parallel        157582.97     
+NegBinomial   CDF       500000    Parallel        196633.43     
+NegBinomial   LogPDF    64        Vectorized      3.60          
+NegBinomial   LogPDF    128       Vectorized      7.28          
+NegBinomial   LogPDF    256       Vectorized      14.43         
+NegBinomial   LogPDF    512       Vectorized      28.76         
+NegBinomial   LogPDF    1024      Vectorized      58.49         
+NegBinomial   LogPDF    2048      Vectorized      117.26        
+NegBinomial   LogPDF    3072      Vectorized      174.87        
+NegBinomial   LogPDF    4096      Parallel        118.63        
+NegBinomial   LogPDF    5120      Parallel        136.42        
+NegBinomial   LogPDF    6144      Parallel        147.53        
+NegBinomial   LogPDF    7168      Parallel        157.09        
+NegBinomial   LogPDF    8192      Parallel        177.73        
+NegBinomial   LogPDF    10000     Parallel        197.64        
+NegBinomial   LogPDF    10240     Parallel        210.72        
+NegBinomial   LogPDF    12288     Parallel        217.79        
+NegBinomial   LogPDF    16384     Parallel        274.06        
+NegBinomial   LogPDF    20480     Parallel        331.53        
+NegBinomial   LogPDF    25000     Parallel        383.79        
+NegBinomial   LogPDF    32768     Parallel        487.77        
+NegBinomial   LogPDF    50000     Parallel        699.56        
+NegBinomial   LogPDF    75000     Parallel        1008.93       
+NegBinomial   LogPDF    100000    Parallel        1323.24       
+NegBinomial   LogPDF    150000    Parallel        1951.67       
+NegBinomial   LogPDF    200000    Parallel        2565.47       
+NegBinomial   LogPDF    250000    Parallel        3198.39       
+NegBinomial   LogPDF    300000    Parallel        3817.45       
+NegBinomial   LogPDF    400000    Parallel        5068.09       
+NegBinomial   LogPDF    500000    Parallel        6320.98       
+NegBinomial   PDF       64        Vectorized      4.28          
+NegBinomial   PDF       128       Vectorized      8.54          
+NegBinomial   PDF       256       Vectorized      16.95         
+NegBinomial   PDF       512       Vectorized      33.66         
+NegBinomial   PDF       1024      Vectorized      68.04         
+NegBinomial   PDF       2048      Vectorized      136.00        
+NegBinomial   PDF       3072      Vectorized      202.41        
+NegBinomial   PDF       4096      Parallel        129.13        
+NegBinomial   PDF       5120      Parallel        147.78        
+NegBinomial   PDF       6144      Parallel        162.27        
+NegBinomial   PDF       7168      Parallel        173.44        
+NegBinomial   PDF       8192      Parallel        196.89        
+NegBinomial   PDF       10000     Parallel        220.88        
+NegBinomial   PDF       10240     Parallel        220.92        
+NegBinomial   PDF       12288     Parallel        252.57        
+NegBinomial   PDF       16384     Parallel        311.16        
+NegBinomial   PDF       20480     Parallel        379.25        
+NegBinomial   PDF       25000     Parallel        440.94        
+NegBinomial   PDF       32768     Parallel        559.25        
+NegBinomial   PDF       50000     Parallel        815.93        
+NegBinomial   PDF       75000     Parallel        1177.02       
+NegBinomial   PDF       100000    Parallel        1547.35       
+NegBinomial   PDF       150000    Parallel        2287.63       
+NegBinomial   PDF       200000    Parallel        3015.84       
+NegBinomial   PDF       250000    Parallel        3759.31       
+NegBinomial   PDF       300000    Parallel        4491.65       
+NegBinomial   PDF       400000    Parallel        5961.58       
+NegBinomial   PDF       500000    Parallel        7433.81       
+Pareto        CDF       64        Vectorized      2.49          
+Pareto        CDF       128       Vectorized      4.81          
+Pareto        CDF       256       Vectorized      9.34          
+Pareto        CDF       512       Vectorized      15.19         
+Pareto        CDF       1024      Vectorized      26.45         
+Pareto        CDF       2048      Vectorized      48.55         
+Pareto        CDF       3072      Parallel        71.83         
+Pareto        CDF       4096      Parallel        87.70         
+Pareto        CDF       5120      Parallel        101.20        
+Pareto        CDF       6144      Parallel        103.98        
+Pareto        CDF       7168      Parallel        109.86        
+Pareto        CDF       8192      Parallel        112.43        
+Pareto        CDF       10000     Parallel        124.22        
+Pareto        CDF       10240     Parallel        124.84        
+Pareto        CDF       12288     Parallel        137.42        
+Pareto        CDF       16384     Parallel        159.32        
+Pareto        CDF       20480     Parallel        181.24        
+Pareto        CDF       25000     Parallel        206.76        
+Pareto        CDF       32768     Parallel        241.50        
+Pareto        CDF       50000     Parallel        338.03        
+Pareto        CDF       75000     Parallel        471.22        
+Pareto        CDF       100000    Parallel        603.31        
+Pareto        CDF       150000    Parallel        873.69        
+Pareto        CDF       200000    Parallel        1135.08       
+Pareto        CDF       250000    Parallel        1404.96       
+Pareto        CDF       300000    Parallel        1666.56       
+Pareto        CDF       400000    Parallel        2204.73       
+Pareto        CDF       500000    Parallel        2741.67       
+Pareto        LogPDF    64        Vectorized      0.80          
+Pareto        LogPDF    128       Vectorized      1.34          
+Pareto        LogPDF    256       Vectorized      2.62          
+Pareto        LogPDF    512       Vectorized      5.28          
+Pareto        LogPDF    1024      Parallel        9.87          
+Pareto        LogPDF    2048      Vectorized      15.16         
+Pareto        LogPDF    3072      Vectorized      21.96         
+Pareto        LogPDF    4096      Vectorized      28.63         
+Pareto        LogPDF    5120      Vectorized      34.07         
+Pareto        LogPDF    6144      Vectorized      40.49         
+Pareto        LogPDF    7168      Vectorized      49.56         
+Pareto        LogPDF    8192      Vectorized      56.41         
+Pareto        LogPDF    10000     Vectorized      68.29         
+Pareto        LogPDF    10240     Vectorized      70.08         
+Pareto        LogPDF    12288     Vectorized      83.59         
+Pareto        LogPDF    16384     Parallel        94.21         
+Pareto        LogPDF    20480     Parallel        100.64        
+Pareto        LogPDF    25000     Parallel        107.96        
+Pareto        LogPDF    32768     Parallel        117.71        
+Pareto        LogPDF    50000     Parallel        140.09        
+Pareto        LogPDF    75000     Parallel        180.51        
+Pareto        LogPDF    100000    Parallel        221.03        
+Pareto        LogPDF    150000    Parallel        296.40        
+Pareto        LogPDF    200000    Parallel        367.70        
+Pareto        LogPDF    250000    Parallel        448.39        
+Pareto        LogPDF    300000    Parallel        525.34        
+Pareto        LogPDF    400000    Parallel        680.93        
+Pareto        LogPDF    500000    Parallel        840.45        
+Pareto        PDF       64        Vectorized      1.13          
+Pareto        PDF       128       Vectorized      1.95          
+Pareto        PDF       256       Vectorized      3.66          
+Pareto        PDF       512       Vectorized      7.68          
+Pareto        PDF       1024      Parallel        13.02         
+Pareto        PDF       2048      Vectorized      23.30         
+Pareto        PDF       3072      Parallel        34.11         
+Pareto        PDF       4096      Vectorized      44.73         
+Pareto        PDF       5120      Vectorized      53.14         
+Pareto        PDF       6144      Vectorized      63.26         
+Pareto        PDF       7168      Vectorized      77.70         
+Pareto        PDF       8192      Vectorized      88.53         
+Pareto        PDF       10000     Parallel        88.41         
+Pareto        PDF       10240     Parallel        87.97         
+Pareto        PDF       12288     Parallel        98.68         
+Pareto        PDF       16384     Parallel        108.56        
+Pareto        PDF       20480     Parallel        118.51        
+Pareto        PDF       25000     Parallel        129.57        
+Pareto        PDF       32768     Parallel        147.77        
+Pareto        PDF       50000     Parallel        183.65        
+Pareto        PDF       75000     Parallel        244.79        
+Pareto        PDF       100000    Parallel        304.50        
+Pareto        PDF       150000    Parallel        421.40        
+Pareto        PDF       200000    Parallel        540.37        
+Pareto        PDF       250000    Parallel        661.05        
+Pareto        PDF       300000    Parallel        776.95        
+Pareto        PDF       400000    Parallel        1024.12       
+Pareto        PDF       500000    Parallel        1264.31       
+Poisson       CDF       64        Vectorized      53.03         
+Poisson       CDF       128       Parallel        110.01        
+Poisson       CDF       256       Vectorized      216.70        
+Poisson       CDF       512       Vectorized      428.48        
+Poisson       CDF       1024      Vectorized      868.91        
+Poisson       CDF       2048      Vectorized      1762.07       
+Poisson       CDF       3072      Parallel        2645.05       
+Poisson       CDF       4096      Parallel        748.32        
+Poisson       CDF       5120      Parallel        1119.34       
+Poisson       CDF       6144      Parallel        1201.24       
+Poisson       CDF       7168      Parallel        1513.72       
+Poisson       CDF       8192      Parallel        1567.28       
+Poisson       CDF       10000     Parallel        1697.82       
+Poisson       CDF       10240     Parallel        1662.24       
+Poisson       CDF       12288     Parallel        2197.18       
+Poisson       CDF       16384     Parallel        2643.58       
+Poisson       CDF       20480     Parallel        3393.86       
+Poisson       CDF       25000     Parallel        3988.24       
+Poisson       CDF       32768     Parallel        5273.02       
+Poisson       CDF       50000     Parallel        7880.69       
+Poisson       CDF       75000     Parallel        11644.37      
+Poisson       CDF       100000    Parallel        15568.17      
+Poisson       CDF       150000    Parallel        23156.10      
+Poisson       CDF       200000    Parallel        30783.11      
+Poisson       CDF       250000    Parallel        38429.63      
+Poisson       CDF       300000    Parallel        46075.33      
+Poisson       CDF       400000    Parallel        61320.19      
+Poisson       CDF       500000    Parallel        76612.76      
+Poisson       LogPDF    64        Vectorized      1.41          
+Poisson       LogPDF    128       Vectorized      2.69          
+Poisson       LogPDF    256       Vectorized      5.25          
+Poisson       LogPDF    512       Vectorized      10.42         
+Poisson       LogPDF    1024      Vectorized      20.73         
+Poisson       LogPDF    2048      Vectorized      41.33         
+Poisson       LogPDF    3072      Parallel        61.85         
+Poisson       LogPDF    4096      Vectorized      82.71         
+Poisson       LogPDF    5120      Parallel        83.03         
+Poisson       LogPDF    6144      Parallel        96.48         
+Poisson       LogPDF    7168      Parallel        98.10         
+Poisson       LogPDF    8192      Parallel        102.22        
+Poisson       LogPDF    10000     Parallel        111.26        
+Poisson       LogPDF    10240     Parallel        112.28        
+Poisson       LogPDF    12288     Parallel        123.70        
+Poisson       LogPDF    16384     Parallel        142.84        
+Poisson       LogPDF    20480     Parallel        163.41        
+Poisson       LogPDF    25000     Parallel        185.13        
+Poisson       LogPDF    32768     Parallel        216.27        
+Poisson       LogPDF    50000     Parallel        303.64        
+Poisson       LogPDF    75000     Parallel        421.52        
+Poisson       LogPDF    100000    Parallel        542.27        
+Poisson       LogPDF    150000    Parallel        784.35        
+Poisson       LogPDF    200000    Parallel        1024.95       
+Poisson       LogPDF    250000    Parallel        1260.89       
+Poisson       LogPDF    300000    Parallel        1498.22       
+Poisson       LogPDF    400000    Parallel        1976.84       
+Poisson       LogPDF    500000    Parallel        2455.83       
+Poisson       PDF       64        Vectorized      2.29          
+Poisson       PDF       128       Vectorized      4.41          
+Poisson       PDF       256       Vectorized      8.69          
+Poisson       PDF       512       Vectorized      17.39         
+Poisson       PDF       1024      Vectorized      34.72         
+Poisson       PDF       2048      Parallel        68.87         
+Poisson       PDF       3072      Vectorized      103.17        
+Poisson       PDF       4096      Parallel        93.99         
+Poisson       PDF       5120      Parallel        98.11         
+Poisson       PDF       6144      Parallel        108.50        
+Poisson       PDF       7168      Parallel        112.41        
+Poisson       PDF       8192      Parallel        122.00        
+Poisson       PDF       10000     Parallel        133.64        
+Poisson       PDF       10240     Parallel        135.84        
+Poisson       PDF       12288     Parallel        148.19        
+Poisson       PDF       16384     Parallel        178.84        
+Poisson       PDF       20480     Parallel        208.48        
+Poisson       PDF       25000     Parallel        238.29        
+Poisson       PDF       32768     Parallel        293.45        
+Poisson       PDF       50000     Parallel        411.52        
+Poisson       PDF       75000     Parallel        581.64        
+Poisson       PDF       100000    Parallel        756.52        
+Poisson       PDF       150000    Parallel        1104.06       
+Poisson       PDF       200000    Parallel        1442.84       
+Poisson       PDF       250000    Parallel        1790.70       
+Poisson       PDF       300000    Parallel        2133.09       
+Poisson       PDF       400000    Parallel        2829.31       
+Poisson       PDF       500000    Parallel        3531.35       
+Rayleigh      CDF       64        Vectorized      1.63          
+Rayleigh      CDF       128       Vectorized      2.55          
+Rayleigh      CDF       256       Vectorized      5.23          
+Rayleigh      CDF       512       Vectorized      9.79          
+Rayleigh      CDF       1024      Parallel        15.41         
+Rayleigh      CDF       2048      Vectorized      30.67         
+Rayleigh      CDF       3072      Vectorized      48.29         
+Rayleigh      CDF       4096      Parallel        64.06         
+Rayleigh      CDF       5120      Vectorized      76.55         
+Rayleigh      CDF       6144      Parallel        82.22         
+Rayleigh      CDF       7168      Parallel        90.10         
+Rayleigh      CDF       8192      Parallel        97.81         
+Rayleigh      CDF       10000     Parallel        101.76        
+Rayleigh      CDF       10240     Parallel        103.01        
+Rayleigh      CDF       12288     Parallel        108.87        
+Rayleigh      CDF       16384     Parallel        123.14        
+Rayleigh      CDF       20480     Parallel        137.15        
+Rayleigh      CDF       25000     Parallel        149.10        
+Rayleigh      CDF       32768     Parallel        172.01        
+Rayleigh      CDF       50000     Parallel        221.42        
+Rayleigh      CDF       75000     Parallel        298.01        
+Rayleigh      CDF       100000    Parallel        373.92        
+Rayleigh      CDF       150000    Parallel        526.74        
+Rayleigh      CDF       200000    Parallel        680.76        
+Rayleigh      CDF       250000    Parallel        834.14        
+Rayleigh      CDF       300000    Parallel        989.05        
+Rayleigh      CDF       400000    Parallel        1296.98       
+Rayleigh      CDF       500000    Parallel        1614.86       
+Rayleigh      LogPDF    64        Vectorized      1.12          
+Rayleigh      LogPDF    128       Parallel        1.80          
+Rayleigh      LogPDF    256       Vectorized      3.58          
+Rayleigh      LogPDF    512       Vectorized      6.65          
+Rayleigh      LogPDF    1024      Parallel        11.13         
+Rayleigh      LogPDF    2048      Vectorized      19.05         
+Rayleigh      LogPDF    3072      Parallel        27.92         
+Rayleigh      LogPDF    4096      Vectorized      36.13         
+Rayleigh      LogPDF    5120      Vectorized      43.69         
+Rayleigh      LogPDF    6144      Vectorized      52.31         
+Rayleigh      LogPDF    7168      Vectorized      62.73         
+Rayleigh      LogPDF    8192      Vectorized      71.45         
+Rayleigh      LogPDF    10000     Vectorized      86.15         
+Rayleigh      LogPDF    10240     Vectorized      88.28         
+Rayleigh      LogPDF    12288     Parallel        85.32         
+Rayleigh      LogPDF    16384     Parallel        100.53        
+Rayleigh      LogPDF    20480     Parallel        106.85        
+Rayleigh      LogPDF    25000     Parallel        115.78        
+Rayleigh      LogPDF    32768     Parallel        130.68        
+Rayleigh      LogPDF    50000     Parallel        160.27        
+Rayleigh      LogPDF    75000     Parallel        206.69        
+Rayleigh      LogPDF    100000    Parallel        253.63        
+Rayleigh      LogPDF    150000    Parallel        342.92        
+Rayleigh      LogPDF    200000    Parallel        429.43        
+Rayleigh      LogPDF    250000    Parallel        525.39        
+Rayleigh      LogPDF    300000    Parallel        616.17        
+Rayleigh      LogPDF    400000    Parallel        804.98        
+Rayleigh      LogPDF    500000    Parallel        998.26        
+Rayleigh      PDF       64        Vectorized      1.44          
+Rayleigh      PDF       128       Vectorized      2.39          
+Rayleigh      PDF       256       Vectorized      4.59          
+Rayleigh      PDF       512       Vectorized      8.94          
+Rayleigh      PDF       1024      Vectorized      14.89         
+Rayleigh      PDF       2048      Vectorized      27.17         
+Rayleigh      PDF       3072      Vectorized      39.93         
+Rayleigh      PDF       4096      Vectorized      52.07         
+Rayleigh      PDF       5120      Vectorized      62.50         
+Rayleigh      PDF       6144      Vectorized      75.00         
+Rayleigh      PDF       7168      Parallel        83.15         
+Rayleigh      PDF       8192      Parallel        87.72         
+Rayleigh      PDF       10000     Parallel        98.28         
+Rayleigh      PDF       10240     Parallel        98.06         
+Rayleigh      PDF       12288     Parallel        104.65        
+Rayleigh      PDF       16384     Parallel        115.63        
+Rayleigh      PDF       20480     Parallel        125.52        
+Rayleigh      PDF       25000     Parallel        139.96        
+Rayleigh      PDF       32768     Parallel        159.21        
+Rayleigh      PDF       50000     Parallel        200.70        
+Rayleigh      PDF       75000     Parallel        271.77        
+Rayleigh      PDF       100000    Parallel        336.33        
+Rayleigh      PDF       150000    Parallel        469.92        
+Rayleigh      PDF       200000    Parallel        598.98        
+Rayleigh      PDF       250000    Parallel        736.24        
+Rayleigh      PDF       300000    Parallel        867.21        
+Rayleigh      PDF       400000    Parallel        1143.12       
+Rayleigh      PDF       500000    Parallel        1415.14       
+StudentT      CDF       64        Vectorized      15.86         
+StudentT      CDF       128       Vectorized      29.36         
+StudentT      CDF       256       Vectorized      56.33         
+StudentT      CDF       512       Vectorized      112.16        
+StudentT      CDF       1024      Parallel        223.59        
+StudentT      CDF       2048      Vectorized      447.76        
+StudentT      CDF       3072      Parallel        671.22        
+StudentT      CDF       4096      Parallel        373.43        
+StudentT      CDF       5120      Parallel        382.35        
+StudentT      CDF       6144      Parallel        401.08        
+StudentT      CDF       7168      Parallel        471.69        
+StudentT      CDF       8192      Parallel        523.64        
+StudentT      CDF       10000     Parallel        555.94        
+StudentT      CDF       10240     Parallel        580.60        
+StudentT      CDF       12288     Parallel        799.86        
+StudentT      CDF       16384     Parallel        855.94        
+StudentT      CDF       20480     Parallel        1111.34       
+StudentT      CDF       25000     Parallel        1271.81       
+StudentT      CDF       32768     Parallel        1665.47       
+StudentT      CDF       50000     Parallel        2454.44       
+StudentT      CDF       75000     Parallel        3601.64       
+StudentT      CDF       100000    Parallel        4803.24       
+StudentT      CDF       150000    Parallel        7109.29       
+StudentT      CDF       200000    Parallel        9421.76       
+StudentT      CDF       250000    Parallel        11768.03      
+StudentT      CDF       300000    Parallel        14139.25      
+StudentT      CDF       400000    Parallel        18807.60      
+StudentT      CDF       500000    Parallel        23467.99      
+StudentT      LogPDF    64        Vectorized      1.18          
+StudentT      LogPDF    128       Vectorized      1.97          
+StudentT      LogPDF    256       Vectorized      3.71          
+StudentT      LogPDF    512       Vectorized      7.50          
+StudentT      LogPDF    1024      Parallel        11.38         
+StudentT      LogPDF    2048      Vectorized      20.19         
+StudentT      LogPDF    3072      Vectorized      29.22         
+StudentT      LogPDF    4096      Vectorized      38.66         
+StudentT      LogPDF    5120      Vectorized      45.46         
+StudentT      LogPDF    6144      Vectorized      53.53         
+StudentT      LogPDF    7168      Vectorized      66.28         
+StudentT      LogPDF    8192      Vectorized      69.62         
+StudentT      LogPDF    10000     Vectorized      83.65         
+StudentT      LogPDF    10240     Vectorized      85.61         
+StudentT      LogPDF    12288     Parallel        89.64         
+StudentT      LogPDF    16384     Parallel        102.93        
+StudentT      LogPDF    20480     Parallel        109.34        
+StudentT      LogPDF    25000     Parallel        119.30        
+StudentT      LogPDF    32768     Parallel        136.75        
+StudentT      LogPDF    50000     Parallel        169.37        
+StudentT      LogPDF    75000     Parallel        219.12        
+StudentT      LogPDF    100000    Parallel        269.30        
+StudentT      LogPDF    150000    Parallel        366.54        
+StudentT      LogPDF    200000    Parallel        465.34        
+StudentT      LogPDF    250000    Parallel        565.34        
+StudentT      LogPDF    300000    Parallel        664.22        
+StudentT      LogPDF    400000    Parallel        867.68        
+StudentT      LogPDF    500000    Parallel        1080.52       
+StudentT      PDF       64        Vectorized      1.58          
+StudentT      PDF       128       Vectorized      2.69          
+StudentT      PDF       256       Vectorized      5.04          
+StudentT      PDF       512       Vectorized      9.94          
+StudentT      PDF       1024      Vectorized      15.67         
+StudentT      PDF       2048      Vectorized      28.90         
+StudentT      PDF       3072      Parallel        42.20         
+StudentT      PDF       4096      Vectorized      55.00         
+StudentT      PDF       5120      Vectorized      65.97         
+StudentT      PDF       6144      Vectorized      78.00         
+StudentT      PDF       7168      Parallel        86.46         
+StudentT      PDF       8192      Parallel        81.03         
+StudentT      PDF       10000     Parallel        98.50         
+StudentT      PDF       10240     Parallel        101.67        
+StudentT      PDF       12288     Parallel        103.29        
+StudentT      PDF       16384     Parallel        118.23        
+StudentT      PDF       20480     Parallel        127.12        
+StudentT      PDF       25000     Parallel        143.12        
+StudentT      PDF       32768     Parallel        166.92        
+StudentT      PDF       50000     Parallel        216.87        
+StudentT      PDF       75000     Parallel        286.10        
+StudentT      PDF       100000    Parallel        361.62        
+StudentT      PDF       150000    Parallel        507.38        
+StudentT      PDF       200000    Parallel        650.81        
+StudentT      PDF       250000    Parallel        803.81        
+StudentT      PDF       300000    Parallel        944.69        
+StudentT      PDF       400000    Parallel        1245.99       
+StudentT      PDF       500000    Parallel        1547.16       
+TruncatedNormalCDF       64        Scalar          2.91          
+TruncatedNormalCDF       128       Scalar          5.69          
+TruncatedNormalCDF       256       Scalar          12.11         
+TruncatedNormalCDF       512       Vectorized      19.50         
+TruncatedNormalCDF       1024      Vectorized      37.41         
+TruncatedNormalCDF       2048      Vectorized      73.50         
+TruncatedNormalCDF       3072      Parallel        110.66        
+TruncatedNormalCDF       4096      Parallel        107.01        
+TruncatedNormalCDF       5120      Parallel        110.16        
+TruncatedNormalCDF       6144      Parallel        124.91        
+TruncatedNormalCDF       7168      Parallel        130.72        
+TruncatedNormalCDF       8192      Parallel        141.59        
+TruncatedNormalCDF       10000     Parallel        155.87        
+TruncatedNormalCDF       10240     Parallel        157.53        
+TruncatedNormalCDF       12288     Parallel        174.69        
+TruncatedNormalCDF       16384     Parallel        209.64        
+TruncatedNormalCDF       20480     Parallel        245.26        
+TruncatedNormalCDF       25000     Parallel        279.59        
+TruncatedNormalCDF       32768     Parallel        343.35        
+TruncatedNormalCDF       50000     Parallel        484.79        
+TruncatedNormalCDF       75000     Parallel        682.08        
+TruncatedNormalCDF       100000    Parallel        882.05        
+TruncatedNormalCDF       150000    Parallel        1293.32       
+TruncatedNormalCDF       200000    Parallel        1690.87       
+TruncatedNormalCDF       250000    Parallel        2097.92       
+TruncatedNormalCDF       300000    Parallel        2494.40       
+TruncatedNormalCDF       400000    Parallel        3308.62       
+TruncatedNormalCDF       500000    Parallel        4115.12       
+TruncatedNormalLogPDF    64        Vectorized      0.62          
+TruncatedNormalLogPDF    128       Vectorized      1.01          
+TruncatedNormalLogPDF    256       Vectorized      1.87          
+TruncatedNormalLogPDF    512       Vectorized      3.74          
+TruncatedNormalLogPDF    1024      Vectorized      7.37          
+TruncatedNormalLogPDF    2048      Vectorized      14.61         
+TruncatedNormalLogPDF    3072      Vectorized      19.52         
+TruncatedNormalLogPDF    4096      Vectorized      24.06         
+TruncatedNormalLogPDF    5120      Vectorized      30.59         
+TruncatedNormalLogPDF    6144      Vectorized      36.77         
+TruncatedNormalLogPDF    7168      Vectorized      43.29         
+TruncatedNormalLogPDF    8192      Vectorized      49.72         
+TruncatedNormalLogPDF    10000     Vectorized      59.91         
+TruncatedNormalLogPDF    10240     Vectorized      61.94         
+TruncatedNormalLogPDF    12288     Vectorized      74.99         
+TruncatedNormalLogPDF    16384     Parallel        79.55         
+TruncatedNormalLogPDF    20480     Parallel        94.96         
+TruncatedNormalLogPDF    25000     Parallel        99.19         
+TruncatedNormalLogPDF    32768     Parallel        108.93        
+TruncatedNormalLogPDF    50000     Parallel        125.04        
+TruncatedNormalLogPDF    75000     Parallel        149.64        
+TruncatedNormalLogPDF    100000    Parallel        173.78        
+TruncatedNormalLogPDF    150000    Parallel        226.07        
+TruncatedNormalLogPDF    200000    Parallel        278.41        
+TruncatedNormalLogPDF    250000    Parallel        327.68        
+TruncatedNormalLogPDF    300000    Parallel        376.83        
+TruncatedNormalLogPDF    400000    Parallel        477.34        
+TruncatedNormalLogPDF    500000    Parallel        582.68        
+TruncatedNormalPDF       64        Vectorized      0.94          
+TruncatedNormalPDF       128       Vectorized      1.60          
+TruncatedNormalPDF       256       Vectorized      3.04          
+TruncatedNormalPDF       512       Vectorized      6.13          
+TruncatedNormalPDF       1024      Vectorized      12.13         
+TruncatedNormalPDF       2048      Parallel        20.65         
+TruncatedNormalPDF       3072      Vectorized      30.32         
+TruncatedNormalPDF       4096      Vectorized      38.41         
+TruncatedNormalPDF       5120      Vectorized      50.33         
+TruncatedNormalPDF       6144      Vectorized      60.38         
+TruncatedNormalPDF       7168      Vectorized      70.64         
+TruncatedNormalPDF       8192      Vectorized      80.86         
+TruncatedNormalPDF       10000     Parallel        83.83         
+TruncatedNormalPDF       10240     Parallel        85.39         
+TruncatedNormalPDF       12288     Parallel        93.80         
+TruncatedNormalPDF       16384     Parallel        102.41        
+TruncatedNormalPDF       20480     Parallel        109.76        
+TruncatedNormalPDF       25000     Parallel        120.97        
+TruncatedNormalPDF       32768     Parallel        134.20        
+TruncatedNormalPDF       50000     Parallel        164.72        
+TruncatedNormalPDF       75000     Parallel        210.15        
+TruncatedNormalPDF       100000    Parallel        256.70        
+TruncatedNormalPDF       150000    Parallel        357.47        
+TruncatedNormalPDF       200000    Parallel        447.99        
+TruncatedNormalPDF       250000    Parallel        545.93        
+TruncatedNormalPDF       300000    Parallel        636.38        
+TruncatedNormalPDF       400000    Parallel        824.59        
+TruncatedNormalPDF       500000    Parallel        1015.51       
+Uniform       CDF       64        Vectorized      0.21          
+Uniform       CDF       128       Vectorized      0.35          
+Uniform       CDF       256       Vectorized      0.61          
+Uniform       CDF       512       Vectorized      1.10          
+Uniform       CDF       1024      Vectorized      2.23          
+Uniform       CDF       2048      Vectorized      4.43          
+Uniform       CDF       3072      Vectorized      11.61         
+Uniform       CDF       4096      Vectorized      16.46         
+Uniform       CDF       5120      Vectorized      23.80         
+Uniform       CDF       6144      Vectorized      34.60         
+Uniform       CDF       7168      Vectorized      40.85         
+Uniform       CDF       8192      Vectorized      47.38         
+Uniform       CDF       10000     Vectorized      54.24         
+Uniform       CDF       10240     Parallel        55.72         
+Uniform       CDF       12288     Parallel        68.94         
+Uniform       CDF       16384     Vectorized      97.12         
+Uniform       CDF       20480     Parallel        71.42         
+Uniform       CDF       25000     Parallel        88.69         
+Uniform       CDF       32768     Parallel        96.10         
+Uniform       CDF       50000     Parallel        112.57        
+Uniform       CDF       75000     Parallel        131.54        
+Uniform       CDF       100000    Parallel        159.87        
+Uniform       CDF       150000    Parallel        206.87        
+Uniform       CDF       200000    Parallel        247.95        
+Uniform       CDF       250000    Parallel        295.90        
+Uniform       CDF       300000    Parallel        340.25        
+Uniform       CDF       400000    Parallel        431.35        
+Uniform       CDF       500000    Parallel        531.79        
+Uniform       LogPDF    64        Vectorized      0.17          
+Uniform       LogPDF    128       Vectorized      0.24          
+Uniform       LogPDF    256       Vectorized      0.38          
+Uniform       LogPDF    512       Vectorized      0.71          
+Uniform       LogPDF    1024      Vectorized      1.29          
+Uniform       LogPDF    2048      Vectorized      2.50          
+Uniform       LogPDF    3072      Vectorized      3.71          
+Uniform       LogPDF    4096      Vectorized      4.56          
+Uniform       LogPDF    5120      Vectorized      5.67          
+Uniform       LogPDF    6144      Vectorized      7.29          
+Uniform       LogPDF    7168      Vectorized      8.50          
+Uniform       LogPDF    8192      Vectorized      9.73          
+Uniform       LogPDF    10000     Vectorized      10.98         
+Uniform       LogPDF    10240     Vectorized      12.11         
+Uniform       LogPDF    12288     Vectorized      14.52         
+Uniform       LogPDF    16384     Vectorized      19.37         
+Uniform       LogPDF    20480     Vectorized      22.43         
+Uniform       LogPDF    25000     Vectorized      27.37         
+Uniform       LogPDF    32768     Vectorized      35.78         
+Uniform       LogPDF    50000     Vectorized      54.45         
+Uniform       LogPDF    75000     Vectorized      81.57         
+Uniform       LogPDF    100000    Parallel        78.06         
+Uniform       LogPDF    150000    Parallel        95.28         
+Uniform       LogPDF    200000    Parallel        108.33        
+Uniform       LogPDF    250000    Parallel        121.13        
+Uniform       LogPDF    300000    Parallel        134.49        
+Uniform       LogPDF    400000    Parallel        162.00        
+Uniform       LogPDF    500000    Parallel        267.23        
+Uniform       PDF       64        Vectorized      0.16          
+Uniform       PDF       128       Vectorized      0.21          
+Uniform       PDF       256       Vectorized      0.32          
+Uniform       PDF       512       Vectorized      0.64          
+Uniform       PDF       1024      Vectorized      1.18          
+Uniform       PDF       2048      Vectorized      2.27          
+Uniform       PDF       3072      Vectorized      3.36          
+Uniform       PDF       4096      Parallel        3.60          
+Uniform       PDF       5120      Vectorized      4.42          
+Uniform       PDF       6144      Vectorized      6.61          
+Uniform       PDF       7168      Vectorized      7.71          
+Uniform       PDF       8192      Vectorized      8.79          
+Uniform       PDF       10000     Vectorized      8.61          
+Uniform       PDF       10240     Vectorized      11.01         
+Uniform       PDF       12288     Vectorized      13.20         
+Uniform       PDF       16384     Vectorized      17.54         
+Uniform       PDF       20480     Vectorized      17.61         
+Uniform       PDF       25000     Vectorized      21.52         
+Uniform       PDF       32768     Vectorized      28.26         
+Uniform       PDF       50000     Vectorized      42.96         
+Uniform       PDF       75000     Parallel        61.45         
+Uniform       PDF       100000    Vectorized      85.78         
+Uniform       PDF       150000    Parallel        92.50         
+Uniform       PDF       200000    Parallel        101.89        
+Uniform       PDF       250000    Parallel        113.16        
+Uniform       PDF       300000    Parallel        124.70        
+Uniform       PDF       400000    Parallel        150.48        
+Uniform       PDF       500000    Parallel        264.69        
+VonMises      CDF       64        Vectorized      23.05         
+VonMises      CDF       128       Parallel        49.39         
+VonMises      CDF       256       Vectorized      96.01         
+VonMises      CDF       512       Parallel        191.28        
+VonMises      CDF       1024      Vectorized      382.00        
+VonMises      CDF       2048      Parallel        818.40        
+VonMises      CDF       3072      Vectorized      1213.73       
+VonMises      CDF       4096      Parallel        511.91        
+VonMises      CDF       5120      Parallel        592.59        
+VonMises      CDF       6144      Parallel        753.56        
+VonMises      CDF       7168      Parallel        877.92        
+VonMises      CDF       8192      Parallel        985.99        
+VonMises      CDF       10000     Parallel        962.78        
+VonMises      CDF       10240     Parallel        956.56        
+VonMises      CDF       12288     Parallel        1292.09       
+VonMises      CDF       16384     Parallel        1509.18       
+VonMises      CDF       20480     Parallel        1942.19       
+VonMises      CDF       25000     Parallel        2265.09       
+VonMises      CDF       32768     Parallel        2952.98       
+VonMises      CDF       50000     Parallel        4399.08       
+VonMises      CDF       75000     Parallel        6539.28       
+VonMises      CDF       100000    Parallel        8701.10       
+VonMises      CDF       150000    Parallel        12905.51      
+VonMises      CDF       200000    Parallel        17153.42      
+VonMises      CDF       250000    Parallel        21474.98      
+VonMises      CDF       300000    Parallel        25724.92      
+VonMises      CDF       400000    Parallel        34285.46      
+VonMises      CDF       500000    Parallel        42829.90      
+VonMises      LogPDF    64        Vectorized      1.08          
+VonMises      LogPDF    128       Vectorized      1.80          
+VonMises      LogPDF    256       Vectorized      3.36          
+VonMises      LogPDF    512       Vectorized      6.75          
+VonMises      LogPDF    1024      Vectorized      11.32         
+VonMises      LogPDF    2048      Parallel        17.75         
+VonMises      LogPDF    3072      Parallel        23.91         
+VonMises      LogPDF    4096      Vectorized      34.11         
+VonMises      LogPDF    5120      Vectorized      38.21         
+VonMises      LogPDF    6144      Vectorized      45.30         
+VonMises      LogPDF    7168      Vectorized      56.60         
+VonMises      LogPDF    8192      Vectorized      64.26         
+VonMises      LogPDF    10000     Vectorized      77.55         
+VonMises      LogPDF    10240     Vectorized      79.15         
+VonMises      LogPDF    12288     Parallel        85.67         
+VonMises      LogPDF    16384     Parallel        97.44         
+VonMises      LogPDF    20480     Parallel        102.99        
+VonMises      LogPDF    25000     Parallel        108.53        
+VonMises      LogPDF    32768     Parallel        120.14        
+VonMises      LogPDF    50000     Parallel        142.03        
+VonMises      LogPDF    75000     Parallel        179.43        
+VonMises      LogPDF    100000    Parallel        218.50        
+VonMises      LogPDF    150000    Parallel        291.38        
+VonMises      LogPDF    200000    Parallel        361.40        
+VonMises      LogPDF    250000    Parallel        437.14        
+VonMises      LogPDF    300000    Parallel        508.86        
+VonMises      LogPDF    400000    Parallel        661.31        
+VonMises      LogPDF    500000    Parallel        826.85        
+VonMises      PDF       64        Vectorized      1.62          
+VonMises      PDF       128       Vectorized      2.77          
+VonMises      PDF       256       Vectorized      5.24          
+VonMises      PDF       512       Parallel        10.49         
+VonMises      PDF       1024      Vectorized      16.08         
+VonMises      PDF       2048      Parallel        28.16         
+VonMises      PDF       3072      Vectorized      41.02         
+VonMises      PDF       4096      Vectorized      56.03         
+VonMises      PDF       5120      Vectorized      62.83         
+VonMises      PDF       6144      Vectorized      74.72         
+VonMises      PDF       7168      Parallel        80.46         
+VonMises      PDF       8192      Parallel        89.71         
+VonMises      PDF       10000     Parallel        97.29         
+VonMises      PDF       10240     Parallel        97.23         
+VonMises      PDF       12288     Parallel        103.96        
+VonMises      PDF       16384     Parallel        112.93        
+VonMises      PDF       20480     Parallel        124.03        
+VonMises      PDF       25000     Parallel        135.15        
+VonMises      PDF       32768     Parallel        157.02        
+VonMises      PDF       50000     Parallel        197.42        
+VonMises      PDF       75000     Parallel        258.58        
+VonMises      PDF       100000    Parallel        323.93        
+VonMises      PDF       150000    Parallel        450.65        
+VonMises      PDF       200000    Parallel        574.45        
+VonMises      PDF       250000    Parallel        705.17        
+VonMises      PDF       300000    Parallel        831.81        
+VonMises      PDF       400000    Parallel        1095.69       
+VonMises      PDF       500000    Parallel        1360.56       
+Weibull       CDF       64        Vectorized      2.41          
+Weibull       CDF       128       Vectorized      4.25          
+Weibull       CDF       256       Vectorized      8.31          
+Weibull       CDF       512       Vectorized      13.74         
+Weibull       CDF       1024      Vectorized      24.63         
+Weibull       CDF       2048      Vectorized      46.03         
+Weibull       CDF       3072      Vectorized      70.20         
+Weibull       CDF       4096      Parallel        79.47         
+Weibull       CDF       5120      Parallel        96.63         
+Weibull       CDF       6144      Parallel        101.83        
+Weibull       CDF       7168      Parallel        106.18        
+Weibull       CDF       8192      Parallel        109.48        
+Weibull       CDF       10000     Parallel        123.04        
+Weibull       CDF       10240     Parallel        122.76        
+Weibull       CDF       12288     Parallel        135.80        
+Weibull       CDF       16384     Parallel        159.36        
+Weibull       CDF       20480     Parallel        179.48        
+Weibull       CDF       25000     Parallel        204.51        
+Weibull       CDF       32768     Parallel        238.45        
+Weibull       CDF       50000     Parallel        335.79        
+Weibull       CDF       75000     Parallel        466.44        
+Weibull       CDF       100000    Parallel        602.07        
+Weibull       CDF       150000    Parallel        867.41        
+Weibull       CDF       200000    Parallel        1129.27       
+Weibull       CDF       250000    Parallel        1398.12       
+Weibull       CDF       300000    Parallel        1666.20       
+Weibull       CDF       400000    Parallel        2192.45       
+Weibull       CDF       500000    Parallel        2730.99       
+Weibull       LogPDF    64        Vectorized      1.63          
+Weibull       LogPDF    128       Vectorized      2.65          
+Weibull       LogPDF    256       Vectorized      4.95          
+Weibull       LogPDF    512       Vectorized      9.59          
+Weibull       LogPDF    1024      Parallel        15.03         
+Weibull       LogPDF    2048      Parallel        26.94         
+Weibull       LogPDF    3072      Vectorized      40.88         
+Weibull       LogPDF    4096      Vectorized      53.99         
+Weibull       LogPDF    5120      Vectorized      63.76         
+Weibull       LogPDF    6144      Vectorized      76.20         
+Weibull       LogPDF    7168      Parallel        83.36         
+Weibull       LogPDF    8192      Parallel        88.88         
+Weibull       LogPDF    10000     Parallel        99.06         
+Weibull       LogPDF    10240     Parallel        99.48         
+Weibull       LogPDF    12288     Parallel        105.40        
+Weibull       LogPDF    16384     Parallel        117.38        
+Weibull       LogPDF    20480     Parallel        127.60        
+Weibull       LogPDF    25000     Parallel        143.21        
+Weibull       LogPDF    32768     Parallel        164.02        
+Weibull       LogPDF    50000     Parallel        206.11        
+Weibull       LogPDF    75000     Parallel        276.28        
+Weibull       LogPDF    100000    Parallel        345.37        
+Weibull       LogPDF    150000    Parallel        482.50        
+Weibull       LogPDF    200000    Parallel        618.16        
+Weibull       LogPDF    250000    Parallel        759.62        
+Weibull       LogPDF    300000    Parallel        894.86        
+Weibull       LogPDF    400000    Parallel        1179.44       
+Weibull       LogPDF    500000    Parallel        1455.47       
+Weibull       PDF       64        Vectorized      1.96          
+Weibull       PDF       128       Vectorized      3.29          
+Weibull       PDF       256       Vectorized      6.20          
+Weibull       PDF       512       Vectorized      11.09         
+Weibull       PDF       1024      Vectorized      19.07         
+Weibull       PDF       2048      Parallel        35.06         
+Weibull       PDF       3072      Vectorized      52.97         
+Weibull       PDF       4096      Vectorized      69.95         
+Weibull       PDF       5120      Vectorized      82.71         
+Weibull       PDF       6144      Parallel        89.70         
+Weibull       PDF       7168      Parallel        98.34         
+Weibull       PDF       8192      Parallel        99.83         
+Weibull       PDF       10000     Parallel        107.70        
+Weibull       PDF       10240     Parallel        108.48        
+Weibull       PDF       12288     Parallel        114.69        
+Weibull       PDF       16384     Parallel        131.23        
+Weibull       PDF       20480     Parallel        146.14        
+Weibull       PDF       25000     Parallel        163.94        
+Weibull       PDF       32768     Parallel        192.06        
+Weibull       PDF       50000     Parallel        244.63        
+Weibull       PDF       75000     Parallel        338.69        
+Weibull       PDF       100000    Parallel        429.04        
+Weibull       PDF       150000    Parallel        609.73        
+Weibull       PDF       200000    Parallel        785.59        
+Weibull       PDF       250000    Parallel        968.95        
+Weibull       PDF       300000    Parallel        1146.48       
+Weibull       PDF       400000    Parallel        1510.60       
+Weibull       PDF       500000    Parallel        1871.86       
+
+
+=====================
+  Crossover Summary
+=====================
+
+Distribution  Operation S→V           V→P           
+--------------------------------------------------------
+Bernoulli     CDF       64              8192            
+Bernoulli     LogPDF    64              5120            
+Bernoulli     PDF       64              4096            
+Beta          CDF       64              64              
+Beta          LogPDF    64              1024            
+Beta          PDF       64              5120            
+Binomial      CDF       64              64              
+Binomial      LogPDF    64              3072            
+Binomial      PDF       64              3072            
+Cauchy        CDF       64              1024            
+Cauchy        LogPDF    64              3072            
+Cauchy        PDF       64              25000           
+ChiSquared    CDF       64              128             
+ChiSquared    LogPDF    64              2048            
+ChiSquared    PDF       64              7168            
+Discrete      CDF       64              16384           
+Discrete      LogPDF    64              10240           
+Discrete      PDF       64              10240           
+Erlang        CDF       64              128             
+Erlang        LogPDF    64              10000           
+Erlang        PDF       64              7168            
+Exponential   CDF       64              3072            
+Exponential   LogPDF    64              7168            
+Exponential   PDF       64              16384           
+FisherF       CDF       64              64              
+FisherF       LogPDF    64              256             
+FisherF       PDF       64              3072            
+Gamma         CDF       64              1024            
+Gamma         LogPDF    64              1024            
+Gamma         PDF       64              7168            
+Gaussian      CDF       64              256             
+Gaussian      LogPDF    64              6144            
+Gaussian      PDF       64              3072            
+Geometric     CDF       64              256             
+Geometric     LogPDF    64              512             
+Geometric     PDF       64              1024            
+Gumbel        CDF       64              1024            
+Gumbel        LogPDF    64              12288           
+Gumbel        PDF       64              8192            
+HalfNormal    CDF       64              3072            
+HalfNormal    LogPDF    64              3072            
+HalfNormal    PDF       64              128             
+InverseGamma  CDF       64              512             
+InverseGamma  LogPDF    256             128             
+InverseGamma  PDF       256             256             
+Laplace       CDF       64              7168            
+Laplace       LogPDF    64              32768           
+Laplace       PDF       64              2048            
+LogNormal     CDF       64              512             
+LogNormal     LogPDF    64              1024            
+LogNormal     PDF       64              3072            
+Logistic      CDF       64              512             
+Logistic      LogPDF    64              64              
+Logistic      PDF       64              1024            
+NegBinomial   CDF       64              64              
+NegBinomial   LogPDF    64              4096            
+NegBinomial   PDF       64              4096            
+Pareto        CDF       64              3072            
+Pareto        LogPDF    64              1024            
+Pareto        PDF       64              1024            
+Poisson       CDF       64              128             
+Poisson       LogPDF    64              3072            
+Poisson       PDF       64              2048            
+Rayleigh      CDF       64              1024            
+Rayleigh      LogPDF    64              128             
+Rayleigh      PDF       64              7168            
+StudentT      CDF       64              1024            
+StudentT      LogPDF    64              1024            
+StudentT      PDF       64              3072            
+TruncatedNormalCDF       512             3072            
+TruncatedNormalLogPDF    64              16384           
+TruncatedNormalPDF       64              2048            
+Uniform       CDF       64              10240           
+Uniform       LogPDF    64              100000          
+Uniform       PDF       64              4096            
+VonMises      CDF       64              128             
+VonMises      LogPDF    64              2048            
+VonMises      PDF       64              512             
+Weibull       CDF       64              4096            
+Weibull       LogPDF    64              1024            
+Weibull       PDF       64              2048            
+
+Results saved to /home/wolfman/Development/libstats/build-ivb-adopt/profiles/dispatcher/2026-12-19T04-26-44Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-ee154c8/strategy_profile_run1.csv

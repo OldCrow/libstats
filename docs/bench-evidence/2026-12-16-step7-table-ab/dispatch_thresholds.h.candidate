@@ -316,7 +316,7 @@ constexpr ArchTable kNeon = {{
 // the rows moved into that zone are not confirmed; re-capture is due once strategy_profile
 // warms up each cell (#320).
 // 2026-12-16: rows re-derived at the v3.0.0 step 7 head from the spaced bundle (gap 2000 us)
-// 2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044
+// 2026-12-19T04-26-44Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-ee154c8
 // by scripts/derive_threshold_rows.py (PLAN.md step 7: margin 1.25, no rule 2 or decision sets; fork value 4096).
 // A row marked "2026-12-16:" names its old and new values; the prose after the marker
 // predates the re-derivation and describes the older measurement.
@@ -325,36 +325,36 @@ constexpr ArchTable kAvx = {{
                                           // PDF NEVER→2000k, LogPDF NEVER→200k, PDF 2000k→250k.
                                           // CDF: parallel sustains from 25k (all 3 runs) — differs
                                           // from kAvx2=NEVER; weaker SIMD leaves room for the fork
-    /* GAUSSIAN(1)           */ {25000, 50000, 4096},  // 2026-12-16: PDF 50k→25k. 2026-11-21: LogPDF 150k→50k.
+    /* GAUSSIAN(1)           */ {25000, 100000, 7168},  // 2026-12-16: PDF 50k→25k, LogPDF 50k→100k, CDF 4096→7168. 2026-11-21: LogPDF 150k→50k.
     /* EXPONENTIAL(2)        */ {25000, 50000, 8192},  // 2026-11-21: LogPDF 100k→50k, CDF 25k→8192
                                                        // (A/B: PARALLEL 1.17-1.35x slower at 4096,
                                                        // the profile's fork-zone value; 0.77x at
                                                        // 8192).
-    /* DISCRETE(3)           */ {20480, 16384, 50000},  // 2026-12-16: PDF 50k→20480, LogPDF 50k→16384.
-    /* POISSON(4)            */ {4096, 4096, 4096},  // 2026-10-14: LogPDF 8192→4096. CDF
+    /* DISCRETE(3)           */ {16384, 16384, 50000},  // 2026-12-16: PDF 50k→16384, LogPDF 50k→16384.
+    /* POISSON(4)            */ {4096, 6144, 4096},  // 2026-12-16: LogPDF 4096→6144. 2026-10-14: LogPDF 8192→4096. CDF
                                                      // {64,2048,4096}: conservative 4096 (64 is
                                                      // resolution noise)
     /* GAMMA(5)              */ {10000, 12288, 4096},  // 2026-12-16: PDF 6144→10k, LogPDF 6144→12288. 2026-11-21: LogPDF 25k→6144. CDF
                                                      // {64,64,4096}: conservative 4096 (64s are
                                                      // resolution noise)
-    /* STUDENT_T(6)          */ {8192, 12288, 4096},  // 2026-12-16: PDF 6144→8192, LogPDF 6144→12288. 2026-11-21: PDF 25k→6144, LogPDF 50k→6144.
+    /* STUDENT_T(6)          */ {10000, 16384, 4096},  // 2026-12-16: PDF 6144→10k, LogPDF 6144→16384. 2026-11-21: PDF 25k→6144, LogPDF 50k→6144.
                                                      // 2026-10-14: CDF NEVER→4096. CDF only
                                                      // sustains ≥750k and not in every run — not
                                                      // a usable threshold
-    /* BETA(7)               */ {7168, 8192, 4096},  // 2026-12-16: PDF 4096→7168, LogPDF 4096→8192. 2026-11-21: LogPDF 25k→4096. 2026-10-14: PDF
+    /* BETA(7)               */ {6144, 6144, 4096},  // 2026-12-16: PDF 4096→6144, LogPDF 4096→6144. 2026-11-21: LogPDF 25k→4096. 2026-10-14: PDF
                                                      // NEVER→4096, LogPDF NEVER→25k. PDF/LogPDF:
                                                      // parallel loses on AVX too — NEVER on all
                                                      // four measured tiers now
-    /* CHI_SQUARED(8)        */ {8192, 16384, 4096},  // 2026-12-16: PDF 4096→8192, LogPDF 6144→16384. 2026-11-21: PDF 25k→4096, LogPDF 25k→6144.
+    /* CHI_SQUARED(8)        */ {10000, 16384, 4096},  // 2026-12-16: PDF 4096→10k, LogPDF 6144→16384. 2026-11-21: PDF 25k→4096, LogPDF 25k→6144.
                                                      // 2026-10-14: PDF 8192→25k.
-    /* LOG_NORMAL(9)         */ {6144, 12288, 7168},  // 2026-12-16: LogPDF 8192→12288, CDF 4096→7168. 2026-11-21: PDF 25k→6144, LogPDF 25k→8192.
+    /* LOG_NORMAL(9)         */ {10240, 12288, 6144},  // 2026-12-16: PDF 6144→10240, LogPDF 8192→12288, CDF 4096→6144. 2026-11-21: PDF 25k→6144, LogPDF 25k→8192.
                                                      // 2026-10-14: CDF 256→4096. CDF {256,64,128}:
                                                      // conservative 256
-    /* PARETO(10)            */ {10000, 20480, 4096},  // 2026-12-16: PDF 6144→10k, LogPDF 8192→20480. 2026-11-21: PDF 25k→6144, LogPDF 50k→8192.
+    /* PARETO(10)            */ {10240, 20480, 6144},  // 2026-12-16: PDF 6144→10240, LogPDF 8192→20480, CDF 4096→6144. 2026-11-21: PDF 25k→6144, LogPDF 50k→8192.
                                                      // 2026-10-14: CDF 50k→4096.
-    /* WEIBULL(11)           */ {7168, 7168, 6144},  // 2026-12-16: PDF 4096→7168, LogPDF 4096→7168, CDF 4096→6144. 2026-11-21: LogPDF 25k→4096. 2026-10-14: PDF
+    /* WEIBULL(11)           */ {6144, 7168, 6144},  // 2026-12-16: PDF 4096→6144, LogPDF 4096→7168, CDF 4096→6144. 2026-11-21: LogPDF 25k→4096. 2026-10-14: PDF
                                                      // 25k→4096, CDF 25k→4096.
-    /* RAYLEIGH(12)          */ {8192, 12288, 6144},  // 2026-12-16: LogPDF 8192→12288, CDF 8192→6144. 2026-11-21: LogPDF 25k→8192; CDF 8192 kept
+    /* RAYLEIGH(12)          */ {8192, 16384, 8192},  // 2026-12-16: LogPDF 8192→16384. 2026-11-21: LogPDF 25k→8192; CDF 8192 kept
                                                      // (A/B: PARALLEL level with VECTORIZED at
                                                      // 4096). 2026-10-14: PDF 25k→8192, CDF
                                                      // 50k→8192.
@@ -373,17 +373,17 @@ constexpr ArchTable kAvx = {{
                                                      // NEVER→4096, CDF NEVER→4096.
     /* LAPLACE(17)           */ {16384, 50000, 7168},  // 2026-12-16: PDF 6144→16384, CDF 4096→7168. 2026-11-21: PDF 25k→6144. 2026-10-14: CDF
                                                       // 10k→4096.
-    /* CAUCHY(18)            */ {50000, 16384, 6144},  // 2026-12-16: LogPDF 8192→16384. 2026-11-21: LogPDF 50k→8192.
+    /* CAUCHY(18)            */ {50000, 20480, 6144},  // 2026-12-16: LogPDF 8192→20480. 2026-11-21: LogPDF 50k→8192.
     // v2.4.0 rows measured in the same capped-build runs:
-    /* LOGISTIC(19)          */ {7168, 10000, 12288},  // 2026-12-16: PDF 4096→7168, LogPDF 4096→10k, CDF 6144→12288. 2026-11-21: CDF 25k→6144. 2026-10-14: PDF
+    /* LOGISTIC(19)          */ {7168, 10000, 16384},  // 2026-12-16: PDF 4096→7168, LogPDF 4096→10k, CDF 6144→16384. 2026-11-21: CDF 25k→6144. 2026-10-14: PDF
                                                      // 25k→4096, LogPDF 50k→4096.
     /* GUMBEL(20)            */ {10240, 16384, 12288},  // 2026-12-16: PDF 8192→10240, LogPDF 6144→16384, CDF 6144→12288. 2026-11-21: LogPDF 25k→6144, CDF 25k→6144.
                                                      // 2026-10-14: PDF 25k→8192.
-    /* BERNOULLI(21)         */ {4096, 7168, 10240},  // 2026-12-16: LogPDF 4096→7168, CDF 4096→10240. 2026-10-14: PDF NEVER→4096, LogPDF
+    /* BERNOULLI(21)         */ {4096, 7168, 12288},  // 2026-12-16: LogPDF 4096→7168, CDF 4096→12288. 2026-10-14: PDF NEVER→4096, LogPDF
                                                      // NEVER→4096, CDF NEVER→4096. ← BINOMIAL(14)
                                                      // (pure pass-through: documentation mirror,
                                                      // measured NEVER)
-    /* ERLANG(22)            */ {8192, 16384, 4096},  // 2026-12-16: PDF 6144→8192, LogPDF 6144→16384. 2026-11-21: LogPDF 25k→6144. ← GAMMA(5)
+    /* ERLANG(22)            */ {10000, 16384, 4096},  // 2026-12-16: PDF 6144→10k, LogPDF 6144→16384. 2026-11-21: LogPDF 25k→6144. ← GAMMA(5)
                                                      // (pure pass-through: documentation mirror)
     /* FISHER_F(23)          */ {4096, 4096, 4096},  // 2026-10-14: LogPDF 6144→4096. own kernels;
                                                      // measured (June's ← BETA {128,128,256}
@@ -396,7 +396,7 @@ constexpr ArchTable kAvx = {{
                                                         // CDF 10k→4096. CDF 10000: parallel WINS on
                                                         // AVX (slow vector_erf) — the kNeon NEVER
                                                         // economics inverts here, see kNeon note
-    /* TRUNCATED_NORMAL(26)  */ {12288, 20480, 4096},    // 2026-12-16: PDF 6144→12288, LogPDF 50k→20480. 2026-11-21: PDF 25k→6144.
+    /* TRUNCATED_NORMAL(26)  */ {12288, 16384, 4096},    // 2026-12-16: PDF 6144→12288, LogPDF 50k→16384. 2026-11-21: PDF 25k→6144.
 }};
 
 // --- AVX2+FMA (Intel Kaby Lake i7-7820HQ, 256-bit, 4P/8T, macOS/GCD) ---
@@ -940,36 +940,36 @@ constexpr RowCostTable kNeonCost = {{
     /* TRUNCATED_NORMAL(26)     */ {2.56, 1.69, 16.8},
 }};
 
-// data/profiles/dispatcher/2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044
+// data/profiles/dispatcher/2026-12-19T04-26-44Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-ee154c8
 // (3 runs, sizes 10000-100000, gap 2000 us; scripts/derive_row_costs.py)
 constexpr RowCostTable kAvxCost = {{
-    /* UNIFORM(0)               */ {0.859, 1.09, 5.46},
-    /* GAUSSIAN(1)              */ {4.95, 1.22, 19.6},
-    /* EXPONENTIAL(2)           */ {5.44, 1.53, 15},
-    /* DISCRETE(3)              */ {5.74, 5.84, 4.68},
-    /* POISSON(4)               */ {33.8, 20.1, 858},
-    /* GAMMA(5)                 */ {13, 9.09, 777},
-    /* STUDENT_T(6)             */ {12.8, 8.72, 217},
-    /* BETA(7)                  */ {20.8, 15.6, 1786},
-    /* CHI_SQUARED(8)           */ {13, 9.12, 755},
-    /* LOG_NORMAL(9)            */ {12.5, 8.56, 18.6},
-    /* PARETO(10)               */ {10.7, 6.82, 23.8},
-    /* WEIBULL(11)              */ {17.2, 13.3, 23.8},
-    /* RAYLEIGH(12)             */ {12.4, 8.57, 16},
-    /* VON_MISES(13)            */ {12.6, 7.62, 376},
-    /* BINOMIAL(14)             */ {153, 136, 2148},
-    /* NEGATIVE_BINOMIAL(15)    */ {66.6, 57.5, 2077},
-    /* GEOMETRIC(16)            */ {53.5, 40.8, 32},
-    /* LAPLACE(17)              */ {7.95, 3.02, 14.8},
-    /* CAUCHY(18)               */ {3.8, 11.1, 20.7},
-    /* LOGISTIC(19)             */ {17.2, 13.3, 10.2},
-    /* GUMBEL(20)               */ {11.7, 7.79, 10.7},
-    /* BERNOULLI(21)            */ {28.8, 17.3, 9.13},
-    /* ERLANG(22)               */ {13, 9.07, 752},
-    /* FISHER_F(23)             */ {60.5, 47.3, 2841},
-    /* INVERSE_GAMMA(24)        */ {65.1, 56, 754},
-    /* HALF_NORMAL(25)          */ {5.85, 1.95, 9},
-    /* TRUNCATED_NORMAL(26)     */ {9.93, 5.97, 37.1},
+    /* UNIFORM(0)               */ {0.861, 1.09, 5.61},
+    /* GAUSSIAN(1)              */ {4.94, 1.22, 19.6},
+    /* EXPONENTIAL(2)           */ {5.43, 1.52, 15.1},
+    /* DISCRETE(3)              */ {6.47, 6.3, 4.76},
+    /* POISSON(4)               */ {33.7, 20.1, 856},
+    /* GAMMA(5)                 */ {13, 9.04, 778},
+    /* STUDENT_T(6)             */ {13.1, 8.91, 218},
+    /* BETA(7)                  */ {20.8, 15.6, 1787},
+    /* CHI_SQUARED(8)           */ {13, 9.14, 755},
+    /* LOG_NORMAL(9)            */ {12.4, 8.51, 19},
+    /* PARETO(10)               */ {10.7, 6.82, 23.9},
+    /* WEIBULL(11)              */ {17.1, 13.3, 23.8},
+    /* RAYLEIGH(12)             */ {12.4, 8.59, 15.8},
+    /* VON_MISES(13)            */ {12.6, 7.6, 375},
+    /* BINOMIAL(14)             */ {153, 136, 2149},
+    /* NEGATIVE_BINOMIAL(15)    */ {66.4, 57.3, 2077},
+    /* GEOMETRIC(16)            */ {53.5, 41, 32},
+    /* LAPLACE(17)              */ {8.1, 3.07, 14.9},
+    /* CAUCHY(18)               */ {3.8, 11.2, 22},
+    /* LOGISTIC(19)             */ {17.4, 13.4, 10.2},
+    /* GUMBEL(20)               */ {11.8, 7.86, 10.8},
+    /* BERNOULLI(21)            */ {28.7, 17.2, 9.21},
+    /* ERLANG(22)               */ {13, 9.07, 754},
+    /* FISHER_F(23)             */ {60.5, 47.3, 2834},
+    /* INVERSE_GAMMA(24)        */ {65.2, 56, 754},
+    /* HALF_NORMAL(25)          */ {5.86, 1.95, 9.12},
+    /* TRUNCATED_NORMAL(26)     */ {10, 6.03, 37.7},
 }};
 
 // data/profiles/dispatcher/2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6

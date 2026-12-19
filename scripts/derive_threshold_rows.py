@@ -110,7 +110,7 @@ TABLES_V300 = OrderedDict([
                      machine="K (Kaby Lake, AppleClang 15)",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
                      rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
-    ("kAvx",    dict(new="2026-12-15T03-44-20Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-d5a5044",
+    ("kAvx",    dict(new="2026-12-19T04-26-44Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-ee154c8",
                      prev="2026-11-21T21-09-06Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-cfbb992",
                      fork=4096, fork_zone=4096, confirm=None, machine="I (Ivy Bridge, GCC 13.3), native AVX",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
