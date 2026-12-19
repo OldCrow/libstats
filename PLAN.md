@@ -5320,6 +5320,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
        irregular share well above K's 0.7–1.3% is a finding to report
        before the A/B. table_ab_run.sh's clock check reads only the
        latency column; the pin lines are in each pass's `.err`.
+       Decided [user, 2026-12-19]: M's sitting runs now, in parallel
+       with K's; I and Z wait for K's sitting to finish clean (a K
+       finding may change the pin, warm-up or level-wait code they run).
        [OPEN, 2026-12-19] Whether the irregular count should gate a run
        (check_run_clock --irregular-max): clean runs now sit at 0.7–1.3%,
        and the disturbed smoke run read 83%.
