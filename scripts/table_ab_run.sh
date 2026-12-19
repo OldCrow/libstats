@@ -168,12 +168,17 @@ build_tree() {  # src, build dir, tag
     cxx="$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "$b/CMakeCache.txt" | head -1)"
     hwy_dir="$(sed -n 's/^hwy_DIR:[A-Z]*=//p' "$b/CMakeCache.txt" | head -1)"
     if [ -f "$b/_deps/highway-build/libhwy.a" ]; then
-        hwy_link="$b/_deps/highway-build/libhwy_contrib.a $b/_deps/highway-build/libhwy.a"
+        # A fetched Highway builds only what libstats_static needs: libhwy.a, no contrib.
+        hwy_link="$b/_deps/highway-build/libhwy.a"
+        [ -f "$b/_deps/highway-build/libhwy_contrib.a" ] \
+            && hwy_link="$b/_deps/highway-build/libhwy_contrib.a $hwy_link"
     elif [ -n "$hwy_dir" ] && [ "${hwy_dir%-NOTFOUND}" = "$hwy_dir" ]; then
         hwy_link="-L$(cd "$hwy_dir/../.." && pwd) -lhwy -lhwy_contrib"
     else
         log "build $tag: no Highway library found"; exit 1
     fi
+    # A Linux build that found TBB runs std::execution on it (libstats_config.h, #179).
+    grep -q '^#define LIBSTATS_HAS_TBB' "$b/generated/libstats_config.h" && hwy_link="$hwy_link -ltbb"
     # shellcheck disable=SC2086  # hwy_link is a list of arguments
     "$cxx" -std=c++20 -O2 -DNDEBUG -I"$src/include" -I"$b/generated" -I"$ROOT/tools" \
         "$ROOT/tools/bench/table_ab_bench.cpp" "$b/libstats.a" "$b/_deps/corvus-build/libcorvus.a" \

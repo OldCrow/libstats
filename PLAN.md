@@ -197,7 +197,20 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   layout options (the guard now runs on AArch64), then keeps its bundle
   and runs its A/B: the check passed (1.008×), so the bundle stands; the
   A/B is done: 23 CONFIRM, 5 REFUSE, decided (four take the A/B
-  crossover, Uniform PDF keeps 500000) [M, user, 2026-12-18]. No order is required; K goes first** (runbook "7b"
+  crossover, Uniform PDF keeps 500000) [M, user, 2026-12-18]. **I is
+  ready for its 7b sitting [DERIVED, I, 2026-12-18]**: at `aed19ab`,
+  `build-ivb-adopt` rebuilt clean (configure "Code layout:
+  -Wa,-mbranches-within-32B-boundaries;-falign-loops=64"; 435/435, 0
+  warnings), `build-layout-off` guard targets built (0 warnings); L1
+  139/139; capture smoke passed with "clock check: OK: one clock across
+  the runs". The A/B smoke found two Linux faults in
+  `scripts/table_ab_run.sh`'s bench link, both on paths K and M never
+  take: it named `libhwy_contrib.a`, which a fetched Highway does not
+  build for `libstats_static`, and it left out `-ltbb`, which a Linux
+  build with TBB needs. Fixed (contrib only when present; `-ltbb` when
+  `libstats_config.h` defines `LIBSTATS_HAS_TBB`); the smoke then passed
+  (both trees 0 warnings, judge ran, clock check OK; 21 cases, about
+  103 s a case a pass). No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
