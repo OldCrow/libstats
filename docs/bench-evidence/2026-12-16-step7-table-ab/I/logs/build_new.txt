@@ -1,0 +1,76 @@
+CMake Warning (deprecated) at /home/wolfman/Development/libstats/build-ab/new/_deps/highway-src/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- corvus: fetched Highway 1.4.0 via FetchContent
+-- corvus: Highway was fetched, not found — 'install' target disabled
+-- libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='GNU' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Runtime avx2 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX2 disabled (runtime check failed)
+-- SIMDDetection: Checking AVX-512 support...
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: FALSE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- Code layout: -Wa,-mbranches-within-32B-boundaries;-falign-loops=64
+-- Release build (GNU): Optimized for performance
+-- SIMD: SSE2, AVX enabled (runtime-dispatched)
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1
+-- Test infrastructure disabled
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Disabled
+-- Configuring done (4.3s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/wolfman/Development/libstats/build-ab/new
+[1/29] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/performance_dispatcher.cpp.o
+[2/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential.cpp.o
+[3/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/uniform.cpp.o
+[4/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian.cpp.o
+[5/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson.cpp.o
+[6/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/chi_squared.cpp.o
+[7/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
+[8/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
+[9/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/student_t.cpp.o
+[10/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
+[11/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o
+[12/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/pareto.cpp.o
+[13/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/weibull.cpp.o
+[14/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/rayleigh.cpp.o
+[15/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial.cpp.o
+[16/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/von_mises.cpp.o
+[17/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/geometric.cpp.o
+[18/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/laplace.cpp.o
+[19/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/cauchy.cpp.o
+[20/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/logistic.cpp.o
+[21/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gumbel.cpp.o
+[22/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/bernoulli.cpp.o
+[23/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/negative_binomial.cpp.o
+[24/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/erlang.cpp.o
+[25/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/fisher_f.cpp.o
+[26/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/half_normal.cpp.o
+[27/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/inverse_gamma.cpp.o
+[28/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/truncated_normal.cpp.o
+[29/29] Linking CXX static library libstats.a

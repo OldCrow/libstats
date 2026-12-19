@@ -1,0 +1,48 @@
+CMake Warning (deprecated) at build-ab/old/_deps/highway-src/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- corvus: fetched Highway 1.4.0 via FetchContent
+-- corvus: Highway was fetched, not found — 'install' target disabled
+-- libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='GNU' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Runtime avx2 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX2 disabled (runtime check failed)
+-- SIMDDetection: Checking AVX-512 support...
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: FALSE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- Code layout: -Wa,-mbranches-within-32B-boundaries;-falign-loops=64
+-- Release build (GNU): Optimized for performance
+-- SIMD: SSE2, AVX enabled (runtime-dispatched)
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1
+-- Test infrastructure disabled
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Disabled
+-- Configuring done (4.7s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/wolfman/Development/libstats/build-ab/old
+ninja: no work to do.

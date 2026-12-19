@@ -198,21 +198,14 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   and runs its A/B: the check passed (1.008×), so the bundle stands; the
   A/B is done: 23 CONFIRM, 5 REFUSE, decided (four take the A/B
   crossover, Uniform PDF keeps 500000) [M, user, 2026-12-18]. **I's 7b
-  capture is done; its A/B is owed [DERIVED, I, 2026-12-19]**: at
-  `ee154c8` (build from `aed19ab`, 0 warnings, L1 139/139; the A/B
-  tool's two Linux link faults fixed in `ee154c8`). The layout check passed
-  all six runs: worst offset spread 1.004-1.006× with the options,
-  1.012-1.014× without, options' cost 0.991-1.001× per kernel. The spaced
-  bundle `2026-12-19T04-26-44Z_..._sha-ee154c8` has clock check OK. In run 3
-  the daily `aide` check ran for 14 min over seven distributions (3-6%
-  slower at the median cell); one of 81 row candidates depends on run 3
-  beyond runs 1-2 (StudentT PDF, outside the window), so the bundle stands
-  (manifest). kAvx's `new=` in `TABLES_V300` points at it, and the
-  candidate header is rebuilt (`--check` matches; 15 kAvx rows moved
-  against the December bundle). Owed: the A/B behind the 0.30 gate (about
-  2.7 h), then its evidence to `…/2026-12-16-step7-table-ab/I/` and
-  REFUSE rows to the user. The sitting script stopped before the A/B: its
-  `kAvx` match also hit `TABLES_PRE_V300`. No order is required; K goes first** (runbook "7b"
+  sitting is done [DERIVED, I, 2026-12-19]**: layout check passed (with
+  the options 1.004-1.006× across offsets, without 1.012-1.014×; options'
+  cost 0.991-1.001×); bundle `2026-12-19T04-26-44Z_..._sha-ee154c8` (clock
+  OK; the daily `aide` check overlapped seven distributions in run 3, and
+  no candidate from them depends on run 3, so it stands: manifest) is
+  kAvx's `new=`, and the candidate is rebuilt (`13220b8`). A/B: CONFIRM
+  42, REFUSE 3, UNTESTED 1; **the three REFUSE rows wait for the user**
+  (runbook, "I's sitting"). No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
@@ -4877,6 +4870,26 @@ From the four L7 results and Z's `pool_wake_bench` run.
    6. **A/B** ("Per machine, one quiet sitting" below) against that
       candidate; its log ends with `clock check`, read as in step 4. On
       K that is the rerun with the aligned inputs.
+   **I's sitting [DERIVED, I, 2026-12-19]**: build and L1 at `aed19ab`;
+   layout check, capture and candidate as the status entry above
+   (bundle `2026-12-19T04-26-44Z_..._sha-ee154c8`, committed `13220b8`).
+   **I's A/B, done 2026-12-19 08:56–12:01 at `13220b8`
+   (`docs/bench-evidence/2026-12-16-step7-table-ab/I/`)**: both trees 0
+   warnings, four runs of 2,562–2,564 s, each gate passed below 0.30
+   after 1.5–4 min, exit 0, clock check "OK: one clock across the runs"
+   (every file within 1.9% of 1.40967 ns per step). One noise burst
+   ≥ 10%: `apt-show-versions` 85% (one sample, old_2, 10:59). Judge, 46
+   changed rows: CONFIRM 42, REFUSE 3, UNTESTED 1 (InverseGamma CDF
+   2048→4096, below the fork); no DISPATCH flag. **The REFUSE rows wait
+   for the user [OPEN, user: table value or A/B crossover]** (P/V =
+   forced PARALLEL over VECTORIZED, new files then old; the margin is 0.80):
+   - Beta LogPDF 4096→6144, A/B 8192 (4/4): 1.49/1.50 at 6144,
+     0.83/0.82 at 7168, 0.78/0.80 at 8192, 0.71 and lower from 10000.
+   - ChiSquared PDF 4096→10000, A/B 12288 (10/10; PASS->GAMMA, so AUTO
+     follows Gamma PDF's 10000, CONFIRM): 0.83/0.84 at 8192, 0.81/0.83
+     at 10000, 0.81/0.81 at 10240, 0.70/0.69 at 12288.
+   - Weibull LogPDF 4096→7168, A/B 10240 (6/6): 1.03/1.06 at 7168,
+     0.77/0.83 at 8192, 0.81/0.82 at 10000, 0.78/0.77 at 10240.
    *Time*: K about 3 h 20 min for the capture (62 min a run in
    December) and 2 h 15 min for the A/B; I and Z as step 4 and the A/B
    estimates below. The capture and the A/B can run in one sitting with

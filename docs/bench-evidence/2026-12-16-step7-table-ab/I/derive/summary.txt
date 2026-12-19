@@ -1,0 +1,2 @@
+kAvx     I (Ivy Bridge, GCC 13.3), native AVX, margin 1.25, gap 2000 us: CHANGE 45, CHANGE fork 1, KEEP ok 35; 46 values written; 44 changed rows carry a comment to re-read; 34 changed rows already overrode the previous capture
+total values changed: 46
