@@ -1,0 +1,1364 @@
+Processes: 561 total, 3 running, 558 sleeping, 2128 threads 
+2026/12/18 09:34:07
+Load Avg: 4.97, 3.57, 2.29 
+CPU usage: 8.14% user, 10.37% sys, 81.48% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160873 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 645M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562645/4647M in, 1207260/292M out.
+Disks: 16768792/181G read, 9227045/134G written.
+
+PID    COMMAND          %CPU IDLEW
+97640  com.apple.ctkpcs 0.0  273  
+97639  scdaemon         0.0  29918
+96919  cloudphotod      0.0  30   
+95685  claude           0.0  41999
+95684  disclaimer       0.0  0    
+95657  VTEncoderXPCServ 0.0  0    
+95656  Claude Helper    0.0  5112 
+95655  Claude Helper    0.0  5908 
+95635  gpg-agent        0.0  5541 
+95592  corespotlightd   0.0  619  
+Processes: 561 total, 3 running, 558 sleeping, 2103 threads 
+2026/12/18 09:34:08
+Load Avg: 4.73, 3.55, 2.29 
+CPU usage: 13.25% user, 2.29% sys, 84.44% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160873 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 642M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562650/4647M in, 1207260/292M out.
+Disks: 16768792/181G read, 9227045/134G written.
+
+PID    COMMAND          %CPU IDLEW   
+68616  clkprobe         80.2 0       
+68615  top              12.5 0       
+126    opendirectoryd   1.5  468     
+20491  python3.14       1.3  1903121 
+256    RTProtectionDaem 0.8  1512670 
+157    tccd             0.7  15382   
+313    locationd        0.7  53853   
+546    iPulse           0.6  451773  
+195    trustd           0.4  28416   
+0      kernel_task      0.4  19934719
+Processes: 561 total, 3 running, 558 sleeping, 2102 threads 
+2026/12/18 09:34:09
+Load Avg: 4.73, 3.55, 2.29 
+CPU usage: 12.89% user, 0.82% sys, 86.27% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160873 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 640M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562653/4647M in, 1207260/292M out.
+Disks: 16768792/181G read, 9227045/134G written.
+
+PID    COMMAND          %CPU IDLEW   
+68616  clkprobe         99.7 0       
+68615  top              4.3  0       
+546    iPulse           0.8  451773  
+20491  python3.14       0.5  1903121 
+126    opendirectoryd   0.5  468     
+0      kernel_task      0.4  19934719
+313    locationd        0.3  53853   
+256    RTProtectionDaem 0.1  1512670 
+97640  com.apple.ctkpcs 0.1  273     
+155    WindowServer     0.1  1336703 
+Processes: 561 total, 3 running, 558 sleeping, 2105 threads 
+2026/12/18 09:34:10
+Load Avg: 4.73, 3.55, 2.29 
+CPU usage: 13.12% user, 1.7% sys, 85.79% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160873 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 637M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562661/4647M in, 1207261/292M out.
+Disks: 16768792/181G read, 9227045/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.4   0       
+126    opendirectoryd   1.9   468     
+20491  python3.14       1.0   1903121 
+313    locationd        0.9   53853   
+546    iPulse           0.7   451773  
+0      kernel_task      0.5   19934719
+519    WiFi Signal      0.4   254566  
+44587  it.murus.VallumE 0.3   43008   
+231    airportd         0.2   17892   
+Processes: 561 total, 3 running, 558 sleeping, 2096 threads 
+2026/12/18 09:34:11
+Load Avg: 4.73, 3.55, 2.29 
+CPU usage: 15.8% user, 3.35% sys, 81.55% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160873 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 634M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562663/4647M in, 1207261/292M out.
+Disks: 16768792/181G read, 9227046/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.7  0       
+68615  top              4.3   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.8   28416   
+256    RTProtectionDaem 2.2   1512670 
+595    sysmond          1.7   14881   
+1      launchd          1.6   52159   
+126    opendirectoryd   1.4   468     
+20491  python3.14       0.8   1903121 
+546    iPulse           0.7   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2094 threads 
+2026/12/18 09:34:12
+Load Avg: 4.73, 3.55, 2.29 
+CPU usage: 13.19% user, 0.95% sys, 85.85% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 634M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562666/4647M in, 1207261/292M out.
+Disks: 16768792/181G read, 9227048/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+126    opendirectoryd   1.8   468     
+20491  python3.14       1.1   1903121 
+256    RTProtectionDaem 1.0   1512670 
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+519    WiFi Signal      0.4   254566  
+0      kernel_task      0.3   19934719
+138    dasd             0.3   22542   
+Processes: 560 total, 3 running, 557 sleeping, 2099 threads 
+2026/12/18 09:34:13
+Load Avg: 4.43, 3.50, 2.28 
+CPU usage: 12.93% user, 0.83% sys, 86.23% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 630M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562670/4647M in, 1207264/292M out.
+Disks: 16768792/181G read, 9227048/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.4   0       
+149    bluetoothd       0.8   102531  
+546    iPulse           0.7   451773  
+0      kernel_task      0.6   19934719
+126    opendirectoryd   0.6   468     
+20491  python3.14       0.6   1903121 
+313    locationd        0.3   53853   
+231    airportd         0.2   17892   
+256    RTProtectionDaem 0.2   1512670 
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:34:14
+Load Avg: 4.43, 3.50, 2.28 
+CPU usage: 14.62% user, 3.6% sys, 82.31% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 628M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562676/4647M in, 1207264/292M out.
+Disks: 16768792/181G read, 9227048/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+151    sandboxd         8.3   20430   
+68615  top              4.4   0       
+126    opendirectoryd   1.8   468     
+157    tccd             1.7   15382   
+195    trustd           1.6   28416   
+20491  python3.14       0.9   1903121 
+256    RTProtectionDaem 0.9   1512670 
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2105 threads 
+2026/12/18 09:34:15
+Load Avg: 4.43, 3.50, 2.28 
+CPU usage: 13.4% user, 0.71% sys, 86.23% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 624M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562689/4647M in, 1207265/292M out.
+Disks: 16768792/181G read, 9227048/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+508    Energiza         1.1   61880   
+128    launchservicesd  0.9   1132    
+546    iPulse           0.8   451773  
+672    de.appgineers.en 0.7   11063   
+20491  python3.14       0.6   1903121 
+0      kernel_task      0.5   19934719
+126    opendirectoryd   0.5   468     
+313    locationd        0.3   53853   
+Processes: 560 total, 3 running, 557 sleeping, 2111 threads 
+2026/12/18 09:34:16
+Load Avg: 4.43, 3.50, 2.28 
+CPU usage: 15.15% user, 3.10% sys, 81.74% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 620M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562705/4647M in, 1207268/292M out.
+Disks: 16768792/181G read, 9227050/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.5   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.5   28416   
+126    opendirectoryd   2.3   468     
+20491  python3.14       2.0   1903121 
+256    RTProtectionDaem 1.8   1512670 
+313    locationd        1.2   53853   
+1      launchd          1.1   52159   
+149    bluetoothd       1.0   102531  
+Processes: 560 total, 3 running, 557 sleeping, 2105 threads 
+2026/12/18 09:34:17
+Load Avg: 4.43, 3.50, 2.28 
+CPU usage: 13.24% user, 0.83% sys, 85.91% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 617M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562720/4647M in, 1207272/292M out.
+Disks: 16768792/181G read, 9227051/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.5   0       
+20491  python3.14       1.3   1903121 
+256    RTProtectionDaem 1.0   1512670 
+157    tccd             1.0   15382   
+546    iPulse           0.8   451773  
+0      kernel_task      0.6   19934719
+126    opendirectoryd   0.5   468     
+195    trustd           0.4   28416   
+313    locationd        0.3   53853   
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:34:18
+Load Avg: 4.16, 3.46, 2.27 
+CPU usage: 12.97% user, 2.51% sys, 84.51% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 615M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562733/4647M in, 1207273/292M out.
+Disks: 16768792/181G read, 9227051/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.7  0       
+68615  top              15.5  0       
+126    opendirectoryd   1.8   468     
+546    iPulse           1.2   451773  
+20491  python3.14       1.0   1903121 
+313    locationd        0.9   53853   
+0      kernel_task      0.6   19934719
+231    airportd         0.4   17892   
+519    WiFi Signal      0.3   254566  
+96     systemstats      0.2   9784    
+Processes: 560 total, 3 running, 557 sleeping, 2102 threads 
+2026/12/18 09:34:19
+Load Avg: 4.16, 3.46, 2.27 
+CPU usage: 13.34% user, 1.6% sys, 85.59% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 612M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562739/4647M in, 1207273/292M out.
+Disks: 16768793/181G read, 9227055/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+20491  python3.14       1.7   1903121 
+126    opendirectoryd   1.7   468     
+313    locationd        0.9   53853   
+0      kernel_task      0.8   19934719
+546    iPulse           0.8   451773  
+519    WiFi Signal      0.3   254566  
+231    airportd         0.2   17892   
+256    RTProtectionDaem 0.2   1512670 
+Processes: 560 total, 4 running, 556 sleeping, 2100 threads 
+2026/12/18 09:34:20
+Load Avg: 4.16, 3.46, 2.27 
+CPU usage: 15.53% user, 3.91% sys, 80.54% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 610M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562742/4647M in, 1207273/292M out.
+Disks: 16768793/181G read, 9227058/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.3 0       
+68615  top              4.8   0       
+20491  python3.14       4.5   1903121 
+595    sysmond          2.4   14881   
+256    RTProtectionDaem 2.0   1512670 
+195    trustd           1.9   28416   
+1      launchd          1.8   52159   
+272    socketfilterfw   1.6   87      
+126    opendirectoryd   0.9   468     
+546    iPulse           0.8   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2089 threads 
+2026/12/18 09:34:22
+Load Avg: 4.16, 3.46, 2.27 
+CPU usage: 13.26% user, 0.95% sys, 85.78% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 607M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562750/4647M in, 1207276/292M out.
+Disks: 16768793/181G read, 9227060/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+68615  top              4.3   0       
+126    opendirectoryd   2.4   468     
+20491  python3.14       1.6   1903121 
+272    socketfilterfw   1.4   87      
+313    locationd        1.2   53853   
+256    RTProtectionDaem 1.2   1512670 
+195    trustd           1.1   28416   
+546    iPulse           0.8   451773  
+0      kernel_task      0.5   19934719
+Processes: 560 total, 4 running, 556 sleeping, 2092 threads 
+2026/12/18 09:34:23
+Load Avg: 3.98, 3.44, 2.27 
+CPU usage: 13.1% user, 0.82% sys, 86.15% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 605M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562755/4647M in, 1207278/292M out.
+Disks: 16768793/181G read, 9227060/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.2 0       
+68615  top              4.7   0       
+20491  python3.14       1.3   1903121 
+546    iPulse           0.8   451773  
+0      kernel_task      0.6   19934719
+126    opendirectoryd   0.5   468     
+313    locationd        0.3   53853   
+256    RTProtectionDaem 0.3   1512670 
+95685  claude           0.2   41999   
+155    WindowServer     0.2   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2094 threads 
+2026/12/18 09:34:24
+Load Avg: 3.98, 3.44, 2.27 
+CPU usage: 14.38% user, 2.73% sys, 82.87% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 601M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562760/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227060/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+151    sandboxd         6.7   20430   
+68615  top              4.4   0       
+126    opendirectoryd   1.9   468     
+157    tccd             1.8   15382   
+195    trustd           1.6   28416   
+149    bluetoothd       1.6   102531  
+0      kernel_task      0.9   19934719
+313    locationd        0.9   53853   
+256    RTProtectionDaem 0.8   1512670 
+Processes: 560 total, 3 running, 557 sleeping, 2099 threads 
+2026/12/18 09:34:25
+Load Avg: 3.98, 3.44, 2.27 
+CPU usage: 13.12% user, 0.70% sys, 86.17% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 599M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562766/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227060/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+508    Energiza         1.3   61880   
+149    bluetoothd       0.9   102531  
+546    iPulse           0.7   451773  
+20491  python3.14       0.6   1903121 
+126    opendirectoryd   0.6   468     
+0      kernel_task      0.5   19934719
+313    locationd        0.3   53853   
+155    WindowServer     0.1   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:34:26
+Load Avg: 3.98, 3.44, 2.27 
+CPU usage: 14.91% user, 3.19% sys, 81.89% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 596M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562768/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227060/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.7   28416   
+126    opendirectoryd   2.3   468     
+256    RTProtectionDaem 1.8   1512670 
+151    sandboxd         1.6   20430   
+313    locationd        1.2   53853   
+1      launchd          1.1   52159   
+20491  python3.14       1.1   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2096 threads 
+2026/12/18 09:34:27
+Load Avg: 3.98, 3.44, 2.27 
+CPU usage: 13.13% user, 0.94% sys, 85.91% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 593M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562770/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227066/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.3   0       
+20491  python3.14       2.3   1903121 
+256    RTProtectionDaem 1.1   1512670 
+0      kernel_task      0.9   19934719
+546    iPulse           0.7   451773  
+126    opendirectoryd   0.5   468     
+149    bluetoothd       0.3   102531  
+313    locationd        0.3   53853   
+95195  Claude           0.1   113213  
+Processes: 560 total, 4 running, 556 sleeping, 2101 threads 
+2026/12/18 09:34:28
+Load Avg: 3.74, 3.40, 2.26 
+CPU usage: 13.18% user, 0.95% sys, 85.86% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 589M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562773/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227066/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.4   0       
+126    opendirectoryd   1.7   468     
+313    locationd        0.9   53853   
+20491  python3.14       0.8   1903121 
+546    iPulse           0.7   451773  
+0      kernel_task      0.5   19934719
+231    airportd         0.4   17892   
+519    WiFi Signal      0.4   254566  
+95685  claude           0.2   41999   
+Processes: 560 total, 3 running, 557 sleeping, 2104 threads 
+2026/12/18 09:34:29
+Load Avg: 3.74, 3.40, 2.26 
+CPU usage: 12.78% user, 2.20% sys, 85.1% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 587M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562787/4647M in, 1207281/292M out.
+Disks: 16768793/181G read, 9227066/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              15.5  0       
+546    iPulse           0.6   451773  
+0      kernel_task      0.6   19934719
+126    opendirectoryd   0.5   468     
+20491  python3.14       0.4   1903121 
+313    locationd        0.2   53853   
+256    RTProtectionDaem 0.1   1512670 
+97640  com.apple.ctkpcs 0.1   273     
+44587  it.murus.VallumE 0.1   43008   
+Processes: 560 total, 3 running, 557 sleeping, 2102 threads 
+2026/12/18 09:34:30
+Load Avg: 3.74, 3.40, 2.26 
+CPU usage: 13.34% user, 1.18% sys, 85.47% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 583M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562794/4647M in, 1207281/292M out.
+Disks: 16768794/181G read, 9227077/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.5   0       
+126    opendirectoryd   1.9   468     
+20491  python3.14       1.0   1903121 
+128    launchservicesd  0.9   1132    
+313    locationd        0.9   53853   
+546    iPulse           0.7   451773  
+672    de.appgineers.en 0.6   11063   
+0      kernel_task      0.5   19934719
+519    WiFi Signal      0.4   254566  
+Processes: 560 total, 3 running, 557 sleeping, 2101 threads 
+2026/12/18 09:34:31
+Load Avg: 3.74, 3.40, 2.26 
+CPU usage: 15.33% user, 4.75% sys, 79.90% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 582M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562796/4647M in, 1207283/292M out.
+Disks: 16768796/181G read, 9227182/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.7  0       
+1      launchd          9.8   52159   
+68615  top              4.4   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.8   28416   
+256    RTProtectionDaem 2.1   1512670 
+595    sysmond          1.9   14881   
+126    opendirectoryd   1.4   468     
+0      kernel_task      1.4   19934719
+508    Energiza         1.1   61880   
+Processes: 560 total, 3 running, 557 sleeping, 2106 threads 
+2026/12/18 09:34:32
+Load Avg: 3.74, 3.40, 2.26 
+CPU usage: 13.25% user, 1.6% sys, 85.68% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 578M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562804/4647M in, 1207291/292M out.
+Disks: 16768796/181G read, 9227184/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.8   0       
+126    opendirectoryd   1.9   468     
+546    iPulse           1.5   451773  
+313    locationd        1.2   53853   
+256    RTProtectionDaem 1.0   1512670 
+20491  python3.14       1.0   1903121 
+0      kernel_task      0.6   19934719
+519    WiFi Signal      0.5   254566  
+231    airportd         0.3   17892   
+Processes: 560 total, 3 running, 557 sleeping, 2104 threads 
+2026/12/18 09:34:33
+Load Avg: 3.52, 3.36, 2.25 
+CPU usage: 13.20% user, 1.6% sys, 85.73% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 576M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562804/4647M in, 1207291/292M out.
+Disks: 16768796/181G read, 9227184/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.9   0       
+20491  python3.14       1.5   1903121 
+126    opendirectoryd   1.1   468     
+149    bluetoothd       0.9   102531  
+546    iPulse           0.7   451773  
+0      kernel_task      0.5   19934719
+313    locationd        0.3   53853   
+231    airportd         0.3   17892   
+155    WindowServer     0.2   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2093 threads 
+2026/12/18 09:34:34
+Load Avg: 3.52, 3.36, 2.25 
+CPU usage: 14.16% user, 2.59% sys, 83.23% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 572M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562807/4647M in, 1207291/292M out.
+Disks: 16768796/181G read, 9227184/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.2  0       
+151    sandboxd         6.0   20430   
+68615  top              4.3   0       
+157    tccd             2.1   15382   
+195    trustd           2.0   28416   
+126    opendirectoryd   1.8   468     
+20491  python3.14       1.2   1903121 
+313    locationd        0.9   53853   
+256    RTProtectionDaem 0.9   1512670 
+546    iPulse           0.7   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2091 threads 
+2026/12/18 09:34:35
+Load Avg: 3.52, 3.36, 2.25 
+CPU usage: 14.81% user, 3.8% sys, 82.10% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 570M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562807/4647M in, 1207291/292M out.
+Disks: 16768796/181G read, 9227184/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.4 0       
+68615  top              4.8   0       
+272    socketfilterfw   1.8   87      
+126    opendirectoryd   1.8   468     
+151    sandboxd         1.6   20430   
+256    RTProtectionDaem 1.5   1512670 
+195    trustd           1.3   28416   
+313    locationd        0.9   53853   
+20491  python3.14       0.8   1903121 
+149    bluetoothd       0.8   102531  
+Processes: 560 total, 3 running, 557 sleeping, 2089 threads 
+2026/12/18 09:34:36
+Load Avg: 3.52, 3.36, 2.25 
+CPU usage: 13.40% user, 0.71% sys, 85.88% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 567M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562810/4647M in, 1207291/292M out.
+Disks: 16768796/181G read, 9227186/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.3  0       
+68615  top              4.3   0       
+195    trustd           2.0   28416   
+272    socketfilterfw   1.4   87      
+157    tccd             1.3   15382   
+126    opendirectoryd   1.2   468     
+256    RTProtectionDaem 1.2   1512670 
+1      launchd          0.9   52159   
+20491  python3.14       0.8   1903121 
+546    iPulse           0.7   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2114 threads 
+2026/12/18 09:34:37
+Load Avg: 3.52, 3.36, 2.25 
+CPU usage: 13.53% user, 1.6% sys, 85.39% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 565M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562815/4647M in, 1207293/292M out.
+Disks: 16768796/181G read, 9227187/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+126    opendirectoryd   1.7   468     
+20491  python3.14       1.6   1903121 
+396    donotdisturbd    1.4   481     
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+0      kernel_task      0.6   19934719
+412    identityservices 0.6   19633   
+519    WiFi Signal      0.4   254566  
+Processes: 560 total, 3 running, 557 sleeping, 2114 threads 
+2026/12/18 09:34:39
+Load Avg: 3.32, 3.32, 2.24 
+CPU usage: 13.10% user, 0.82% sys, 86.6% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 561M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562820/4647M in, 1207294/292M out.
+Disks: 16768796/181G read, 9227187/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.4   0       
+546    iPulse           0.8   451773  
+0      kernel_task      0.6   19934719
+20491  python3.14       0.5   1903121 
+126    opendirectoryd   0.5   468     
+256    RTProtectionDaem 0.4   1512670 
+313    locationd        0.3   53853   
+231    airportd         0.2   17892   
+155    WindowServer     0.1   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2123 threads 
+2026/12/18 09:34:40
+Load Avg: 3.32, 3.32, 2.24 
+CPU usage: 12.97% user, 2.51% sys, 84.51% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 558M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562832/4647M in, 1207298/292M out.
+Disks: 16768796/181G read, 9227187/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.7  0       
+68615  top              15.4  0       
+126    opendirectoryd   1.6   468     
+20491  python3.14       0.9   1903121 
+313    locationd        0.8   53853   
+546    iPulse           0.7   451773  
+0      kernel_task      0.6   19934719
+256    RTProtectionDaem 0.3   1512670 
+519    WiFi Signal      0.3   254566  
+44587  it.murus.VallumE 0.2   43008   
+Processes: 560 total, 3 running, 557 sleeping, 2115 threads 
+2026/12/18 09:34:41
+Load Avg: 3.32, 3.32, 2.24 
+CPU usage: 15.13% user, 3.57% sys, 81.28% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 555M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562835/4647M in, 1207299/292M out.
+Disks: 16769012/181G read, 9227190/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.9   28416   
+256    RTProtectionDaem 2.1   1512670 
+595    sysmond          2.1   14881   
+1      launchd          1.5   52159   
+126    opendirectoryd   1.3   468     
+0      kernel_task      0.8   19934719
+20491  python3.14       0.8   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2124 threads 
+2026/12/18 09:34:42
+Load Avg: 3.32, 3.32, 2.24 
+CPU usage: 13.35% user, 1.6% sys, 85.57% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 553M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562846/4647M in, 1207301/292M out.
+Disks: 16769012/181G read, 9227192/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.4   0       
+126    opendirectoryd   1.7   468     
+256    RTProtectionDaem 0.9   1512670 
+313    locationd        0.9   53853   
+20491  python3.14       0.9   1903121 
+546    iPulse           0.8   451773  
+0      kernel_task      0.6   19934719
+519    WiFi Signal      0.4   254566  
+231    airportd         0.2   17892   
+Processes: 560 total, 3 running, 557 sleeping, 2117 threads 
+2026/12/18 09:34:43
+Load Avg: 3.32, 3.32, 2.24 
+CPU usage: 13.0% user, 0.82% sys, 86.17% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 550M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562852/4647M in, 1207303/292M out.
+Disks: 16769012/181G read, 9227192/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.7  0       
+68615  top              4.3   0       
+149    bluetoothd       0.8   102531  
+546    iPulse           0.8   451773  
+0      kernel_task      0.8   19934719
+20491  python3.14       0.6   1903121 
+126    opendirectoryd   0.5   468     
+313    locationd        0.3   53853   
+231    airportd         0.2   17892   
+95195  Claude           0.2   113213  
+Processes: 560 total, 3 running, 557 sleeping, 2120 threads 
+2026/12/18 09:34:44
+Load Avg: 3.22, 3.29, 2.24 
+CPU usage: 14.25% user, 2.85% sys, 82.89% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 548M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562856/4647M in, 1207303/292M out.
+Disks: 16769012/181G read, 9227192/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.2 0       
+151    sandboxd         4.8   20430   
+68615  top              4.8   0       
+126    opendirectoryd   1.9   468     
+20491  python3.14       1.8   1903121 
+157    tccd             0.9   15382   
+313    locationd        0.9   53853   
+195    trustd           0.8   28416   
+0      kernel_task      0.8   19934719
+546    iPulse           0.8   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2120 threads 
+2026/12/18 09:34:45
+Load Avg: 3.22, 3.29, 2.24 
+CPU usage: 13.6% user, 0.71% sys, 86.22% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 545M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562859/4647M in, 1207305/292M out.
+Disks: 16769012/181G read, 9227193/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+68615  top              4.3   0       
+151    sandboxd         1.3   20430   
+508    Energiza         1.1   61880   
+128    launchservicesd  0.8   1132    
+546    iPulse           0.8   451773  
+672    de.appgineers.en 0.7   11063   
+0      kernel_task      0.6   19934719
+126    opendirectoryd   0.5   468     
+20491  python3.14       0.5   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2120 threads 
+2026/12/18 09:34:46
+Load Avg: 3.22, 3.29, 2.24 
+CPU usage: 14.77% user, 3.21% sys, 82.0% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 543M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562862/4647M in, 1207305/292M out.
+Disks: 16769012/181G read, 9227193/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+272    socketfilterfw   3.0   87      
+195    trustd           2.6   28416   
+126    opendirectoryd   2.3   468     
+256    RTProtectionDaem 1.9   1512670 
+20491  python3.14       1.6   1903121 
+151    sandboxd         1.6   20430   
+313    locationd        1.2   53853   
+1      launchd          1.1   52159   
+Processes: 560 total, 3 running, 557 sleeping, 2110 threads 
+2026/12/18 09:34:47
+Load Avg: 3.22, 3.29, 2.24 
+CPU usage: 13.20% user, 1.6% sys, 85.73% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 540M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562862/4647M in, 1207305/292M out.
+Disks: 16769012/181G read, 9227195/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.3   0       
+20491  python3.14       1.0   1903121 
+256    RTProtectionDaem 1.0   1512670 
+157    tccd             1.0   15382   
+546    iPulse           0.8   451773  
+126    opendirectoryd   0.5   468     
+195    trustd           0.4   28416   
+95685  claude           0.3   41999   
+0      kernel_task      0.3   19934719
+Processes: 560 total, 3 running, 557 sleeping, 2105 threads 
+2026/12/18 09:34:48
+Load Avg: 3.04, 3.26, 2.24 
+CPU usage: 13.57% user, 1.7% sys, 85.35% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 537M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562863/4647M in, 1207305/292M out.
+Disks: 16769012/181G read, 9227197/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.2 0       
+68615  top              4.8   0       
+126    opendirectoryd   1.7   468     
+0      kernel_task      1.7   19934719
+20491  python3.14       1.6   1903121 
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+231    airportd         0.4   17892   
+519    WiFi Signal      0.4   254566  
+256    RTProtectionDaem 0.2   1512670 
+Processes: 560 total, 3 running, 557 sleeping, 2102 threads 
+2026/12/18 09:34:49
+Load Avg: 3.04, 3.26, 2.24 
+CPU usage: 12.91% user, 0.71% sys, 86.37% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 534M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562867/4647M in, 1207305/292M out.
+Disks: 16769012/181G read, 9227198/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+68615  top              4.3   0       
+546    iPulse           1.5   451773  
+20491  python3.14       1.2   1903121 
+126    opendirectoryd   1.1   468     
+313    locationd        0.6   53853   
+0      kernel_task      0.5   19934719
+149    bluetoothd       0.2   102531  
+256    RTProtectionDaem 0.2   1512670 
+155    WindowServer     0.2   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:34:50
+Load Avg: 3.04, 3.26, 2.24 
+CPU usage: 14.14% user, 3.80% sys, 82.4% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 529M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562871/4647M in, 1207307/292M out.
+Disks: 16769012/181G read, 9227198/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              15.2  0       
+126    opendirectoryd   1.6   468     
+272    socketfilterfw   1.4   87      
+195    trustd           1.3   28416   
+256    RTProtectionDaem 1.2   1512670 
+313    locationd        0.8   53853   
+546    iPulse           0.7   451773  
+0      kernel_task      0.6   19934719
+20491  python3.14       0.5   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2094 threads 
+2026/12/18 09:34:51
+Load Avg: 3.04, 3.26, 2.24 
+CPU usage: 14.21% user, 2.25% sys, 83.53% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 529M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562873/4647M in, 1207307/292M out.
+Disks: 16769012/181G read, 9227201/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+68615  top              4.3   0       
+126    opendirectoryd   2.6   468     
+195    trustd           1.8   28416   
+256    RTProtectionDaem 1.8   1512670 
+595    sysmond          1.7   14881   
+1      launchd          1.5   52159   
+272    socketfilterfw   1.5   87      
+313    locationd        1.2   53853   
+20491  python3.14       0.9   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2097 threads 
+2026/12/18 09:34:53
+Load Avg: 3.04, 3.26, 2.24 
+CPU usage: 13.8% user, 1.6% sys, 85.84% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 525M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562875/4647M in, 1207309/292M out.
+Disks: 16769012/181G read, 9227201/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.4 0       
+68615  top              4.7   0       
+20491  python3.14       1.4   1903121 
+95195  Claude           0.9   113213  
+95201  Claude Helper    0.9   178946  
+546    iPulse           0.8   451773  
+0      kernel_task      0.7   19934719
+126    opendirectoryd   0.5   468     
+313    locationd        0.3   53853   
+155    WindowServer     0.2   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2093 threads 
+2026/12/18 09:34:54
+Load Avg: 3.27, 3.30, 2.26 
+CPU usage: 13.30% user, 0.95% sys, 85.74% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 523M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562876/4647M in, 1207311/292M out.
+Disks: 16769013/181G read, 9227202/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.4  0       
+68615  top              4.3   0       
+126    opendirectoryd   1.7   468     
+313    locationd        0.9   53853   
+149    bluetoothd       0.9   102531  
+20491  python3.14       0.7   1903121 
+546    iPulse           0.7   451773  
+0      kernel_task      0.6   19934719
+231    airportd         0.4   17892   
+519    WiFi Signal      0.3   254566  
+Processes: 560 total, 4 running, 556 sleeping, 2096 threads 
+2026/12/18 09:34:55
+Load Avg: 3.27, 3.30, 2.26 
+CPU usage: 14.11% user, 2.49% sys, 83.39% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 520M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562881/4647M in, 1207313/292M out.
+Disks: 16769013/181G read, 9227202/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.2 0       
+151    sandboxd         5.9   20430   
+68615  top              4.7   0       
+157    tccd             0.9   15382   
+195    trustd           0.8   28416   
+256    RTProtectionDaem 0.8   1512670 
+126    opendirectoryd   0.8   468     
+546    iPulse           0.7   451773  
+0      kernel_task      0.6   19934719
+20491  python3.14       0.6   1903121 
+Processes: 560 total, 3 running, 557 sleeping, 2109 threads 
+2026/12/18 09:34:56
+Load Avg: 3.27, 3.30, 2.26 
+CPU usage: 15.18% user, 2.96% sys, 81.85% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 516M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562881/4647M in, 1207313/292M out.
+Disks: 16769013/181G read, 9227202/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.5  0       
+68615  top              4.4   0       
+126    opendirectoryd   3.9   468     
+272    socketfilterfw   3.0   87      
+256    RTProtectionDaem 2.7   1512670 
+195    trustd           2.6   28416   
+151    sandboxd         1.5   20430   
+313    locationd        1.1   53853   
+1      launchd          1.1   52159   
+149    bluetoothd       0.9   102531  
+Processes: 560 total, 3 running, 557 sleeping, 2104 threads 
+2026/12/18 09:34:57
+Load Avg: 3.27, 3.30, 2.26 
+CPU usage: 13.23% user, 1.6% sys, 85.69% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 514M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562888/4647M in, 1207315/292M out.
+Disks: 16769013/181G read, 9227204/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.3   0       
+20491  python3.14       1.2   1903121 
+256    RTProtectionDaem 1.0   1512670 
+157    tccd             1.0   15382   
+546    iPulse           0.8   451773  
+126    opendirectoryd   0.7   468     
+0      kernel_task      0.6   19934719
+313    locationd        0.5   53853   
+195    trustd           0.4   28416   
+Processes: 560 total, 3 running, 557 sleeping, 2100 threads 
+2026/12/18 09:34:58
+Load Avg: 3.27, 3.30, 2.26 
+CPU usage: 13.23% user, 0.95% sys, 85.81% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2531M wired, 500M compressor), 511M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562899/4647M in, 1207315/292M out.
+Disks: 16769013/181G read, 9227204/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.4   0       
+126    opendirectoryd   1.7   468     
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+20491  python3.14       0.8   1903121 
+231    airportd         0.4   17892   
+0      kernel_task      0.4   19934719
+519    WiFi Signal      0.4   254566  
+95685  claude           0.2   41999   
+Processes: 560 total, 3 running, 557 sleeping, 2103 threads 
+2026/12/18 09:34:59
+Load Avg: 3.17, 3.28, 2.26 
+CPU usage: 12.67% user, 0.82% sys, 86.49% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 508M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562905/4647M in, 1207316/292M out.
+Disks: 16769013/181G read, 9227205/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.9  0       
+68615  top              4.4   0       
+546    iPulse           0.7   451773  
+20491  python3.14       0.6   1903121 
+126    opendirectoryd   0.5   468     
+0      kernel_task      0.5   19934719
+313    locationd        0.3   53853   
+256    RTProtectionDaem 0.2   1512670 
+97640  com.apple.ctkpcs 0.1   273     
+155    WindowServer     0.1   1336703 
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:35:00
+Load Avg: 3.17, 3.28, 2.26 
+CPU usage: 13.45% user, 1.41% sys, 85.12% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 505M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562921/4647M in, 1207318/292M out.
+Disks: 16769016/181G read, 9227472/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.8  0       
+68615  top              4.4   0       
+126    opendirectoryd   1.9   468     
+20491  python3.14       1.0   1903121 
+313    locationd        0.9   53853   
+128    launchservicesd  0.9   1132    
+0      kernel_task      0.8   19934719
+546    iPulse           0.7   451773  
+672    de.appgineers.en 0.6   11063   
+519    WiFi Signal      0.4   254566  
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:35:01
+Load Avg: 3.17, 3.28, 2.26 
+CPU usage: 14.71% user, 5.53% sys, 79.74% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2530M wired, 500M compressor), 502M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562922/4647M in, 1207318/292M out.
+Disks: 16769016/181G read, 9227473/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.6  0       
+68615  top              16.1  0       
+1      launchd          9.1   52159   
+272    socketfilterfw   2.6   87      
+195    trustd           2.5   28416   
+256    RTProtectionDaem 1.9   1512670 
+0      kernel_task      1.5   19934719
+595    sysmond          1.5   14881   
+126    opendirectoryd   1.2   468     
+508    Energiza         0.9   61880   
+Processes: 560 total, 3 running, 557 sleeping, 2102 threads 
+2026/12/18 09:35:02
+Load Avg: 3.17, 3.28, 2.26 
+CPU usage: 13.15% user, 0.83% sys, 86.0% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 499M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562924/4647M in, 1207320/292M out.
+Disks: 16769016/181G read, 9227475/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              4.4   0       
+126    opendirectoryd   1.7   468     
+20491  python3.14       1.2   1903121 
+313    locationd        0.9   53853   
+256    RTProtectionDaem 0.8   1512670 
+546    iPulse           0.8   451773  
+0      kernel_task      0.4   19934719
+519    WiFi Signal      0.4   254566  
+231    airportd         0.2   17892   
+Processes: 560 total, 3 running, 557 sleeping, 2102 threads 
+2026/12/18 09:35:03
+Load Avg: 3.17, 3.28, 2.26 
+CPU usage: 13.27% user, 1.6% sys, 85.66% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 496M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562924/4647M in, 1207320/292M out.
+Disks: 16769016/181G read, 9227475/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.1 0       
+68615  top              4.6   0       
+546    iPulse           1.4   451773  
+149    bluetoothd       1.1   102531  
+20491  python3.14       0.9   1903121 
+126    opendirectoryd   0.9   468     
+0      kernel_task      0.6   19934719
+313    locationd        0.5   53853   
+231    airportd         0.3   17892   
+256    RTProtectionDaem 0.2   1512670 
+Processes: 562 total, 5 running, 557 sleeping, 2101 threads 
+2026/12/18 09:35:04
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 13.67% user, 2.25% sys, 84.6% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160912 total, 3387M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 490M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562928/4647M in, 1207321/292M out.
+Disks: 16769017/181G read, 9227476/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         100.0 0       
+68615  top              5.0   0       
+126    opendirectoryd   1.9   468     
+151    sandboxd         1.8   20430   
+313    locationd        0.9   53853   
+546    iPulse           0.8   451773  
+20491  python3.14       0.8   1903121 
+0      kernel_task      0.6   19934719
+157    tccd             0.5   15382   
+195    trustd           0.5   28416   
+Processes: 561 total, 3 running, 558 sleeping, 2100 threads 
+2026/12/18 09:35:05
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 14.64% user, 2.85% sys, 82.50% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160875 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 488M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562928/4647M in, 1207321/292M out.
+Disks: 16769017/181G read, 9227476/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.6  0       
+151    sandboxd         6.1   20430   
+68615  top              4.8   0       
+126    opendirectoryd   1.7   468     
+272    socketfilterfw   1.7   87      
+256    RTProtectionDaem 1.6   1512670 
+195    trustd           1.5   28416   
+313    locationd        0.9   53853   
+149    bluetoothd       0.8   102531  
+546    iPulse           0.8   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2090 threads 
+2026/12/18 09:35:06
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 13.96% user, 1.42% sys, 84.61% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 488M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562929/4647M in, 1207321/292M out.
+Disks: 16769017/181G read, 9227478/134G written.
+
+PID    COMMAND          %CPU  IDLEW   
+68616  clkprobe         99.3  0       
+68615  top              4.3   0       
+195    trustd           1.8   28416   
+256    RTProtectionDaem 1.4   1512670 
+272    socketfilterfw   1.2   87      
+126    opendirectoryd   1.2   468     
+20491  python3.14       1.0   1903121 
+1      launchd          1.0   52159   
+157    tccd             0.9   15382   
+546    iPulse           0.8   451773  
+Processes: 560 total, 3 running, 557 sleeping, 2085 threads 
+2026/12/18 09:35:07
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 11.42% user, 2.61% sys, 85.95% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 488M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562930/4647M in, 1207322/292M out.
+Disks: 16769026/181G read, 9227994/134G written.
+
+PID    COMMAND          %CPU  IDLEW    
+68616  clkprobe         97.5  0        
+68615  top              4.3   0        
+0      kernel_task      3.8   19934729+
+20491  python3.14       1.6   1903121  
+126    opendirectoryd   1.5   468      
+313    locationd        0.8   53853    
+546    iPulse           0.8   451773   
+519    WiFi Signal      0.3   254566   
+256    RTProtectionDaem 0.3   1512670  
+95685  claude           0.2   41999    
+Processes: 560 total, 3 running, 557 sleeping, 2084 threads 
+2026/12/18 09:35:08
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 11.68% user, 2.12% sys, 86.18% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 488M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562933/4647M in, 1207324/292M out.
+Disks: 16769039/181G read, 9228769/134G written.
+
+PID    COMMAND          %CPU  IDLEW    
+68616  clkprobe         96.2  0        
+0      kernel_task      5.2   19934752+
+68615  top              4.5   0        
+546    iPulse           0.8   451773   
+20491  python3.14       0.5   1903121  
+126    opendirectoryd   0.5   468      
+313    locationd        0.3   53853    
+149    bluetoothd       0.2   102531   
+231    airportd         0.2   17892    
+256    RTProtectionDaem 0.2   1512670  
+Processes: 560 total, 3 running, 557 sleeping, 2089 threads 
+2026/12/18 09:35:10
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 12.22% user, 2.35% sys, 85.42% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 489M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562939/4647M in, 1207324/292M out.
+Disks: 16769048/181G read, 9229541/134G written.
+
+PID    COMMAND          %CPU  IDLEW    
+68616  clkprobe         97.8  0        
+68615  top              4.5   0        
+0      kernel_task      4.3   19934780+
+126    opendirectoryd   1.8   468      
+20491  python3.14       1.3   1903122+ 
+313    locationd        0.9   53853    
+546    iPulse           0.7   451773   
+519    WiFi Signal      0.4   254566   
+231    airportd         0.2   17892    
+256    RTProtectionDaem 0.1   1512670  
+Processes: 560 total, 3 running, 557 sleeping, 2098 threads 
+2026/12/18 09:35:11
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 13.87% user, 3.94% sys, 82.17% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160827 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 16G used (2531M wired, 500M compressor), 488M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562941/4647M in, 1207324/292M out.
+Disks: 16769063/181G read, 9230312/134G written.
+
+PID    COMMAND          %CPU  IDLEW    
+68616  clkprobe         97.4  0        
+0      kernel_task      4.8   19934794+
+68615  top              4.3   0        
+195    trustd           3.0   28416    
+272    socketfilterfw   2.9   87       
+256    RTProtectionDaem 1.9   1512670  
+1      launchd          1.6   52159    
+126    opendirectoryd   1.5   468      
+20491  python3.14       0.7   1903123+ 
+546    iPulse           0.7   451773   
+Processes: 559 total, 2 running, 557 sleeping, 2086 threads 
+2026/12/18 09:35:12
+Load Avg: 3.00, 3.24, 2.25 
+CPU usage: 6.13% user, 4.89% sys, 88.96% idle 
+SharedLibs: 472M resident, 89M data, 28M linkedit.
+MemRegions: 160800 total, 3386M resident, 192M private, 1471M shared.
+PhysMem: 15G used (2530M wired, 500M compressor), 652M unused.
+VM: 24T vsize, 3442M framework vsize, 1688729(0) swapins, 1856940(0) swapouts.
+Networks: packets: 4562943/4647M in, 1207325/292M out.
+Disks: 16769068/181G read, 9230386/134G written.
+
+PID    COMMAND          %CPU  IDLEW    
+68615  top              16.7  1+       
+0      kernel_task      2.2   19934849+
+595    sysmond          1.8   14881    
+256    RTProtectionDaem 1.7   1512677+ 
+126    opendirectoryd   1.6   468      
+20491  python3.14       1.3   1903134+ 
+313    locationd        0.8   53853    
+546    iPulse           0.7   451775+  
+519    WiFi Signal      0.4   254568+  
+1      launchd          0.2   52159    

@@ -144,7 +144,7 @@ header prints `Timing method: sustained-v1` with the two durations, which
 `LIBSTATS_BENCH_CELL_WARMUP_SECONDS` and `LIBSTATS_BENCH_CELL_SECONDS` change.
 Bundles captured with the earlier method are not comparable cell for cell.
 
-### Spaced capture (`spaced-v1`)
+### Spaced capture (`spaced-v2`)
 
 `strategy_profile --spaced` puts 2 ms of serial work on the calling thread
 after every call (`--gap-us N` for another gap) and counts only the time
@@ -153,13 +153,76 @@ parallel sections; with a gap they do, and a parallel batch pays for waking
 them and for the clock their cores dropped to. That is the caller v3.0.0's
 thresholds are set for. The warm-up and timed budgets are wall time of the
 pattern, gaps included, so a run takes about as long as a back-to-back one.
-The log header prints `Timing method: spaced-v1` with the gap, and the CSV's
+The log header prints `Timing method: spaced-v2` with the gap, and the CSV's
 column `Gap_us` holds it (0 for a back-to-back capture). The last column,
 `RefStep_ns` (from 2026-12-17), is the cell's reference-clock sample: ns per
 step of a fixed dependent chain, which tracks the core's clock.
 `scripts/check_run_clock.py` flags a run whose median sample differs from the
 others' by more than 3%: a run at another clock state, which reads as a slower
-library (Standards `PERFORMANCE-MEASUREMENT.md`, rule 10). Since v3.0.0
+library (Standards `PERFORMANCE-MEASUREMENT.md`, rule 10).
+
+`spaced-v2` (from 2026-12-19) changes what each gap holds; `spaced-v1` bundles
+are not comparable cell for cell with it
+(`docs/bench-evidence/2026-12-19-k-spaced-cell-bimodality/`):
+
+- **A warm vector unit.** After about 0.7 ms with no 256-bit instruction,
+  Skylake-family cores power down the upper half of the vector unit, and the
+  next AVX call runs slowly while it powers up (K: Gaussian PDF 1024 from 2.6
+  to 6.8 µs). The caller's next 256-bit code pays that whatever dispatch
+  picks, so the last 100 µs of each gap run 256-bit work on the calling
+  thread (`LIBSTATS_BENCH_VECTOR_WARM_US`, 0 = off; on hosts with AVX only).
+  PARALLEL workers still wake with cold lanes: a small bias toward
+  VECTORIZED at the parallel crossover.
+- **Fresh inputs.** One input repeated call after call lets the branch
+  predictor learn its branches (Uniform CDF 4096: 5.4 µs learned, 22.9 µs
+  after a gap). Each gap redraws the inputs from the same generator, from a
+  second seed stream, for batches up to `LIBSTATS_BENCH_REFILL_MAX` (default
+  16,384; larger ones exceed what a predictor can learn). Every cell's first
+  input is the one `spaced-v1` drew. `table_ab_bench` does the same.
+
+The log prints a `spaced gap:` line with both settings.
+
+### Clock pin (from 2026-12-18)
+
+On x86-64 a single-threaded cell's clock follows the turbo limit for the
+number of active cores. Background wakeups change that number about 1,000
+times a second, too fast for any per-cell correction (K: 3.9, 3.7, 3.6 and
+3.5 GHz for 1 to 4 active cores; `docs/bench-evidence/2026-12-18-k-turbo-bins/`).
+`strategy_profile` and `table_ab_bench` therefore hold every other physical
+core busy with a spinner thread while a single-threaded cell is timed, and
+park the spinners for a parallel cell. Every cell then runs at the all-core
+limit, the clock a parallel cell already runs at. Each cell also records a
+throughput reference (`TputStep_ns`: four independent chains of the same
+step), which a busy SMT sibling slows by 1.4× and the latency chain does
+not. A pinned cell with either reference more than 1.5% from its pinned
+level, measured at startup, is retaken, up to three tries in all. Before each
+such retake the tool waits, spinners held, until three polls in a row (0.5 s
+apart, at most 60 s) find both references on level: a disturbance of about a
+minute outlasts back-to-back retakes. The log prints `clock pin
+(start)` and `clock pin (end)` with the level and the retake counts, and
+`check_run_clock.py` flags a run with more than 1% of its pinned cells still
+off the level, and a run whose throughput level is more than 0.5% above the
+lowest in its bundle: each run measures its levels at startup, so a run that
+starts on a disturbed machine holds its cells to a disturbed level (K: +1.2%
+in a run whose first minute ran Uniform's small cells up to 2.5× slow; clean
+runs agree to 0.1%). `LIBSTATS_BENCH_PIN_SPINNERS` sets the spinner count (0 turns
+the pin off). The default is one fewer than the physical cores on x86-64, and
+0 elsewhere until the pin is measured there.
+
+Slow-call episodes: in spaced timing on K, 15–20% of calls run 1.3–3×
+slow, in episodes of up to about 100 ms, with or without the pin (cause
+unknown; something shares the measuring core). An episode covering most of
+a cell moves its median and leaves its minimum, so a single-threaded cell
+whose median call is more than 1.10× its fastest, and more than 0.2 µs above
+it, is also retaken, pin or no pin. The 0.2 µs floor assumes that the spread
+of shorter calls is mostly the clock read and cache state; it is under test. After three tries the tool keeps the most regular try on the level, and
+logs it as irregular. `check_run_clock.py` reports the irregular count, and
+flags it only with `--irregular-max`: under `spaced-v1` most irregular cells
+were the two effects above, not noise, and no threshold is settled. Bundles captured with the pin are
+not comparable cell for cell with earlier ones: single-threaded cells read the
+all-core clock.
+
+Since v3.0.0
 the WORK_STEALING column repeats PARALLEL on every machine; leave it out with
 `--strategies SCALAR,VECTORIZED,PARALLEL`.
 

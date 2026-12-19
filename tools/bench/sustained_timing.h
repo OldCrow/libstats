@@ -28,17 +28,63 @@
 // after their timed blocks (five samples each, median). Compare it within one machine only: steps
 // cost different cycles on different cores.
 //
+// The clock pin (ClockPin, below). A single-threaded cell's clock follows the turbo limit for the
+// number of active cores, and background wakeups change that number about 1,000 times a second
+// (K: 3.9/3.7/3.6/3.5 GHz for 1/2/3/4 active cores; docs/bench-evidence/2026-12-18-k-turbo-bins).
+// The state flickers below a millisecond, so no per-cell correction can track it. The pin holds
+// the other physical cores busy during single-threaded cells, so every cell runs at the all-core
+// limit, the clock a PARALLEL cell runs at; it parks them for multi-threaded cells. With every
+// physical core busy, a background wakeup must share a core (SMT), sometimes the measuring
+// thread's, which the latency reference cannot see; a throughput reference (tputStepNs) can. A
+// pinned cell with either reference off its pinned level is retaken.
+//
+// Slow-call episodes. In spaced timing on K, 15-20% of calls run 1.3-3x slow, in episodes of up
+// to about 100 ms, with or without the pin; the throughput reference rises during many of them,
+// so something shares the measuring core, cause unknown (2026-12-18). When an episode covers
+// most of a cell, its median moves and its minimum does not: a single-threaded cell whose median
+// exceeds its minimum by more than 10% is retaken, pin or no pin.
+//
+// What a spaced gap holds (2026-12-19; docs/bench-evidence/2026-12-19-k-spaced-cell-bimodality).
+// After about 0.7 ms with no 256-bit instruction, Skylake-family cores power down the upper half
+// of the vector unit, and the next AVX call runs up to 2.6x slow while it powers up (K: Gaussian
+// PDF 1024 from 2.6 to 6.8 us). The caller's next 256-bit code pays that whatever dispatch
+// picks, and real serial work usually holds the lanes up, so the gap ends with vector work
+// (vectorWarm) and cells measure a warm unit. Second, a fixed input repeated call after call
+// lets the branch predictor learn its branches (Uniform CDF 4096: 5.4 us learned, 22.9 us after
+// a gap), so callers pass `between`, run untimed at the start of each gap, to draw fresh inputs.
+//
 // Environment (seconds, for quick smoke runs or longer windows):
 //   LIBSTATS_BENCH_CELL_WARMUP_SECONDS (default 0.15), LIBSTATS_BENCH_CELL_SECONDS (default 0.25).
+//   LIBSTATS_BENCH_VECTOR_WARM_US: vector work at the end of each spaced gap (default 100; 0 =
+//   off). It runs only after the caller's enableVectorWarm(true), on a host with AVX.
+//   LIBSTATS_BENCH_REFILL_MAX: the largest batch whose inputs are redrawn each gap (default
+//   16384; larger batches exceed what the predictor can learn).
+//   LIBSTATS_BENCH_PIN_SPINNERS: spinner threads for the clock pin (0 = off; default: the
+//   caller's choice, see pinSpinnersFromEnv).
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__x86_64__) || defined(_M_X64)
+    #include <immintrin.h>
+    #define LIBSTATS_BENCH_HAS_VECTOR_WARM 1
+    #if defined(__GNUC__) || defined(__clang__)
+        #define LIBSTATS_BENCH_TARGET_AVX __attribute__((target("avx")))
+    #else
+        #define LIBSTATS_BENCH_TARGET_AVX
+    #endif
+#endif
 
 namespace bench_timing {
 
@@ -84,12 +130,13 @@ inline CellBudget cellBudgetFromEnv() {
 
 /// Per-call times in nanoseconds over the timed blocks.
 struct CellTiming {
-    double median_ns = 0.0;    // median block
-    double min_ns = 0.0;       // fastest block
-    double mean_ns = 0.0;      // total timed time over total calls: the sustained cost
-    std::size_t calls = 0;     // timed calls
-    std::size_t blocks = 0;    // timed blocks
-    double ref_step_ns = 0.0;  // median reference-clock sample: ns per step (see the file comment)
+    double median_ns = 0.0;     // median block
+    double min_ns = 0.0;        // fastest block
+    double mean_ns = 0.0;       // total timed time over total calls: the sustained cost
+    std::size_t calls = 0;      // timed calls
+    std::size_t blocks = 0;     // timed blocks
+    double ref_step_ns = 0.0;   // median reference-clock sample: ns per step (see the file comment)
+    double tput_step_ns = 0.0;  // median throughput-reference sample: ns per step (see tputStepNs)
 };
 
 /// Reference-clock steps per sample: about 6 us at 3.5 GHz, long against the clock read.
@@ -107,6 +154,27 @@ inline double refStepNs() {
         a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
     const double ns = std::chrono::duration<double, std::nano>(clk::now() - t0).count();
     sink = a;
+    return ns / kRefSteps;
+}
+
+/// One throughput-reference sample: ns per step of four independent chains of the same step,
+/// kRefSteps steps in all. The latency chain above waits on its own multiply, so a second thread
+/// on the same physical core (SMT) barely slows it (K: 1.441 against 1.444 ns); four chains keep
+/// the multiplier busy, so a busy sibling slows them 1.4x (2026-12-18). The clock pin retakes a
+/// cell when either reference is off its level.
+inline double tputStepNs() {
+    using clk = std::chrono::steady_clock;
+    static volatile std::uint64_t sink = 0;
+    std::uint64_t a = sink | 1, b = a + 2, c = a + 4, d = a + 6;
+    const auto t0 = clk::now();
+    for (int i = 0; i < kRefSteps / 4; ++i) {
+        a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
+        b = (b ^ (b >> 29)) * 0xbf58476d1ce4e5b9ULL;
+        c = (c ^ (c >> 29)) * 0xbf58476d1ce4e5b9ULL;
+        d = (d ^ (d >> 29)) * 0xbf58476d1ce4e5b9ULL;
+    }
+    const double ns = std::chrono::duration<double, std::nano>(clk::now() - t0).count();
+    sink = a ^ b ^ c ^ d;
     return ns / kRefSteps;
 }
 
@@ -138,9 +206,11 @@ CellTiming timeCell(F&& f, const CellBudget& budget = cellBudgetFromEnv()) {
         reps = static_cast<std::size_t>(budget.block_s / est_call_s) + 1;
 
     // Five samples before the timed blocks and five after: one 5 us sample can catch an interrupt.
-    std::vector<double> ref_ns;
-    for (int i = 0; i < 5; ++i)
+    std::vector<double> ref_ns, tput_ns;
+    for (int i = 0; i < 5; ++i) {
         ref_ns.push_back(refStepNs());
+        tput_ns.push_back(tputStepNs());
+    }
     std::vector<double> block_ns;
     block_ns.reserve(1024);
     double total_s = 0.0;
@@ -152,11 +222,14 @@ CellTiming timeCell(F&& f, const CellBudget& budget = cellBudgetFromEnv()) {
         total_s += s;
         block_ns.push_back(s * 1e9 / static_cast<double>(reps));
     }
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 5; ++i) {
         ref_ns.push_back(refStepNs());
+        tput_ns.push_back(tputStepNs());
+    }
 
     CellTiming out;
     out.ref_step_ns = medianOf(ref_ns);
+    out.tput_step_ns = medianOf(tput_ns);
     out.blocks = block_ns.size();
     out.calls = out.blocks * reps;
     out.mean_ns = total_s * 1e9 / static_cast<double>(out.calls);
@@ -178,6 +251,83 @@ inline void busyGap(double gap_us) {
     }
 }
 
+/// A non-negative number from the environment, or `fallback` when unset or invalid.
+inline double envNumber(const char* name, double fallback) {
+    if (const std::string s = envValue(name); !s.empty()) {
+        const double v = std::atof(s.c_str());
+        if (v >= 0.0)
+            return v;
+    }
+    return fallback;
+}
+
+/// The largest batch whose inputs a caller redraws in each spaced gap (see the file comment).
+inline std::size_t refillMaxFromEnv() {
+    return static_cast<std::size_t>(envNumber("LIBSTATS_BENCH_REFILL_MAX", 16384.0));
+}
+
+/// Set by the caller from the library's CPU detection; the warm-up needs AVX.
+inline bool& vectorWarmEnabled() {
+    static bool enabled = false;
+    return enabled;
+}
+inline void enableVectorWarm(bool host_has_avx) {
+    vectorWarmEnabled() = host_has_avx;
+}
+
+/// Microseconds of vector work at the end of each spaced gap: 0 when not enabled.
+inline double vectorWarmUs() {
+    static const double us = envNumber("LIBSTATS_BENCH_VECTOR_WARM_US", 100.0);
+    return vectorWarmEnabled() ? us : 0.0;
+}
+
+#ifdef LIBSTATS_BENCH_HAS_VECTOR_WARM
+/// `us` microseconds of 256-bit multiply-add on four independent chains: AVX only, so Ivy
+/// Bridge runs it too. Brings the vector unit's upper lanes up before the next timed call.
+LIBSTATS_BENCH_TARGET_AVX inline void vectorWarmAvx(double us) {
+    using clk = std::chrono::steady_clock;
+    static volatile double sink = 0.0;
+    const auto end = clk::now() + std::chrono::nanoseconds(static_cast<long long>(us * 1000.0));
+    const __m256d m = _mm256_set1_pd(0.9999999);
+    const __m256d k = _mm256_set1_pd(1e-7);
+    __m256d a = _mm256_set1_pd(sink + 1.0), b = a, c = a, d = a;
+    while (clk::now() < end) {
+        for (int i = 0; i < 64; ++i) {
+            a = _mm256_add_pd(_mm256_mul_pd(a, m), k);
+            b = _mm256_add_pd(_mm256_mul_pd(b, m), k);
+            c = _mm256_add_pd(_mm256_mul_pd(c, m), k);
+            d = _mm256_add_pd(_mm256_mul_pd(d, m), k);
+        }
+    }
+    double out[4];
+    _mm256_storeu_pd(out, _mm256_add_pd(_mm256_add_pd(a, b), _mm256_add_pd(c, d)));
+    sink = out[0];
+}
+#endif
+
+inline void vectorWarm(double us) {
+#ifdef LIBSTATS_BENCH_HAS_VECTOR_WARM
+    if (us > 0.0)
+        vectorWarmAvx(us);
+#else
+    (void)us;
+#endif
+}
+
+/// One line for a run's log: what the spaced gap holds.
+inline void reportGap(std::FILE* out, double gap_us, bool refills) {
+    if (gap_us <= 0.0)
+        return;
+    std::fprintf(out, "spaced gap: %.0f us; vector warm-up %.0f us; fresh inputs %s\n", gap_us,
+                 vectorWarmUs(),
+                 refills ? ("up to n = " + std::to_string(refillMaxFromEnv())).c_str() : "off");
+}
+
+/// The default `between` for timeCellSpaced: nothing.
+struct NoGapWork {
+    void operator()() const {}
+};
+
 /// Spaced timing: one call, then `gap_us` of serial work on the calling thread, repeated. Only
 /// the time inside the call is counted, one call per block. The pattern runs for `warmup_s`
 /// unmeasured, then for at least `timed_s` and kSpacedMinCalls calls; both budgets are wall time
@@ -186,22 +336,35 @@ inline void busyGap(double gap_us) {
 /// What it measures that timeCell cannot: back to back, the pool's workers never sleep between
 /// parallel sections. With a gap they do, and a parallel batch then pays for waking them and for
 /// whatever clock their cores dropped to (PLAN.md, "Pool wake-up and batch spacing").
-template <class F>
-CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellBudgetFromEnv()) {
+///
+/// Each gap runs, in order: the reference samples, `between` (untimed: fresh inputs), serial
+/// work, then vectorWarmUs() of vector work, so the next call finds the vector unit powered up.
+/// The gap's total length is `gap_us` unless `between` alone takes longer.
+template <class F, class G = NoGapWork>
+CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellBudgetFromEnv(),
+                          G&& between = G{}) {
     using clk = std::chrono::steady_clock;
     constexpr std::size_t kSpacedMinCalls = 20;
     const auto seconds = [](clk::duration d) { return std::chrono::duration<double>(d).count(); };
+    const double warm_us = std::min(vectorWarmUs(), gap_us / 2.0);
+    const auto rest_of_gap = [&](clk::time_point g) {
+        between();
+        busyGap(gap_us - warm_us -
+                std::chrono::duration<double, std::micro>(clk::now() - g).count());
+        vectorWarm(warm_us);
+    };
 
     const auto w0 = clk::now();
     do {
         f();
-        busyGap(gap_us);
+        rest_of_gap(clk::now());
     } while (seconds(clk::now() - w0) < budget.warmup_s);
 
     std::vector<double> call_ns;
     call_ns.reserve(1024);
-    std::vector<double> ref_ns;
+    std::vector<double> ref_ns, tput_ns;
     ref_ns.reserve(1024);
+    tput_ns.reserve(1024);
     double total_ns = 0.0;
     for (const auto t0 = clk::now();
          call_ns.size() < kSpacedMinCalls || seconds(clk::now() - t0) < budget.timed_s;) {
@@ -210,10 +373,11 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
         const double ns = std::chrono::duration<double, std::nano>(clk::now() - a).count();
         total_ns += ns;
         call_ns.push_back(ns);
-        // The gap's first few us sample the reference clock; the gap's length is unchanged.
+        // The gap's first few us sample the references; the gap's length is unchanged.
         const auto g = clk::now();
         ref_ns.push_back(refStepNs());
-        busyGap(gap_us - std::chrono::duration<double, std::micro>(clk::now() - g).count());
+        tput_ns.push_back(tputStepNs());
+        rest_of_gap(g);
     }
 
     CellTiming out;
@@ -225,7 +389,249 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
                      call_ns.end());
     out.median_ns = call_ns[out.blocks / 2];
     out.ref_step_ns = medianOf(ref_ns);
+    out.tput_step_ns = medianOf(tput_ns);
     return out;
 }
+
+/// Spinner count for the clock pin: LIBSTATS_BENCH_PIN_SPINNERS when set, else `fallback`.
+inline unsigned pinSpinnersFromEnv(unsigned fallback) {
+    if (const std::string s = envValue("LIBSTATS_BENCH_PIN_SPINNERS"); !s.empty()) {
+        const long v = std::atol(s.c_str());
+        if (v >= 0 && v <= 256)
+            return static_cast<unsigned>(v);
+    }
+    return fallback;
+}
+
+/// Holds `spinners` threads busy while single-threaded cells are timed, so the calling core runs
+/// at the all-core turbo limit (see the file comment). The destructor stops and joins them, so
+/// no spinner outlives the pin, whatever path leaves the scope. With 0 spinners it does nothing.
+class ClockPin {
+   public:
+    /// `tol`: the relative distance from the pinned reference within which a cell's reference
+    /// counts as on the level. K's turbo levels are 2.8% apart at the bottom (3.5 against 3.6).
+    explicit ClockPin(unsigned spinners, double tol = 0.015) : tol_(tol) {
+        try {
+            for (unsigned i = 0; i < spinners; ++i)
+                threads_.emplace_back([this] { run(); });
+        } catch (...) {
+            stopAndJoin();  // the destructor does not run for a constructor that throws
+            throw;
+        }
+        waitParked(spinners);
+        if (spinners == 0)
+            return;
+        hold(true);
+        // The pinned level: 200 samples, 1 ms apart, after 200 ms to settle.
+        busyGap(200000.0);
+        std::vector<double> ref, tput;
+        for (int i = 0; i < 200; ++i) {
+            ref.push_back(refStepNs());
+            tput.push_back(tputStepNs());
+            busyGap(1000.0);
+        }
+        reference_ns_ = medianOf(ref);
+        tput_reference_ns_ = medianOf(tput);
+    }
+    ~ClockPin() { stopAndJoin(); }
+    ClockPin(const ClockPin&) = delete;
+    ClockPin& operator=(const ClockPin&) = delete;
+
+    bool active() const { return !threads_.empty(); }
+    unsigned spinners() const { return static_cast<unsigned>(threads_.size()); }
+    double referenceNs() const { return reference_ns_; }
+    double tputReferenceNs() const { return tput_reference_ns_; }
+    std::size_t retakes() const { return retakes_; }
+    std::size_t offLevel() const { return off_level_; }
+    std::size_t irregular() const { return irregular_; }
+    std::size_t levelWaits() const { return level_waits_; }
+    std::size_t levelWaitTimeouts() const { return level_wait_timeouts_; }
+    double levelWaitSeconds() const { return level_wait_s_; }
+    std::size_t pinnedCells() const { return pinned_cells_; }
+
+    /// Spinners busy (true) or parked (false). Returns once every spinner is in that state.
+    void hold(bool on) {
+        if (!active())
+            return;
+        {
+            std::lock_guard<std::mutex> lk(m_);
+            spin_.store(on, std::memory_order_relaxed);
+        }
+        cv_.notify_all();
+        waitParked(on ? 0 : spinners());
+    }
+
+    /// Both references within `tol` of their pinned levels: the latency one sees the clock, the
+    /// throughput one also a busy SMT sibling.
+    bool onLevel(const CellTiming& t) const {
+        const auto near = [&](double v, double level) {
+            return v >= level * (1.0 - tol_) && v <= level * (1.0 + tol_);
+        };
+        return near(t.ref_step_ns, reference_ns_) && near(t.tput_step_ns, tput_reference_ns_);
+    }
+
+    /// Times one cell with `time()` (a call that returns CellTiming). A single-threaded cell runs
+    /// pinned and is retaken, up to kMaxTries in all, while a reference is off its level or the
+    /// cell is irregular (regular(), below); this applies with 0 spinners too, the level check
+    /// aside. Before retaking an off-level try, it waits for the level (waitForLevel), so the
+    /// retake does not land in the same disturbance. A cell still failing is counted in
+    /// offLevel() or irregular(). A multi-threaded cell runs with the spinners parked, once.
+    template <class TimeFn>
+    CellTiming time(bool single_threaded, TimeFn&& time_cell) {
+        constexpr int kMaxTries = 3;
+        hold(single_threaded);  // no-op without spinners
+        if (!single_threaded)
+            return time_cell();
+        ++pinned_cells_;
+        // Keep the first clean try; failing that, the most regular try on the level, else the
+        // most regular try.
+        CellTiming best;
+        bool best_on = false;
+        for (int attempt = 1; attempt <= kMaxTries; ++attempt) {
+            if (attempt > 1)
+                ++retakes_;
+            const CellTiming t = time_cell();
+            const bool on = !active() || onLevel(t);
+            if (on && regular(t))
+                return t;
+            if (attempt == 1 || (on && !best_on) ||
+                (on == best_on && irregularity(t) < irregularity(best))) {
+                best = t;
+                best_on = on;
+            }
+            if (!on && attempt < kMaxTries)
+                waitForLevel();
+        }
+        if (!best_on)
+            ++off_level_;
+        else
+            ++irregular_;
+        return best;
+    }
+
+    /// Median call within kMaxRegularity of the fastest, or within kRegularityFloorNs of it: a
+    /// slow-call episode covering most of the cell's calls (see the file comment) moves the median
+    /// and leaves the minimum. The floor keeps calls of a few hundred ns, whose spread is mostly
+    /// the clock read and cache state, from counting as irregular (K, 2026-12-19: an assumption
+    /// under test, not a measured bound).
+    static constexpr double kMaxRegularity = 1.10;
+    static constexpr double kRegularityFloorNs = 200.0;
+    static double irregularity(const CellTiming& t) {
+        return t.min_ns > 0.0 ? t.median_ns / t.min_ns : 1.0;
+    }
+    static bool regular(const CellTiming& t) {
+        return irregularity(t) <= kMaxRegularity || t.median_ns - t.min_ns <= kRegularityFloorNs;
+    }
+
+    /// Waits, with the spinners held, until kLevelRun polls in a row find both references on
+    /// level: a poll every kLevelPollUs, each the median of 5 samples, for at most kLevelWaitS.
+    /// Without spinners it returns at once. A disturbance of a minute outlasts back-to-back
+    /// retakes; waiting it out costs nothing on a quiet machine.
+    static constexpr double kLevelPollUs = 500000.0;
+    static constexpr int kLevelRun = 3;
+    static constexpr double kLevelWaitS = 60.0;
+    void waitForLevel() {
+        if (!active())
+            return;
+        ++level_waits_;
+        const auto start = std::chrono::steady_clock::now();
+        const auto waited_s = [&] {
+            return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        };
+        int run = 0;
+        while (run < kLevelRun) {
+            if (waited_s() >= kLevelWaitS) {
+                ++level_wait_timeouts_;
+                break;
+            }
+            busyGap(kLevelPollUs);
+            std::vector<double> ref, tput;
+            for (int i = 0; i < 5; ++i) {
+                ref.push_back(refStepNs());
+                tput.push_back(tputStepNs());
+            }
+            CellTiming probe;
+            probe.ref_step_ns = medianOf(ref);
+            probe.tput_step_ns = medianOf(tput);
+            run = onLevel(probe) ? run + 1 : 0;
+        }
+        level_wait_s_ += waited_s();
+    }
+
+    /// One line for a log: spinners, the pinned level, and the retake counts.
+    void report(std::FILE* f, const char* when) const {
+        if (!active()) {
+            std::fprintf(f,
+                         "clock pin (%s): off; %zu single-threaded cells, %zu retakes, %zu "
+                         "irregular after 3 tries (median/min > %.2f and median - min > %.0f "
+                         "ns)\n",
+                         when, pinned_cells_, retakes_, irregular_, kMaxRegularity,
+                         kRegularityFloorNs);
+        } else {
+            std::fprintf(f,
+                         "clock pin (%s): %u spinners, level %.5f ns/step (tol %.1f%%), %zu "
+                         "pinned cells, %zu retakes, %zu off the level after 3 tries; "
+                         "throughput level %.5f ns/step; %zu irregular after 3 tries "
+                         "(median/min > %.2f and median - min > %.0f ns); %zu waits for the "
+                         "level, %.1f s in all, %zu timed out (%.0f s)\n",
+                         when, spinners(), reference_ns_, tol_ * 100.0, pinned_cells_, retakes_,
+                         off_level_, tput_reference_ns_, irregular_, kMaxRegularity,
+                         kRegularityFloorNs, level_waits_, level_wait_s_, level_wait_timeouts_,
+                         kLevelWaitS);
+        }
+        std::fflush(f);
+    }
+
+   private:
+    void stopAndJoin() {
+        {
+            std::lock_guard<std::mutex> lk(m_);
+            stop_ = true;
+            spin_.store(false, std::memory_order_relaxed);
+        }
+        cv_.notify_all();
+        for (std::thread& t : threads_)
+            t.join();
+    }
+
+    void waitParked(unsigned n) {
+        std::unique_lock<std::mutex> lk(m_);
+        parked_cv_.wait(lk, [&] { return parked_ == n; });
+    }
+
+    void run() {
+        // The reference clock's own step: a nonlinear chain no compiler can collapse.
+        std::uint64_t a = 0x9e3779b97f4a7c15ULL;
+        for (;;) {
+            if (!spin_.load(std::memory_order_relaxed)) {
+                std::unique_lock<std::mutex> lk(m_);
+                ++parked_;
+                parked_cv_.notify_all();
+                cv_.wait(lk, [&] { return stop_ || spin_.load(std::memory_order_relaxed); });
+                --parked_;
+                parked_cv_.notify_all();
+                if (stop_)
+                    break;
+            }
+            for (int i = 0; i < 4096; ++i)  // about 5 us between checks
+                a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
+        }
+        sink_.store(a, std::memory_order_relaxed);
+    }
+
+    double tol_;
+    double reference_ns_ = 0.0;
+    double tput_reference_ns_ = 0.0;
+    std::size_t retakes_ = 0, off_level_ = 0, irregular_ = 0, pinned_cells_ = 0;
+    std::size_t level_waits_ = 0, level_wait_timeouts_ = 0;
+    double level_wait_s_ = 0.0;
+    std::vector<std::thread> threads_;
+    std::mutex m_;
+    std::condition_variable cv_, parked_cv_;
+    std::atomic<bool> spin_{false};
+    bool stop_ = false;
+    unsigned parked_ = 0;
+    std::atomic<std::uint64_t> sink_{0};
+};
 
 }  // namespace bench_timing

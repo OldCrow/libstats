@@ -47,7 +47,9 @@ These are part of the normal development workflow and are expected to be used re
   says whether the committed candidate is current.
 - `check_run_clock.py` — compares the reference-clock column (`RefStep_ns`,
   `ref_step_ns`) across a capture's or an A/B's runs and flags a run taken at another
-  clock state; the capture and A/B scripts log its result.
+  clock state, or a pinned run with cells left off the pinned clock level
+  (`ClockPin`, `tools/bench/sustained_timing.h`), and reports cells left irregular after their
+  retakes; the capture and A/B scripts log its result.
 - `PROFILING_METHOD.md` — the binding threshold-measurement method doc.
 - `gen_neon_erf_table.py` — regenerates `src/neon_erf_data.inc`, the
   1537-entry precomputed erf table used by `vector_erf_neon`. Re-run if the

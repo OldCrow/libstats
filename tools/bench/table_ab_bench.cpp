@@ -10,6 +10,8 @@
 // (sustained_timing.h). Spaced (--gap-us N > 0, v3.0.0's regime: 2000, as the capture script
 // passes to strategy_profile) each call is followed by N us of serial work on the calling thread,
 // only the call is timed, and the median call is reported, as strategy_profile reports it.
+// Single-threaded cells (forced vectorized, and AUTO where this binary's table keeps the call on
+// one thread) run under the clock pin, as strategy_profile's do; its counts go to stderr.
 //
 // Sizes: strategy_profile's 28-size grid (64 to 500,000; --large adds 750k to 2M), so every value
 // a derivation can propose is a timed size. --only NAME[,NAME...] runs those cases (the CSV names
@@ -22,7 +24,10 @@
 //     -lpthread -o table_ab_<tag>
 // scripts/table_ab_run.sh builds both binaries this way.
 // Run: table_ab_old --gap-us 2000 > old.csv; table_ab_new --gap-us 2000 > new.csv
-// (columns case,op,n,strategy,ns_per_element,gap_us; scripts/table_ab_judge.py reads them).
+// (columns case,op,n,strategy,ns_per_element,gap_us,ref_step_ns,tput_step_ns;
+// scripts/table_ab_judge.py reads them).
+#include "libstats/core/dispatch_thresholds.h"  // OperationType
+#include "libstats/core/performance_dispatcher.h"
 #include "libstats/distributions/bernoulli.h"
 #include "libstats/distributions/beta.h"
 #include "libstats/distributions/binomial.h"
@@ -51,6 +56,7 @@
 #include "libstats/distributions/von_mises.h"
 #include "libstats/distributions/weibull.h"
 #include "libstats/libstats.h"  // initialize_performance_systems
+#include "libstats/platform/cpu_detection.h"
 #include "profile_inputs.h"
 #include "sustained_timing.h"
 
@@ -59,6 +65,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <random>
 #include <set>
@@ -80,20 +87,55 @@ constexpr std::size_t kLargeSizes[] = {750000, 1000000, 1500000, 2000000};
 constexpr unsigned kSeed = 42;  // strategy_profile's DEFAULT_RNG_SEED
 
 double gGapUs = 0.0;
-double gRefStepNs = 0.0;  // the last cell's reference-clock sample (sustained_timing.h)
+double gRefStepNs = 0.0;   // the last cell's reference-clock sample (sustained_timing.h)
+double gTputStepNs = 0.0;  // and its throughput-reference sample
 std::set<std::string> gOnly;
 std::set<std::string> gKnown;  // every case name, to refuse an --only name that matches none
 
-template <class F>
-double nsPer(std::size_t n, F&& f) {
-    const bench_timing::CellTiming t =
-        gGapUs > 0.0 ? bench_timing::timeCellSpaced(f, gGapUs) : bench_timing::timeCell(f);
+// The clock pin (sustained_timing.h), alive for the whole run: the other physical cores busy
+// during single-threaded cells, parked for parallel ones.
+std::unique_ptr<bench_timing::ClockPin> gPin;
+
+/// As strategy_profile's: every other physical core on x86-64, off elsewhere.
+unsigned defaultPinSpinners() {
+#if defined(__x86_64__) || defined(_M_X64)
+    const unsigned physical = stats::arch::get_physical_core_count();
+    return physical > 1 ? physical - 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+/// Whether a cell runs on the calling thread alone: a forced strategy says so; AUTO asks the
+/// dispatcher, as the batch call will, with this binary's table.
+template <class D>
+bool singleThreaded(Strategy s, std::size_t n, stats::detail::OperationType op) {
+    if (s == Strategy::FORCE_PARALLEL)
+        return false;
+    if (s != Strategy::AUTO)
+        return true;
+    static const stats::detail::PerformanceDispatcher dispatcher;
+    return dispatcher.selectStrategy(n, D::kDistributionType, op,
+                                     stats::detail::SystemCapabilities::current()) !=
+           stats::detail::Strategy::PARALLEL;
+}
+
+template <class F, class G>
+double nsPer(std::size_t n, bool single_threaded, F&& f, G&& refill) {
+    const auto time_cell = [&] {
+        return gGapUs > 0.0 ? bench_timing::timeCellSpaced(
+                                  f, gGapUs, bench_timing::cellBudgetFromEnv(), refill)
+                            : bench_timing::timeCell(f);
+    };
+    const bench_timing::CellTiming t = gPin->time(single_threaded, time_cell);
     gRefStepNs = t.ref_step_ns;
+    gTputStepNs = t.tput_step_ns;
     return (gGapUs > 0.0 ? t.median_ns : t.min_ns) / static_cast<double>(n);
 }
 
 void row(const char* name, const char* op, std::size_t n, const char* strategy, double ns) {
-    std::printf("%s,%s,%zu,%s,%.2f,%.0f,%.5f\n", name, op, n, strategy, ns, gGapUs, gRefStepNs);
+    std::printf("%s,%s,%zu,%s,%.2f,%.0f,%.5f,%.5f\n", name, op, n, strategy, ns, gGapUs, gRefStepNs,
+                gTputStepNs);
     std::fflush(stdout);
 }
 
@@ -106,31 +148,48 @@ constexpr Forced kStrategies[] = {{"auto", Strategy::AUTO},
                                   {"parallel", Strategy::FORCE_PARALLEL}};
 
 // As strategy_profile's profile_distribution: inputs drawn per size by the profiler's own
-// generator (profile_inputs.h), then per op, per strategy, a fresh output of n values.
+// generator (profile_inputs.h), then per op, per strategy, a fresh output of n values. In a
+// spaced run each gap redraws the inputs from a second stream, as the profiler does.
 template <class D>
 void bench(const char* name, const D& d) {
     gKnown.insert(name);
     if (!gOnly.empty() && gOnly.count(name) == 0)
         return;
     std::mt19937 gen(kSeed);  // the profiler's seed; one stream per case, so --only changes nothing
+    std::mt19937 refill_gen(kSeed + 1);
+    const std::size_t refill_max = bench_timing::refillMaxFromEnv();
     for (std::size_t n : gSizes) {
-        const std::vector<double> x = profile_inputs::make(name, n, gen);
-        const std::span<const double> xs(x);
+        const std::vector<double> drawn = profile_inputs::make(name, n, gen);
         for (const char* op : {"pdf", "logpdf", "cdf"}) {
             for (const Forced& f : kStrategies) {
+                std::vector<double> x(drawn);
+                const std::span<const double> xs(x);
+                const auto refill = [&] {
+                    if (n > refill_max)
+                        return;
+                    const std::vector<double> fresh = profile_inputs::make(name, n, refill_gen);
+                    std::copy(fresh.begin(), fresh.end(), x.begin());
+                };
                 const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
                 std::vector<double> y(n);
                 const std::span<double> ys(y);
                 const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';
-                row(name, op, n, f.name, nsPer(n, [&] {
-                        if (o == 'p')
-                            d.getProbability(xs, ys, hint);
-                        else if (o == 'l')
-                            d.getLogProbability(xs, ys, hint);
-                        else
-                            d.getCumulativeProbability(xs, ys, hint);
-                        sink = sink + y[n / 2];
-                    }));
+                using Op = stats::detail::OperationType;
+                const Op op_type = o == 'p' ? Op::PDF : o == 'l' ? Op::LOG_PDF : Op::CDF;
+                const bool single = singleThreaded<D>(f.strategy, n, op_type);
+                row(name, op, n, f.name,
+                    nsPer(
+                        n, single,
+                        [&] {
+                            if (o == 'p')
+                                d.getProbability(xs, ys, hint);
+                            else if (o == 'l')
+                                d.getLogProbability(xs, ys, hint);
+                            else
+                                d.getCumulativeProbability(xs, ys, hint);
+                            sink = sink + y[n / 2];
+                        },
+                        refill));
             }
         }
     }
@@ -174,7 +233,12 @@ int main(int argc, char** argv) {
     }
     // As strategy_profile (tool_utils.h runTool): the global pool starts before any timing.
     stats::initialize_performance_systems();
-    std::printf("case,op,n,strategy,ns_per_element,gap_us,ref_step_ns\n");
+    bench_timing::enableVectorWarm(stats::arch::supports_avx());
+    bench_timing::reportGap(stderr, gGapUs, true);
+    gPin = std::make_unique<bench_timing::ClockPin>(
+        bench_timing::pinSpinnersFromEnv(defaultPinSpinners()));
+    gPin->report(stderr, "start");
+    std::printf("case,op,n,strategy,ns_per_element,gap_us,ref_step_ns,tput_step_ns\n");
     bench("Uniform", stats::UniformDistribution::create(0.0, 1.0).unwrap());
     bench("Gaussian", stats::GaussianDistribution::create(0.0, 1.0).unwrap());
     bench("Exponential", stats::ExponentialDistribution::create(1.0).unwrap());
@@ -203,6 +267,8 @@ int main(int argc, char** argv) {
     bench("Erlang", stats::ErlangDistribution::create(2, 1.0).unwrap());
     bench("FisherF", stats::FDistribution::create(5.0, 10.0).unwrap());
     bench("InverseGamma", stats::InverseGammaDistribution::create(3.0, 2.0).unwrap());
+    gPin->report(stderr, "end");
+    gPin.reset();
     for (const std::string& name : gOnly) {
         if (gKnown.count(name) == 0) {
             std::fprintf(stderr, "--only: no case named %s\n", name.c_str());

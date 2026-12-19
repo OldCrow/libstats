@@ -5090,6 +5090,212 @@ From the four L7 results and Z's `pool_wake_bench` run.
      - Decided [user, 2026-12-17]: Z, K and I re-capture with the
        options, and the options' cost on I and Z is measured in the same
        sitting ("7b" above).
+     - K's 7b sitting ran [2026-12-17/18, `67111fe`, screen locked]:
+       capture `2026-12-18T01-15-57Z…67111fe` (3 × 62 min), clock check
+       OK (run medians within 0.04%), candidate regenerated (11 kAvx2
+       rows and most costs move; Cauchy PDF 150k→75k), A/B
+       `build-ab/runs/2026-12-18T04-26-14Z_kAvx2…`: 32 changed rows, 25
+       CONFIRM, 6 REFUSE (Gaussian LogPDF, Gaussian CDF, HalfNormal CDF,
+       InverseGamma PDF, LogNormal CDF, Uniform LogPDF), 1 UNTESTED.
+       Nothing committed.
+     - [OPEN, finding, 2026-12-18] **K's clock switches state cell by
+       cell.** The per-cell reference shows two states, 1.295 and 1.44
+       ns a step (about 3.86 and 3.47 GHz). PARALLEL cells sit low
+       (77%, expected: all-core turbo). Single-thread cells sit low 25 to
+       35% of the time, independently from cell to cell and run to run
+       (counts low in 0/1/2/3 of 3 runs match a 30% coin: 784/1040/376/68
+       against 778/1000/429/61), with weak carry-over from the previous
+       cell (27% → 30–40%). A cell in the low state times 5–6% slower
+       (median). The run-level check cannot see it; about a fifth of the
+       capture's single-thread cell medians come from the low state.
+       Cause not known (another core waking to the 4-core turbo bin, or
+       a power-limit cycle). Decision needed before Z and I re-capture
+       and before K's result is accepted: whether the tools normalise
+       each cell by its clock, retake low-state cells, or accept 5%
+       noise under the 1.25 margin.
+       Decided [user, 2026-12-18]: find the cause first. A finer look
+       at the same data shows four discrete single-thread levels, not
+       two: 3.9 GHz (about 70%), 3.7 (20%), 3.6 (8%) and 3.5 (3%);
+       PARALLEL cells sit at 3.5/3.4. Steps of 100 MHz ending at the
+       all-core level fit turbo bins set by the active-core count. The
+       library's pool workers block on a condition variable and do not
+       spin.
+       [DERIVED, K, 2026-12-18] Cause found
+       (`docs/bench-evidence/2026-12-18-k-turbo-bins/`): the turbo limit for the number of
+       active cores, 3.9/3.7/3.6/3.5 GHz for 1/2/3/4 cores. Background
+       daemons wake other cores about 1,000 times a second, in bursts
+       (the low share per 100 ms runs from 1% to 99%). The state flickers
+       below a millisecond, so correcting each cell by its reading cannot
+       track it.
+       Decided [user, 2026-12-18]: pin with spinners. Built, uncommitted:
+       `ClockPin` (RAII) in `tools/bench/sustained_timing.h` holds every
+       other physical core busy during single-threaded cells (default on
+       x86-64, off elsewhere; `LIBSTATS_BENCH_PIN_SPINNERS`), parks the
+       spinners for multi-threaded cells, and retakes a pinned cell when
+       its latency or throughput reference is more than 1.5% off its
+       pinned level (3 tries). A throughput reference (`tputStepNs`, four
+       independent chains) is new: a busy SMT sibling slows it 1.4×, and
+       the latency chain not at all. CSVs gain `TputStep_ns` /
+       `tput_step_ns`. table_ab_bench pins AUTO cells that the binary's
+       dispatcher keeps on one thread. check_run_clock.py reads the pin
+       line and flags more than 1% of cells off the level.
+       [DERIVED, K, 2026-12-18] Verified on 4 distributions × 28 sizes,
+       spaced, pairs of runs: pinned cells hold 1.4404–1.4414 ns; the
+       median run-to-run change of single-thread cells falls from 0.87%
+       (unpinned) to 0.19–0.25%, and the number of cells that change by
+       more than 5% falls from 152 to 75–81 of 672.
+       [OPEN, finding, 2026-12-18] **The remaining tail is a second
+       source, not the clock.** Per-call dumps (Cauchy PDF 512, Uniform
+       PDF 200k, vectorized): in spaced timing, 15–20% of calls run
+       1.3–3× slow, in episodes of up to 30–48 consecutive calls (about
+       60–100 ms). Back to back, only 1–5% do. The same holds with 0, 1 or 3
+       spinners, so the pin does not cause it. Slow calls go with an
+       elevated throughput reference (40–60% of them, against 0–1% of
+       fast calls), so something shares the measuring core; what, and
+       why the 2 ms gap makes it common, is unknown. In 2–4 of 23
+       cell-sized windows (125 calls) the median call is over 10% slow,
+       which is the tail. The cell-median throughput check misses it
+       (retakes 31 of 1,344 cells; tail unchanged). Candidate remedies,
+       the user's call: retake a cell whose median/min ratio is high
+       (fast cells have p75 1.07); a longer timed window; a statistic
+       robust to a minority slow mode; or SMT off (Instruments on macOS,
+       `smt/control` on Linux, BIOS on Z).
+       Decided [user, 2026-12-18]: retake on median/min. Built,
+       uncommitted: `ClockPin::time` also retakes a single-threaded cell
+       whose median call exceeds 1.10× its fastest (3 tries, pin on or
+       off; keeps the most regular on-level try), logs the irregular
+       count, and check_run_clock.py flags more than 2% irregular.
+       [DERIVED, K, 2026-12-18] Two pinned runs (`pinv3`): cells that
+       change by more than 5% fall from 75 to 36 of 672; p99 from 50.7%
+       to 10.4%, max from 100% to 35%. Parallel cells are unchanged
+       (70 of 336). Each run took 8 min with 182–202 retakes.
+       [OPEN, finding, 2026-12-18] **58–62 cells stay irregular, and
+       they are a cell property, not episodes.** All are VECTORIZED (one
+       SCALAR), sizes 64–32,768, mostly Gaussian and LogNormal; 44 are
+       irregular in both runs with the same ratio (Gaussian PDF 1024:
+       1.83 and 1.96, median 6.7 µs against min 3.7 µs). Their medians
+       repeat, so only 1 of the 44 is in the tail. The 2% flag
+       therefore fires on every run (8.6%, 9.2%) and the three tries
+       spent on these cells buy nothing.
+       [DERIVED, K, 2026-12-19] **Cause: two effects of the 2 ms gap,
+       neither noise.** Per-call probe, pinned, FORCE_VECTORIZED,
+       profiler inputs (`docs/bench-evidence/2026-12-19-k-spaced-cell-bimodality/`):
+       (1) *AVX upper-lane power gating.* Gaussian PDF 1024 runs 2.6 µs
+       back to back and with gaps up to 300 µs, 2.9 µs at 500 µs, and
+       6.8 µs from 700 µs up (90% of calls slow); LogNormal PDF 512 and
+       Cauchy LogPDF 1024 alike (3.5 → 8.9, 5.8 → 13.9 µs). The step
+       between 500 and 700 µs matches Skylake-family's ~0.7 ms idle
+       timeout for the upper 128 bits; 100 µs of 256-bit FMA work just
+       before each call brings the median to 3.0–3.4 µs, touching the
+       data does not. (2) *Branch-predictor memorisation.* Uniform CDF's
+       vectorized path ends in a branchy clamp pass (`src/uniform.cpp`,
+       `getCumulativeProbabilityBatchUnsafeImpl`), and its inputs are
+       random on [−0.5, 1.5]. Back to back, the predictor partly learns
+       the one fixed input (median 8.0 µs, min 5.4); after a 2 ms gap it
+       has forgotten it (median 22.9 µs, about one mispredict per
+       element). The same values sorted: 5.3 µs back to back, 6.0 µs
+       spaced; AVX warm-up does nothing. So a cell's minimum is the warm
+       or memorised state and its median the cold one: median/min
+       measures the effect, not noise, and cannot serve as a noise test
+       for these cells. Open, the user's call: which state the dispatch
+       tables model (cold AVX after an idle gap, or warm); inputs that
+       defeat memorisation (fresh or rotated buffers per call), which
+       also affects back-to-back cells and SCALAR; whether to make the
+       Uniform clamp pass branch-free (a library change); and what
+       replaces the irregular flag.
+       Decided [user, 2026-12-19]: (1) spaced cells measure a warm
+       vector unit: the last ~100 µs of each gap runs 256-bit work on the
+       calling thread (untimed). The power-up is not the library's to
+       charge (the caller's next 256-bit code pays it whatever dispatch
+       picks), real serial work usually holds the lanes up, the cold
+       state is unstable, and it is Skylake-family specific. Known bias:
+       PARALLEL workers still wake with cold lanes. (2) Fresh inputs
+       each gap, from the same generator, up to a size limit (larger
+       batches exceed what the predictor can learn); the A/B bench the
+       same. (3) The Uniform clamp pass is not fixed before the capture;
+       an issue to audit branchy fix-up passes across batch kernels.
+       (4) The irregular count is reported, not flagged, until a pinned
+       pair with (1) and (2) shows what threshold, if any, fits.
+       Built, uncommitted (`spaced-v2`): `timeCellSpaced` takes a
+       `between` hook and ends each gap with `vectorWarm`
+       (`LIBSTATS_BENCH_VECTOR_WARM_US`, default 100; AVX hosts only);
+       both tools redraw inputs up to `LIBSTATS_BENCH_REFILL_MAX` (16,384)
+       from a second seed stream; `check_run_clock.py` flags irregular
+       cells only with `--irregular-max`.
+       [DERIVED, K, 2026-12-19] Pinned pair (`pinv4`). Gaussian,
+       LogNormal and Cauchy: irregular cells fall from 46, 39 and 11
+       (v1 pair) to 7, 7 and 5; their single-thread tail over 5% is
+       unchanged (5, 13, 5 of 168). Uniform is not judged: run 1 began
+       on a disturbed machine (gate passed at 1-min load 1.70, 5-min
+       3.27), its VECTORIZED cells to 7,168 ran up to 2.5× slow while
+       both references stayed within the 1.5% pin tolerance, because
+       run 1's pinned levels were measured in the same disturbance
+       (throughput level 0.3911 against run 2's 0.3865, +1.2%; latency
+       +0.15%). Run 2 alone: 15 irregular (2.2%), 12 of them at 64–128
+       elements (calls of 0.15–2 µs). PARALLEL's tail (99 against 70 of
+       336) falls mostly in Uniform and Gaussian, run 1's first minutes.
+       [OPEN, 2026-12-19] A run whose pinned levels are measured on a
+       disturbed machine passes every check. Proposed: check_run_clock
+       compares the throughput level across a bundle's runs with a
+       0.5% tolerance (K's clean runs agree to 0.1%), then a clean pair.
+       Decided [user, 2026-12-19]: add the check and rerun. Built,
+       uncommitted: `--tput-tol` (0.005) against the bundle's lowest
+       throughput level; it flags `pinv4` run 1 (+1.20%) and passes
+       `pinv3` (+0.00%) and `pinv2` (+0.06%).
+       [DERIVED, K, 2026-12-19] Pinned pair `pinv5`, gated on 1- and
+       5-minute load below 2.0: levels agree (latency 0.0%, throughput
+       +0.06%). Irregular cells 25 and 28 (3.7%, 4.2%; v1: 58, 62), all
+       VECTORIZED or SCALAR calls at 64–3,072 elements; with an
+       absolute floor (median − min over 0.2 µs as well as over 10%)
+       9 and 19 (v1: 52, 58). The single-thread tail over 5% is 56 (v1:
+       36), but a disturbance of about a minute in run 2 (LogNormal
+       256–3,072; throughput reference 0.48–0.53 against 0.387) gives
+       about 20 of LogNormal's 22, and 7 cells per run stayed off the
+       level after 3 tries (1.0%, at the limit). The machine was not
+       quiet: the 15-minute load held 2.3–3.9 all morning with no
+       process visibly busy. Three back-to-back tries cannot outlast a
+       disturbance of a minute.
+       Decided [user, 2026-12-19]: add both and rerun. (a) An
+       off-level try waits, spinners held, until three polls in a row
+       (0.5 s apart, each the median of 5 samples, at most 60 s) find
+       both references on level; the log's pin line counts waits,
+       seconds and timeouts. (b) A cell is irregular only when its
+       median exceeds its fastest call by 10% and by 0.2 µs (the floor
+       is an unverified assumption: below it the spread is clock-read
+       overhead and cache state, not an episode). Built; pinned pair
+       pinv6 running.
+       [DERIVED, K, 2026-12-19] Smoke: an 8 s 8-thread load mid-run
+       cost one wait of 8.5 s and left no cell off level. A
+       table_ab_bench Uniform run started at load 2.8 ran 131 of 168
+       non-parallel cells 1.15–5.5× slow (median 1.89×, up to 500k
+       elements) while its references stayed on level (1 cell off):
+       123 of 148 pinned cells irregular, 44 waits, 159 s. Rerun quiet,
+       the same binary matched the old one (median ratio 0.96, 0 of 168
+       beyond 1.15×; 0 irregular, 4 waits, 6.5 s). So the disturbance
+       slows vector and memory work without moving the scalar
+       references, and only the irregular count detects it.
+       [DERIVED, K, 2026-12-19] pinv6 (pinned pair, waits and floor;
+       both starts at 1-min load 0.85, 15-min 2.6–2.75). Irregular 9
+       and 5 (1.3%, 0.7%; pinv5 25 and 28, pinv3 58 and 62). Waits 29
+       (57 s) and 10 (45 s), none timed out, about a minute on an
+       8-minute run. Single-thread cells changing over 5%: 34 (p99
+       11.2%, max 27%), against pinv5's 56 (30.5%, 79%) and pinv3's 36
+       (10.4%, 35%). Those 34 cells have both references on level and
+       are mostly VECTORIZED calls under 4 µs (Gaussian 10): no
+       reference explains them. check_run_clock flags run 1: 7 cells
+       off level (1.04%, limit 1%), all VECTORIZED LogNormal and Cauchy
+       at 400k–500k with the throughput reference +3.3–3.8% and the
+       latency reference on level, yet timed within 2% of run 2: the
+       reference was disturbed, the cells were not. Throughput levels
+       agree (+0.06%). PARALLEL: 95 of 336 cells over 5%, still open.
+       Decided [user, 2026-12-19]: adopt spaced-v2 with the pin, the
+       level wait and the 0.2 µs floor as K's capture method. Next: redo
+       K's capture and A/B with it (the 2026-12-18 overnight bundle, its
+       candidate and A/B run stay uncommitted and are superseded), then
+       Z and I per runbook 7b.
+       [OPEN, 2026-12-19] Whether the irregular count should gate a run
+       (check_run_clock --irregular-max): clean runs now sit at 0.7–1.3%,
+       and the disturbed smoke run read 83%.
      - [DERIVED, K, 2026-12-17] The six residuals are not layout. With
        the options, the four padded binaries place every library symbol
        at the same address (pads 16–48 have byte-identical code), yet

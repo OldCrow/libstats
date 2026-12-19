@@ -44,6 +44,7 @@
 #include "libstats/distributions/uniform.h"
 #include "libstats/distributions/von_mises.h"
 #include "libstats/distributions/weibull.h"
+#include "libstats/platform/cpu_detection.h"
 #include "tool_utils.h"
 
 #include <algorithm>
@@ -56,6 +57,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <random>
 #include <span>
 #include <string>
@@ -70,7 +72,19 @@ namespace {
 
 constexpr int DEFAULT_RNG_SEED = 42;
 constexpr const char* TIMING_METHOD = "sustained-v1";  // recorded in capture bundles
-constexpr const char* SPACED_TIMING_METHOD = "spaced-v1";
+constexpr const char* SPACED_TIMING_METHOD = "spaced-v2";
+
+/// The clock pin's default spinner count: every other physical core on x86-64, where the
+/// turbo limit is set by the active-core count (sustained_timing.h); off elsewhere until
+/// measured there. LIBSTATS_BENCH_PIN_SPINNERS overrides it.
+unsigned defaultPinSpinners() {
+#if defined(__x86_64__) || defined(_M_X64)
+    const unsigned physical = stats::arch::get_physical_core_count();
+    return physical > 1 ? physical - 1 : 0;
+#else
+    return 0;
+#endif
+}
 constexpr double DEFAULT_SPACED_GAP_US = 2000.0;  // --spaced; the accepted "conservative" gap
 constexpr const char* RESULTS_CSV_FILENAME = "strategy_profile_results.csv";
 
@@ -85,7 +99,8 @@ struct StrategyProfileResult {
     double min_time_us;
     double mean_time_us;  // total timed time over total calls: the sustained cost
     std::size_t blocks;
-    double ref_step_ns;  // the cell's reference-clock sample (sustained_timing.h)
+    double ref_step_ns;   // the cell's reference-clock sample (sustained_timing.h)
+    double tput_step_ns;  // the cell's throughput-reference sample (sustained_timing.h)
 };
 
 std::string operation_to_string(ProfileOperation operation) {
@@ -122,10 +137,14 @@ class StrategyProfiler {
                      std::vector<std::string> only, std::vector<std::string> strategies,
                      double gap_us)
         : gen_(DEFAULT_RNG_SEED),
+          refill_gen_(DEFAULT_RNG_SEED + 1),
+          refill_max_(bench_timing::refillMaxFromEnv()),
           only_(std::move(only)),
           strategies_(std::move(strategies)),
           budget_(bench_timing::cellBudgetFromEnv()),
           gap_us_(gap_us) {
+        // The spaced gap's vector warm-up needs AVX (sustained_timing.h); off elsewhere.
+        bench_timing::enableVectorWarm(stats::arch::supports_avx());
         if (sizes.empty()) {
             initialize_batch_sizes(include_large);
         } else {
@@ -146,26 +165,41 @@ class StrategyProfiler {
             std::cout << "Timing method: " << SPACED_TIMING_METHOD << " (per cell: a call, then "
                       << gap_us_ << " us of serial work on the calling thread, repeated; "
                       << budget_.warmup_s << " s of the pattern unmeasured, then at least "
-                      << budget_.timed_s << " s; median call, gaps not counted)\n\n";
+                      << budget_.timed_s << " s; median call, gaps not counted)\n";
+            bench_timing::reportGap(stdout, gap_us_, true);
+            std::cout << "\n";
         } else {
             std::cout << "Timing method: " << TIMING_METHOD << " (per cell: " << budget_.warmup_s
                       << " s warm-up of the cell's own work, then at least " << budget_.timed_s
                       << " s timed; median block per call)\n\n";
         }
 
+        // The clock pin (sustained_timing.h): the other physical cores busy during SCALAR and
+        // VECTORIZED cells, parked for PARALLEL ones. Joined before the summary.
+        pin_ = std::make_unique<bench_timing::ClockPin>(
+            bench_timing::pinSpinnersFromEnv(defaultPinSpinners()));
+        pin_->report(stdout, "start");
         profile_all_distributions();
+        pin_->report(stdout, "end");
+        pin_.reset();
         print_summary();
         save_results(output_csv_path);
     }
 
    private:
     std::mt19937 gen_;
+    // Fresh inputs in each spaced gap (sustained_timing.h): a second stream, so the first input
+    // of every cell, drawn from gen_, stays the same whatever the retakes draw.
+    mutable std::mt19937 refill_gen_;
+    std::size_t refill_max_;
     std::vector<StrategyProfileResult> results_;
     std::vector<std::size_t> batch_sizes_;
     std::vector<std::string> only_;        // empty = every distribution
     std::vector<std::string> strategies_;  // empty = every strategy (CSV names)
     bench_timing::CellBudget budget_;
     double gap_us_;  // 0 = back to back (sustained-v1); > 0 = spaced capture
+    // Set for the profiling pass only. A pointer, so the const timing methods can drive it.
+    std::unique_ptr<bench_timing::ClockPin> pin_;
 
     void initialize_batch_sizes(bool include_large) {
         // Standard grid: powers-of-2 to L1/L2 cache boundary (8 doubles per
@@ -250,13 +284,13 @@ class StrategyProfiler {
                                                               strategy)) == strategies_.end()) {
                         continue;
                     }
-                    const bench_timing::CellTiming timing =
-                        benchmark_strategy(distribution, input_values, operation, strategy);
+                    const bench_timing::CellTiming timing = benchmark_strategy(
+                        distribution_name, distribution, input_values, operation, strategy);
 
                     results_.push_back({distribution_name, operation_to_string(operation),
                                         batch_size, strategy, timing.median_ns / 1000.0,
                                         timing.min_ns / 1000.0, timing.mean_ns / 1000.0,
-                                        timing.blocks, timing.ref_step_ns});
+                                        timing.blocks, timing.ref_step_ns, timing.tput_step_ns});
                 }
             }
 
@@ -266,19 +300,32 @@ class StrategyProfiler {
     }
 
     template <typename Distribution>
-    bench_timing::CellTiming benchmark_strategy(const Distribution& distribution,
+    bench_timing::CellTiming benchmark_strategy(const std::string& distribution_name,
+                                                const Distribution& distribution,
                                                 const std::vector<double>& input_values,
                                                 ProfileOperation operation,
                                                 Strategy strategy) const {
+        std::vector<double> inputs(input_values);
         std::vector<double> output_values(input_values.size());
-        std::span<const double> input_span(input_values);
+        std::span<const double> input_span(inputs);
         std::span<double> output_span(output_values);
 
         const auto call = [&] {
             perform_operation(distribution, input_span, output_span, operation, strategy);
         };
-        return gap_us_ > 0.0 ? bench_timing::timeCellSpaced(call, gap_us_, budget_)
-                             : bench_timing::timeCell(call, budget_);
+        // Redraw the inputs in place, so the predictor cannot learn them (sustained_timing.h).
+        const auto refill = [&] {
+            if (inputs.size() > refill_max_)
+                return;
+            const std::vector<double> fresh =
+                profile_inputs::make(distribution_name, inputs.size(), refill_gen_);
+            std::copy(fresh.begin(), fresh.end(), inputs.begin());
+        };
+        const auto time_cell = [&] {
+            return gap_us_ > 0.0 ? bench_timing::timeCellSpaced(call, gap_us_, budget_, refill)
+                                 : bench_timing::timeCell(call, budget_);
+        };
+        return pin_ ? pin_->time(strategy != Strategy::PARALLEL, time_cell) : time_cell();
     }
 
     template <typename Distribution>
@@ -625,9 +672,10 @@ class StrategyProfiler {
         // them by position, the scripts by name); the rest are appended and optional.
         // Gap_us is the serial work between calls: 0 for a back-to-back capture. RefStep_ns is the
         // cell's reference-clock sample, for comparing runs on one machine
-        // (scripts/check_run_clock.py); it is last so positional readers are unaffected.
+        // (scripts/check_run_clock.py), and TputStep_ns its throughput reference, which a busy
+        // SMT sibling slows (sustained_timing.h); appended so positional readers are unaffected.
         csv_file << "Distribution,Operation,BatchSize,Strategy,MedianTime_us,MinTime_us,"
-                    "MeanTime_us,Blocks,Gap_us,RefStep_ns\n";
+                    "MeanTime_us,Blocks,Gap_us,RefStep_ns,TputStep_ns\n";
         csv_file << std::fixed << std::setprecision(6);
 
         for (const auto& result : results_) {
@@ -635,7 +683,8 @@ class StrategyProfiler {
                      << "," << stats::detail::detail::strategyToString(result.strategy) << ","
                      << result.median_time_us << "," << result.min_time_us << ","
                      << result.mean_time_us << "," << result.blocks << ","
-                     << static_cast<long long>(gap_us_) << "," << result.ref_step_ns << "\n";
+                     << static_cast<long long>(gap_us_) << "," << result.ref_step_ns << ","
+                     << result.tput_step_ns << "\n";
         }
 
         std::cout << "Results saved to " << output_csv_path << "\n";
