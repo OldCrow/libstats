@@ -204,7 +204,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   OK; the daily `aide` check overlapped seven distributions in run 3, and
   no candidate from them depends on run 3, so it stands: manifest) is
   kAvx's `new=`, and the candidate is rebuilt (`13220b8`). A/B: CONFIRM
-  42, REFUSE 3, UNTESTED 1; **the three REFUSE rows wait for the user**
+  42, REFUSE 3 (decided: all three take the A/B crossover), UNTESTED 1
+  (InverseGamma CDF, no dispatch change) [I, user, 2026-12-19]
   (runbook, "I's sitting"). No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
@@ -4879,16 +4880,21 @@ From the four L7 results and Z's `pool_wake_bench` run.
    after 1.5–4 min, exit 0, clock check "OK: one clock across the runs"
    (every file within 1.9% of 1.40967 ns per step). One noise burst
    ≥ 10%: `apt-show-versions` 85% (one sample, old_2, 10:59). Judge, 46
-   changed rows: CONFIRM 42, REFUSE 3, UNTESTED 1 (InverseGamma CDF
-   2048→4096, below the fork); no DISPATCH flag. **The REFUSE rows wait
-   for the user [OPEN, user: table value or A/B crossover]** (P/V =
-   forced PARALLEL over VECTORIZED, new files then old; the margin is 0.80):
-   - Beta LogPDF 4096→6144, A/B 8192 (4/4): 1.49/1.50 at 6144,
+   changed rows: CONFIRM 42, REFUSE 3, UNTESTED 1; no DISPATCH flag.
+   UNTESTED is InverseGamma CDF 2048→4096, below the fork: no dispatch
+   change. Below 4096 forced PARALLEL does not fork and times as
+   VECTORIZED (P/V 1.00 at 2048 and 3072 in all four files, AUTO the
+   same under both tables); from 4096 it forks and wins at P/V
+   0.19–0.27 (about 750 ns an element). **The REFUSE rows are decided
+   [user, 2026-12-19]: all three take the A/B crossover** (P/V =
+   forced PARALLEL over VECTORIZED, the new build's two files; the margin
+   is 0.80):
+   - Beta LogPDF 4096→6144, A/B 8192 (4/4): **8192**. 1.49/1.50 at 6144,
      0.83/0.82 at 7168, 0.78/0.80 at 8192, 0.71 and lower from 10000.
-   - ChiSquared PDF 4096→10000, A/B 12288 (10/10; PASS->GAMMA, so AUTO
-     follows Gamma PDF's 10000, CONFIRM): 0.83/0.84 at 8192, 0.81/0.83
+   - ChiSquared PDF 4096→10000, A/B 12288 (10/10): **12288**. PASS->GAMMA, so AUTO
+     follows Gamma PDF's 10000, CONFIRM: 0.83/0.84 at 8192, 0.81/0.83
      at 10000, 0.81/0.81 at 10240, 0.70/0.69 at 12288.
-   - Weibull LogPDF 4096→7168, A/B 10240 (6/6): 1.03/1.06 at 7168,
+   - Weibull LogPDF 4096→7168, A/B 10240 (6/6): **10240**. 1.03/1.06 at 7168,
      0.77/0.83 at 8192, 0.81/0.82 at 10000, 0.78/0.77 at 10240.
    *Time*: K about 3 h 20 min for the capture (62 min a run in
    December) and 2 h 15 min for the A/B; I and Z as step 4 and the A/B
