@@ -4968,9 +4968,12 @@ From the four L7 results and Z's `pool_wake_bench` run.
      12.5), so the library runs that cell exactly as in E4 and E4's
      results stand. I's 7b bundle gives 12.4: still 2 helpers
      (25,000 / 12.4 = 2,016 elements a helper), 1.6% above the 12.21
-     at which it drops to 1 [DERIVED, I, 2026-12-19]; K's 7b cost is
-     still to be read the same way. The release documents say so. Where the costs do
-     move a helper count: K Poisson PDF 4,096 (4 → 3), M LogNormal PDF
+     at which it drops to 1 [DERIVED, I, 2026-12-19]. K's spaced-v2 7b
+     bundle gives 6.82: still 1 helper (3,665 elements a helper), 11.8%
+     above the 6.10 at which it drops to none [DERIVED, K, 2026-12-19].
+     I's spaced-v2 re-capture is to be read the same way. The release
+     documents say so. Where the costs do move a helper count: K Poisson
+     PDF 4,096 (4 → 3; K's 7b cost 24.2 keeps it), M LogNormal PDF
      25,000 (4 → 3), Z Poisson PDF 10,000 and 25,000 (3 → 4, 8 → 11).
    - **Per machine, one quiet sitting, in any order**: each tier reads
      only its own table and costs, Z's bundle already holds the kAvx2
