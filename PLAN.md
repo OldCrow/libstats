@@ -209,6 +209,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   (runbook, "I's sitting"). No order is required; K goes first** (runbook "7b"
   and "K's A/B"). All of it is in
   the "Step 7 runbook" under step 7 of "Pool design — decided".
+  **spaced-v2 (`6b5829a`, 2026-12-19) voids every sitting timed before
+  it** (runbook, "7c"): K's is redone under it and done (`1929533`;
+  REFUSE rows decided; floor spot-check holds). I, Z and M capture and
+  A/B again: M now, I and Z after K [user, 2026-12-19]; I's layout
+  check and options' cost stand.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -4871,6 +4876,50 @@ From the four L7 results and Z's `pool_wake_bench` run.
    6. **A/B** ("Per machine, one quiet sitting" below) against that
       candidate; its log ends with `clock check`, read as in step 4. On
       K that is the rerun with the aligned inputs.
+   *7c: spaced-v2 [user, 2026-12-19; from `6b5829a`].* Both tools time
+   spaced cells with fresh inputs each gap, 100 µs of AVX work at the end
+   of each gap (x86-64 with AVX; Ivy Bridge included), and, on x86-64,
+   the clock pin (physical cores − 1 spinners: Z 15, I and K 3) with the
+   level wait and the 0.2 µs regularity floor (`scripts/PROFILING_METHOD.md`,
+   "spaced-v2"). Nothing to configure: the defaults are the method.
+   Every bundle and A/B timed before it is void (status entry,
+   2026-12-19, "Which sittings spaced-v2 voids").
+   - **Read in every capture and A/B** (`logs/clock_check.txt`, written
+     by both capture scripts and `table_ab_run.sh`): `OK: one clock
+     across the runs`; per run, off the level ≤ 1% (flagged above) and
+     the throughput level within 0.5% of the lowest run's (flagged
+     above); the irregular share is printed, not flagged. Each run's log
+     (`logs/strategy_profile_run<i>.txt`, the A/B's `logs/<run>.err`)
+     shows `Timing method: spaced-v2`, `spaced gap: 2000 us; vector
+     warm-up 100 us; fresh inputs up to n = 16384` (`vector warm-up 0 us` on M)
+     and a `clock pin (end)` line with `waits for the level`. **K's
+     clean figures** (2026-12-19): capture 0.4–0.7% off level, 0.8–1.0%
+     irregular; A/B 0.2–0.5% and 2.1–2.7%; no wait timed out. **The pin,
+     warm-up and level wait are verified on K only: on I and Z a flag,
+     an irregular share well above K's, or a `timed out` count above 0
+     is a finding: stop and report before the A/B.**
+   - **I** (`kAvx`): steps 1, 3, 4, 5 and 6 of the x86-64 sitting above.
+     The layout check and the options' cost stand (layout, not timing),
+     as does L2. After step 5, read the floor spot-check from the new
+     kAvx LogNormal PDF cost ("The floor spot-check needs no sitting"
+     below): 2 helpers at 4,096 while the cost is at least 12.21 ns.
+     The REFUSE decisions of `99c19a7` fall; the new A/B's go to the
+     user.
+   - **Z** (`kAvx512`, and the AVX2-capped bundle as kAvx2's
+     `confirm=`): the whole x86-64 sitting above, steps 1–6 (Z has run
+     none of 7b). For the A/B (manual, below), keep the layout
+     `check_run_clock.py` reads: the four CSVs as `tab_old_1.csv`,
+     `tab_new_1.csv`, … and each run's stderr as `logs/old_1.err`,
+     `logs/new_1.err`, …; then `python scripts/check_run_clock.py
+     tab_*.csv > clock_check.txt` beside the judge.
+   - **M** (`kNeon`): the capture (step 4, `--gate cpu:15`), candidate
+     and A/B; its layout check stands. M gets fresh inputs only (no
+     warm-up, no pin), so its log's pin line reads `clock pin (end):
+     off`.
+   - *Time under spaced-v2* (K, 2026-12-19): capture 3 h 48 min (three
+     runs, level waits and gates included; 3 h 10 min on 2026-12-17),
+     A/B 2 h 21 min (unchanged). Allow I's and Z's captures about 20%
+     more than their last ones.
    **I's sitting [DERIVED, I, 2026-12-19]**: build and L1 at `aed19ab`;
    layout check, capture and candidate as the status entry above
    (bundle `2026-12-19T04-26-44Z_..._sha-ee154c8`, committed `13220b8`).
