@@ -1,0 +1,7 @@
+reference clock, ns per step (median over all files 1.43689); tolerance 3%
+  tab_new_1.csv: 1.43701 (+0.0%); 0 of 252 cells beyond it
+  tab_old_1.csv: 1.43677 (-0.0%); 0 of 252 cells beyond it
+clock pin: after retakes, at most 1% of single-threaded cells off the level; irregular cells reported only; throughput level within 0.5% of the lowest run's
+  tab_new_1.csv: 3 spinners, level 1.43628 (+0.0%), throughput level 0.55762 (+0.00%), 105 single-threaded cells, 9 retakes, 3 off the level (2.9%), 0 irregular (0.0%)  FLAG
+  tab_old_1.csv: 3 spinners, level 1.43604 (-0.0%), throughput level 0.55835 (+0.13%), 105 single-threaded cells, 17 retakes, 1 off the level (1.0%), 5 irregular (4.8%)
+FLAGGED: retake the flagged runs

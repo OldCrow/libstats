@@ -26,7 +26,7 @@
 // Run: table_ab_old --gap-us 2000 > old.csv; table_ab_new --gap-us 2000 > new.csv
 // (columns case,op,n,strategy,ns_per_element,gap_us,ref_step_ns,tput_step_ns;
 // scripts/table_ab_judge.py reads them).
-#include "libstats/core/dispatch_thresholds.h"  // OperationType
+#include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/performance_dispatcher.h"
 #include "libstats/distributions/bernoulli.h"
 #include "libstats/distributions/beta.h"
@@ -57,6 +57,7 @@
 #include "libstats/distributions/weibull.h"
 #include "libstats/libstats.h"  // initialize_performance_systems
 #include "libstats/platform/cpu_detection.h"
+#include "libstats/platform/thread_pool.h"  // ParallelUtils::getGlobalThreadPool
 #include "profile_inputs.h"
 #include "sustained_timing.h"
 
@@ -106,18 +107,22 @@ unsigned defaultPinSpinners() {
 #endif
 }
 
-/// Whether a cell runs on the calling thread alone: a forced strategy says so; AUTO asks the
-/// dispatcher, as the batch call will, with this binary's table.
-template <class D>
-bool singleThreaded(Strategy s, std::size_t n, stats::detail::OperationType op) {
+/// Whether a cell runs on the calling thread alone: a forced strategy says so; for AUTO, one
+/// untimed call shows it, by whether it woke any helper of the global pool. Asking the
+/// dispatcher with the case's own row was wrong for the rows that pass through to another
+/// (Bernoulli to Binomial, ChiSquared and Erlang to Gamma, ...): their batch call dispatches on
+/// the other row, so a cell pinned as single-threaded ran on the pool beside busy spinners
+/// (I, 2026-12-20, docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin).
+template <class F>
+bool singleThreaded(Strategy s, F&& call) {
     if (s == Strategy::FORCE_PARALLEL)
         return false;
     if (s != Strategy::AUTO)
         return true;
-    static const stats::detail::PerformanceDispatcher dispatcher;
-    return dispatcher.selectStrategy(n, D::kDistributionType, op,
-                                     stats::detail::SystemCapabilities::current()) !=
-           stats::detail::Strategy::PARALLEL;
+    const stats::ThreadPool& pool = stats::ParallelUtils::getGlobalThreadPool();
+    const std::size_t before = pool.getSubmittedTaskCount();
+    call();
+    return pool.getSubmittedTaskCount() == before;
 }
 
 template <class F, class G>
@@ -174,22 +179,17 @@ void bench(const char* name, const D& d) {
                 std::vector<double> y(n);
                 const std::span<double> ys(y);
                 const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';
-                using Op = stats::detail::OperationType;
-                const Op op_type = o == 'p' ? Op::PDF : o == 'l' ? Op::LOG_PDF : Op::CDF;
-                const bool single = singleThreaded<D>(f.strategy, n, op_type);
-                row(name, op, n, f.name,
-                    nsPer(
-                        n, single,
-                        [&] {
-                            if (o == 'p')
-                                d.getProbability(xs, ys, hint);
-                            else if (o == 'l')
-                                d.getLogProbability(xs, ys, hint);
-                            else
-                                d.getCumulativeProbability(xs, ys, hint);
-                            sink = sink + y[n / 2];
-                        },
-                        refill));
+                const auto call = [&] {
+                    if (o == 'p')
+                        d.getProbability(xs, ys, hint);
+                    else if (o == 'l')
+                        d.getLogProbability(xs, ys, hint);
+                    else
+                        d.getCumulativeProbability(xs, ys, hint);
+                    sink = sink + y[n / 2];
+                };
+                const bool single = singleThreaded(f.strategy, call);
+                row(name, op, n, f.name, nsPer(n, single, call, refill));
             }
         }
     }

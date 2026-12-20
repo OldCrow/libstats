@@ -1,0 +1,12 @@
+spinners 3  pinned latency level 1.43604  tput level 0.55811
+  after busyGap(1000) [level ctx]      0.55811  +0.000
+  after nothing (back to back)         0.55737  -0.001
+  after scalar exp x200 (~2us)         0.55957  +0.003
+  after scalar exp x5000 (~50us)       0.55762  -0.001
+  after AVX warm 100us                 0.55786  -0.000
+  after stream 32KiB                   0.55786  -0.000
+  after stream 4MiB                    0.55835  +0.000
+  after busyGap(1000) again            0.55811  +0.000
+  timeCellSpaced noop          tput 0.55811 +0.000  ref 1.43604
+  timeCellSpaced scalar exp    tput 0.55835 +0.000  ref 1.43604
+  timeCell (back to back)      tput 0.55933 +0.002  ref 1.43628

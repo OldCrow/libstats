@@ -86,6 +86,19 @@
     #endif
 #endif
 
+// One copy of each reference function, at a fixed alignment. Inlined, every caller got its own
+// copy of the loop at its own address, and the throughput loop's speed depends on that placement
+// (I, Ivy Bridge: 0.42 against 0.59 ns per step for two copies of the same loop; 2026-12-20,
+// docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin). The level, the level-wait probes and every
+// cell must time the same code, and the A/B's two binaries the same placement.
+#if defined(__GNUC__) || defined(__clang__)
+    #define LIBSTATS_BENCH_REF_FN __attribute__((noinline, aligned(64)))
+#elif defined(_MSC_VER)
+    #define LIBSTATS_BENCH_REF_FN __declspec(noinline)
+#else
+    #define LIBSTATS_BENCH_REF_FN
+#endif
+
 namespace bench_timing {
 
 /// An environment variable's value, empty when unset. The Windows CRT deprecates std::getenv, and
@@ -145,7 +158,7 @@ inline constexpr int kRefSteps = 4096;
 /// One reference-clock sample: ns per step of a dependent xorshift-multiply chain (shift, xor,
 /// 64-bit multiply: about 5 cycles). Not an LCG: a compiler steps an affine recurrence several at
 /// a time (AppleClang 15 ran one at half a cycle a step), which a nonlinear step prevents.
-inline double refStepNs() {
+LIBSTATS_BENCH_REF_FN inline double refStepNs() {
     using clk = std::chrono::steady_clock;
     static volatile std::uint64_t sink = 0;
     std::uint64_t a = sink | 1;
@@ -162,7 +175,7 @@ inline double refStepNs() {
 /// on the same physical core (SMT) barely slows it (K: 1.441 against 1.444 ns); four chains keep
 /// the multiplier busy, so a busy sibling slows them 1.4x (2026-12-18). The clock pin retakes a
 /// cell when either reference is off its level.
-inline double tputStepNs() {
+LIBSTATS_BENCH_REF_FN inline double tputStepNs() {
     using clk = std::chrono::steady_clock;
     static volatile std::uint64_t sink = 0;
     std::uint64_t a = sink | 1, b = a + 2, c = a + 4, d = a + 6;

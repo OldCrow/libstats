@@ -226,7 +226,22 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   warm-up is not the cause (the same with it off). A capture as it stands
   would be FLAGGED and add about 4.6 h of waits a run.
   `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`. No quiet run has
-  started.
+  started. **Cause found, fixes uncommitted [DERIVED, I, 2026-12-20; OPEN,
+  user: commit]**: (1) `refStepNs`/`tputStepNs` were `inline`, so every
+  caller (the pin's constructor, `waitForLevel`, each distribution's
+  `timeCellSpaced`) had its own copy of the loop, and on Ivy Bridge the
+  throughput loop's speed depends on the copy (0.42 against 0.59 ns a
+  step); fix: one copy, `noinline` and 64-byte aligned. The Uniform smoke
+  then reads 0 of 168 off the level, 109 s. (2) `table_ab_bench` pinned
+  AUTO cells of pass-through rows (Bernoulli, ChiSquared, Erlang,
+  Geometric, Cauchy LogPDF, InverseGamma PDF/LogPDF) from the row's own
+  value while the call ran on the pool by the parent's; fix: one untimed
+  call, pinned only if it woke no pool helper. `strategy_profile` times no
+  AUTO, so captures were not affected by (2). K's and M's spaced-v2
+  bundles: the timed calls never used the reference loops (M runs without
+  the pin), and the judge uses no AUTO timing for pass-through rows, so
+  both stand unless the user decides otherwise. Z needs both fixes before
+  its sitting.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
