@@ -1,0 +1,318 @@
+diff --git a/tests/code_layout_guard.cpp b/tests/code_layout_guard.cpp
+index 389bb25e..80fa8f45 100644
+--- a/tests/code_layout_guard.cpp
++++ b/tests/code_layout_guard.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <map>
+ #include <string>
+ #include <vector>
+@@ -35,10 +36,21 @@ bool runProbe(const std::string& exe, std::map<std::string, double>& out) {
+     if (pipe == nullptr) {
+         return false;
+     }
+-    char name[128];
+-    double value = 0.0;
+-    while (std::fscanf(pipe, "%127s %lf", name, &value) == 2) {
+-        out[name] = value;
++    // One "name value" pair a line. fgets and strtod, not fscanf: the MSVC CRT deprecates the
++    // scanf family under clang-cl, and the build is warning-free.
++    char line[256];
++    while (std::fgets(line, sizeof line, pipe) != nullptr) {
++        const std::string s(line);
++        const std::size_t sp = s.find(' ');
++        if (sp == 0 || sp == std::string::npos) {
++            break;
++        }
++        char* end = nullptr;
++        const double value = std::strtod(s.c_str() + sp + 1, &end);
++        if (end == s.c_str() + sp + 1) {
++            break;
++        }
++        out[s.substr(0, sp)] = value;
+     }
+     return pclose(pipe) == 0 && !out.empty();
+ }
+diff --git a/tests/code_layout_probe.cpp b/tests/code_layout_probe.cpp
+index a99a5f53..2986803b 100644
+--- a/tests/code_layout_probe.cpp
++++ b/tests/code_layout_probe.cpp
+@@ -13,6 +13,8 @@
+ #include "libstats/distributions/laplace.h"
+ #include "libstats/distributions/uniform.h"
+ 
++#include "../tools/bench/bench_buffers.h"
++
+ #include <algorithm>
+ #include <chrono>
+ #include <cstdint>
+@@ -40,7 +42,13 @@ double nsSince(Clock::time_point t0) {
+ }
+ 
+ // Nanoseconds per step of a dependent LCG chain (a multiply and an add per step): a fixed number
+-// of cycles per step, so its time tracks the clock.
++// of cycles per step, so its time tracks the clock. One copy, not one inlined into each measure()
++// instantiation: a copy's speed can depend on its address (tools/bench/sustained_timing.h).
++#if defined(__GNUC__) || defined(__clang__)
++__attribute__((noinline, aligned(64)))
++#elif defined(_MSC_VER)
++__declspec(noinline)
++#endif
+ double refStepNs() {
+     std::uint64_t a = g_sink + 1;
+     const auto t0 = Clock::now();
+@@ -76,7 +84,11 @@ void measure(const char* name, Call call) {
+ int main() {
+     libstats_layout_pad();
+ 
+-    std::vector<double> unit(kCount), wide(kCount), positive(kCount), out(kCount);
++    // Each input with its own output, half a page past the input's page offset
++    // (tools/bench/bench_buffers.h): heap vectors let the allocator decide 4K aliasing per
++    // process, which on Z (Zen 4) made this probe's kernels bimodal from run to run.
++    bench_buffers::InOut ub(kCount), wb(kCount), pb(kCount);
++    const std::span<double> unit = ub.in(), wide = wb.in(), positive = pb.in();
+     std::uint64_t s = 42;
+     for (std::size_t i = 0; i < kCount; ++i) {
+         s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+@@ -85,7 +97,7 @@ int main() {
+         wide[i] = 20.0 * u - 10.0;
+         positive[i] = 5.0 * u;
+     }
+-    const std::span<double> y(out);
++    const std::span<double> yu = ub.out(), yw = wb.out(), yp = pb.out();
+     const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+ 
+     const auto cauchy = stats::CauchyDistribution::create(0.0, 1.0).unwrap();
+@@ -95,13 +107,13 @@ int main() {
+     const auto laplace = stats::LaplaceDistribution::create(0.0, 1.0).unwrap();
+     const std::span<const double> u(unit), w(wide), p(positive);
+ 
+-    measure("cauchy_pdf", [&] { cauchy.getProbability(w, y, vec); });
+-    measure("uniform_pdf", [&] { uniform.getProbability(u, y, vec); });
+-    measure("uniform_logpdf", [&] { uniform.getLogProbability(u, y, vec); });
+-    measure("uniform_cdf", [&] { uniform.getCumulativeProbability(u, y, vec); });
+-    measure("exponential_logpdf", [&] { expo.getLogProbability(p, y, vec); });
+-    measure("gaussian_logpdf", [&] { gauss.getLogProbability(w, y, vec); });
+-    measure("laplace_logpdf", [&] { laplace.getLogProbability(w, y, vec); });
++    measure("cauchy_pdf", [&] { cauchy.getProbability(w, yw, vec); });
++    measure("uniform_pdf", [&] { uniform.getProbability(u, yu, vec); });
++    measure("uniform_logpdf", [&] { uniform.getLogProbability(u, yu, vec); });
++    measure("uniform_cdf", [&] { uniform.getCumulativeProbability(u, yu, vec); });
++    measure("exponential_logpdf", [&] { expo.getLogProbability(p, yp, vec); });
++    measure("gaussian_logpdf", [&] { gauss.getLogProbability(w, yw, vec); });
++    measure("laplace_logpdf", [&] { laplace.getLogProbability(w, yw, vec); });
+ 
+     return 0;
+ }
+diff --git a/tools/bench/sustained_timing.h b/tools/bench/sustained_timing.h
+index 68d4dedd..9e3153b2 100644
+--- a/tools/bench/sustained_timing.h
++++ b/tools/bench/sustained_timing.h
+@@ -36,7 +36,9 @@
+ // limit, the clock a PARALLEL cell runs at; it parks them for multi-threaded cells. With every
+ // physical core busy, a background wakeup must share a core (SMT), sometimes the measuring
+ // thread's, which the latency reference cannot see; a throughput reference (tputStepNs) can. A
+-// pinned cell with either reference off its pinned level is retaken.
++// pinned cell with either reference off its pinned level is retaken. Where the spinners make the
++// clock flap instead of holding it (Z, a 6-core laptop part: two levels 1.5x apart), the pin
++// stands down at start and says so (ClockPin's constructor).
+ //
+ // Slow-call episodes. In spaced timing on K, 15-20% of calls run 1.3-3x slow, in episodes of up
+ // to about 100 ms, with or without the pin; the throughput reference rises during many of them,
+@@ -435,22 +437,52 @@ class ClockPin {
+         if (spinners == 0)
+             return;
+         hold(true);
+-        // The pinned level: 200 samples, 1 ms apart, after 200 ms to settle.
++        // The pinned level: kLevelGroups medians of 5 samples, 1 ms apart, after 200 ms to settle.
+         busyGap(200000.0);
+-        std::vector<double> ref, tput;
+-        for (int i = 0; i < 200; ++i) {
+-            ref.push_back(refStepNs());
+-            tput.push_back(tputStepNs());
+-            busyGap(1000.0);
++        std::vector<double> ref, tput, ref_groups, tput_groups;
++        for (int g = 0; g < kLevelGroups; ++g) {
++            std::vector<double> r, t;
++            for (int i = 0; i < 5; ++i) {
++                r.push_back(refStepNs());
++                t.push_back(tputStepNs());
++                busyGap(1000.0);
++            }
++            ref.insert(ref.end(), r.begin(), r.end());
++            tput.insert(tput.end(), t.begin(), t.end());
++            ref_groups.push_back(medianOf(r));
++            tput_groups.push_back(medianOf(t));
+         }
+         reference_ns_ = medianOf(ref);
+         tput_reference_ns_ = medianOf(tput);
++        // Stand down where the spinners do not hold the clock. On Z (Ryzen 7 7445HS, 6 cores,
++        // 5 spinners) the held clock flaps between two levels 1.5x apart within a second, while
++        // parked it holds within 1% (2026-12-20); the level waits then chase a level that keeps
++        // moving (a Uniform and Gaussian smoke: 13-18 of 18 cells off the level, 870-1340 s of
++        // waits, against 7-16 s pin off). A pin that cannot hold a level only costs time.
++        CellTiming g;
++        std::size_t off = 0;
++        for (std::size_t i = 0; i < ref_groups.size(); ++i) {
++            g.ref_step_ns = ref_groups[i];
++            g.tput_step_ns = tput_groups[i];
++            off += onLevel(g) ? 0 : 1;
++        }
++        held_off_share_ = static_cast<double>(off) / static_cast<double>(ref_groups.size());
++        if (held_off_share_ > kMaxHeldOffShare)
++            standDown();
+     }
+     ~ClockPin() { stopAndJoin(); }
+     ClockPin(const ClockPin&) = delete;
+     ClockPin& operator=(const ClockPin&) = delete;
+ 
++    /// The level check at start: kLevelGroups medians of 5 samples with the spinners held. More
++    /// than kMaxHeldOffShare of them off the level and the pin stands down (spinners joined,
++    /// cells timed as with 0 spinners), and report() says so.
++    static constexpr int kLevelGroups = 200;
++    static constexpr double kMaxHeldOffShare = 0.10;
++
+     bool active() const { return !threads_.empty(); }
++    bool stoodDown() const { return stood_down_; }
++    double heldOffShare() const { return held_off_share_; }
+     unsigned spinners() const { return static_cast<unsigned>(threads_.size()); }
+     double referenceNs() const { return reference_ns_; }
+     double tputReferenceNs() const { return tput_reference_ns_; }
+@@ -477,10 +509,10 @@ class ClockPin {
+     /// Both references within `tol` of their pinned levels: the latency one sees the clock, the
+     /// throughput one also a busy SMT sibling.
+     bool onLevel(const CellTiming& t) const {
+-        const auto near = [&](double v, double level) {
++        const auto within = [&](double v, double level) {
+             return v >= level * (1.0 - tol_) && v <= level * (1.0 + tol_);
+         };
+-        return near(t.ref_step_ns, reference_ns_) && near(t.tput_step_ns, tput_reference_ns_);
++        return within(t.ref_step_ns, reference_ns_) && within(t.tput_step_ns, tput_reference_ns_);
+     }
+ 
+     /// Times one cell with `time()` (a call that returns CellTiming). A single-threaded cell runs
+@@ -555,7 +587,13 @@ class ClockPin {
+         while (run < kLevelRun) {
+             if (waited_s() >= kLevelWaitS) {
+                 ++level_wait_timeouts_;
+-                break;
++                // A level the clock does not return to within a minute is not a level: the start
++                // check can pass while the clock happens to sit still (Z: 1 run in 12, which then
++                // ran 1.5x slow for 1,067 s), so the first timed-out wait also stands the pin down.
++                level_wait_s_ += waited_s();
++                stood_down_after_cells_ = pinned_cells_;
++                standDown();
++                return;
+             }
+             busyGap(kLevelPollUs);
+             std::vector<double> ref, tput;
+@@ -574,6 +612,20 @@ class ClockPin {
+     /// One line for a log: spinners, the pinned level, and the retake counts.
+     void report(std::FILE* f, const char* when) const {
+         if (!active()) {
++            if (stood_down_ && stood_down_after_cells_ > 0)
++                std::fprintf(f,
++                             "clock pin (%s): stood down after %zu pinned cells, a level wait "
++                             "timed out (%.0f s; level %.5f ns/step, tol %.1f%%): the spinners do "
++                             "not hold this clock\n",
++                             when, stood_down_after_cells_, kLevelWaitS, reference_ns_,
++                             tol_ * 100.0);
++            else if (stood_down_)
++                std::fprintf(f,
++                             "clock pin (%s): stood down, %.0f%% of held level samples off the "
++                             "level (%.5f ns/step, tol %.1f%%; limit %.0f%%): the spinners do not "
++                             "hold this clock\n",
++                             when, held_off_share_ * 100.0, reference_ns_, tol_ * 100.0,
++                             kMaxHeldOffShare * 100.0);
+             std::fprintf(f,
+                          "clock pin (%s): off; %zu single-threaded cells, %zu retakes, %zu "
+                          "irregular after 3 tries (median/min > %.2f and median - min > %.0f "
+@@ -596,6 +648,12 @@ class ClockPin {
+     }
+ 
+    private:
++    void standDown() {
++        stopAndJoin();
++        threads_.clear();
++        stood_down_ = true;
++    }
++
+     void stopAndJoin() {
+         {
+             std::lock_guard<std::mutex> lk(m_);
+@@ -633,6 +691,9 @@ class ClockPin {
+     }
+ 
+     double tol_;
++    bool stood_down_ = false;
++    std::size_t stood_down_after_cells_ = 0;  // 0: at start, by the level check
++    double held_off_share_ = 0.0;
+     double reference_ns_ = 0.0;
+     double tput_reference_ns_ = 0.0;
+     std::size_t retakes_ = 0, off_level_ = 0, irregular_ = 0, pinned_cells_ = 0;
+diff --git a/tools/bench/table_ab_bench.cpp b/tools/bench/table_ab_bench.cpp
+index 9bd165da..88b0b6d3 100644
+--- a/tools/bench/table_ab_bench.cpp
++++ b/tools/bench/table_ab_bench.cpp
+@@ -58,6 +58,7 @@
+ #include "libstats/libstats.h"  // initialize_performance_systems
+ #include "libstats/platform/cpu_detection.h"
+ #include "libstats/platform/thread_pool.h"  // ParallelUtils::getGlobalThreadPool
++#include "bench_buffers.h"
+ #include "profile_inputs.h"
+ #include "sustained_timing.h"
+ 
+@@ -167,7 +168,11 @@ void bench(const char* name, const D& d) {
+         const std::vector<double> drawn = profile_inputs::make(name, n, gen);
+         for (const char* op : {"pdf", "logpdf", "cdf"}) {
+             for (const Forced& f : kStrategies) {
+-                std::vector<double> x(drawn);
++                // One block, the output half a page past the input's page offset
++                // (bench_buffers.h): two heap vectors let the allocator decide 4K aliasing.
++                bench_buffers::InOut buffers(n);
++                const std::span<double> x = buffers.in();
++                std::copy(drawn.begin(), drawn.end(), x.begin());
+                 const std::span<const double> xs(x);
+                 const auto refill = [&] {
+                     if (n > refill_max)
+@@ -176,7 +181,7 @@ void bench(const char* name, const D& d) {
+                     std::copy(fresh.begin(), fresh.end(), x.begin());
+                 };
+                 const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
+-                std::vector<double> y(n);
++                const std::span<double> y = buffers.out();
+                 const std::span<double> ys(y);
+                 const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';
+                 const auto call = [&] {
+diff --git a/tools/strategy_profile.cpp b/tools/strategy_profile.cpp
+index e6977fee..defb8847 100644
+--- a/tools/strategy_profile.cpp
++++ b/tools/strategy_profile.cpp
+@@ -23,6 +23,7 @@
+  * that caller, so its tables are captured in this mode.
+  */
+ 
++#include "bench/bench_buffers.h"
+ #include "bench/profile_inputs.h"
+ #include "bench/sustained_timing.h"
+ #include "libstats/distributions/beta.h"
+@@ -305,10 +306,13 @@ class StrategyProfiler {
+                                                 const std::vector<double>& input_values,
+                                                 ProfileOperation operation,
+                                                 Strategy strategy) const {
+-        std::vector<double> inputs(input_values);
+-        std::vector<double> output_values(input_values.size());
++        // One block, the output half a page past the input's page offset (bench_buffers.h): two
++        // heap vectors let the allocator decide 4K aliasing, per process.
++        bench_buffers::InOut buffers(input_values.size());
++        const std::span<double> inputs = buffers.in();
++        std::copy(input_values.begin(), input_values.end(), inputs.begin());
+         std::span<const double> input_span(inputs);
+-        std::span<double> output_span(output_values);
++        std::span<double> output_span = buffers.out();
+ 
+         const auto call = [&] {
+             perform_operation(distribution, input_span, output_span, operation, strategy);

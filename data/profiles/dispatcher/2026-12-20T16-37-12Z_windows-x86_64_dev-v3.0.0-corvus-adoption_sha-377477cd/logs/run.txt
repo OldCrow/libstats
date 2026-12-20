@@ -1,0 +1,25 @@
+2026-12-20 11:37:12 ==== capture 2026-12-20T16-37-12Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-377477cd runs=3 gap_us=2000 large=False dirty=6 cap=AVX2 smoke=False
+2026-12-20 11:37:13 cpu=AMD Ryzen 7 7445HS w/ Radeon 740M Graphics os=10.0.26300 power=6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+2026-12-20 11:37:26 run 1 gate cpu=55.6%,59.4% waiting
+2026-12-20 11:37:56 run 1 gate cpu=10.6%,7.7% waiting
+2026-12-20 11:38:26 run 1 gate cpu=8%,7.2% waiting
+2026-12-20 11:38:56 run 1 gate cpu=6.5%,3.8% quiet
+2026-12-20 11:39:06 clock[run1] ms/pass=127.2/127.1
+2026-12-20 11:39:33 run 1 warm-up 25s discarded
+2026-12-20 11:39:33 run 1 start (set=True ok=True control=1 state=0)
+2026-12-20 12:36:35 run 1 end exit=0 csv_lines=6805 3,422s
+2026-12-20 12:36:45 run 2 gate cpu=11.6%,10.4% waiting
+2026-12-20 12:37:15 run 2 gate cpu=15.4%,4.8% waiting
+2026-12-20 12:37:45 run 2 gate cpu=2.8%,2.3% quiet
+2026-12-20 12:37:56 clock[run2] ms/pass=127.0/126.9
+2026-12-20 12:38:21 run 2 warm-up 25s discarded
+2026-12-20 12:38:21 run 2 start (set=True ok=True control=1 state=0)
+2026-12-20 13:35:33 run 2 end exit=0 csv_lines=6805 3,432s
+2026-12-20 13:35:44 run 3 gate cpu=4%,3.9% quiet
+2026-12-20 13:35:54 clock[run3] ms/pass=126.9/127.0
+2026-12-20 13:36:19 run 3 warm-up 25s discarded
+2026-12-20 13:36:19 run 3 start (set=True ok=True control=1 state=0)
+2026-12-20 14:33:39 run 3 end exit=0 csv_lines=6805 3,440s
+2026-12-20 14:33:49 clock[after] ms/pass=127.0/127.1
+2026-12-20 14:33:54 ==== capture end exit=0 cpu=4%
+2026-12-20 14:33:56 clock check exit=0 -> logs\clock_check.txt: OK: one clock across the runs

@@ -1,0 +1,21 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-20T16-37-12Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-377477cd
+Captured at (UTC): 2026-12-20T16-37-12Z (script start; runs began 16:39Z, 17:38Z, 18:36Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end, clock probe)
+- logs/noise_run<i>.txt            (other processes' CPU, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.ps1: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, opted out of power throttling, display held on.
+- [Add: machine, compiler, dependencies, quiet record, run-to-run spread.]

@@ -226,8 +226,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   warm-up is not the cause (the same with it off). A capture as it stands
   would be FLAGGED and add about 4.6 h of waits a run.
   `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`. No quiet run has
-  started. **Cause found, fixes uncommitted [DERIVED, I, 2026-12-20; OPEN,
-  user: commit]**: (1) `refStepNs`/`tputStepNs` were `inline`, so every
+  started. **Cause found, fixes committed in `377477c` [DERIVED, I,
+  2026-12-20]**: (1) `refStepNs`/`tputStepNs` were `inline`, so every
   caller (the pin's constructor, `waitForLevel`, each distribution's
   `timeCellSpaced`) had its own copy of the loop, and on Ivy Bridge the
   throughput loop's speed depends on the copy (0.42 against 0.59 ns a
@@ -242,6 +242,47 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the pin), and the judge uses no AUTO timing for pass-through rows, so
   both stand unless the user decides otherwise. Z needs both fixes before
   its sitting.
+  **Placement rule [DERIVED, Z, 2026-12-20; OPEN, user: adopt]**: a bench
+  fixes the placement of everything it times, code and data; it never
+  leaves it to the linker or the heap. Three effects of one kind, on
+  Intel and AMD alike: the reference loops' code (I 1.4×, Z 1.8× between
+  two binaries; fixed in `377477c`), kernel code alignment (K, JCC;
+  `cmake/CodeLayout.cmake`), and input/output buffers (4K aliasing: I
+  2026-11-24, `erf` 1.5×; Z now). **Z's findings, fixes committed in
+  `63f3d74` [DERIVED, Z, 2026-12-20]**: (1) *Buffers.* Two heap
+  vectors put the output 32 or 64 bytes past the input modulo 4 KiB,
+  per process; at 64, Gaussian LogPDF ran up to 3.4× slow (15 of 17
+  processes; 0 of 23 at 32; fixed and arena placements never), at AVX2
+  as at AVX-512. Fix: `tools/bench/bench_buffers.h` (one page-aligned
+  block, the output half a page past the input's page offset;
+  `LIBSTATS_BENCH_OUT_OFFSET` to sweep), used by `strategy_profile`,
+  `table_ab_bench` and the layout probe (its reference loop also made
+  `noinline`). The layout check, 3 of 3 failing before, passes 7 of 7
+  (on and off trees; Z needs no layout options). (2) *Pin.* On Z (Ryzen 7
+  7445HS, 6 cores) 5 spinners make the clock flap between two levels
+  1.5× apart within a second (parked: steady within 1%); the as-shipped
+  smoke spent 870–1,340 s in level waits per run, 13–18 of 18 cells off.
+  Fix: `ClockPin` stands down at start when more than 10% of its 200
+  held level groups are off the level, and on the first level wait that
+  times out (one start check in 12 passed and that run then ran 1.5×
+  slow). Z stands down every time; the log says so. (3) `table_ab_bench`
+  did not compile on Windows after `377477c` (`near`, a `minwindef.h`
+  macro, in `onLevel`; renamed). (4) `scripts/table_ab_run.ps1`, the
+  Windows A/B: smoke-tested (`-Table kAvx512 -Smoke`, both builds 0
+  warnings, judge and clock check OK). (5) The fscanf deprecation fix in
+  `tests/code_layout_guard.cpp`. (6) Z's timing needs the Aura
+  Wallpaper Service off (a full core; CPU 14–30% idle with it, 2–7%
+  without). (7) Reconfiguring `build-clangcl` does not print the "Code
+  layout:" status line, though the flags are applied (cache and
+  `build.ninja`); cosmetic, not traced. **OPEN, user: per-call temp buffers in
+  the library.** Eleven batch kernels heap-allocate a temporary per
+  call (Beta, Cauchy, Gamma, Gumbel, InverseGamma, Laplace, Logistic,
+  LogNormal, Rayleigh, Weibull; `log_space_ops`), e.g.
+  `src/laplace.cpp:601`; its placement is a per-process draw too. With
+  the bench fixed, Laplace LogPDF still reads 4.8 or 27.8 units by
+  process (9 of 20; earlier at a fixed bench address too), consistent
+  with the temp buffer, not yet proven. A caller would see the same, and
+  captures of those families carry it.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -4909,7 +4950,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    *7c: spaced-v2 [user, 2026-12-19; from `6b5829a`].* Both tools time
    spaced cells with fresh inputs each gap, 100 µs of AVX work at the end
    of each gap (x86-64 with AVX; Ivy Bridge included), and, on x86-64,
-   the clock pin (physical cores − 1 spinners: Z 15, I and K 3) with the
+   the clock pin (physical cores − 1 spinners: Z 5, I and K 3; on Z the pin stands
+   down, status entry 2026-12-20) with the
    level wait and the 0.2 µs regularity floor (`scripts/PROFILING_METHOD.md`,
    "spaced-v2"). Nothing to configure: the defaults are the method.
    Every bundle and A/B timed before it is void (status entry,
@@ -4940,7 +4982,22 @@ From the four L7 results and Z's `pool_wake_bench` run.
      `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`).
    - **Z** (`kAvx512`, and the AVX2-capped bundle as kAvx2's
      `confirm=`): the whole x86-64 sitting above, steps 1–6 (Z has run
-     none of 7b). For the A/B (manual, below), keep the layout
+     none of 7b). **Captured 2026-12-20 as evidence only [Z; OPEN,
+     user]**: both bundles on a dirty tree (the fixes, since committed in `63f3d74`, in the
+     status entry; `logs/fixes.patch` in each bundle), pin standing
+     down; not for `TABLES_V300` until the fixes are committed and the
+     temp-buffer question is settled. Result [DERIVED, Z]: bundles
+     `2026-12-20T11-42-15Z` (kAvx512) and `2026-12-20T16-37-12Z`
+     (AVX2-capped); clock check OK in both, the pin stood down in 6 of
+     6 runs (25–100% held samples off), 0 cells off the level, 3.3–4.3%
+     irregular. Run-to-run spread over cells ≥ 5 µs: median about
+     1.01–1.04 per family; >1.1 in 689 of 5676 (kAvx512) and 638 of
+     5788 (AVX2); >1.5 in 22 and 14. Laplace AVX2 is the outlier
+     (median 1.099, 101 of 203 cells >1.1, 81 of them in run 1,
+     SCALAR rows included), so Laplace's process mode is not the
+     library temp buffer alone. The rest scatter across runs and sit
+     mostly in PARALLEL and large-batch rows. No candidate, no A/B yet; the
+     Windows A/B is `scripts/table_ab_run.ps1`. For the A/B (manual, below), keep the layout
      `check_run_clock.py` reads: the four CSVs as `tab_old_1.csv`,
      `tab_new_1.csv`, … and each run's stderr as `logs/old_1.err`,
      `logs/new_1.err`, …; then `python scripts/check_run_clock.py
@@ -5440,7 +5497,7 @@ From the four L7 results and Z's `pool_wake_bench` run.
        "clock pin (end)" line with "waits for the level", and run
        `check_run_clock.py --bundle` on the bundle. The pin, the AVX
        warm-up and the level wait are verified on K only: on Z (Zen 4,
-       15 spinners by default) and I (Ivy Bridge, AVX1) a flag or an
+       5 spinners by default; the pin stands down there) and I (Ivy Bridge, AVX1) a flag or an
        irregular share well above K's 0.7–1.3% is a finding to report
        before the A/B. table_ab_run.sh's clock check
        (`clock_check.txt`) reads the pin lines too.

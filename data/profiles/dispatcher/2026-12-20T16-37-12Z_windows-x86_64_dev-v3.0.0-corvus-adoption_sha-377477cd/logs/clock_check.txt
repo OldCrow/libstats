@@ -1,0 +1,9 @@
+reference clock, ns per step (median over all files 1.04981); tolerance 3%
+  strategy_profile_run1.csv: 1.04981 (+0.0%); 16 of 6804 cells beyond it
+  strategy_profile_run2.csv: 1.04981 (+0.0%); 42 of 6804 cells beyond it
+  strategy_profile_run3.csv: 1.04981 (+0.0%); 23 of 6804 cells beyond it
+clock pin: after retakes, at most 1% of single-threaded cells off the level; irregular cells reported only; throughput level within 0.5% of the lowest run's
+  strategy_profile_run1.csv: pin off, 4536 single-threaded cells, 427 retakes, 0 off the level (0.0%), 151 irregular (3.3%)
+  strategy_profile_run2.csv: pin off, 4536 single-threaded cells, 452 retakes, 0 off the level (0.0%), 168 irregular (3.7%)
+  strategy_profile_run3.csv: pin off, 4536 single-threaded cells, 471 retakes, 0 off the level (0.0%), 171 irregular (3.8%)
+OK: one clock across the runs
