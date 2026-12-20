@@ -103,7 +103,7 @@ TABLES_V300 = OrderedDict([
                      fork=8192, fork_zone=8192, confirm=None, machine="Z (Zen 4, clang-cl)",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
                      rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
-    ("kAvx2",   dict(new="2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6",
+    ("kAvx2",   dict(new="2026-12-19T19-01-46Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-7a37440",
                      prev="2026-10-13T13-11-55Z_darwin-x86_64_dev-v2.4.2_sha-d1adc95",
                      fork=4096, fork_zone=6144,
                      confirm="2026-12-14T03-38-09Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a",

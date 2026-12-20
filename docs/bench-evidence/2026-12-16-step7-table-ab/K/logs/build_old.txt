@@ -36,6 +36,7 @@ Call Stack (most recent call first):
 --   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_avx2.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
 -- macOS detected with GCD available - TBB detection skipped (GCD preferred)
 --   To force TBB usage on macOS, set -DLIBSTATS_FORCE_TBB=ON
+-- Code layout: -mbranches-within-32B-boundaries;-falign-loops=64
 -- Release build (AppleClang): Optimized for performance
 -- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1;LIBSTATS_HAS_AVX2=1
 -- Test infrastructure disabled
@@ -45,7 +46,7 @@ Call Stack (most recent call first):
 --   C++ Standard: 20
 --   Build Type: Release
 --   Testing: Disabled
--- Configuring done (12.3s)
+-- Configuring done (12.1s)
 -- Generating done (0.1s)
 -- Build files have been written to: /Users/wolfman/Development/libstats/.claude/worktrees/workplan-dependency-sync-5fc6c7/build-ab/old
 ninja: no work to do.

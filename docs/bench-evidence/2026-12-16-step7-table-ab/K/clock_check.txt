@@ -1,0 +1,11 @@
+reference clock, ns per step (median over all files 1.44092); tolerance 3%
+  tab_new_1.csv: 1.44092 (+0.0%); 112 of 4032 cells beyond it
+  tab_new_2.csv: 1.44092 (+0.0%); 116 of 4032 cells beyond it
+  tab_old_1.csv: 1.44092 (+0.0%); 135 of 4032 cells beyond it
+  tab_old_2.csv: 1.44092 (+0.0%); 126 of 4032 cells beyond it
+clock pin: after retakes, at most 1% of single-threaded cells off the level; irregular cells reported only; throughput level within 0.5% of the lowest run's
+  tab_new_1.csv: 3 spinners, level 1.44092 (+0.0%), throughput level 0.38721 (+0.06%), 2122 single-threaded cells, 313 retakes, 4 off the level (0.2%), 58 irregular (2.7%)
+  tab_new_2.csv: 3 spinners, level 1.44043 (-0.0%), throughput level 0.38696 (+0.00%), 2122 single-threaded cells, 283 retakes, 6 off the level (0.3%), 47 irregular (2.2%)
+  tab_old_1.csv: 3 spinners, level 1.44165 (+0.1%), throughput level 0.38745 (+0.13%), 2013 single-threaded cells, 309 retakes, 6 off the level (0.3%), 47 irregular (2.3%)
+  tab_old_2.csv: 3 spinners, level 1.44067 (-0.0%), throughput level 0.38721 (+0.06%), 2013 single-threaded cells, 292 retakes, 10 off the level (0.5%), 43 irregular (2.1%)
+OK: one clock across the runs

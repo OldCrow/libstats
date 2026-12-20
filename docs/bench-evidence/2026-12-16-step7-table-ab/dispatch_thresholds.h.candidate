@@ -453,16 +453,16 @@ constexpr ArchTable kAvx = {{
 // A row marked "2026-10-14:" names its old and new values; the prose after the marker
 // predates the re-derivation and describes the older measurement.
 // 2026-12-16: rows re-derived at the v3.0.0 step 7 head from the spaced bundle (gap 2000 us)
-// 2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6
+// 2026-12-19T19-01-46Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-7a37440
 // by scripts/derive_threshold_rows.py (PLAN.md step 7: margin 1.25, no rule 2 or decision sets; fork value 4096).
 // A row marked "2026-12-16:" names its old and new values; the prose after the marker
 // predates the re-derivation and describes the older measurement.
 constexpr ArchTable kAvx2 = {{
-    /* UNIFORM(0)            */ {400000, 300000, 25000},  // 2026-12-16: PDF 250k→400k, LogPDF 200k→300k. 2026-10-14: PDF NEVER→2000k, LogPDF NEVER→200k, PDF
+    /* UNIFORM(0)            */ {250000, NEVER, 25000},  // 2026-12-16: LogPDF 200k→NEVER. 2026-10-14: PDF NEVER→2000k, LogPDF NEVER→200k, PDF
                                           // 2000k→250k, CDF NEVER→25k. PDF 250k and the CDF
                                           // from the K table A/B (2026-10-15): PARALLEL ahead
                                           // from 25k (CDF) and 200k-500k (PDF) in every pass.
-    /* GAUSSIAN(1)           */ {50000, NEVER, 10000},  // 2026-12-16: LogPDF 100k→NEVER, CDF 4096→10k. 2026-10-14: PDF 130k→50k, CDF 8192→4096,
+    /* GAUSSIAN(1)           */ {50000, 100000, 10000},  // 2026-12-16: CDF 4096→10k. 2026-10-14: PDF 130k→50k, CDF 8192→4096,
                                                         // LogPDF 20k→100k. PDF: 50k→100k→130k
                                                         // (trough N=50k-75k 341M→240M; parallel
                                                         // first exceeds VECTORIZED at N=130k 368M;
@@ -481,14 +481,14 @@ constexpr ArchTable kAvx2 = {{
                                                         // trough N=5k 117M; clean entry
                                                         // from N=25k-30k).
     /* DISCRETE(3)           */ {50000, 50000, 75000},  // 2026-12-16: CDF 25k→75k. 2026-10-14: CDF 1024→50k, CDF 50k→25k.
-    /* POISSON(4)            */ {7168, 12288, 4096},  // 2026-12-16: PDF 4096→7168, LogPDF 4096→12288. 2026-10-14: PDF 128→4096, LogPDF 128→4096,
+    /* POISSON(4)            */ {4096, 12288, 4096},  // 2026-12-16: LogPDF 4096→12288. 2026-10-14: PDF 128→4096, LogPDF 128→4096,
                                                      // CDF 256→4096.
     // GAMMA/BETA/LOG_NORMAL PDF/LogPDF (and GAMMA/BETA/LOG_NORMAL CDF) re-measured
     // 2026-09-03 post parallelForSlices repair (Kaby Lake native, 3 quiet runs,
     // sustained V→P crossovers): the June rows measured secretly-serial paths.
     /* GAMMA(5)              */ {25000, 25000, 4096},  // re-measured post-repair
     /* STUDENT_T(6)          */ {25000, 25000, 4096},  // 2026-10-14: CDF 64→4096.
-    /* BETA(7)               */ {16384, 16384, 4096},    // 2026-12-16: PDF 4096→16384, LogPDF 8192→16384. 2026-10-14: PDF NEVER→4096, LogPDF
+    /* BETA(7)               */ {12288, 16384, 4096},    // 2026-12-16: PDF 4096→12288, LogPDF 8192→16384. 2026-10-14: PDF NEVER→4096, LogPDF
                                                        // NEVER→8192. PDF/LogPDF: parallel loses
     // post-repair (0.65–0.73× at 2M; memory-bound,
     // matches kAvx512)
@@ -497,10 +497,10 @@ constexpr ArchTable kAvx2 = {{
     /* LOG_NORMAL(9)         */ {25000, 50000, 10000},   // 2026-12-16: CDF 4096→10k. 2026-10-14: PDF 50k→25k. re-measured
                                                         // post-repair
     /* PARETO(10)            */ {25000, 50000, 10000},   // 2026-12-16: LogPDF 25k→50k, CDF 4096→10k. 2026-10-14: CDF 75k→4096.
-    /* WEIBULL(11)           */ {20480, 20480, 10000},    // 2026-12-16: PDF 8192→20480, LogPDF 10k→20480, CDF 4096→10k. 2026-10-14: PDF 50k→8192, CDF 50k→4096.
+    /* WEIBULL(11)           */ {16384, 20480, 10000},    // 2026-12-16: PDF 8192→16384, LogPDF 10k→20480, CDF 4096→10k. 2026-10-14: PDF 50k→8192, CDF 50k→4096.
                                                         // LogPDF: bimodal {10k,64,8k}→10k
     /* RAYLEIGH(12)          */ {25000, 25000, 12288},  // 2026-12-16: CDF 25k→12288. 2026-10-14: LogPDF 64→25k.
-    /* VON_MISES(13)         */ {25000, 50000, 4096},  // 2026-12-16: LogPDF 25k→50k. 2026-10-14: PDF 200k→25k, LogPDF 400k→25k,
+    /* VON_MISES(13)         */ {25000, 25000, 4096},  // 2026-10-14: PDF 200k→25k, LogPDF 400k→25k,
                                                        // CDF NEVER→4096. The CDF read NEVER while
                                                        // the batch CDF was memory-bound (#111); the
                                                        // quadrature CDF (96b157f) is compute-bound.
@@ -514,17 +514,17 @@ constexpr ArchTable kAvx2 = {{
                                                        // LogPDF: 64→25k (floor artefact; trough
                                                        // N=5k 107M; clean entry from N=25k; see
                                                        // issue #50)
-    /* CAUCHY(18)            */ {150000, 75000, 12288},  // 2026-12-16: PDF 75k→150k, CDF 8192→12288. CDF: STALE 128 (pre-#48 incomplete-beta
+    /* CAUCHY(18)            */ {75000, 75000, 8192},  // CDF: STALE 128 (pre-#48 incomplete-beta
                                                        // delegation) → 8192, re-measured on the
                                                        // Kaby Lake leg ({8192,4096,6144}
                                                        // sustained → max, post-#48 std::atan
                                                        // path) — closes #109 here
     // v2.4.0 rows calibrated 2026-09-03 (Kaby Lake native, 3 quiet runs,
     // sustained V→P crossovers — not the validator's first-crossing heuristic).
-    /* LOGISTIC(19)          */ {20480, 25000, 50000},   // 2026-12-16: PDF 4096→20480. 2026-10-14: PDF 100k→4096, LogPDF
+    /* LOGISTIC(19)          */ {16384, 25000, 50000},   // 2026-12-16: PDF 4096→16384. 2026-10-14: PDF 100k→4096, LogPDF
                                                         // 100k→25k.
     /* GUMBEL(20)            */ {25000, 50000, 25000},  // 2026-10-14: CDF 100k→25k, PDF 50k→25k.
-    /* BERNOULLI(21)         */ {7168, 10000, 20480},     // 2026-12-16: PDF 4096→7168, LogPDF 4096→10k, CDF 4096→20480. 2026-10-14: PDF NEVER→4096, LogPDF
+    /* BERNOULLI(21)         */ {4096, 8192, 20480},     // 2026-12-16: LogPDF 4096→8192, CDF 4096→20480. 2026-10-14: PDF NEVER→4096, LogPDF
                                                      // NEVER→4096, CDF NEVER→4096. ← BINOMIAL(14)
                                                      // (pure pass-through: documentation mirror,
                                                      // measured NEVER)
@@ -533,10 +533,10 @@ constexpr ArchTable kAvx2 = {{
     /* FISHER_F(23)          */ {4096, 4096, 4096},    // 2026-10-14: PDF 1024→4096, CDF 512→4096,
                                                        // LogPDF 6144→4096. own kernels; measured
                                                        // post-repair
-    /* INVERSE_GAMMA(24)     */ {NEVER, 400000, 4096},  // 2026-12-16: PDF 25k→NEVER, LogPDF 25k→400k, CDF 2048→4096. pdf/log_pdf ← GAMMA(5) (pass-through
+    /* INVERSE_GAMMA(24)     */ {400000, 400000, 4096},  // 2026-12-16: PDF 25k→400k, LogPDF 25k→400k, CDF 2048→4096. pdf/log_pdf ← GAMMA(5) (pass-through
                                                        // mirror); cdf is a live row, measured
-    /* HALF_NORMAL(25)       */ {50000, 75000, 20480},  // 2026-12-16: CDF 4096→20480. 2026-10-14: CDF 50k→4096, PDF 75k→50k.
-    /* TRUNCATED_NORMAL(26)  */ {50000, 50000, 4096},
+    /* HALF_NORMAL(25)       */ {50000, 75000, 16384},  // 2026-12-16: CDF 4096→16384. 2026-10-14: CDF 50k→4096, PDF 75k→50k.
+    /* TRUNCATED_NORMAL(26)  */ {25000, 50000, 4096},  // 2026-12-16: PDF 50k→25k.
 }};
 
 // --- AVX-512 (AMD Ryzen 7 7445HS Zen 4, 512-bit, 6P/12T, Windows/MSVC) ---
@@ -972,36 +972,36 @@ constexpr RowCostTable kAvxCost = {{
     /* TRUNCATED_NORMAL(26)     */ {10, 6.03, 37.7},
 }};
 
-// data/profiles/dispatcher/2026-12-14T21-01-41Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-ca031b6
+// data/profiles/dispatcher/2026-12-19T19-01-46Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-7a37440
 // (3 runs, sizes 10000-100000, gap 2000 us; scripts/derive_row_costs.py)
 constexpr RowCostTable kAvx2Cost = {{
-    /* UNIFORM(0)               */ {0.539, 0.586, 5.69},
-    /* GAUSSIAN(1)              */ {2.83, 0.82, 14.9},
-    /* EXPONENTIAL(2)           */ {3.08, 1.05, 11.9},
-    /* DISCRETE(3)              */ {2.07, 2.45, 2.11},
-    /* POISSON(4)               */ {21.7, 12.1, 326},
-    /* GAMMA(5)                 */ {7.22, 5.6, 291},
-    /* STUDENT_T(6)             */ {7.36, 5.23, 116},
-    /* BETA(7)                  */ {11.5, 9.24, 681},
-    /* CHI_SQUARED(8)           */ {7.48, 5.65, 271},
-    /* LOG_NORMAL(9)            */ {6.79, 4.75, 14.1},
-    /* PARETO(10)               */ {6.01, 3.97, 15.3},
-    /* WEIBULL(11)              */ {8.97, 7.04, 14.9},
-    /* RAYLEIGH(12)             */ {6.61, 4.61, 12.2},
-    /* VON_MISES(13)            */ {6.98, 4.28, 219},
-    /* BINOMIAL(14)             */ {106, 89.8, 713},
-    /* NEGATIVE_BINOMIAL(15)    */ {49.5, 36.3, 690},
-    /* GEOMETRIC(16)            */ {42.6, 35.6, 21.9},
-    /* LAPLACE(17)              */ {4.66, 2.01, 9.55},
-    /* CAUCHY(18)               */ {1.6, 6.41, 13.3},
-    /* LOGISTIC(19)             */ {8.95, 7.13, 4.29},
-    /* GUMBEL(20)               */ {6.13, 4.2, 5.89},
-    /* BERNOULLI(21)            */ {23.1, 16.6, 7.78},
-    /* ERLANG(22)               */ {7.33, 5.56, 265},
-    /* FISHER_F(23)             */ {40.9, 33.2, 970},
-    /* INVERSE_GAMMA(24)        */ {28.1, 22.8, 299},
-    /* HALF_NORMAL(25)          */ {3.32, 1.37, 7.48},
-    /* TRUNCATED_NORMAL(26)     */ {5.68, 3.87, 31.2},
+    /* UNIFORM(0)               */ {0.496, 0.554, 5.69},
+    /* GAUSSIAN(1)              */ {2.73, 0.602, 16.3},
+    /* EXPONENTIAL(2)           */ {2.94, 0.825, 12.7},
+    /* DISCRETE(3)              */ {2, 2.72, 2.36},
+    /* POISSON(4)               */ {24.2, 13.4, 354},
+    /* GAMMA(5)                 */ {7.48, 5.27, 321},
+    /* STUDENT_T(6)             */ {7.01, 4.83, 129},
+    /* BETA(7)                  */ {12.1, 9.7, 750},
+    /* CHI_SQUARED(8)           */ {7.51, 5.28, 291},
+    /* LOG_NORMAL(9)            */ {6.82, 4.67, 14.8},
+    /* PARETO(10)               */ {5.86, 3.73, 16.1},
+    /* WEIBULL(11)              */ {9.22, 7.08, 15.5},
+    /* RAYLEIGH(12)             */ {6.79, 4.68, 13},
+    /* VON_MISES(13)            */ {7.19, 4.28, 242},
+    /* BINOMIAL(14)             */ {117, 99.3, 782},
+    /* NEGATIVE_BINOMIAL(15)    */ {55.2, 40.5, 758},
+    /* GEOMETRIC(16)            */ {47.5, 38.6, 24.5},
+    /* LAPLACE(17)              */ {4.8, 1.87, 10.6},
+    /* CAUCHY(18)               */ {1.84, 6.28, 14.6},
+    /* LOGISTIC(19)             */ {9.58, 7.43, 4.52},
+    /* GUMBEL(20)               */ {6.53, 4.32, 6.07},
+    /* BERNOULLI(21)            */ {25.6, 18.1, 7.72},
+    /* ERLANG(22)               */ {7.49, 5.29, 292},
+    /* FISHER_F(23)             */ {45, 36.4, 1074},
+    /* INVERSE_GAMMA(24)        */ {29.6, 23.8, 329},
+    /* HALF_NORMAL(25)          */ {3.08, 0.976, 7.81},
+    /* TRUNCATED_NORMAL(26)     */ {6.15, 4.02, 36.4},
 }};
 
 // data/profiles/dispatcher/2026-12-14T00-34-17Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a

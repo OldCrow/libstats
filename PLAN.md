@@ -5318,11 +5318,38 @@ From the four L7 results and Z's `pool_wake_bench` run.
        warm-up and the level wait are verified on K only: on Z (Zen 4,
        15 spinners by default) and I (Ivy Bridge, AVX1) a flag or an
        irregular share well above K's 0.7–1.3% is a finding to report
-       before the A/B. table_ab_run.sh's clock check reads only the
-       latency column; the pin lines are in each pass's `.err`.
+       before the A/B. table_ab_run.sh's clock check
+       (`clock_check.txt`) reads the pin lines too.
        Decided [user, 2026-12-19]: M's sitting runs now, in parallel
        with K's; I and Z wait for K's sitting to finish clean (a K
        finding may change the pin, warm-up or level-wait code they run).
+       [DERIVED, K, 2026-12-19] K's spaced-v2 sitting ran clean at
+       `7a37440` (14:01–20:10). Bundle
+       `2026-12-19T19-01-46Z_..._sha-7a37440`: clock check OK; per run
+       19–33 cells off level (0.4–0.7%), 35–46 irregular (0.8–1.0%),
+       throughput levels within 0.19%. It is kAvx2's `new=` and the
+       candidate is rebuilt (both in the tree, uncommitted). A/B
+       (`build-ab/runs/2026-12-19T22-49-52Z_kAvx2_..._sha-7a37440`):
+       clock OK, 0.2–0.5% off level, 2.1–2.7% irregular, 52–67 waits
+       per pass (98–151 s), none timed out. Judge: CONFIRM 21, REFUSE
+       3, UNTESTED 1 (InverseGamma CDF 2048→4096, below the fork), no
+       DISPATCH flag. REFUSE rows (P/V = forced PARALLEL over
+       VECTORIZED, the new build's two files; the margin is 0.80):
+       - InverseGamma PDF 25000→400000, A/B NEVER (17/18). PASS->GAMMA:
+         dispatch follows Gamma PDF's row, so the value sets nothing.
+         0.80/0.80 at 200000, 0.75/0.79 at 400000, 0.77/0.84 at 500000.
+       - InverseGamma LogPDF 25000→400000, A/B 150000 (15/18).
+         PASS->GAMMA. 0.78/0.81 at 150000, 0.80/0.76 at 200000, both
+         files pass from 250000 (0.69–0.77).
+       - Uniform LogPDF 200000→NEVER, A/B 400000 (8/10). 0.68/0.93 at
+         300000, 0.58/0.57 at 400000, 0.56/0.59 at 500000: PARALLEL
+         saves about 40% at 400000 and 500000, which NEVER gives up.
+       **K's REFUSE rows are decided [user, 2026-12-19]: all three take
+       the A/B crossover**: InverseGamma PDF **NEVER**, InverseGamma
+       LogPDF **150000**, Uniform LogPDF **400000**. Applied at the final
+       derivation, as I's and M's are. The run is copied to
+       `docs/bench-evidence/2026-12-16-step7-table-ab/K/`, replacing the
+       2026-12-16 run (spaced-v1, before the layout options).
        [OPEN, 2026-12-19] Whether the irregular count should gate a run
        (check_run_clock --irregular-max): clean runs now sit at 0.7–1.3%,
        and the disturbed smoke run read 83%.

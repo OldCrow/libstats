@@ -1,0 +1,24 @@
+2026-12-19 14:01:46 ==== capture 2026-12-19T19-01-46Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-7a37440 runs=3 gap_us=2000 large=false gate=load:2.0 dirty=0 cap= smoke=false
+2026-12-19 14:01:46 kernel=Darwin 22.6.0 x86_64 governor=n/a caffeinated=1
+2026-12-19 14:02:07 run 1 gate load=1.99,2.58 waiting
+2026-12-19 14:02:47 run 1 gate load=1.84,1.63 quiet
+2026-12-19 14:03:12 run 1 warm-up 25s discarded
+2026-12-19 14:03:12 run 1 start load=2.43
+2026-12-19 15:19:44 run 1 end exit=0 csv_lines=6805 4592s load=4.73
+2026-12-19 15:20:04 run 2 gate load=4.39,3.95 waiting
+2026-12-19 15:20:44 run 2 gate load=2.81,2.76 waiting
+2026-12-19 15:21:24 run 2 gate load=2.52,2.28 waiting
+2026-12-19 15:22:04 run 2 gate load=2.16,1.98 waiting
+2026-12-19 15:22:45 run 2 gate load=1.53,1.29 quiet
+2026-12-19 15:23:10 run 2 warm-up 25s discarded
+2026-12-19 15:23:10 run 2 start load=2.56
+2026-12-19 16:34:33 run 2 end exit=0 csv_lines=6805 4283s load=4.76
+2026-12-19 16:34:53 run 3 gate load=4.03,3.41 waiting
+2026-12-19 16:35:33 run 3 gate load=2.54,2.68 waiting
+2026-12-19 16:36:13 run 3 gate load=2.17,1.99 waiting
+2026-12-19 16:36:53 run 3 gate load=1.66,1.56 quiet
+2026-12-19 16:37:18 run 3 warm-up 25s discarded
+2026-12-19 16:37:18 run 3 start load=3.02
+2026-12-19 17:49:48 run 3 end exit=0 csv_lines=6805 4350s load=4.23
+2026-12-19 17:49:48 ==== capture end exit=0
+2026-12-19 17:49:48 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs

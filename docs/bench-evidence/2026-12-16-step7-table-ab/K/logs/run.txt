@@ -1,38 +1,38 @@
-2026-12-16 21:45:05 ==== table A/B 2026-12-17T02-45-05Z_kAvx2_darwin-x86_64_sha-a73f31f table=kAvx2 passes=2 gap_us=2000 gate=load:2.0 cap=none smoke=false dirty=0
-2026-12-16 21:45:05 kernel=Darwin 22.6.0 x86_64 governor=n/a caffeinated=1 branch=dev/v3.0.0-corvus-adoption
-2026-12-16 21:45:05 cases: Bernoulli,Beta,Cauchy,Discrete,Exponential,Gaussian,HalfNormal,InverseGamma,Laplace,LogNormal,Logistic,Pareto,Poisson,Rayleigh,Uniform,VonMises,Weibull
-2026-12-16 21:45:06 candidate=/Users/wolfman/Development/libstats/.claude/worktrees/workplan-dependency-sync-5fc6c7/docs/bench-evidence/2026-12-16-step7-table-ab/dispatch_thresholds.h.candidate sha256=68c344b78e451504 header_diff_lines=411
-2026-12-16 21:45:19 build old exit=0 warnings=0
-2026-12-16 21:45:33 bench old exit=0
-2026-12-16 21:46:15 build new exit=0 warnings=0
-2026-12-16 21:46:29 bench new exit=0
-2026-12-16 21:46:49 old_1 gate load=2.88,2.75 waiting
-2026-12-16 21:47:29 old_1 gate load=2.27,2.24 waiting
-2026-12-16 21:48:09 old_1 gate load=1.77,1.66 quiet
-2026-12-16 21:48:34 old_1 warm-up 25s discarded
-2026-12-16 21:48:34 old_1 start load=1.82
-2026-12-16 22:18:30 old_1 end exit=0 csv_lines=4285 1796s load=4.08
-2026-12-16 22:18:50 new_1 gate load=3.61,3.58 waiting
-2026-12-16 22:19:30 new_1 gate load=2.63,2.30 waiting
-2026-12-16 22:20:10 new_1 gate load=1.60,1.36 quiet
-2026-12-16 22:20:35 new_1 warm-up 25s discarded
-2026-12-16 22:20:35 new_1 start load=1.23
-2026-12-16 22:50:31 new_1 end exit=0 csv_lines=4285 1796s load=4.94
-2026-12-16 22:50:51 old_2 gate load=4.26,3.91 waiting
-2026-12-16 22:51:31 old_2 gate load=2.93,2.71 waiting
-2026-12-16 22:52:11 old_2 gate load=2.28,2.00 waiting
-2026-12-16 22:52:51 old_2 gate load=1.68,1.65 quiet
-2026-12-16 22:53:16 old_2 warm-up 25s discarded
-2026-12-16 22:53:16 old_2 start load=1.97
-2026-12-16 23:23:12 old_2 end exit=0 csv_lines=4285 1796s load=4.87
-2026-12-16 23:23:32 new_2 gate load=4.12,3.81 waiting
-2026-12-16 23:24:12 new_2 gate load=3.13,2.65 waiting
-2026-12-16 23:24:52 new_2 gate load=2.34,2.30 waiting
-2026-12-16 23:25:32 new_2 gate load=1.98,2.22 waiting
-2026-12-16 23:26:12 new_2 gate load=2.30,2.17 waiting
-2026-12-16 23:26:52 new_2 gate load=1.73,1.46 quiet
-2026-12-16 23:27:17 new_2 warm-up 25s discarded
-2026-12-16 23:27:17 new_2 start load=1.67
-2026-12-16 23:57:12 new_2 end exit=0 csv_lines=4285 1795s load=2.66
-2026-12-16 23:57:13 judge exit=0 -> judge.txt
-2026-12-16 23:57:13 ==== table A/B end exit=0
+2026-12-19 17:49:52 ==== table A/B 2026-12-19T22-49-52Z_kAvx2_darwin-x86_64_sha-7a37440 table=kAvx2 passes=2 gap_us=2000 gate=load:2.0 cap=none smoke=false dirty=2
+2026-12-19 17:49:52 kernel=Darwin 22.6.0 x86_64 governor=n/a caffeinated=1 branch=dev/v3.0.0-corvus-adoption
+2026-12-19 17:49:52 cases: Bernoulli,Beta,Discrete,Exponential,Gaussian,HalfNormal,InverseGamma,Laplace,LogNormal,Logistic,Pareto,Poisson,Rayleigh,TruncatedNormal,Uniform,Weibull
+2026-12-19 17:49:53 candidate=/Users/wolfman/Development/libstats/.claude/worktrees/workplan-dependency-sync-5fc6c7/docs/bench-evidence/2026-12-16-step7-table-ab/dispatch_thresholds.h.candidate sha256=cf0a7eefb982b41c header_diff_lines=411
+2026-12-19 17:50:05 build old exit=0 warnings=0
+2026-12-19 17:50:17 bench old exit=0
+2026-12-19 17:50:53 build new exit=0 warnings=0
+2026-12-19 17:51:05 bench new exit=0
+2026-12-19 17:51:25 old_1 gate load=2.75,2.33 waiting
+2026-12-19 17:52:05 old_1 gate load=1.81,2.04 waiting
+2026-12-19 17:52:45 old_1 gate load=1.63,1.62 quiet
+2026-12-19 17:53:10 old_1 warm-up 25s discarded
+2026-12-19 17:53:10 old_1 start load=2.64
+2026-12-19 18:25:38 old_1 end exit=0 csv_lines=4033 1948s load=5.43
+2026-12-19 18:25:58 new_1 gate load=4.75,4.09 waiting
+2026-12-19 18:26:38 new_1 gate load=2.71,2.44 waiting
+2026-12-19 18:27:18 new_1 gate load=2.33,2.22 waiting
+2026-12-19 18:27:58 new_1 gate load=1.85,1.72 quiet
+2026-12-19 18:28:23 new_1 warm-up 25s discarded
+2026-12-19 18:28:23 new_1 start load=2.71
+2026-12-19 19:00:20 new_1 end exit=0 csv_lines=4033 1917s load=6.00
+2026-12-19 19:00:40 old_2 gate load=5.45,4.78 waiting
+2026-12-19 19:01:20 old_2 gate load=3.50,3.04 waiting
+2026-12-19 19:02:00 old_2 gate load=2.37,2.08 waiting
+2026-12-19 19:02:40 old_2 gate load=1.54,1.69 quiet
+2026-12-19 19:03:05 old_2 warm-up 25s discarded
+2026-12-19 19:03:05 old_2 start load=2.44
+2026-12-19 19:35:47 old_2 end exit=0 csv_lines=4033 1962s load=5.70
+2026-12-19 19:36:07 new_2 gate load=4.82,4.08 waiting
+2026-12-19 19:36:47 new_2 gate load=3.04,2.73 waiting
+2026-12-19 19:37:27 new_2 gate load=2.06,1.74 waiting
+2026-12-19 19:38:07 new_2 gate load=1.29,1.17 quiet
+2026-12-19 19:38:32 new_2 warm-up 25s discarded
+2026-12-19 19:38:32 new_2 start load=2.36
+2026-12-19 20:10:47 new_2 end exit=0 csv_lines=4033 1935s load=5.46
+2026-12-19 20:10:48 judge exit=0 -> judge.txt
+2026-12-19 20:10:48 clock check exit=0 -> clock_check.txt: OK: one clock across the runs
+2026-12-19 20:10:48 ==== table A/B end exit=0

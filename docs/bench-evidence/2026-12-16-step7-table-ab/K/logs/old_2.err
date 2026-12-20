@@ -1,0 +1,3 @@
+spaced gap: 2000 us; vector warm-up 100 us; fresh inputs up to n = 16384
+clock pin (start): 3 spinners, level 1.44067 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.38721 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+clock pin (end): 3 spinners, level 1.44067 ns/step (tol 1.5%), 2013 pinned cells, 292 retakes, 10 off the level after 3 tries; throughput level 0.38721 ns/step; 43 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 62 waits for the level, 150.5 s in all, 0 timed out (60 s)

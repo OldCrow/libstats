@@ -36,6 +36,7 @@ Call Stack (most recent call first):
 --   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_avx2.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
 -- macOS detected with GCD available - TBB detection skipped (GCD preferred)
 --   To force TBB usage on macOS, set -DLIBSTATS_FORCE_TBB=ON
+-- Code layout: -mbranches-within-32B-boundaries;-falign-loops=64
 -- Release build (AppleClang): Optimized for performance
 -- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1;LIBSTATS_HAS_AVX2=1
 -- Test infrastructure disabled
@@ -45,33 +46,33 @@ Call Stack (most recent call first):
 --   C++ Standard: 20
 --   Build Type: Release
 --   Testing: Disabled
--- Configuring done (12.3s)
+-- Configuring done (11.4s)
 -- Generating done (0.1s)
 -- Build files have been written to: /Users/wolfman/Development/libstats/.claude/worktrees/workplan-dependency-sync-5fc6c7/build-ab/new
 [1/29] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/performance_dispatcher.cpp.o
-[2/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/uniform.cpp.o
-[3/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential.cpp.o
+[2/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential.cpp.o
+[3/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/uniform.cpp.o
 [4/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian.cpp.o
 [5/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson.cpp.o
 [6/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/chi_squared.cpp.o
 [7/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
 [8/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
 [9/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/student_t.cpp.o
-[10/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
-[11/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o
+[10/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o
+[11/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
 [12/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/pareto.cpp.o
 [13/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/weibull.cpp.o
 [14/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/rayleigh.cpp.o
-[15/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial.cpp.o
-[16/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/von_mises.cpp.o
+[15/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/von_mises.cpp.o
+[16/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial.cpp.o
 [17/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/geometric.cpp.o
 [18/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/laplace.cpp.o
 [19/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/cauchy.cpp.o
 [20/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/logistic.cpp.o
 [21/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gumbel.cpp.o
 [22/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/bernoulli.cpp.o
-[23/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/erlang.cpp.o
-[24/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/negative_binomial.cpp.o
+[23/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/negative_binomial.cpp.o
+[24/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/erlang.cpp.o
 [25/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/fisher_f.cpp.o
 [26/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/half_normal.cpp.o
 [27/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/inverse_gamma.cpp.o

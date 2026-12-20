@@ -1,2 +1,2 @@
-kAvx2    K (Kaby Lake, AppleClang 15), margin 1.25, gap 2000 us: CHANGE 30, CHANGE fork 1, KEEP ok 50; 31 values written; Z direction differs on 3; 31 changed rows carry a comment to re-read; 25 changed rows already overrode the previous capture
-total values changed: 31
+kAvx2    K (Kaby Lake, AppleClang 15), margin 1.25, gap 2000 us: CHANGE 24, CHANGE fork 1, KEEP ok 56; 25 values written; Z direction differs on 1; 24 changed rows carry a comment to re-read; 22 changed rows already overrode the previous capture
+total values changed: 25

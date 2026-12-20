@@ -7,7 +7,9 @@ step 7 runbook, "Deriving"). It is the current header with two changes:
   bundles at margin 1.25, with rule 2 and the four decision sets off [user, 2026-12-16]. 119
   values changed (Z 18, K 31, I 42, M 28), the same as variant B of
   `../2026-12-16-step7-dry-derivation/`. Step 7b re-captures with the code-layout options:
-  I's bundle of 2026-12-19 (`…_sha-ee154c8`) changes 46 kAvx values.
+  I's bundle of 2026-12-19 (`…_sha-ee154c8`) changes 46 kAvx values; K's spaced-v2 bundle
+  of 2026-12-19 (`…_sha-7a37440`) changes 25 kAvx2 values. I's, Z's and M's bundles are
+  re-captured under spaced-v2 (PLAN.md, step 7b).
 - **Costs:** `scripts/derive_row_costs.py` on the same four bundles: the median over three runs
   and 10,000–100,000 [user, 2026-12-16: keep the median]. The cost note no longer says
   PROVISIONAL. The two older PROVISIONAL notes above the kNeon and kAvx2 tables describe the

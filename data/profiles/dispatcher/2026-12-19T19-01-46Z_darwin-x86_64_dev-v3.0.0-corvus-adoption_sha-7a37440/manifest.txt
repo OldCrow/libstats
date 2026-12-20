@@ -1,0 +1,22 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-19T19-01-46Z_darwin-x86_64_dev-v3.0.0-corvus-adoption_sha-7a37440
+Captured at (UTC): 2026-12-19T19-01-46Z (script start; runs began 19:03Z, 20:23Z, 21:37Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end)
+- logs/clock_check.txt             (scripts/check_run_clock.py: one clock across runs?)
+- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.sh: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, under caffeinate.
+- [Add: machine, compiler, dependencies, quiet record, run-to-run spread.]
