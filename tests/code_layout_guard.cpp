@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -35,10 +36,21 @@ bool runProbe(const std::string& exe, std::map<std::string, double>& out) {
     if (pipe == nullptr) {
         return false;
     }
-    char name[128];
-    double value = 0.0;
-    while (std::fscanf(pipe, "%127s %lf", name, &value) == 2) {
-        out[name] = value;
+    // One "name value" pair a line. fgets and strtod, not fscanf: the MSVC CRT deprecates the
+    // scanf family under clang-cl, and the build is warning-free.
+    char line[256];
+    while (std::fgets(line, sizeof line, pipe) != nullptr) {
+        const std::string s(line);
+        const std::size_t sp = s.find(' ');
+        if (sp == 0 || sp == std::string::npos) {
+            break;
+        }
+        char* end = nullptr;
+        const double value = std::strtod(s.c_str() + sp + 1, &end);
+        if (end == s.c_str() + sp + 1) {
+            break;
+        }
+        out[s.substr(0, sp)] = value;
     }
     return pclose(pipe) == 0 && !out.empty();
 }

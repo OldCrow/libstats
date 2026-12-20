@@ -36,7 +36,9 @@
 // limit, the clock a PARALLEL cell runs at; it parks them for multi-threaded cells. With every
 // physical core busy, a background wakeup must share a core (SMT), sometimes the measuring
 // thread's, which the latency reference cannot see; a throughput reference (tputStepNs) can. A
-// pinned cell with either reference off its pinned level is retaken.
+// pinned cell with either reference off its pinned level is retaken. Where the spinners make the
+// clock flap instead of holding it (Z, a 6-core laptop part: two levels 1.5x apart), the pin
+// stands down at start and says so (ClockPin's constructor).
 //
 // Slow-call episodes. In spaced timing on K, 15-20% of calls run 1.3-3x slow, in episodes of up
 // to about 100 ms, with or without the pin; the throughput reference rises during many of them,
@@ -435,22 +437,52 @@ class ClockPin {
         if (spinners == 0)
             return;
         hold(true);
-        // The pinned level: 200 samples, 1 ms apart, after 200 ms to settle.
+        // The pinned level: kLevelGroups medians of 5 samples, 1 ms apart, after 200 ms to settle.
         busyGap(200000.0);
-        std::vector<double> ref, tput;
-        for (int i = 0; i < 200; ++i) {
-            ref.push_back(refStepNs());
-            tput.push_back(tputStepNs());
-            busyGap(1000.0);
+        std::vector<double> ref, tput, ref_groups, tput_groups;
+        for (int g = 0; g < kLevelGroups; ++g) {
+            std::vector<double> r, t;
+            for (int i = 0; i < 5; ++i) {
+                r.push_back(refStepNs());
+                t.push_back(tputStepNs());
+                busyGap(1000.0);
+            }
+            ref.insert(ref.end(), r.begin(), r.end());
+            tput.insert(tput.end(), t.begin(), t.end());
+            ref_groups.push_back(medianOf(r));
+            tput_groups.push_back(medianOf(t));
         }
         reference_ns_ = medianOf(ref);
         tput_reference_ns_ = medianOf(tput);
+        // Stand down where the spinners do not hold the clock. On Z (Ryzen 7 7445HS, 6 cores,
+        // 5 spinners) the held clock flaps between two levels 1.5x apart within a second, while
+        // parked it holds within 1% (2026-12-20); the level waits then chase a level that keeps
+        // moving (a Uniform and Gaussian smoke: 13-18 of 18 cells off the level, 870-1340 s of
+        // waits, against 7-16 s pin off). A pin that cannot hold a level only costs time.
+        CellTiming g;
+        std::size_t off = 0;
+        for (std::size_t i = 0; i < ref_groups.size(); ++i) {
+            g.ref_step_ns = ref_groups[i];
+            g.tput_step_ns = tput_groups[i];
+            off += onLevel(g) ? 0 : 1;
+        }
+        held_off_share_ = static_cast<double>(off) / static_cast<double>(ref_groups.size());
+        if (held_off_share_ > kMaxHeldOffShare)
+            standDown();
     }
     ~ClockPin() { stopAndJoin(); }
     ClockPin(const ClockPin&) = delete;
     ClockPin& operator=(const ClockPin&) = delete;
 
+    /// The level check at start: kLevelGroups medians of 5 samples with the spinners held. More
+    /// than kMaxHeldOffShare of them off the level and the pin stands down (spinners joined,
+    /// cells timed as with 0 spinners), and report() says so.
+    static constexpr int kLevelGroups = 200;
+    static constexpr double kMaxHeldOffShare = 0.10;
+
     bool active() const { return !threads_.empty(); }
+    bool stoodDown() const { return stood_down_; }
+    double heldOffShare() const { return held_off_share_; }
     unsigned spinners() const { return static_cast<unsigned>(threads_.size()); }
     double referenceNs() const { return reference_ns_; }
     double tputReferenceNs() const { return tput_reference_ns_; }
@@ -477,10 +509,10 @@ class ClockPin {
     /// Both references within `tol` of their pinned levels: the latency one sees the clock, the
     /// throughput one also a busy SMT sibling.
     bool onLevel(const CellTiming& t) const {
-        const auto near = [&](double v, double level) {
+        const auto within = [&](double v, double level) {
             return v >= level * (1.0 - tol_) && v <= level * (1.0 + tol_);
         };
-        return near(t.ref_step_ns, reference_ns_) && near(t.tput_step_ns, tput_reference_ns_);
+        return within(t.ref_step_ns, reference_ns_) && within(t.tput_step_ns, tput_reference_ns_);
     }
 
     /// Times one cell with `time()` (a call that returns CellTiming). A single-threaded cell runs
@@ -555,7 +587,13 @@ class ClockPin {
         while (run < kLevelRun) {
             if (waited_s() >= kLevelWaitS) {
                 ++level_wait_timeouts_;
-                break;
+                // A level the clock does not return to within a minute is not a level: the start
+                // check can pass while the clock happens to sit still (Z: 1 run in 12, which then
+                // ran 1.5x slow for 1,067 s), so the first timed-out wait also stands the pin down.
+                level_wait_s_ += waited_s();
+                stood_down_after_cells_ = pinned_cells_;
+                standDown();
+                return;
             }
             busyGap(kLevelPollUs);
             std::vector<double> ref, tput;
@@ -574,6 +612,20 @@ class ClockPin {
     /// One line for a log: spinners, the pinned level, and the retake counts.
     void report(std::FILE* f, const char* when) const {
         if (!active()) {
+            if (stood_down_ && stood_down_after_cells_ > 0)
+                std::fprintf(f,
+                             "clock pin (%s): stood down after %zu pinned cells, a level wait "
+                             "timed out (%.0f s; level %.5f ns/step, tol %.1f%%): the spinners do "
+                             "not hold this clock\n",
+                             when, stood_down_after_cells_, kLevelWaitS, reference_ns_,
+                             tol_ * 100.0);
+            else if (stood_down_)
+                std::fprintf(f,
+                             "clock pin (%s): stood down, %.0f%% of held level samples off the "
+                             "level (%.5f ns/step, tol %.1f%%; limit %.0f%%): the spinners do not "
+                             "hold this clock\n",
+                             when, held_off_share_ * 100.0, reference_ns_, tol_ * 100.0,
+                             kMaxHeldOffShare * 100.0);
             std::fprintf(f,
                          "clock pin (%s): off; %zu single-threaded cells, %zu retakes, %zu "
                          "irregular after 3 tries (median/min > %.2f and median - min > %.0f "
@@ -596,6 +648,12 @@ class ClockPin {
     }
 
    private:
+    void standDown() {
+        stopAndJoin();
+        threads_.clear();
+        stood_down_ = true;
+    }
+
     void stopAndJoin() {
         {
             std::lock_guard<std::mutex> lk(m_);
@@ -633,6 +691,9 @@ class ClockPin {
     }
 
     double tol_;
+    bool stood_down_ = false;
+    std::size_t stood_down_after_cells_ = 0;  // 0: at start, by the level check
+    double held_off_share_ = 0.0;
     double reference_ns_ = 0.0;
     double tput_reference_ns_ = 0.0;
     std::size_t retakes_ = 0, off_level_ = 0, irregular_ = 0, pinned_cells_ = 0;

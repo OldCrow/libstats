@@ -23,6 +23,7 @@
  * that caller, so its tables are captured in this mode.
  */
 
+#include "bench/bench_buffers.h"
 #include "bench/profile_inputs.h"
 #include "bench/sustained_timing.h"
 #include "libstats/distributions/beta.h"
@@ -305,10 +306,13 @@ class StrategyProfiler {
                                                 const std::vector<double>& input_values,
                                                 ProfileOperation operation,
                                                 Strategy strategy) const {
-        std::vector<double> inputs(input_values);
-        std::vector<double> output_values(input_values.size());
+        // One block, the output half a page past the input's page offset (bench_buffers.h): two
+        // heap vectors let the allocator decide 4K aliasing, per process.
+        bench_buffers::InOut buffers(input_values.size());
+        const std::span<double> inputs = buffers.in();
+        std::copy(input_values.begin(), input_values.end(), inputs.begin());
         std::span<const double> input_span(inputs);
-        std::span<double> output_span(output_values);
+        std::span<double> output_span = buffers.out();
 
         const auto call = [&] {
             perform_operation(distribution, input_span, output_span, operation, strategy);

@@ -7,6 +7,7 @@
 //
 // Output: one line per kernel, "name value".
 
+#include "../tools/bench/bench_buffers.h"
 #include "libstats/distributions/cauchy.h"
 #include "libstats/distributions/exponential.h"
 #include "libstats/distributions/gaussian.h"
@@ -40,7 +41,13 @@ double nsSince(Clock::time_point t0) {
 }
 
 // Nanoseconds per step of a dependent LCG chain (a multiply and an add per step): a fixed number
-// of cycles per step, so its time tracks the clock.
+// of cycles per step, so its time tracks the clock. One copy, not one inlined into each measure()
+// instantiation: a copy's speed can depend on its address (tools/bench/sustained_timing.h).
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline, aligned(64)))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
 double refStepNs() {
     std::uint64_t a = g_sink + 1;
     const auto t0 = Clock::now();
@@ -76,7 +83,11 @@ void measure(const char* name, Call call) {
 int main() {
     libstats_layout_pad();
 
-    std::vector<double> unit(kCount), wide(kCount), positive(kCount), out(kCount);
+    // Each input with its own output, half a page past the input's page offset
+    // (tools/bench/bench_buffers.h): heap vectors let the allocator decide 4K aliasing per
+    // process, which on Z (Zen 4) made this probe's kernels bimodal from run to run.
+    bench_buffers::InOut ub(kCount), wb(kCount), pb(kCount);
+    const std::span<double> unit = ub.in(), wide = wb.in(), positive = pb.in();
     std::uint64_t s = 42;
     for (std::size_t i = 0; i < kCount; ++i) {
         s = s * 6364136223846793005ULL + 1442695040888963407ULL;
@@ -85,7 +96,7 @@ int main() {
         wide[i] = 20.0 * u - 10.0;
         positive[i] = 5.0 * u;
     }
-    const std::span<double> y(out);
+    const std::span<double> yu = ub.out(), yw = wb.out(), yp = pb.out();
     const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
 
     const auto cauchy = stats::CauchyDistribution::create(0.0, 1.0).unwrap();
@@ -95,13 +106,13 @@ int main() {
     const auto laplace = stats::LaplaceDistribution::create(0.0, 1.0).unwrap();
     const std::span<const double> u(unit), w(wide), p(positive);
 
-    measure("cauchy_pdf", [&] { cauchy.getProbability(w, y, vec); });
-    measure("uniform_pdf", [&] { uniform.getProbability(u, y, vec); });
-    measure("uniform_logpdf", [&] { uniform.getLogProbability(u, y, vec); });
-    measure("uniform_cdf", [&] { uniform.getCumulativeProbability(u, y, vec); });
-    measure("exponential_logpdf", [&] { expo.getLogProbability(p, y, vec); });
-    measure("gaussian_logpdf", [&] { gauss.getLogProbability(w, y, vec); });
-    measure("laplace_logpdf", [&] { laplace.getLogProbability(w, y, vec); });
+    measure("cauchy_pdf", [&] { cauchy.getProbability(w, yw, vec); });
+    measure("uniform_pdf", [&] { uniform.getProbability(u, yu, vec); });
+    measure("uniform_logpdf", [&] { uniform.getLogProbability(u, yu, vec); });
+    measure("uniform_cdf", [&] { uniform.getCumulativeProbability(u, yu, vec); });
+    measure("exponential_logpdf", [&] { expo.getLogProbability(p, yp, vec); });
+    measure("gaussian_logpdf", [&] { gauss.getLogProbability(w, yw, vec); });
+    measure("laplace_logpdf", [&] { laplace.getLogProbability(w, yw, vec); });
 
     return 0;
 }

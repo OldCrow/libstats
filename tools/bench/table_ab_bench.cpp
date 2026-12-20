@@ -26,6 +26,7 @@
 // Run: table_ab_old --gap-us 2000 > old.csv; table_ab_new --gap-us 2000 > new.csv
 // (columns case,op,n,strategy,ns_per_element,gap_us,ref_step_ns,tput_step_ns;
 // scripts/table_ab_judge.py reads them).
+#include "bench_buffers.h"
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/performance_dispatcher.h"
 #include "libstats/distributions/bernoulli.h"
@@ -167,7 +168,11 @@ void bench(const char* name, const D& d) {
         const std::vector<double> drawn = profile_inputs::make(name, n, gen);
         for (const char* op : {"pdf", "logpdf", "cdf"}) {
             for (const Forced& f : kStrategies) {
-                std::vector<double> x(drawn);
+                // One block, the output half a page past the input's page offset
+                // (bench_buffers.h): two heap vectors let the allocator decide 4K aliasing.
+                bench_buffers::InOut buffers(n);
+                const std::span<double> x = buffers.in();
+                std::copy(drawn.begin(), drawn.end(), x.begin());
                 const std::span<const double> xs(x);
                 const auto refill = [&] {
                     if (n > refill_max)
@@ -176,7 +181,7 @@ void bench(const char* name, const D& d) {
                     std::copy(fresh.begin(), fresh.end(), x.begin());
                 };
                 const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
-                std::vector<double> y(n);
+                const std::span<double> y = buffers.out();
                 const std::span<double> ys(y);
                 const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';
                 const auto call = [&] {
