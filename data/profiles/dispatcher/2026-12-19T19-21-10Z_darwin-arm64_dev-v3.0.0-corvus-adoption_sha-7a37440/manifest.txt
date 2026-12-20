@@ -1,0 +1,56 @@
+Dispatcher profile bundle
+=========================
+
+Run ID: 2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440
+Captured at (UTC): 2026-12-19T19-21-10Z (script start; runs began 19:22Z, 20:19Z, 21:16Z)
+
+Files:
+- metadata.json
+- strategy_profile_run1.csv
+- strategy_profile_run2.csv
+- strategy_profile_run3.csv
+- logs/run.txt                     (gates, warm-ups, run start/end)
+- logs/clock_check.txt             (scripts/check_run_clock.py: one clock across runs?)
+- logs/noise_run<i>.txt            (load and the busiest processes, once a minute)
+- logs/strategy_profile_run<i>.txt (the profiler's console output)
+- logs/system_inspector.txt
+
+Capture notes:
+- Written by scripts/capture_dispatcher_profile.sh: 3 runs of
+  `strategy_profile --gap-us 2000`, each behind the quiet gate in metadata.json
+  and a 25 s discarded warm-up, under caffeinate.
+- Timing method spaced-v2 (6b5829a): fresh inputs up to n = 16384; no
+  vector warm-up and no clock pin on arm64 (pin off by default off x86-64).
+- Machine M: Mac mini (Macmini9,1), Apple M1 (4P+4E, NEON -> kNeon),
+  macOS 27.3, on mains. Started from Terminal.app (quiet_7c.sh --then-ab
+  under caffeinate -is), which then rebuilt the candidate and ran the
+  kNeon table A/B in the same sitting.
+- Compiler: AppleClang 21.0.0 (clang-2100.5.3.3), SDK 27.3, preset release,
+  Ninja, Release, build-release at 7a37440, clean tree (L1: 0 compiler
+  warnings, 139/139 ctest -LE "timing|benchmark"; backend GCD). Layout
+  check at 67111fe stands (1.008x; no layout option on arm64).
+- Dependencies: corvus v1.2.1 (FetchContent), system Highway 1.4.0.
+- Quiet method [user]: 20 user processes held stopped (SIGSTOP, re-sent
+  every 5 s) for the whole sitting: mediaanalysisd, corespotlightd,
+  spotlightknowledged(.updater), mdworker_shared, storeuid, CGPDFService,
+  VTEncoder/VTDecoderXPCService, photolibraryd, photoanalysisd, OneDrive,
+  contactsd, AddressBookSourceSync, FollowUpUI, Siri AI, Siri,
+  siriactionsd (Bartender 7 and Grammarly no longer installed); all
+  resumed at the end. Backblaze's com.backblaze.bzserv LaunchDaemon
+  booted out, Carbon Copy Cloner suspended, Time Machine in manual mode.
+- Quiet record: run 1's gate waited 40 s (18.4/11.2%, then 6.6/6.3%);
+  runs 2 and 3 passed at once (5.4/5.2%, 6.8/5.4%). Runs started at load
+  2.35, 2.81, 3.30; max load during runs 3.9-4.3. Samples >= 50% from
+  another process: biomesyncd 87% (run 1, 15:14 local), Safari 50.5%
+  (run 3, 16:19), and one burst in run 3 at 16:28-16:30 (mds 89%, Books
+  73%, fileproviderd 71-94%; two samples). Runs took 3,376-3,388 s.
+- Clock (check_run_clock.py --bundle): one reference clock, 1.5564 ns per
+  step in all runs; 27-48 of 6,804 cells beyond it; single-threaded cells
+  0 off the level, irregular 37/31/35 of 4,536 (0.7-0.8%, as K's clean
+  runs).
+- Run-to-run spread, (max-min)/median of each cell's median over the 3
+  runs: all 6,804 cells median 0.3%, p90 3%, p99 13%; the 5,943 cells
+  >= 5 us median 0.3%, p90 2%, p99 12%. Geometric (p90 11%) and Gaussian
+  (9%) spread most.
+- Supersedes M's spaced-v1 bundle 2026-12-16T20-24-46Z_..._sha-9aeeb87
+  (fixed inputs; PLAN.md "Which sittings spaced-v2 voids").

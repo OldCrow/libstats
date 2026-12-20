@@ -1,0 +1,3 @@
+spaced gap: 2000 us; vector warm-up 0 us; fresh inputs up to n = 16384
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+clock pin (end): off; 2721 single-threaded cells, 206 retakes, 70 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)

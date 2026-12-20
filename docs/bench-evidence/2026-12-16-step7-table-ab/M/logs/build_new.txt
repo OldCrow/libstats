@@ -32,7 +32,7 @@
 --   C++ Standard: 20
 --   Build Type: Release
 --   Testing: Disabled
--- Configuring done (1.5s)
+-- Configuring done (1.6s)
 -- Generating done (0.1s)
 -- Build files have been written to: /Users/wolfman/Development/libstats/build-ab/new
 [1/29] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/performance_dispatcher.cpp.o
@@ -41,8 +41,8 @@
 [4/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian.cpp.o
 [5/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson.cpp.o
 [6/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/chi_squared.cpp.o
-[7/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
-[8/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
+[7/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
+[8/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
 [9/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/student_t.cpp.o
 [10/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
 [11/29] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o

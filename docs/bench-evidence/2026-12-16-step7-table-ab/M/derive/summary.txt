@@ -1,2 +1,2 @@
-kNeon    M (M1, AppleClang 21), margin 1.25, gap 2000 us: CHANGE 27, CHANGE fork 1, KEEP ok 53; 28 values written; 28 changed rows carry a comment to re-read; 21 changed rows already overrode the previous capture
-total values changed: 28
+kNeon    M (M1, AppleClang 21), margin 1.25, gap 2000 us: CHANGE 30, CHANGE fork 1, KEEP ok 50; 31 values written; 31 changed rows carry a comment to re-read; 22 changed rows already overrode the previous capture
+total values changed: 31

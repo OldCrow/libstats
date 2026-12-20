@@ -115,7 +115,7 @@ TABLES_V300 = OrderedDict([
                      fork=4096, fork_zone=4096, confirm=None, machine="I (Ivy Bridge, GCC 13.3), native AVX",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
                      rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),
-    ("kNeon",   dict(new="2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87",
+    ("kNeon",   dict(new="2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440",
                      prev="2026-11-22T17-20-47Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-cfbb992",
                      fork=2048, fork_zone=2048, confirm=None, machine="M (M1, AppleClang 21)",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",

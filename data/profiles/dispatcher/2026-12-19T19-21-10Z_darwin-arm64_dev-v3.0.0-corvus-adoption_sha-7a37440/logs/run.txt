@@ -1,0 +1,17 @@
+2026-12-19 14:21:10 ==== capture 2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440 runs=3 gap_us=2000 large=false gate=cpu:15 dirty=0 cap= smoke=false
+2026-12-19 14:21:10 kernel=Darwin 27.3.0 arm64 governor=n/a caffeinated=1
+2026-12-19 14:21:31 run 1 gate cpu=18.4,11.2 waiting
+2026-12-19 14:22:11 run 1 gate cpu=6.6,6.3 quiet
+2026-12-19 14:22:36 run 1 warm-up 25s discarded
+2026-12-19 14:22:36 run 1 start load=2.35
+2026-12-19 15:19:04 run 1 end exit=0 csv_lines=6805 3388s load=3.67
+2026-12-19 15:19:25 run 2 gate cpu=5.4,5.2 quiet
+2026-12-19 15:19:50 run 2 warm-up 25s discarded
+2026-12-19 15:19:50 run 2 start load=2.81
+2026-12-19 16:16:06 run 2 end exit=0 csv_lines=6805 3376s load=4.07
+2026-12-19 16:16:26 run 3 gate cpu=6.8,5.4 quiet
+2026-12-19 16:16:51 run 3 warm-up 25s discarded
+2026-12-19 16:16:51 run 3 start load=3.30
+2026-12-19 17:13:08 run 3 end exit=0 csv_lines=6805 3377s load=3.51
+2026-12-19 17:13:08 ==== capture end exit=0
+2026-12-19 17:13:08 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs

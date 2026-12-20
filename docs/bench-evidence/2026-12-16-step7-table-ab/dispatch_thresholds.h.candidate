@@ -166,15 +166,15 @@ using ArchTable = std::array<ThresholdRow, kDistributionTypeCount>;
 // (#320, 8c55bfc), with the polling work-stealing pool alive. Whether kNeon is re-captured
 // follows the batch-gap check (PLAN.md, L7).
 // 2026-12-16: rows re-derived at the v3.0.0 step 7 head from the spaced bundle (gap 2000 us)
-// 2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87
+// 2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440
 // by scripts/derive_threshold_rows.py (PLAN.md step 7: margin 1.25, no rule 2 or decision sets; fork value 2048).
 // A row marked "2026-12-16:" names its old and new values; the prose after the marker
 // predates the re-derivation and describes the older measurement.
 constexpr ArchTable kNeon = {{
-    /* UNIFORM(0)            */ {500000, 500000, 25000},  // 2026-12-16: PDF NEVER→500k. 2026-10-14: LogPDF NEVER→500k, CDF 64→25k.
+    /* UNIFORM(0)            */ {500000, NEVER, 16384},  // 2026-12-16: PDF NEVER→500k, LogPDF 500k→NEVER, CDF 25k→16384. 2026-10-14: LogPDF NEVER→500k, CDF 64→25k.
     /* GAUSSIAN(1)           */ {75000, 200000, 25000},  // 2026-12-16: CDF 10k→25k. 2026-10-14: PDF 50k→75k, LogPDF 64→200k,
                                                          // CDF NEVER→10k.
-    /* EXPONENTIAL(2)        */ {75000, 200000, 12288},  // 2026-12-16: CDF 25k→12288. 2026-10-14: PDF 25k→75k, LogPDF 64→200k.
+    /* EXPONENTIAL(2)        */ {75000, 200000, 10000},  // 2026-12-16: CDF 25k→10k. 2026-10-14: PDF 25k→75k, LogPDF 64→200k.
     /* DISCRETE(3)           */ {200000, 200000, 75000},  // 2026-10-14: PDF 50k→200k, LogPDF
                                                           // 50k→200k, CDF 1000k→75k. CDF: bimodal
                                                           // {750k,1M,64}; R3 warm; upper pair→1M
@@ -208,7 +208,7 @@ constexpr ArchTable kNeon = {{
                                                         // sustained-crossover re-measure
     /* PARETO(10)            */ {50000, 50000, 20480},   // 2026-12-16: CDF 8192→20480. 2026-10-14: CDF 50k→8192, PDF 75k→50k.
     /* WEIBULL(11)           */ {25000, 25000, 20480},   // 2026-12-16: CDF 8192→20480. 2026-10-14: CDF 50k→8192, LogPDF 50k→25k.
-    /* RAYLEIGH(12)          */ {25000, 25000, 12288},  // 2026-12-16: PDF 20k→25k, CDF 25k→12288. PDF: 10000→20000 (pylibstats sweep:
+    /* RAYLEIGH(12)          */ {25000, 25000, 10000},  // 2026-12-16: PDF 20k→25k, CDF 25k→10k. PDF: 10000→20000 (pylibstats sweep:
                                                         // trough at N=10k; parallel beats
                                                         // VECTORIZED at N=15k; 20k is conservative
                                                         // safe zone). LogPDF: bimodal {25k,25k,64};
@@ -224,17 +224,17 @@ constexpr ArchTable kNeon = {{
     /* NEGATIVE_BINOMIAL(15) */ {2048, 7168, 2048},    // 2026-12-16: LogPDF 2048→7168. 2026-10-14: PDF NEVER→2048, LogPDF
                                                        // NEVER→2048, CDF NEVER→2048. CDF: prior 256
                                                        // reversed; BEST=VECTORIZED/SCALAR
-    /* GEOMETRIC(16)         */ {2048, 4096, 6144},    // 2026-12-16: LogPDF 2048→4096, CDF 4096→6144. 2026-10-14: PDF NEVER→2048, LogPDF
+    /* GEOMETRIC(16)         */ {2048, 6144, 4096},    // 2026-12-16: LogPDF 2048→6144. 2026-10-14: PDF NEVER→2048, LogPDF
                                                        // NEVER→2048, CDF NEVER→4096. PDF/LogPDF
                                                        // VECTORIZED; CDF SCALAR all 3 runs
-    /* LAPLACE(17)           */ {50000, 100000, 20480},  // 2026-12-16: CDF 6144→20480. 2026-10-14: LogPDF 64→100k, CDF 256→6144.
+    /* LAPLACE(17)           */ {50000, 100000, 10000},  // 2026-12-16: CDF 6144→10k. 2026-10-14: LogPDF 64→100k, CDF 256→6144.
                                                         // PDF: the 35k trial value is superseded —
                                                         // 2026-09-04 leg measured sustained 50000
                                                         // in all 3 runs (prior ladder
                                                         // 6144→25k→30k→35k chased a
                                                         // pylibstats-sweep entry dip). LogPDF:
                                                         // floor artefact (64); CDF: consistent
-    /* CAUCHY(18)            */ {100000, 50000, 8192},  // 2026-10-14: PDF 25k→100k, CDF 25k→8192.
+    /* CAUCHY(18)            */ {100000, 300000, 6144},  // 2026-12-16: LogPDF 50k→300k, CDF 8192→6144. 2026-10-14: PDF 25k→100k, CDF 25k→8192.
                                                         // PDF {10k,10k,25k}→25k; LogPDF
                                                         // {25k,25k,50k}→50k. CDF: STALE 512
                                                         // (pre-#48 incomplete-beta delegation)
@@ -247,7 +247,7 @@ constexpr ArchTable kNeon = {{
     // VECTORIZED at that size and every larger one, not the first noise tie).
     /* LOGISTIC(19)          */ {25000, 25000, 50000},  // 2026-10-14: PDF 50k→25k, LogPDF 50k→25k.
     /* GUMBEL(20)            */ {50000, 50000, 50000},  // 2026-12-16: PDF 25k→50k. 2026-10-14: PDF 75k→25k.
-    /* BERNOULLI(21)         */ {5120, 8192, 16384},     // 2026-12-16: PDF 2048→5120, LogPDF 6144→8192, CDF 6144→16384. 2026-10-14: PDF NEVER→2048, LogPDF
+    /* BERNOULLI(21)         */ {5120, 8192, 12288},     // 2026-12-16: PDF 2048→5120, LogPDF 6144→8192, CDF 6144→12288. 2026-10-14: PDF NEVER→2048, LogPDF
                                                      // NEVER→6144, CDF NEVER→6144. ← BINOMIAL(14)
                                                      // (pure pass-through:
                                                      //   dispatch runs under BINOMIAL's row)
@@ -908,36 +908,36 @@ struct RowCost {
 /// Indexed as ArchTable is: static_cast<std::size_t>(DistributionType).
 using RowCostTable = std::array<RowCost, kDistributionTypeCount>;
 
-// data/profiles/dispatcher/2026-12-16T20-24-46Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-9aeeb87
+// data/profiles/dispatcher/2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440
 // (3 runs, sizes 10000-100000, gap 2000 us; scripts/derive_row_costs.py)
 constexpr RowCostTable kNeonCost = {{
-    /* UNIFORM(0)               */ {0.24, 0.24, 3.44},
-    /* GAUSSIAN(1)              */ {1.46, 0.526, 5.54},
-    /* EXPONENTIAL(2)           */ {1.59, 0.641, 6.76},
-    /* DISCRETE(3)              */ {0.628, 0.629, 1.5},
-    /* POISSON(4)               */ {9.16, 5.83, 294},
-    /* GAMMA(5)                 */ {3.92, 2.96, 292},
-    /* STUDENT_T(6)             */ {4.18, 3.24, 93.6},
-    /* BETA(7)                  */ {9.38, 7.99, 717},
-    /* CHI_SQUARED(8)           */ {3.92, 2.96, 272},
-    /* LOG_NORMAL(9)            */ {3.89, 2.94, 5.82},
-    /* PARETO(10)               */ {3.1, 2.15, 7.1},
-    /* WEIBULL(11)              */ {6.24, 5.29, 6.59},
-    /* RAYLEIGH(12)             */ {4.94, 3.99, 6.7},
-    /* VON_MISES(13)            */ {5.27, 3.8, 133},
+    /* UNIFORM(0)               */ {0.24, 0.24, 4.33},
+    /* GAUSSIAN(1)              */ {1.45, 0.521, 5.54},
+    /* EXPONENTIAL(2)           */ {1.6, 0.648, 7.14},
+    /* DISCRETE(3)              */ {0.628, 0.629, 1.56},
+    /* POISSON(4)               */ {9.17, 5.83, 294},
+    /* GAMMA(5)                 */ {3.87, 2.96, 292},
+    /* STUDENT_T(6)             */ {4.2, 3.25, 93},
+    /* BETA(7)                  */ {10.1, 8.8, 718},
+    /* CHI_SQUARED(8)           */ {3.93, 2.96, 272},
+    /* LOG_NORMAL(9)            */ {3.92, 2.95, 5.95},
+    /* PARETO(10)               */ {3.1, 2.15, 7.13},
+    /* WEIBULL(11)              */ {6.27, 5.31, 6.61},
+    /* RAYLEIGH(12)             */ {4.94, 3.99, 7.36},
+    /* VON_MISES(13)            */ {5.27, 3.81, 133},
     /* BINOMIAL(14)             */ {54.9, 46.3, 750},
-    /* NEGATIVE_BINOMIAL(15)    */ {38.5, 18.5, 750},
-    /* GEOMETRIC(16)            */ {40.6, 21.9, 19.4},
-    /* LAPLACE(17)              */ {2.71, 1.24, 6.84},
-    /* CAUCHY(18)               */ {1.29, 4.21, 11.7},
-    /* LOGISTIC(19)             */ {5.34, 4.42, 2.65},
-    /* GUMBEL(20)               */ {3.55, 2.66, 3.2},
-    /* BERNOULLI(21)            */ {20.9, 12.1, 4.6},
+    /* NEGATIVE_BINOMIAL(15)    */ {38.4, 18.5, 750},
+    /* GEOMETRIC(16)            */ {40.4, 22.1, 20.7},
+    /* LAPLACE(17)              */ {2.74, 1.28, 6.99},
+    /* CAUCHY(18)               */ {1.29, 4.22, 12.9},
+    /* LOGISTIC(19)             */ {5.37, 4.42, 2.66},
+    /* GUMBEL(20)               */ {3.56, 2.66, 3.22},
+    /* BERNOULLI(21)            */ {20.8, 12.3, 5.02},
     /* ERLANG(22)               */ {3.92, 2.96, 272},
-    /* FISHER_F(23)             */ {39, 22.7, 1004},
-    /* INVERSE_GAMMA(24)        */ {12, 9.07, 270},
-    /* HALF_NORMAL(25)          */ {1.76, 0.826, 1.86},
-    /* TRUNCATED_NORMAL(26)     */ {2.56, 1.69, 16.8},
+    /* FISHER_F(23)             */ {39.3, 23.1, 1004},
+    /* INVERSE_GAMMA(24)        */ {12.2, 9.15, 270},
+    /* HALF_NORMAL(25)          */ {1.78, 0.831, 1.87},
+    /* TRUNCATED_NORMAL(26)     */ {3.41, 2.33, 17.6},
 }};
 
 // data/profiles/dispatcher/2026-12-19T04-26-44Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-ee154c8

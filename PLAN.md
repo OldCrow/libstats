@@ -195,9 +195,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   now re-capture with them, measuring the options' cost on I and Z in
   the same sitting, then run their A/Bs. M checks that it needs no
   layout options (the guard now runs on AArch64), then keeps its bundle
-  and runs its A/B: the check passed (1.008×), so the bundle stands; the
-  A/B is done: 23 CONFIRM, 5 REFUSE, decided (four take the A/B
-  crossover, Uniform PDF keeps 500000) [M, user, 2026-12-18]. **I's 7b
+  and runs its A/B: the check passed (1.008×) and stands; the bundle and
+  A/B of 2026-12-16/18 are void under spaced-v2 (below). **I's 7b
   sitting is done [DERIVED, I, 2026-12-19]**: layout check passed (with
   the options 1.004-1.006× across offsets, without 1.012-1.014×; options'
   cost 0.991-1.001×); bundle `2026-12-19T04-26-44Z_..._sha-ee154c8` (clock
@@ -213,7 +212,10 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   it** (runbook, "7c"): K's is redone under it and done (`1929533`;
   REFUSE rows decided; floor spot-check holds). I, Z and M capture and
   A/B again: M now, I and Z after K [user, 2026-12-19]; I's layout
-  check and options' cost stand.
+  check and options' cost stand. **M's 7c sitting is done [DERIVED, M,
+  2026-12-19]**: bundle `2026-12-19T19-21-10Z_..._sha-7a37440` (clock
+  OK, irregular 0.7–0.8%) is kNeon's `new=`; A/B CONFIRM 22, REFUSE 9
+  [OPEN, user] (runbook, "7c", M).
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -4807,6 +4809,8 @@ From the four L7 results and Z's `pool_wake_bench` run.
    A/B smoke passed (both trees 0 warnings, clock check OK). The first
    A/B run died at 22:40 on 2026-12-17, 10 min in, when the Claude app
    relaunched for an update and took its launchd job with it.
+   **[Void under spaced-v2 (7c): this A/B, its bundle and the five
+   decisions below; kept as the spaced-v1 record.]**
    **M's A/B, done 2026-12-18 08:58–11:29 at `6e1fc7c`
    (`docs/bench-evidence/2026-12-16-step7-table-ab/M/`)**, started from
    Terminal.app: four runs, 2209–2213 s each, gates 14.1, 6.3, 5.5,
@@ -4916,6 +4920,43 @@ From the four L7 results and Z's `pool_wake_bench` run.
      and A/B; its layout check stands. M gets fresh inputs only (no
      warm-up, no pin), so its log's pin line reads `clock pin (end):
      off`.
+     **Done [DERIVED, M, 2026-12-19]**, one unattended sitting from
+     Terminal.app (`quiet_7c.sh --then-ab`: capture, bundle clock check,
+     candidate rebuilt, A/B on it with `--allow-dirty`), at `7a37440`,
+     build-release 0 warnings, L1 139/139. *Capture* 14:21–17:13, bundle
+     `data/profiles/dispatcher/2026-12-19T19-21-10Z_darwin-arm64_dev-v3.0.0-corvus-adoption_sha-7a37440`:
+     three runs, 3,376–3,388 s each; logs show `spaced-v2`, `vector
+     warm-up 0 us; fresh inputs up to n = 16384`, `clock pin (end):
+     off`; clock check OK (one clock, 0 off level), irregular 0.7–0.8%
+     (K's clean 0.8–1.0%); spread p90 3%, p99 13%. One burst in run 3
+     (mds, Books, fileproviderd, two samples): manifest. *Candidate*
+     rebuilt with it as kNeon's `new=`; after K's `1929533` merged in,
+     `make_candidate_header.py --check` matches and the kNeon rows and
+     costs are byte-identical to those the A/B ran. *A/B* 17:13–19:55
+     (`docs/bench-evidence/2026-12-16-step7-table-ab/M/`): four runs,
+     2,380–2,393 s, gates 4.5–7.1% (no waits), exit 0, clock check OK,
+     0 off level, irregular 2.3–2.6% (K's A/B 2.1–2.7%). Judge: CONFIRM
+     22, **REFUSE 9 [OPEN, user: table value or A/B crossover]** (P/V
+     both files, margin 0.80; M's proposal in brackets):
+     - Cauchy LogPDF 50000→300000, A/B 75000 [75000]: 0.69/0.74 at
+       75k, ≤ 0.75 above; pass-through to StudentT.
+     - Exponential CDF 25000→10000, A/B 20480 [20480]: 0.82/0.82 at
+       16384, as on 2026-12-18; every size from 8192 below 1.
+     - Geometric LogPDF 2048→6144, A/B 4096 [4096]: 0.67/0.67 at 4096,
+       ≤ 0.62 above; pass-through to NegBinomial.
+     - HalfNormal LogPDF 200000→100000, A/B 200000 [200000, no
+       change]: 0.80/0.82 at 100k, 0.87/0.74 at 150k, 0.55/0.53 at 200k.
+     - Laplace CDF 6144→10000, A/B 12288 [12288]: 0.79–0.81 at
+       10000–10240, 0.70 at 12288.
+     - Poisson LogPDF 10000→20480, A/B 12288 [12288]: 0.77/0.77 at
+       12288, 0.64 at 16384, 0.83/0.75 at 20480.
+     - Uniform PDF NEVER→500000, A/B 300000 [500000]: 0.79 at 300k is
+       within the two-decimal rounding of a 0.24 ns cost (as
+       2026-12-18); 0.69–0.73 at 400–500k.
+     - Uniform LogPDF 500000→NEVER, A/B 300000 [300000]: the table's
+       NEVER is refuted (0.71 at 400k, 0.75 at 500k, both files).
+     - Uniform CDF 25000→16384, A/B 32768 [32768]: PARALLEL is slower
+       at 25000 in both files (1.12/1.11), so 16384 would lose there.
    - *Time under spaced-v2* (K, 2026-12-19): capture 3 h 48 min (three
      runs, level waits and gates included; 3 h 10 min on 2026-12-17),
      A/B 2 h 21 min (unchanged). Allow I's and Z's captures about 20%

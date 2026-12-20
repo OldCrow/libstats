@@ -1,27 +1,27 @@
-2026-12-18 08:58:33 ==== table A/B 2026-12-18T13-58-33Z_kNeon_darwin-arm64_sha-6e1fc7c table=kNeon passes=2 gap_us=2000 gate=cpu:15 cap=none smoke=false dirty=0
-2026-12-18 08:58:33 kernel=Darwin 27.3.0 arm64 governor=n/a caffeinated=1 branch=dev/v3.0.0-corvus-adoption
-2026-12-18 08:58:33 cases: Bernoulli,Beta,Erlang,Exponential,FisherF,Gamma,Gaussian,Geometric,Gumbel,HalfNormal,InverseGamma,Laplace,NegBinomial,Pareto,Poisson,Rayleigh,StudentT,TruncatedNormal,Uniform,Weibull
-2026-12-18 08:58:34 candidate=/Users/wolfman/Development/libstats/docs/bench-evidence/2026-12-16-step7-table-ab/dispatch_thresholds.h.candidate sha256=68c344b78e451504 header_diff_lines=411
-2026-12-18 08:58:36 build old exit=0 warnings=0
-2026-12-18 08:58:40 bench old exit=0
-2026-12-18 08:58:52 build new exit=0 warnings=0
-2026-12-18 08:58:55 bench new exit=0
-2026-12-18 08:59:16 old_1 gate cpu=14.1,6.8 quiet
-2026-12-18 08:59:41 old_1 warm-up 25s discarded
-2026-12-18 08:59:41 old_1 start load=5.38
-2026-12-18 09:36:34 old_1 end exit=0 csv_lines=5041 2213s load=4.83
-2026-12-18 09:36:55 new_1 gate cpu=6.3,5.8 quiet
-2026-12-18 09:37:20 new_1 warm-up 25s discarded
-2026-12-18 09:37:20 new_1 start load=3.16
-2026-12-18 10:14:09 new_1 end exit=0 csv_lines=5041 2209s load=3.54
-2026-12-18 10:14:30 old_2 gate cpu=5.5,6.2 quiet
-2026-12-18 10:14:55 old_2 warm-up 25s discarded
-2026-12-18 10:14:55 old_2 start load=2.69
-2026-12-18 10:51:44 old_2 end exit=0 csv_lines=5041 2209s load=3.12
-2026-12-18 10:52:05 new_2 gate cpu=7.9,7.4 quiet
-2026-12-18 10:52:30 new_2 warm-up 25s discarded
-2026-12-18 10:52:30 new_2 start load=2.50
-2026-12-18 11:29:23 new_2 end exit=0 csv_lines=5041 2213s load=4.84
-2026-12-18 11:29:24 judge exit=0 -> judge.txt
-2026-12-18 11:29:24 clock check exit=0 -> clock_check.txt: OK: one clock across the runs
-2026-12-18 11:29:24 ==== table A/B end exit=0
+2026-12-19 17:13:10 ==== table A/B 2026-12-19T22-13-10Z_kNeon_darwin-arm64_sha-7a37440 table=kNeon passes=2 gap_us=2000 gate=cpu:15 cap=none smoke=false dirty=2
+2026-12-19 17:13:10 kernel=Darwin 27.3.0 arm64 governor=n/a caffeinated=1 branch=dev/v3.0.0-corvus-adoption
+2026-12-19 17:13:10 cases: Bernoulli,Beta,Cauchy,Erlang,Exponential,FisherF,Gamma,Gaussian,Geometric,Gumbel,HalfNormal,InverseGamma,Laplace,NegBinomial,Pareto,Poisson,Rayleigh,StudentT,TruncatedNormal,Uniform,Weibull
+2026-12-19 17:13:10 candidate=/Users/wolfman/Development/libstats/docs/bench-evidence/2026-12-16-step7-table-ab/dispatch_thresholds.h.candidate sha256=c45301463be4d754 header_diff_lines=415
+2026-12-19 17:13:12 build old exit=0 warnings=0
+2026-12-19 17:13:16 bench old exit=0
+2026-12-19 17:13:26 build new exit=0 warnings=0
+2026-12-19 17:13:30 bench new exit=0
+2026-12-19 17:13:50 old_1 gate cpu=5.9,5.5 quiet
+2026-12-19 17:14:15 old_1 warm-up 25s discarded
+2026-12-19 17:14:15 old_1 start load=2.42
+2026-12-19 17:54:05 old_1 end exit=0 csv_lines=5293 2390s load=2.97
+2026-12-19 17:54:26 new_1 gate cpu=5.2,4.5 quiet
+2026-12-19 17:54:51 new_1 warm-up 25s discarded
+2026-12-19 17:54:51 new_1 start load=2.27
+2026-12-19 18:34:44 new_1 end exit=0 csv_lines=5293 2393s load=3.52
+2026-12-19 18:35:04 old_2 gate cpu=5.2,7.1 quiet
+2026-12-19 18:35:29 old_2 warm-up 25s discarded
+2026-12-19 18:35:29 old_2 start load=2.69
+2026-12-19 19:15:09 old_2 end exit=0 csv_lines=5293 2380s load=2.73
+2026-12-19 19:15:30 new_2 gate cpu=5.3,5.5 quiet
+2026-12-19 19:15:55 new_2 warm-up 25s discarded
+2026-12-19 19:15:55 new_2 start load=2.05
+2026-12-19 19:55:46 new_2 end exit=0 csv_lines=5293 2391s load=2.84
+2026-12-19 19:55:46 judge exit=0 -> judge.txt
+2026-12-19 19:55:46 clock check exit=0 -> clock_check.txt: OK: one clock across the runs
+2026-12-19 19:55:46 ==== table A/B end exit=0
