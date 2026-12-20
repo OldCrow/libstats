@@ -214,8 +214,9 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   A/B again: M now, I and Z after K [user, 2026-12-19]; I's layout
   check and options' cost stand. **M's 7c sitting is done [DERIVED, M,
   2026-12-19]**: bundle `2026-12-19T19-21-10Z_..._sha-7a37440` (clock
-  OK, irregular 0.7–0.8%) is kNeon's `new=`; A/B CONFIRM 22, REFUSE 9
-  [OPEN, user] (runbook, "7c", M).
+  OK, irregular 0.7–0.8%) is kNeon's `new=`; A/B CONFIRM 22, REFUSE 9,
+  decided [user, 2026-12-19] (runbook, "7c", M). M owes nothing more for
+  step 7.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -4936,8 +4937,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      (`docs/bench-evidence/2026-12-16-step7-table-ab/M/`): four runs,
      2,380–2,393 s, gates 4.5–7.1% (no waits), exit 0, clock check OK,
      0 off level, irregular 2.3–2.6% (K's A/B 2.1–2.7%). Judge: CONFIRM
-     22, **REFUSE 9 [OPEN, user: table value or A/B crossover]** (P/V
-     both files, margin 0.80; M's proposal in brackets):
+     22, REFUSE 9. **The REFUSE rows are decided [user, 2026-12-19]:
+     M's proposal for each, in brackets** (P/V both files, margin 0.80;
+     seven take the A/B crossover, Uniform PDF keeps the table's 500000,
+     HalfNormal LogPDF's crossover is its old 200000):
      - Cauchy LogPDF 50000→300000, A/B 75000 [75000]: 0.69/0.74 at
        75k, ≤ 0.75 above; pass-through to StudentT.
      - Exponential CDF 25000→10000, A/B 20480 [20480]: 0.82/0.82 at
