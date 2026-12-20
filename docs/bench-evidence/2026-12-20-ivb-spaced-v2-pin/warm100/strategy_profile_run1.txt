@@ -1,0 +1,150 @@
+
+====================
+  Strategy Profile
+====================
+
+Forced-strategy timing profiler for dispatcher threshold tuning
+
+System: 8 logical cores, AVX SIMD, 8192 KB L3 cache
+
+Batch sizes: 64 128 256 512 1024 2048 3072 4096 5120 6144 7168 8192 10000 10240 12288 16384 20480 25000 32768 50000 75000 100000 150000 200000 250000 300000 400000 500000
+Timing method: spaced-v2 (per cell: a call, then 2000 us of serial work on the calling thread, repeated; 0.15 s of the pattern unmeasured, then at least 0.25 s; median call, gaps not counted)
+spaced gap: 2000 us; vector warm-up 100 us; fresh inputs up to n = 16384
+
+clock pin (start): 3 spinners, level 1.43604 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.57593 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+
+--- Uniform Strategy Profile ---
+  Profiling batch size 64... ✓
+  Profiling batch size 128... ✓
+  Profiling batch size 256... ✓
+  Profiling batch size 512... ✓
+  Profiling batch size 1024... ✓
+  Profiling batch size 2048... ✓
+  Profiling batch size 3072... ✓
+  Profiling batch size 4096... ✓
+  Profiling batch size 5120... ✓
+  Profiling batch size 6144... ✓
+  Profiling batch size 7168... ✓
+  Profiling batch size 8192... ✓
+  Profiling batch size 10000... ✓
+  Profiling batch size 10240... ✓
+  Profiling batch size 12288... ✓
+  Profiling batch size 16384... ✓
+  Profiling batch size 20480... ✓
+  Profiling batch size 25000... ✓
+  Profiling batch size 32768... ✓
+  Profiling batch size 50000... ✓
+  Profiling batch size 75000... ✓
+  Profiling batch size 100000... ✓
+  Profiling batch size 150000... ✓
+  Profiling batch size 200000... ✓
+  Profiling batch size 250000... ✓
+  Profiling batch size 300000... ✓
+  Profiling batch size 400000... ✓
+  Profiling batch size 500000... ✓
+
+clock pin (end): 3 spinners, level 1.43604 ns/step (tol 1.5%), 168 pinned cells, 336 retakes, 168 off the level after 3 tries; throughput level 0.57593 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 336 waits for the level, 616.6 s in all, 0 timed out (60 s)
+
+=========================
+  Best Strategy Summary
+=========================
+
+Distribution  Operation Size      Best Strategy   Time (μs)    
+----------------------------------------------------------------
+Uniform       CDF       64        Vectorized      0.75          
+Uniform       CDF       128       Vectorized      1.11          
+Uniform       CDF       256       Vectorized      2.02          
+Uniform       CDF       512       Parallel        3.71          
+Uniform       CDF       1024      Vectorized      7.08          
+Uniform       CDF       2048      Parallel        13.47         
+Uniform       CDF       3072      Vectorized      20.32         
+Uniform       CDF       4096      Parallel        26.58         
+Uniform       CDF       5120      Vectorized      33.55         
+Uniform       CDF       6144      Vectorized      37.78         
+Uniform       CDF       7168      Vectorized      46.61         
+Uniform       CDF       8192      Vectorized      53.19         
+Uniform       CDF       10000     Vectorized      60.78         
+Uniform       CDF       10240     Parallel        65.05         
+Uniform       CDF       12288     Parallel        71.45         
+Uniform       CDF       16384     Parallel        104.92        
+Uniform       CDF       20480     Parallel        90.68         
+Uniform       CDF       25000     Parallel        88.09         
+Uniform       CDF       32768     Parallel        99.51         
+Uniform       CDF       50000     Parallel        114.12        
+Uniform       CDF       75000     Parallel        143.47        
+Uniform       CDF       100000    Parallel        169.01        
+Uniform       CDF       150000    Parallel        215.06        
+Uniform       CDF       200000    Parallel        261.10        
+Uniform       CDF       250000    Parallel        334.01        
+Uniform       CDF       300000    Parallel        424.86        
+Uniform       CDF       400000    Parallel        559.88        
+Uniform       CDF       500000    Parallel        708.76        
+Uniform       LogPDF    64        Vectorized      0.49          
+Uniform       LogPDF    128       Vectorized      0.63          
+Uniform       LogPDF    256       Vectorized      0.79          
+Uniform       LogPDF    512       Vectorized      1.20          
+Uniform       LogPDF    1024      Vectorized      1.77          
+Uniform       LogPDF    2048      Vectorized      3.47          
+Uniform       LogPDF    3072      Vectorized      4.87          
+Uniform       LogPDF    4096      Vectorized      6.17          
+Uniform       LogPDF    5120      Vectorized      7.87          
+Uniform       LogPDF    6144      Parallel        8.59          
+Uniform       LogPDF    7168      Vectorized      9.85          
+Uniform       LogPDF    8192      Vectorized      12.16         
+Uniform       LogPDF    10000     Vectorized      13.06         
+Uniform       LogPDF    10240     Parallel        14.14         
+Uniform       LogPDF    12288     Vectorized      16.84         
+Uniform       LogPDF    16384     Parallel        20.74         
+Uniform       LogPDF    20480     Vectorized      28.86         
+Uniform       LogPDF    25000     Vectorized      31.68         
+Uniform       LogPDF    32768     Vectorized      43.18         
+Uniform       LogPDF    50000     Vectorized      62.27         
+Uniform       LogPDF    75000     Vectorized      94.33         
+Uniform       LogPDF    100000    Parallel        91.63         
+Uniform       LogPDF    150000    Parallel        111.18        
+Uniform       LogPDF    200000    Parallel        132.94        
+Uniform       LogPDF    250000    Parallel        183.39        
+Uniform       LogPDF    300000    Parallel        371.01        
+Uniform       LogPDF    400000    Parallel        474.73        
+Uniform       LogPDF    500000    Parallel        600.43        
+Uniform       PDF       64        Vectorized      0.50          
+Uniform       PDF       128       Vectorized      0.39          
+Uniform       PDF       256       Vectorized      0.73          
+Uniform       PDF       512       Vectorized      1.14          
+Uniform       PDF       1024      Vectorized      1.82          
+Uniform       PDF       2048      Vectorized      3.36          
+Uniform       PDF       3072      Vectorized      4.87          
+Uniform       PDF       4096      Parallel        5.81          
+Uniform       PDF       5120      Vectorized      7.43          
+Uniform       PDF       6144      Vectorized      7.42          
+Uniform       PDF       7168      Vectorized      9.45          
+Uniform       PDF       8192      Vectorized      10.43         
+Uniform       PDF       10000     Parallel        10.48         
+Uniform       PDF       10240     Vectorized      12.95         
+Uniform       PDF       12288     Parallel        15.60         
+Uniform       PDF       16384     Parallel        19.04         
+Uniform       PDF       20480     Vectorized      25.73         
+Uniform       PDF       25000     Parallel        25.46         
+Uniform       PDF       32768     Vectorized      41.20         
+Uniform       PDF       50000     Vectorized      54.18         
+Uniform       PDF       75000     Parallel        72.31         
+Uniform       PDF       100000    Vectorized      106.27        
+Uniform       PDF       150000    Parallel        101.99        
+Uniform       PDF       200000    Parallel        117.21        
+Uniform       PDF       250000    Parallel        218.81        
+Uniform       PDF       300000    Parallel        245.10        
+Uniform       PDF       400000    Parallel        477.51        
+Uniform       PDF       500000    Parallel        645.96        
+
+
+=====================
+  Crossover Summary
+=====================
+
+Distribution  Operation S→V           V→P           
+--------------------------------------------------------
+Uniform       CDF       64              512             
+Uniform       LogPDF    64              6144            
+Uniform       PDF       64              4096            
+
+Results saved to /home/wolfman/Development/libstats/build-ivb-adopt/profiles/dispatcher/2026-12-20T04-28-43Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-c94a31e/strategy_profile_run1.csv

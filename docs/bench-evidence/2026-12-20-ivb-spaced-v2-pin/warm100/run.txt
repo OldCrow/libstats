@@ -1,0 +1,8 @@
+2026-12-19 23:28:43 ==== capture 2026-12-20T04-28-43Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-c94a31e runs=1 gap_us=2000 large=false gate=cpu:100 dirty=0 cap= smoke=true
+2026-12-19 23:28:43 kernel=Linux 7.0.0-44-generic x86_64 governor=schedutil caffeinated=no
+2026-12-19 23:29:04 run 1 gate cpu=9.3,7.1 quiet
+2026-12-19 23:29:07 run 1 warm-up 3s discarded
+2026-12-19 23:29:07 run 1 start load=3.29
+2026-12-19 23:43:22 run 1 end exit=0 csv_lines=253 855s load=3.89
+2026-12-19 23:43:22 ==== capture end exit=0
+2026-12-19 23:43:22 clock check exit=1 -> logs/clock_check.txt: FLAGGED: retake the flagged runs

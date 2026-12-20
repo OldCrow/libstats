@@ -216,7 +216,17 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   2026-12-19]**: bundle `2026-12-19T19-21-10Z_..._sha-7a37440` (clock
   OK, irregular 0.7–0.8%) is kNeon's `new=`; A/B CONFIRM 22, REFUSE 9,
   decided [user, 2026-12-19] (runbook, "7c", M). M owes nothing more for
-  step 7.
+  step 7. **I's 7c sitting is stopped by a finding [DERIVED, I,
+  2026-12-20; OPEN, user]**: at `c94a31e` (build 0 warnings, L1 139/139)
+  a Uniform capture smoke puts all 168 single-threaded cells off the level
+  (`check_run_clock.py`: 100.0%, FLAG; 336 level waits, 617 s; 0 timed
+  out). The latency reference is on the level in every cell; the
+  throughput reference reads a steady +2.8–3.4% above the level the pin
+  takes at start, while the level-wait probes find it on level. The AVX
+  warm-up is not the cause (the same with it off). A capture as it stands
+  would be FLAGGED and add about 4.6 h of waits a run.
+  `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`. No quiet run has
+  started.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -4909,7 +4919,10 @@ From the four L7 results and Z's `pool_wake_bench` run.
      kAvx LogNormal PDF cost ("The floor spot-check needs no sitting"
      below): 2 helpers at 4,096 while the cost is at least 12.21 ns.
      The REFUSE decisions of `99c19a7` fall; the new A/B's go to the
-     user.
+     user. **Stopped at the smoke [I, 2026-12-20; OPEN, user]**: the
+     pin's throughput reference reads about 3% above its level in every
+     cell on I (status entry, 2026-12-20;
+     `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`).
    - **Z** (`kAvx512`, and the AVX2-capped bundle as kAvx2's
      `confirm=`): the whole x86-64 sitting above, steps 1–6 (Z has run
      none of 7b). For the A/B (manual, below), keep the layout

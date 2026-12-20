@@ -1,0 +1,5 @@
+2026-12-19 23:44:11 ==== capture 2026-12-20T04-44-11Z_linux-x86_64_dev-v3.0.0-corvus-adoption_sha-c94a31e runs=1 gap_us=2000 large=false gate=cpu:100 dirty=0 cap= smoke=true
+2026-12-19 23:44:11 kernel=Linux 7.0.0-44-generic x86_64 governor=schedutil caffeinated=no
+2026-12-19 23:44:31 run 1 gate cpu=5.1,11.2 quiet
+2026-12-19 23:44:34 run 1 warm-up 3s discarded
+2026-12-19 23:44:34 run 1 start load=2.15

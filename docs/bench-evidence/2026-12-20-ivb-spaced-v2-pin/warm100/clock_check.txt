@@ -1,0 +1,6 @@
+reference clock, ns per step (median over all files 1.43677); tolerance 3%
+  strategy_profile_run1.csv: 1.43677 (+0.0%); 0 of 252 cells beyond it
+  (one file: compared with itself only)
+clock pin: after retakes, at most 1% of single-threaded cells off the level; irregular cells reported only; throughput level within 0.5% of the lowest run's
+  strategy_profile_run1.csv: 3 spinners, level 1.43604 (+0.0%), throughput level 0.57593 (+0.00%), 168 single-threaded cells, 336 retakes, 168 off the level (100.0%), 0 irregular (0.0%)  FLAG
+FLAGGED: retake the flagged runs
