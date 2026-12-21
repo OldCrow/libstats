@@ -70,8 +70,12 @@ class InOut {
     InOut(const InOut&) = delete;
     InOut& operator=(const InOut&) = delete;
 
-    std::span<double> in() { return {reinterpret_cast<double*>(block_), n_}; }
-    std::span<double> out() { return {reinterpret_cast<double*>(block_ + out_at_), n_}; }
+    // Through void*: the block is page-aligned and out_at_ a multiple of 64, so both are
+    // aligned for double (a direct byte* -> double* cast trips -Wcast-align).
+    std::span<double> in() { return {static_cast<double*>(static_cast<void*>(block_)), n_}; }
+    std::span<double> out() {
+        return {static_cast<double*>(static_cast<void*>(block_ + out_at_)), n_};
+    }
 
    private:
     std::size_t n_;
