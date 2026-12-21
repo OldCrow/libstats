@@ -415,6 +415,47 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   creating the pool before the pin in `strategy_profile`
   (`table_ab_bench` already did); (1) is the core-class decision above;
   (5) more than one processor group and (6) macOS run unplaced.
+  **Decisions [user, 2026-12-21]:** (1) tables time single-threaded
+  cells on the fastest core class (the placed pin, `c06938a`), recorded
+  per bundle. (2) S4 (SCALAR vs VECTORIZED bits) [OPEN, user]: the
+  reasoning for documenting it is accepted, but under corvus adoption
+  which distributions agree would depend on which kernels each uses,
+  which grates; undecided. (3) S5: leaning to portable by default unless
+  it costs speed [OPEN, coordinator to measure]. (4) Go-ahead for the
+  small fixes S6, S1/S7, S2, S3, S13, S11 and F3 on this branch.
+  **Small fixes done (`dde8765`) [DERIVED, Z, 2026-12-21]:** S1/S7
+  (every tier's `vector_pow*` forwards to `std::pow`), S2
+  (`logSumExpArray` propagates NaN at every size, per the library's NaN
+  policy), S3 (nested `parallelFor`/`parallelReduce`/
+  `parallelStatOperation`/`parallelBatchFit` run on the calling worker,
+  reductions in the same chunks, same bits), S6 (`src/simd_gates.h`:
+  AVX-512 needs F+DQ+BW+VL, AVX2 needs FMA, one predicate for dispatch,
+  policy and kernel guards), S13 (pool size capped at the process
+  affinity), S11 (`cmake/FindOrFetchCorvus.cmake` passes the cap as
+  `CORVUS_DISABLED_TARGETS`; the AVX2-capped tree's corvus now reports
+  `AVX2`, was `AVX3_ZEN4`; a system corvus gets a warning). New
+  `tests/test_audit_regressions.cpp`: 5 guards, all fail on `4a2a04d`
+  (3 wrong results, 2 deadlocks stopped by the watchdog), all pass after.
+  Checked: clang-cl both tiers 0 warnings; L1 144/144 (AVX-512); the six
+  affected suites at AVX2; GCC strict `-fsyntax-only` clean; bitcheck
+  4,887 hashes identical to `3c2a903`'s. **F3 deferred** to probe P3: about
+  30 fixup loops in 15 files, some reading `results`, benefit unmeasured.
+  **S5 measured [DERIVED, Z, 2026-12-21; OPEN, user]:**
+  `LIBSTATS_PORTABLE=ON` removes AVX/AVX-512 from the floor objects. Cost on
+  Z (3 alternating rounds, 8 families, 4 sizes; run-to-run noise 1.4%
+  median): SCALAR 1.02x; VECTORIZED median 1.28x, Uniform 3.0-4.8x,
+  Laplace PDF/LogPDF 1.9/2.6x, Exponential/Weibull/Gamma LogPDF 1.4-1.7x,
+  CDFs and corvus-backed rows about 1.0x. The cost is the in-file loops
+  (F5) losing AVX-512 auto-vectorisation; Linux and macOS x86 builds
+  already compile them for SSE2, so their tables carry this today.
+  Portable is not bit-neutral: 1,704 of 4,887 hashes change, all but 136
+  from FP contraction (clang's default `on`, off in only 3 files); with
+  `/clang:-ffp-contract=off` globally the native build differs from
+  portable only in Beta SCALAR at n >= 257 (an ISA-dependent path, not
+  yet found). Options: portable now and accept the cost; or move the
+  in-file loops into dispatched kernels first (what F5 proposes), which
+  makes portable free; contraction off project-wide would make native
+  and portable (and x86 and ARM scalar code) agree.
   **libstats audit done [DERIVED, 2026-12-21; OPEN,
   user: which probes, then which fixes]:**
   `docs/PLACEMENT_SENSITIVITY_AUDIT.md` (uncommitted), 17 findings, none
