@@ -518,31 +518,20 @@ void VectorOps::vector_log_neon(const double* a, double* result, std::size_t siz
     }
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_neon(const double* base, double exponent, double* result,
                                 std::size_t size) noexcept {
-    if (!stats::arch::supports_neon()) {
-        return vector_pow_fallback(base, exponent, result, size);
-    }
-    // Native 2-wide NEON path: pow(x, e) = exp(e * log(x)).
-    // vector_log_neon and vector_exp_neon are both fully implemented (v1.5.0).
-    vector_log_neon(base, result, size);                   // result = log(base)
-    scalar_multiply_neon(result, exponent, result, size);  // result = e * log(base)
-    vector_exp_neon(result, result, size);                 // result = exp(e * log(base))
+    vector_pow_fallback(base, exponent, result, size);
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_elementwise_neon(const double* base, const double* exponent,
                                             double* result, std::size_t size) noexcept {
-    if (!stats::arch::supports_neon()) {
-        // Fallback to scalar implementation
-        for (std::size_t i = 0; i < size; ++i) {
-            result[i] = std::pow(base[i], exponent[i]);
-        }
-        return;
-    }
-    // NEON doesn't have native power instructions, use scalar implementation
-    for (std::size_t i = 0; i < size; ++i) {
-        result[i] = std::pow(base[i], exponent[i]);
-    }
+    vector_pow_elementwise_fallback(base, exponent, result, size);
 }
 
     // Lookup table for vector_erf_neon: kErfNeonTable[1537] of {E_hi, S, E_lo, r}

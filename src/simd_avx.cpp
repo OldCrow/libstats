@@ -439,140 +439,20 @@ void VectorOps::vector_log_avx(const double* input, double* output, std::size_t 
     }
 }
 
-// Scalar exponent version (matches header signature)
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_avx(const double* base, double exponent, double* output,
                                std::size_t size) noexcept {
-    if (!stats::arch::supports_avx()) {
-        return vector_pow_fallback(base, exponent, output, size);
-    }
-
-    constexpr std::size_t AVX_DOUBLE_WIDTH = arch::simd::AVX_DOUBLES;
-    const std::size_t simd_end = (size / AVX_DOUBLE_WIDTH) * AVX_DOUBLE_WIDTH;
-
-    // For pow(x, y) = exp(y * log(x))
-    // We'll use our SIMD log and exp functions
-    alignas(32) double temp_log[AVX_DOUBLE_WIDTH];
-    alignas(32) double temp_mul[AVX_DOUBLE_WIDTH];
-
-    __m256d exp_val = _mm256_set1_pd(exponent);  // Broadcast scalar exponent
-
-    for (std::size_t i = 0; i < simd_end; i += AVX_DOUBLE_WIDTH) {
-        // Step 1: Compute log(base)
-        vector_log_avx(&base[i], temp_log, AVX_DOUBLE_WIDTH);
-
-        // Step 2: Multiply by exponent
-        __m256d log_val = _mm256_load_pd(temp_log);
-        __m256d product = _mm256_mul_pd(log_val, exp_val);
-        _mm256_store_pd(temp_mul, product);
-
-        // Step 3: Compute exp(y * log(x))
-        vector_exp_avx(temp_mul, &output[i], AVX_DOUBLE_WIDTH);
-
-        // Handle special cases
-        __m256d base_val = _mm256_loadu_pd(&base[i]);
-        __m256d result = _mm256_loadu_pd(&output[i]);
-
-        // pow(0, y) = 0 for y > 0, 1 for y = 0, inf for y < 0
-        __m256d zero = _mm256_setzero_pd();
-        __m256d one = _mm256_set1_pd(1.0);
-        __m256d inf = _mm256_set1_pd(std::numeric_limits<double>::infinity());
-
-        __m256d base_is_zero = _mm256_cmp_pd(base_val, zero, _CMP_EQ_OQ);
-        __m256d exp_is_zero = _mm256_cmp_pd(exp_val, zero, _CMP_EQ_OQ);
-        __m256d exp_is_positive = _mm256_cmp_pd(exp_val, zero, _CMP_GT_OQ);
-
-        // If base is 0
-        result = _mm256_blendv_pd(result, one, _mm256_and_pd(base_is_zero, exp_is_zero));
-        result = _mm256_blendv_pd(result, zero, _mm256_and_pd(base_is_zero, exp_is_positive));
-        result = _mm256_blendv_pd(
-            result, inf, _mm256_and_pd(base_is_zero, _mm256_cmp_pd(exp_val, zero, _CMP_LT_OQ)));
-
-        // pow(1, y) = 1 for any y
-        __m256d base_is_one = _mm256_cmp_pd(base_val, one, _CMP_EQ_OQ);
-        result = _mm256_blendv_pd(result, one, base_is_one);
-
-        // pow(x, 0) = 1 for any x != 0
-        result = _mm256_blendv_pd(result, one, exp_is_zero);
-
-        _mm256_storeu_pd(&output[i], result);
-    }
-
-    // Handle remaining elements with scalar fallback
-    for (std::size_t i = simd_end; i < size; ++i) {
-        output[i] = std::pow(base[i], exponent);
-    }
+    vector_pow_fallback(base, exponent, output, size);
 }
 
-// Element-wise power version (NEW - for vector exponents)
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_elementwise_avx(const double* base, const double* exponent,
                                            double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx()) {
-        // Fallback to scalar implementation
-        for (std::size_t i = 0; i < size; ++i) {
-            output[i] = std::pow(base[i], exponent[i]);
-        }
-        return;
-    }
-
-    constexpr std::size_t AVX_DOUBLE_WIDTH = arch::simd::AVX_DOUBLES;
-    const std::size_t simd_end = (size / AVX_DOUBLE_WIDTH) * AVX_DOUBLE_WIDTH;
-
-    // Temporary buffers for intermediate results
-    alignas(32) double temp_log[AVX_DOUBLE_WIDTH];
-    alignas(32) double temp_mul[AVX_DOUBLE_WIDTH];
-
-    const __m256d zero = _mm256_setzero_pd();
-    const __m256d one = _mm256_set1_pd(1.0);
-    const __m256d inf = _mm256_set1_pd(std::numeric_limits<double>::infinity());
-
-    // For pow(x, y) = exp(y * log(x))
-    // Use high-accuracy log and exp functions
-    for (std::size_t i = 0; i < simd_end; i += AVX_DOUBLE_WIDTH) {
-        // Step 1: Compute log(base) using our high-accuracy function
-        vector_log_avx(&base[i], temp_log, AVX_DOUBLE_WIDTH);
-
-        // Step 2: Multiply log(base) by exponent
-        __m256d exp_vec = _mm256_loadu_pd(&exponent[i]);
-        __m256d log_vec = _mm256_load_pd(temp_log);
-        __m256d product = _mm256_mul_pd(exp_vec, log_vec);
-        _mm256_store_pd(temp_mul, product);
-
-        // Step 3: Compute exp(y * log(x)) using our high-accuracy function
-        vector_exp_avx(temp_mul, &output[i], AVX_DOUBLE_WIDTH);
-
-        // Load results and inputs for special case handling
-        __m256d base_vec = _mm256_loadu_pd(&base[i]);
-        __m256d result = _mm256_loadu_pd(&output[i]);
-
-        // === Step 4: Handle special cases for pow ===
-
-        // Check base conditions
-        __m256d base_is_zero = _mm256_cmp_pd(base_vec, zero, _CMP_EQ_OQ);
-        __m256d base_is_one = _mm256_cmp_pd(base_vec, one, _CMP_EQ_OQ);
-
-        // Check exponent conditions
-        __m256d exp_is_zero = _mm256_cmp_pd(exp_vec, zero, _CMP_EQ_OQ);
-        __m256d exp_is_positive = _mm256_cmp_pd(exp_vec, zero, _CMP_GT_OQ);
-        __m256d exp_is_negative = _mm256_cmp_pd(exp_vec, zero, _CMP_LT_OQ);
-
-        // pow(0, y) = 0 for y > 0, 1 for y = 0, inf for y < 0
-        result = _mm256_blendv_pd(result, one, _mm256_and_pd(base_is_zero, exp_is_zero));
-        result = _mm256_blendv_pd(result, zero, _mm256_and_pd(base_is_zero, exp_is_positive));
-        result = _mm256_blendv_pd(result, inf, _mm256_and_pd(base_is_zero, exp_is_negative));
-
-        // pow(1, y) = 1 for any y
-        result = _mm256_blendv_pd(result, one, base_is_one);
-
-        // pow(x, 0) = 1 for any x != 0
-        result = _mm256_blendv_pd(result, one, _mm256_andnot_pd(base_is_zero, exp_is_zero));
-
-        _mm256_storeu_pd(&output[i], result);
-    }
-
-    // Handle remaining elements with scalar fallback
-    for (std::size_t i = simd_end; i < size; ++i) {
-        output[i] = std::pow(base[i], exponent[i]);
-    }
+    vector_pow_elementwise_fallback(base, exponent, output, size);
 }
 
 // Clean-room quadrant-reduction cos/sin (issue #95), AVX plain-arithmetic

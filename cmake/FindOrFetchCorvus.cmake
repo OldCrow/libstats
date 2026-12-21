@@ -23,10 +23,51 @@ find_package(corvus 1.2.1 CONFIG QUIET)
 if(corvus_FOUND)
     set(LIBSTATS_CORVUS_PROVIDER "system")
     message(STATUS "libstats: using system corvus ${corvus_VERSION}")
+    if(LIBSTATS_MAX_SIMD_TIER AND NOT LIBSTATS_MAX_SIMD_TIER STREQUAL "NONE")
+        message(
+            WARNING
+            "libstats: LIBSTATS_MAX_SIMD_TIER=${LIBSTATS_MAX_SIMD_TIER} does not cap a prebuilt "
+            "corvus; it dispatches to the CPU's best target. Build without the system package "
+            "(the fetched corvus is capped) for a capped measurement."
+        )
+    endif()
 else()
     include(FetchContent)
     set(CORVUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(CORVUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+
+    # LIBSTATS_MAX_SIMD_TIER caps corvus too: without it a capped build ran libstats' kernels at the
+    # cap and corvus (erf, the incomplete gamma/beta family) at the CPU's best Highway target, so
+    # Z's AVX2-capped captures timed corvus at AVX-512 (docs/SIMD_THREADING_AUDIT.md S11). Highway
+    # orders targets best first by bit, so "(T|(T-1))" removes T and every better target. libstats'
+    # AVX tier has no Highway equivalent; SSE4 is the best Highway target below AVX2.
+    string(TOUPPER "${LIBSTATS_MAX_SIMD_TIER}" _libstats_corvus_cap)
+    set(_libstats_corvus_disable "")
+    if(_libstats_corvus_cap STREQUAL "AVX2")
+        set(_libstats_corvus_disable "(HWY_AVX3|(HWY_AVX3-1))")
+    elseif(_libstats_corvus_cap STREQUAL "AVX")
+        set(_libstats_corvus_disable "(HWY_AVX2|(HWY_AVX2-1))")
+    elseif(_libstats_corvus_cap STREQUAL "SSE2")
+        set(_libstats_corvus_disable "(HWY_SSSE3|(HWY_SSSE3-1))")
+    endif()
+    if(_libstats_corvus_disable)
+        if(CORVUS_DISABLED_TARGETS)
+            set(_libstats_corvus_disable "(${CORVUS_DISABLED_TARGETS})|${_libstats_corvus_disable}")
+        endif()
+        set(CORVUS_DISABLED_TARGETS
+            "${_libstats_corvus_disable}"
+            CACHE STRING
+            "Pipe-separated HWY_* target macros to exclude from compilation/dispatch"
+            FORCE
+        )
+        message(
+            STATUS
+            "libstats: corvus capped with LIBSTATS_MAX_SIMD_TIER=${_libstats_corvus_cap}: "
+            "CORVUS_DISABLED_TARGETS=${CORVUS_DISABLED_TARGETS}"
+        )
+    endif()
+    unset(_libstats_corvus_cap)
+    unset(_libstats_corvus_disable)
 
     # SYSTEM: fetched headers must not trip libstats' own warning set.
     FetchContent_Declare(

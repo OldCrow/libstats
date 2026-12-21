@@ -2,6 +2,7 @@
 // This file is compiled ONLY with AVX2 flags to ensure safety
 
 #include "libstats/common/simd_implementation_common.h"
+#include "simd_gates.h"
 
 #include <cmath>
 #include <immintrin.h>  // AVX2 intrinsics
@@ -15,7 +16,7 @@ namespace ops {
 
 double VectorOps::dot_product_avx2(const double* a, const double* b, std::size_t size) noexcept {
     // Runtime safety check - bail out if AVX2 not supported
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return dot_product_fallback(a, b, size);
     }
 
@@ -78,7 +79,7 @@ double VectorOps::dot_product_avx2(const double* a, const double* b, std::size_t
 
 void VectorOps::vector_add_avx2(const double* a, const double* b, double* result,
                                 std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_add_fallback(a, b, result, size);
     }
 
@@ -100,7 +101,7 @@ void VectorOps::vector_add_avx2(const double* a, const double* b, double* result
 
 void VectorOps::vector_subtract_avx2(const double* a, const double* b, double* result,
                                      std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_subtract_fallback(a, b, result, size);
     }
 
@@ -121,7 +122,7 @@ void VectorOps::vector_subtract_avx2(const double* a, const double* b, double* r
 
 void VectorOps::vector_multiply_avx2(const double* a, const double* b, double* result,
                                      std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_multiply_fallback(a, b, result, size);
     }
 
@@ -142,7 +143,7 @@ void VectorOps::vector_multiply_avx2(const double* a, const double* b, double* r
 
 void VectorOps::scalar_multiply_avx2(const double* a, double scalar, double* result,
                                      std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return scalar_multiply_fallback(a, scalar, result, size);
     }
 
@@ -163,7 +164,7 @@ void VectorOps::scalar_multiply_avx2(const double* a, double scalar, double* res
 
 void VectorOps::scalar_add_avx2(const double* a, double scalar, double* result,
                                 std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return scalar_add_fallback(a, scalar, result, size);
     }
 
@@ -188,7 +189,7 @@ void VectorOps::scalar_add_avx2(const double* a, double scalar, double* result,
 // to AVX (unchanged in Phase 1; erf replaced in Phase 2, pow deferred).
 
 void VectorOps::vector_exp_avx2(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_exp_fallback(input, output, size);
     }
 
@@ -286,7 +287,7 @@ void VectorOps::vector_exp_avx2(const double* input, double* output, std::size_t
 }
 
 void VectorOps::vector_log_avx2(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_log_fallback(input, output, size);
     }
 
@@ -400,22 +401,20 @@ void VectorOps::vector_log_avx2(const double* input, double* output, std::size_t
         output[i] = std::log(input[i]);
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_avx2(const double* base, double exponent, double* results,
                                 std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
-        return vector_pow_fallback(base, exponent, results, size);
-    }
-    // AVX2 has same FP capabilities as AVX, delegate to AVX implementation
-    return vector_pow_avx(base, exponent, results, size);
+    vector_pow_fallback(base, exponent, results, size);
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_elementwise_avx2(const double* base, const double* exponent,
                                             double* results, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
-        return vector_pow_elementwise_fallback(base, exponent, results, size);
-    }
-    // AVX2 has same FP capabilities as AVX, delegate to AVX implementation
-    return vector_pow_elementwise_avx(base, exponent, results, size);
+    vector_pow_elementwise_fallback(base, exponent, results, size);
 }
 
 // Clean-room quadrant-reduction cos/sin (issue #95), AVX2 FMA form --
@@ -472,7 +471,7 @@ static inline void trig_cores_4pd(__m256d r, __m256d rlo, __m256d& s_core,
 }
 
 void VectorOps::vector_cos_avx2(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_cos_fallback(input, output, size);
     }
 
@@ -526,7 +525,7 @@ void VectorOps::vector_cos_avx2(const double* input, double* output, std::size_t
 }
 
 void VectorOps::vector_sin_avx2(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx2()) {
+    if (!stats::arch::simd_gates::avx2Tier()) {
         return vector_sin_fallback(input, output, size);
     }
 

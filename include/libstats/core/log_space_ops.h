@@ -46,7 +46,7 @@ class LogSpaceOps {
      *
      * @param logValues Array of log values
      * @param size Number of values
-     * @return log(sum(exp(logValues[i])))
+     * @return log(sum(exp(logValues[i]))); NaN if any element is NaN, at every size
      */
     static double logSumExpArray(const double* logValues, std::size_t size) noexcept;
 

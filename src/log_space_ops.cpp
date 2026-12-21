@@ -139,8 +139,28 @@ void LogSpaceOps::logMatrixVectorMultiplyTransposed(const double* logMatrix,
 // PARTIAL-SIMD IMPLEMENTATION (shift+exp via VectorOps; reduction scalar)
 // =============================================================================
 
+namespace {
+// The largest value, or NaN when any element is NaN: NaN propagates, as through every scalar and
+// batch method of the library (docs/PARALLEL_BATCH_PROCESSING_GUIDE.md). Before, the scalar path
+// skipped a NaN and the SIMD path (n >= the SIMD minimum) returned a finite wrong value
+// (docs/SIMD_THREADING_AUDIT.md S2).
+double maxOrNaN(const double* v, std::size_t size) noexcept {
+    double m = -std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < size; ++i) {
+        if (std::isnan(v[i]))
+            return v[i];
+        if (v[i] > m)
+            m = v[i];
+    }
+    return m;
+}
+}  // namespace
+
 double LogSpaceOps::logSumExpArrayFallback(const double* logValues, std::size_t size) noexcept {
-    double max_val = *std::max_element(logValues, logValues + size);
+    const double max_val = maxOrNaN(logValues, size);
+    if (std::isnan(max_val)) {
+        return max_val;
+    }
 
     if (std::isinf(max_val) && max_val < 0) {
         return LOG_ZERO;
@@ -154,9 +174,11 @@ double LogSpaceOps::logSumExpArrayFallback(const double* logValues, std::size_t 
     detail::batch_scratch::forEachChunk(size, [&](std::size_t off, std::size_t n) {
         arch::simd::VectorOps::scalar_add(logValues + off, -max_val, scratch, n);
         arch::simd::VectorOps::vector_exp(scratch, scratch, n);
-        // Horizontal sum — scalar because no vector_hadd primitive exists yet.
+        // Horizontal sum — scalar because no vector_hadd primitive exists yet. Infinite inputs are
+        // skipped, as in logSumExpArrayScalar (with max_val = +inf, inf - inf would be NaN).
         for (std::size_t i = 0; i < n; ++i) {
-            sum_exp += scratch[i];
+            if (std::isfinite(logValues[off + i]))
+                sum_exp += scratch[i];
         }
     });
 
@@ -165,11 +187,9 @@ double LogSpaceOps::logSumExpArrayFallback(const double* logValues, std::size_t 
 
 double LogSpaceOps::logSumExpArrayScalar(const double* logValues, std::size_t size) noexcept {
     // Find the maximum value for numerical stability
-    double max_val = logValues[0];
-    for (std::size_t i = 1; i < size; ++i) {
-        if (logValues[i] > max_val) {
-            max_val = logValues[i];
-        }
+    const double max_val = maxOrNaN(logValues, size);
+    if (std::isnan(max_val)) {
+        return max_val;
     }
 
     // Handle the case where all values are -infinity

@@ -11,6 +11,7 @@
 #include "libstats/platform/platform_constants.h"
 #include "libstats/platform/simd.h"
 #include "libstats/platform/simd_policy.h"
+#include "simd_gates.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,9 +28,9 @@ namespace ops {
 
 namespace {
 // erf on every x86 tier is corvus (v3.0.0): 1.3x (AVX2) to 2.7x (AVX-512) faster than the retired
-// musl-derived tier kernels (docs/bench-evidence/). corvus picks its tier from its own CPUID, so
-// LIBSTATS_MAX_SIMD_TIER does not cap this entry. NEON keeps vector_erf_neon, which is faster
-// than corvus there.
+// musl-derived tier kernels (docs/bench-evidence/). corvus picks its tier from its own CPUID;
+// LIBSTATS_MAX_SIMD_TIER caps a fetched corvus at build time (cmake/FindOrFetchCorvus.cmake) but
+// not a system one. NEON keeps vector_erf_neon, which is faster than corvus there.
 [[maybe_unused]] void vector_erf_corvus(const double* values, double* results,
                                         std::size_t size) noexcept {
     corvus::erf(std::span<const double>{values, size}, std::span<double>{results, size});
@@ -123,7 +124,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
 
 #ifdef LIBSTATS_HAS_AVX2
     // FMA is a separate CPUID bit from AVX2; simd_avx2.cpp assumes both.
-    if (stats::arch::supports_avx2() && stats::arch::supports_fma()) {
+    if (stats::arch::simd_gates::avx2Tier()) {
         t.dot_product = dot_product_avx2;
         t.vector_add = vector_add_avx2;
         t.vector_subtract = vector_subtract_avx2;
@@ -142,7 +143,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
 #ifdef LIBSTATS_HAS_AVX512
     // simd_avx512.cpp uses AVX-512DQ intrinsics (_mm512_cvtepi64_pd, _mm512_andnot_pd, ...),
     // so F alone is not enough to run these kernels without SIGILL.
-    if (stats::arch::supports_avx512() && stats::arch::supports_avx512dq()) {
+    if (stats::arch::simd_gates::avx512Tier()) {
         t.dot_product = dot_product_avx512;
         t.vector_add = vector_add_avx512;
         t.vector_subtract = vector_subtract_avx512;
@@ -336,13 +337,13 @@ void VectorOps::vector_sin(const double* values, double* results, std::size_t si
 std::string VectorOps::get_active_simd_level() noexcept {
     // Return the highest SIMD level currently available at runtime
 #ifdef LIBSTATS_HAS_AVX512
-    if (stats::arch::supports_avx512() && stats::arch::supports_avx512dq()) {
+    if (stats::arch::simd_gates::avx512Tier()) {
         return "AVX-512";
     }
 #endif
 
 #ifdef LIBSTATS_HAS_AVX2
-    if (stats::arch::supports_avx2() && stats::arch::supports_fma()) {
+    if (stats::arch::simd_gates::avx2Tier()) {
         return "AVX2";
     }
 #endif
@@ -424,7 +425,7 @@ inline bool should_use_advanced_simd(std::size_t size, const void* ptr1, const v
 
 // For high-end SIMD (AVX-512), use for smaller aligned datasets
 #ifdef LIBSTATS_HAS_AVX512
-    if (stats::arch::supports_avx512() && stats::arch::supports_avx512dq() &&
+    if (stats::arch::simd_gates::avx512Tier() &&
         size >= stats::arch::simd::OPT_AVX512_MIN_ALIGNED_SIZE &&
         is_alignment_beneficial(ptr1, ptr2, ptr3)) {
         return true;

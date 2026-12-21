@@ -2,6 +2,7 @@
 // This file is compiled ONLY with AVX-512 flags and includes runtime safety checks
 
 #include "libstats/common/simd_implementation_common.h"
+#include "simd_gates.h"
 
 #include <cmath>
 #include <immintrin.h>  // AVX-512 intrinsics
@@ -16,7 +17,7 @@ namespace ops {
 double VectorOps::dot_product_avx512(const double* a, const double* b, std::size_t size) noexcept {
     // CRITICAL: Runtime safety check - bail out if AVX-512 not supported
     // This prevents illegal instruction crashes on CPUs without AVX-512
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return dot_product_fallback(a, b, size);
     }
 
@@ -45,7 +46,7 @@ double VectorOps::dot_product_avx512(const double* a, const double* b, std::size
 
 void VectorOps::vector_add_avx512(const double* a, const double* b, double* result,
                                   std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_add_fallback(a, b, result, size);
     }
 
@@ -67,7 +68,7 @@ void VectorOps::vector_add_avx512(const double* a, const double* b, double* resu
 
 void VectorOps::vector_subtract_avx512(const double* a, const double* b, double* result,
                                        std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_subtract_fallback(a, b, result, size);
     }
 
@@ -88,7 +89,7 @@ void VectorOps::vector_subtract_avx512(const double* a, const double* b, double*
 
 void VectorOps::vector_multiply_avx512(const double* a, const double* b, double* result,
                                        std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_multiply_fallback(a, b, result, size);
     }
 
@@ -109,7 +110,7 @@ void VectorOps::vector_multiply_avx512(const double* a, const double* b, double*
 
 void VectorOps::scalar_multiply_avx512(const double* a, double scalar, double* result,
                                        std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return scalar_multiply_fallback(a, scalar, result, size);
     }
 
@@ -130,7 +131,7 @@ void VectorOps::scalar_multiply_avx512(const double* a, double scalar, double* r
 
 void VectorOps::scalar_add_avx512(const double* a, double scalar, double* result,
                                   std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return scalar_add_fallback(a, scalar, result, size);
     }
 
@@ -163,7 +164,7 @@ void VectorOps::scalar_add_avx512(const double* a, double scalar, double* result
 
 void VectorOps::vector_exp_avx512(const double* values, double* results,
                                   std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_exp_fallback(values, results, size);
     }
 
@@ -264,7 +265,7 @@ void VectorOps::vector_exp_avx512(const double* values, double* results,
 
 void VectorOps::vector_log_avx512(const double* values, double* results,
                                   std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_log_fallback(values, results, size);
     }
 
@@ -366,29 +367,20 @@ void VectorOps::vector_log_avx512(const double* values, double* results,
         results[i] = std::log(values[i]);
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_avx512(const double* base, double exponent, double* results,
                                   std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
-        return vector_pow_fallback(base, exponent, results, size);
-    }
-    // Native 8-wide FMA path: pow(x, e) = exp(e * log(x)).
-    // Uses vector_log_avx512 and vector_exp_avx512, both native 8-wide with FMA.
-    // Replaces the former 4-wide AVX delegation, doubling throughput on Zen 4.
-    vector_log_avx512(base, results, size);                    // results = log(base)
-    scalar_multiply_avx512(results, exponent, results, size);  // results = e * log(base)
-    vector_exp_avx512(results, results, size);                 // results = exp(e * log(base))
+    vector_pow_fallback(base, exponent, results, size);
 }
 
+// pow per element through std::pow, as SSE2 and the fallback do. The vector body
+// computed exp(y*log(x)): NaN for a negative base, no special cases, up to 1319 ulp
+// from std::pow, and a tier-dependent answer (docs/SIMD_THREADING_AUDIT.md S1, S7).
 void VectorOps::vector_pow_elementwise_avx512(const double* base, const double* exponent,
                                               double* results, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
-        for (std::size_t i = 0; i < size; ++i) {
-            results[i] = std::pow(base[i], exponent[i]);
-        }
-        return;
-    }
-    // Delegates to AVX (4-wide). See block comment above.
-    return vector_pow_elementwise_avx(base, exponent, results, size);
+    vector_pow_elementwise_fallback(base, exponent, results, size);
 }
 
 // Clean-room quadrant-reduction cos/sin (issue #95), AVX-512 FMA form --
@@ -446,7 +438,7 @@ static inline void trig_cores_8pd(__m512d r, __m512d rlo, __m512d& s_core,
 }
 
 void VectorOps::vector_cos_avx512(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_cos_fallback(input, output, size);
     }
 
@@ -497,7 +489,7 @@ void VectorOps::vector_cos_avx512(const double* input, double* output, std::size
 }
 
 void VectorOps::vector_sin_avx512(const double* input, double* output, std::size_t size) noexcept {
-    if (!stats::arch::supports_avx512()) {
+    if (!stats::arch::simd_gates::avx512Tier()) {
         return vector_sin_fallback(input, output, size);
     }
 

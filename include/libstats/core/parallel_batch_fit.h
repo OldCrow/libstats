@@ -57,7 +57,9 @@ void batchFitParallel(const std::vector<std::vector<double>>& datasets,
 
     const std::size_t num_datasets = datasets.size();
 
-    if (num_datasets >= dispatch_table::BATCH_FIT_MIN) {
+    // From a pool worker the serial branch runs: waiting there on futures only other workers can
+    // run deadlocks once every worker waits (docs/SIMD_THREADING_AUDIT.md S3).
+    if (num_datasets >= dispatch_table::BATCH_FIT_MIN && !ThreadPool::onWorkerThread()) {
         // One mutex per DistT instantiation — serialises pool-pointer acquisition
         // across concurrent callers without blocking unrelated distribution types.
         static std::mutex pool_access_mutex;

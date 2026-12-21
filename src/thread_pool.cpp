@@ -239,6 +239,34 @@ std::size_t threadCountFromEnvironment() noexcept {
     return valid && value >= 1 ? value : 0;
 }
 
+/// The logical CPUs in the process's affinity mask, or 0 where it cannot be read.
+std::size_t processCpuCount() noexcept {
+#if defined(_WIN32)
+    if (GetActiveProcessorGroupCount() != 1) {
+        return 0;
+    }
+    DWORD_PTR processMask = 0;
+    DWORD_PTR systemMask = 0;
+    if (!GetProcessAffinityMask(GetCurrentProcess(), &processMask, &systemMask)) {
+        return 0;
+    }
+    std::size_t n = 0;
+    for (; processMask != 0; processMask &= processMask - 1) {
+        ++n;
+    }
+    return n;
+#elif defined(__linux__)
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) != 0) {
+        return 0;
+    }
+    return static_cast<std::size_t>(CPU_COUNT(&set));
+#else
+    return 0;  // macOS has no hard affinity
+#endif
+}
+
 std::size_t computeOptimalThreadCount() noexcept {
     // Measurement override (v3.0.0 pool work): the fleet compares physical against logical
     // core counts with it. Read once, here; the global pool and every slice count follow.
@@ -249,7 +277,14 @@ std::size_t computeOptimalThreadCount() noexcept {
     // One thread per logical CPU (the pool design's E1, 2026-12-01): with pieces claimed from
     // one job, the hyperthread siblings add throughput on every measured machine. Until v3.0.0
     // this was the physical core count where the CPU has simultaneous multithreading.
-    const std::size_t threadCount = std::thread::hardware_concurrency();
+    std::size_t threadCount = std::thread::hardware_concurrency();
+    // Never more threads than CPUs this process may run on (start /affinity, taskset, a cpuset):
+    // hardware_concurrency() counts the machine on Windows and with libc++, and an oversubscribed
+    // pool makes every helper wake and join contend (docs/SIMD_THREADING_AUDIT.md S13). Windows
+    // with more than one processor group, and CPU quotas without a mask, are not covered.
+    if (const std::size_t allowed = processCpuCount(); allowed != 0 && allowed < threadCount) {
+        threadCount = allowed;
+    }
     return threadCount == detail::ZERO_INT ? std::size_t{detail::FOUR_INT} : threadCount;
 }
 

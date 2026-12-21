@@ -410,6 +410,14 @@ class ParallelUtils {
         const std::size_t numThreads = ThreadPool::getOptimalThreadCount();
         const std::size_t optimalGrainSize = std::max(actualGrainSize, range / (numThreads * 4));
 
+        // On a pool worker, run serially: blocking a worker on futures that only other workers
+        // can run deadlocks once every worker waits that way (docs/SIMD_THREADING_AUDIT.md S3).
+        if (ThreadPool::onWorkerThread()) {
+            for (std::size_t j = start; j < end; ++j)
+                task(j);
+            return;
+        }
+
         // Parallel execution with Level 0-2 infrastructure
         ThreadPool& pool = getGlobalThreadPool();
         std::vector<std::future<void>> futures;
@@ -511,6 +519,20 @@ class ParallelUtils {
                 result = reduce(result, task(i));
             }
             return result;
+        }
+
+        // On a pool worker, the same chunks in order on this thread, so the result has the same
+        // bits as the parallel path without blocking a worker on other workers (S3, as above).
+        if (ThreadPool::onWorkerThread()) {
+            T finalResult = init;
+            for (std::size_t i = start; i < end; i += actualGrainSize) {
+                const std::size_t chunkEnd = std::min(i + actualGrainSize, end);
+                T localResult = init;
+                for (std::size_t j = i; j < chunkEnd; ++j)
+                    localResult = reduce(localResult, task(j));
+                finalResult = reduce(finalResult, std::move(localResult));
+            }
+            return finalResult;
         }
 
         // Parallel execution
@@ -696,6 +718,16 @@ class ParallelUtils {
             (grainSize == 0) ? arch::get_default_grain_size() : grainSize;
         const std::size_t alignedGrainSize =
             ((baseGrainSize + simdWidth - 1) / simdWidth) * simdWidth;
+
+        // On a pool worker, the same chunks in order on this thread (S3, as in parallelReduce).
+        if (ThreadPool::onWorkerThread()) {
+            auto result = operation(data.subspan(0, std::min(alignedGrainSize, size)));
+            for (std::size_t i = alignedGrainSize; i < size; i += alignedGrainSize) {
+                const std::size_t chunkEnd = std::min(i + alignedGrainSize, size);
+                result = combiner(result, operation(data.subspan(i, chunkEnd - i)));
+            }
+            return result;
+        }
 
         // Parallel execution with proper reduction
         ThreadPool& pool = getGlobalThreadPool();

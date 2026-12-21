@@ -243,6 +243,9 @@ create_libstats_test(benchmark_simd_all benchmark_simd_all.cpp)
 # Consolidated numerical safety (safety.h + log_space_ops.h)
 create_libstats_gtest(test_numerical_safety test_numerical_safety.cpp)
 
+# Regression guards for the SIMD and threading audit (docs/SIMD_THREADING_AUDIT.md S1-S3, S7)
+create_libstats_gtest(test_audit_regressions test_audit_regressions.cpp)
+
 # Consolidated error handling (error_handling.h)
 create_libstats_gtest(test_error_handling_comprehensive test_error_handling_comprehensive.cpp)
 
@@ -895,6 +898,7 @@ add_custom_target(
         # Level 1: Core infrastructure tests
         test_error_handling_comprehensive
         test_numerical_safety
+        test_audit_regressions
         test_math_comprehensive
         # Level 2: Statistical infrastructure
         test_goodness_of_fit

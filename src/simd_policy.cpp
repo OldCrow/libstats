@@ -2,6 +2,7 @@
 
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/platform/cpu_detection.h"
+#include "simd_gates.h"
 
 #include <atomic>
 #include <cstddef>  // size_t, std::size_t
@@ -34,13 +35,13 @@ struct SIMDState {
         // Same gates as VectorOps::makeDispatchTable(): the AVX-512 kernels need DQ, so a level
         // reported here that the dispatcher will not select would only mistune block size and
         // alignment.
-        if (stats::arch::supports_avx512() && stats::arch::supports_avx512dq()) {
+        if (stats::arch::simd_gates::avx512Tier()) {
             detected_level = SIMDPolicy::Level::AVX512;
         } else
 #endif
 // FMA is a separate CPUID bit from AVX2; simd_avx2.cpp assumes both.
 #if defined(LIBSTATS_HAS_AVX2)
-            if (stats::arch::supports_avx2() && stats::arch::supports_fma()) {
+            if (stats::arch::simd_gates::avx2Tier()) {
             detected_level = SIMDPolicy::Level::AVX2;
         } else
 #endif
@@ -133,12 +134,12 @@ std::string SIMDPolicy::getCapabilityString() noexcept {
 SIMDPolicy::Level SIMDPolicy::detectBestLevel() noexcept {
 #if defined(LIBSTATS_HAS_AVX512)
     // simd_avx512.cpp needs AVX-512DQ, not F alone.
-    if (stats::arch::supports_avx512() && stats::arch::supports_avx512dq())
+    if (stats::arch::simd_gates::avx512Tier())
         return SIMDPolicy::Level::AVX512;
 #endif
 #if defined(LIBSTATS_HAS_AVX2)
     // FMA is a separate CPUID bit from AVX2; simd_avx2.cpp assumes both.
-    if (stats::arch::supports_avx2() && stats::arch::supports_fma())
+    if (stats::arch::simd_gates::avx2Tier())
         return SIMDPolicy::Level::AVX2;
 #endif
 #if defined(LIBSTATS_HAS_AVX)

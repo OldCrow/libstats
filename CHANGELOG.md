@@ -111,6 +111,30 @@ and only its special-function calls were re-pointed at corvus.
   The allocation cost on every platform, and on Windows it was bimodal by
   process: on a Zen 4 machine Laplace LogPDF ran about 6× slower in about
   half of all processes. Results are unchanged bit for bit.
+- `VectorOps::vector_pow` and `vector_pow_elementwise` returned NaN for a
+  negative base, ignored the special cases (`pow(x, 0)`, `pow(1, inf)`) and
+  differed from `std::pow` by up to 1319 ulp on AVX, AVX2, AVX-512 and NEON,
+  and in place the AVX fixup read the overwritten base. Every tier now calls
+  `std::pow` per element, as SSE2 and the fallback did.
+- `LogSpaceOps::logSumExpArray` now returns NaN when any element is NaN, at
+  every size. The SIMD path (8 or more elements on AVX2 and AVX-512, 4 on
+  SSE2 and NEON) returned a finite wrong value, and the scalar path skipped
+  the NaN.
+- `ParallelUtils::parallelFor`, `parallelReduce` (and `parallelSum`,
+  `parallelMean`, `parallelVariance`), `parallelStatOperation` and
+  `parallelBatchFit` deadlocked when called from a pool worker, for example
+  inside another `parallelFor`. On a worker they now run on the calling
+  thread, the reductions in the same chunks and order, so the result has the
+  same bits.
+- The AVX-512 tier is selected only on a CPU with AVX-512 F, DQ, BW and VL,
+  the subsets its code uses, and the AVX2 kernels' own entry checks now
+  require FMA as dispatch does.
+- The global thread pool no longer starts more threads than the process may
+  run on (Windows affinity mask in one processor group, Linux
+  `sched_getaffinity`).
+- `LIBSTATS_MAX_SIMD_TIER` now caps a fetched corvus as well
+  (`CORVUS_DISABLED_TARGETS`); before, a capped build ran corvus's kernels at
+  the CPU's best target. A system corvus cannot be capped and CMake warns.
 
 ### Pending before release
 - Pin bump to corvus v1.2.0 (the v1.1.0 correctness fixes and the throughput
