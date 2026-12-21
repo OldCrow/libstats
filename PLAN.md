@@ -329,6 +329,14 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   processes each, none slow (was 18 of 30 per tier).
   **Owed [OPEN]:** every machine's tables for these families predate the
   fix, so all need recapture; CI on the commit (needs macos-15 green).
+  **Placement audits [decided, user, 2026-12-20]:** a read-only audit
+  of libstats for the remaining placement, allocator, code-layout and
+  Intel-specific hazards runs first (report:
+  `docs/PLACEMENT_SENSITIVITY_AUDIT.md`); recaptures wait for its
+  findings. corvus gets the same audit only after libstats is sorted,
+  reusing the libstats checklist: bench buffer placement first (I's
+  2026-11-24 `erf` 4K aliasing was a corvus kernel), then code layout and
+  the Intel hazards.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
