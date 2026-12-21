@@ -397,7 +397,8 @@ class InverseGammaDistribution : public DistributionBase {
     // `values` after `results` has been written is exactly what the
     // non-overlap contract exists to permit (#112, same shape as the Gaussian
     // and Gamma CDF tail fixups). The delegate is never called with its input
-    // and output aliased: the scratch buffer is a distinct allocation.
+    // and output aliased: the scratch buffer is distinct from results (a per-thread buffer,
+    // src/batch_scratch.h).
     //
     // getCumulativeProbability does not delegate at all — detail::gamma_q has
     // no vector form, so it runs its own scalar kernel under autoDispatch.

@@ -103,6 +103,14 @@ and only its special-function calls were re-pointed at corvus.
 ### Fixed
 - Poisson batch CDF floored its count like the scalar path only in the
   scalar strategy; the corvus block path rounded it (DH3 P1).
+- Batch kernels no longer allocate a temporary on every call. Beta, Cauchy,
+  Gamma, Gumbel, InverseGamma, Laplace, Logistic, LogNormal, Rayleigh and
+  Weibull, and `LogSpaceOps::logSumExpArray`, now work in the output span,
+  in stack chunks, or (Cauchy and InverseGamma, which hand the whole span to
+  another distribution) in a per-thread buffer the thread keeps and reuses.
+  The allocation cost on every platform, and on Windows it was bimodal by
+  process: on a Zen 4 machine Laplace LogPDF ran about 6× slower in about
+  half of all processes. Results are unchanged bit for bit.
 
 ### Pending before release
 - Pin bump to corvus v1.2.0 (the v1.1.0 correctness fixes and the throughput

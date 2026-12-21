@@ -1,5 +1,6 @@
 #include "libstats/distributions/weibull.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -847,6 +848,16 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_shape,
     double cached_log_scale, double cached_shape_minus1,
     double cached_log_norm_const) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_shape,
+                                          cached_log_scale, cached_shape_minus1,
+                                          cached_log_norm_const);
+        });
+        return;
+    }
     const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
 
     if (!use_simd) {
@@ -865,12 +876,12 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp.data(), count);
+    arch::simd::VectorOps::vector_log(values, temp, count);
     // Step 2: results = log(x) − log(λ)  (= z)
-    arch::simd::VectorOps::scalar_add(temp.data(), -cached_log_scale, results, count);
+    arch::simd::VectorOps::scalar_add(temp, -cached_log_scale, results, count);
     // Step 3: results = k·z
     arch::simd::VectorOps::scalar_multiply(results, cached_shape, results, count);
     // Step 4: results = exp(k·z) = (x/λ)^k
@@ -878,9 +889,9 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
     // Step 5: results = −(x/λ)^k
     arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
     // Step 6: temp = (k−1)·log(x)   [temp still holds log(x) from step 1]
-    arch::simd::VectorOps::scalar_multiply(temp.data(), cached_shape_minus1, temp.data(), count);
+    arch::simd::VectorOps::scalar_multiply(temp, cached_shape_minus1, temp, count);
     // Step 7: results = (k−1)·log(x) − (x/λ)^k
-    arch::simd::VectorOps::vector_add(results, temp.data(), results, count);
+    arch::simd::VectorOps::vector_add(results, temp, results, count);
     // Step 8: results += logNormConst_
     arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
     // PDF: exponentiate
@@ -898,6 +909,16 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_shape,
     double cached_log_scale, double cached_shape_minus1,
     double cached_log_norm_const) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getLogProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_shape,
+                                             cached_log_scale, cached_shape_minus1,
+                                             cached_log_norm_const);
+        });
+        return;
+    }
     const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
 
     if (!use_simd) {
@@ -915,12 +936,12 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp.data(), count);
+    arch::simd::VectorOps::vector_log(values, temp, count);
     // Step 2: results = log(x) − log(λ)  (= z)
-    arch::simd::VectorOps::scalar_add(temp.data(), -cached_log_scale, results, count);
+    arch::simd::VectorOps::scalar_add(temp, -cached_log_scale, results, count);
     // Step 3: results = k·z
     arch::simd::VectorOps::scalar_multiply(results, cached_shape, results, count);
     // Step 4: results = exp(k·z) = (x/λ)^k
@@ -928,9 +949,9 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
     // Step 5: results = −(x/λ)^k
     arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
     // Step 6: temp = (k−1)·log(x)
-    arch::simd::VectorOps::scalar_multiply(temp.data(), cached_shape_minus1, temp.data(), count);
+    arch::simd::VectorOps::scalar_multiply(temp, cached_shape_minus1, temp, count);
     // Step 7: results = (k−1)·log(x) − (x/λ)^k
-    arch::simd::VectorOps::vector_add(results, temp.data(), results, count);
+    arch::simd::VectorOps::vector_add(results, temp, results, count);
     // Step 8: results += logNormConst_
     arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
 

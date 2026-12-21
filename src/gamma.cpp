@@ -12,6 +12,7 @@
 #include "libstats/core/statistical_constants.h"
 
 // Platform headers - use forward declarations where available
+#include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "portable_fma.h"
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
@@ -504,8 +505,17 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         }
     }
 }
-}  // namespace
 
+// results[i] += -beta * values[i], through a stack buffer a chunk at a time (batch_scratch.h): the
+// direct pipeline's steps 4-5, without a per-call allocation.
+void addNegBetaX(const double* values, double* results, std::size_t count, double beta) noexcept {
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
+    detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+        arch::simd::VectorOps::scalar_multiply(values + off, -beta, temp, n);
+        arch::simd::VectorOps::vector_add(results + off, temp, results + off, n);
+    });
+}
+}  // namespace
 double GammaDistribution::getProbability(double x) const {
     if (!std::isfinite(x)) {
         // +inf → density limit is 0 (#103); -inf → outside support → 0
@@ -1245,9 +1255,9 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space pipeline.
-        // One aligned temporary; results serves as workspace throughout.
+        // results serves as workspace throughout; -beta*x goes a chunk at a time through a stack
+        // buffer, not a per-call allocation (batch_scratch.h).
         const double log_constant = alpha_log_beta - log_gamma_alpha;
-        std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
 
         // Step 1: results = log(values)  [NaN/-Inf for x <= 0; corrected by fixup]
         arch::simd::VectorOps::vector_log(values, results, count);
@@ -1255,10 +1265,8 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
         arch::simd::VectorOps::scalar_multiply(results, alpha_minus_one, results, count);
         // Step 3: results += log_constant  (= alpha_log_beta - log_gamma_alpha)
         arch::simd::VectorOps::scalar_add(results, log_constant, results, count);
-        // Step 4: temp = -beta * values
-        arch::simd::VectorOps::scalar_multiply(values, -beta, temp.data(), count);
-        // Step 5: results = log_constant + (alpha-1)*log(x) - beta*x
-        arch::simd::VectorOps::vector_add(results, temp.data(), results, count);
+        // Steps 4-5: results += -beta * values
+        addNegBetaX(values, results, count, beta);
     } else {
         stirlingLogDensityBatch(values, results, count, alpha, beta,
                                 gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha));
@@ -1320,9 +1328,8 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space computation; no exp step needed.
-        // One aligned temporary for -beta*x; results is the accumulator.
+        // results is the accumulator; -beta*x goes a chunk at a time through a stack buffer.
         const double log_constant = alpha_log_beta - log_gamma_alpha;
-        std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
 
         // Step 1: results = log(values)  [NaN/-Inf for x <= 0; corrected by fixup]
         arch::simd::VectorOps::vector_log(values, results, count);
@@ -1330,10 +1337,8 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
         arch::simd::VectorOps::scalar_multiply(results, alpha_minus_one, results, count);
         // Step 3: results += log_constant
         arch::simd::VectorOps::scalar_add(results, log_constant, results, count);
-        // Step 4: temp = -beta * values
-        arch::simd::VectorOps::scalar_multiply(values, -beta, temp.data(), count);
-        // Step 5: results = log_constant + (alpha-1)*log(x) - beta*x
-        arch::simd::VectorOps::vector_add(results, temp.data(), results, count);
+        // Steps 4-5: results += -beta * values
+        addNegBetaX(values, results, count, beta);
     } else {
         stirlingLogDensityBatch(values, results, count, alpha, beta,
                                 gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha));
@@ -1377,14 +1382,11 @@ void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* va
         return;
     }
 
-    // Runtime CPU detection passed - use vectorized implementation
-    // Create aligned temporary array for beta * values
-    std::vector<double, arch::simd::aligned_allocator<double>> scaled_values(count);
+    // Runtime CPU detection passed - use vectorized implementation. beta * values is formed a
+    // block at a time into scaled_values (a stack buffer, not a per-call allocation; see
+    // batch_scratch.h); a product rounds the same on the SIMD and scalar paths.
 
-    // Step 1: Compute beta * values using SIMD
-    arch::simd::VectorOps::scalar_multiply(values, beta, scaled_values.data(), count);
-
-    // Step 2: P(α, βx) from corvus as spans, a block at a time, then the rate-product correction
+    // P(α, βx) from corvus as spans, a block at a time, then the rate-product correction
     // per element. Only the elements detail::gamma_p would hand to corvus::gamma_p are queued:
     // edges and the log-space band are written directly, and an overflowed βx reads 1 as
     // gamma_p's guard does (the correction is skipped there). So the bits match the scalar path.
@@ -1392,9 +1394,11 @@ void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* va
     std::array<double, kBlock> yq;
     std::array<double, kBlock> pq;
     std::array<std::size_t, kBlock> index;
+    alignas(64) std::array<double, kBlock> scaled_block;
     const bool spans = alpha > detail::ZERO_DOUBLE;  // false for NaN: gamma_p's guards decide
     for (std::size_t start = 0; start < count; start += kBlock) {
         const std::size_t len = std::min(kBlock, count - start);
+        arch::simd::VectorOps::scalar_multiply(values + start, beta, scaled_block.data(), len);
         std::size_t live = 0;
         for (std::size_t j = 0; j < len; ++j) {
             const std::size_t i = start + j;
@@ -1404,13 +1408,13 @@ void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* va
                 results[i] = detail::ZERO_DOUBLE;
             } else if (values[i] == std::numeric_limits<double>::infinity()) {
                 results[i] = detail::ONE;  // gamma_p(alpha, +inf) is NaN (#103)
-            } else if (scaled_values[i] < std::numeric_limits<double>::min()) {
+            } else if (scaled_block[j] < std::numeric_limits<double>::min()) {
                 results[i] = gammaCdfCore(alpha, beta, values[i]);  // log-space argument (#216)
-            } else if (!spans || std::isnan(scaled_values[i]) ||
-                       scaled_values[i] == std::numeric_limits<double>::infinity()) {
-                results[i] = gammaPAtRateProduct(alpha, beta, values[i], scaled_values[i]);
+            } else if (!spans || std::isnan(scaled_block[j]) ||
+                       scaled_block[j] == std::numeric_limits<double>::infinity()) {
+                results[i] = gammaPAtRateProduct(alpha, beta, values[i], scaled_block[j]);
             } else {
-                yq[live] = scaled_values[i];
+                yq[live] = scaled_block[j];
                 index[live] = i;
                 ++live;
             }

@@ -1,5 +1,6 @@
 #include "libstats/distributions/beta.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_utils.h"
@@ -967,21 +968,26 @@ void BetaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doubl
     if (betaStirlingShapes(a, b)) {
         stirlingBetaLogDensityBatch(values, results, count, a, b);
     } else {
-        std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+        // A chunk at a time beside a stack buffer, not a per-call allocation (batch_scratch.h).
+        alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            const double* v = values + off;
+            double* r = results + off;
 
-        // Step 1-2: temp = (α-1)*log(x)
-        arch::simd::VectorOps::vector_log(values, temp.data(), count);
-        arch::simd::VectorOps::scalar_multiply(temp.data(), alpha_minus_one, temp.data(), count);
+            // Step 1-2: temp = (α-1)*log(x)
+            arch::simd::VectorOps::vector_log(v, temp, n);
+            arch::simd::VectorOps::scalar_multiply(temp, alpha_minus_one, temp, n);
 
-        // Step 3-6: results = (β-1)*log(1-x)
-        betaLog1mx(values, results, count, beta_minus_one);
-        arch::simd::VectorOps::scalar_multiply(results, beta_minus_one, results, count);
+            // Step 3-6: results = (β-1)*log(1-x)
+            betaLog1mx(v, r, n, beta_minus_one);
+            arch::simd::VectorOps::scalar_multiply(r, beta_minus_one, r, n);
 
-        // Step 7: results = (α-1)*log(x) + (β-1)*log(1-x)
-        arch::simd::VectorOps::vector_add(temp.data(), results, results, count);
+            // Step 7: results = (α-1)*log(x) + (β-1)*log(1-x)
+            arch::simd::VectorOps::vector_add(temp, r, r, n);
 
-        // Step 8: results += log_norm_const
-        arch::simd::VectorOps::scalar_add(results, log_norm_const, results, count);
+            // Step 8: results += log_norm_const
+            arch::simd::VectorOps::scalar_add(r, log_norm_const, r, n);
+        });
     }
 
     // PDF: exponentiate
@@ -1024,19 +1030,24 @@ void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, do
     if (betaStirlingShapes(a, b)) {
         stirlingBetaLogDensityBatch(values, results, count, a, b);
     } else {
-        std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+        // A chunk at a time beside a stack buffer, not a per-call allocation (batch_scratch.h).
+        alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            const double* v = values + off;
+            double* r = results + off;
 
-        // Step 1-2: temp = (α-1)*log(x)
-        arch::simd::VectorOps::vector_log(values, temp.data(), count);
-        arch::simd::VectorOps::scalar_multiply(temp.data(), alpha_minus_one, temp.data(), count);
+            // Step 1-2: temp = (α-1)*log(x)
+            arch::simd::VectorOps::vector_log(v, temp, n);
+            arch::simd::VectorOps::scalar_multiply(temp, alpha_minus_one, temp, n);
 
-        // Step 3-6: results = (β-1)*log(1-x)
-        betaLog1mx(values, results, count, beta_minus_one);
-        arch::simd::VectorOps::scalar_multiply(results, beta_minus_one, results, count);
+            // Step 3-6: results = (β-1)*log(1-x)
+            betaLog1mx(v, r, n, beta_minus_one);
+            arch::simd::VectorOps::scalar_multiply(r, beta_minus_one, r, n);
 
-        // Step 7-8: full LogPDF
-        arch::simd::VectorOps::vector_add(temp.data(), results, results, count);
-        arch::simd::VectorOps::scalar_add(results, log_norm_const, results, count);
+            // Step 7-8: full LogPDF
+            arch::simd::VectorOps::vector_add(temp, r, r, n);
+            arch::simd::VectorOps::scalar_add(r, log_norm_const, r, n);
+        });
     }
 
     // Fixup: x <= 0 or x >= 1

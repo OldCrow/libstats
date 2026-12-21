@@ -1,5 +1,6 @@
 #include "libstats/core/log_space_ops.h"
 
+#include "batch_scratch.h"
 #include "libstats/core/math_constants.h"
 #include "libstats/core/safety.h"
 #include "libstats/core/statistical_constants.h"
@@ -145,17 +146,19 @@ double LogSpaceOps::logSumExpArrayFallback(const double* logValues, std::size_t 
         return LOG_ZERO;
     }
 
-    // Shift by -max_val and exponentiate using SIMD, then reduce scalar.
-    // Scratch buffer avoids modifying the caller's data.
-    std::vector<double, arch::simd::aligned_allocator<double>> scratch(size);
-    arch::simd::VectorOps::scalar_add(logValues, -max_val, scratch.data(), size);
-    arch::simd::VectorOps::vector_exp(scratch.data(), scratch.data(), size);
-
-    // Horizontal sum — scalar because no vector_hadd primitive exists yet.
+    // Shift by -max_val and exponentiate using SIMD, then reduce scalar, a chunk at a time through
+    // a stack buffer (leaves the caller's data alone, and allocates nothing: batch_scratch.h). The
+    // sum runs over the elements in the same order as one unchunked pass, so it is the same sum.
+    alignas(64) double scratch[detail::batch_scratch::kChunkCapacity];
     double sum_exp = detail::ZERO_DOUBLE;
-    for (std::size_t i = 0; i < size; ++i) {
-        sum_exp += scratch[i];
-    }
+    detail::batch_scratch::forEachChunk(size, [&](std::size_t off, std::size_t n) {
+        arch::simd::VectorOps::scalar_add(logValues + off, -max_val, scratch, n);
+        arch::simd::VectorOps::vector_exp(scratch, scratch, n);
+        // Horizontal sum — scalar because no vector_hadd primitive exists yet.
+        for (std::size_t i = 0; i < n; ++i) {
+            sum_exp += scratch[i];
+        }
+    });
 
     return detail::safe_log(sum_exp) + max_val;
 }

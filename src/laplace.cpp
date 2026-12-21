@@ -597,23 +597,24 @@ void LaplaceDistribution::getLogProbabilityBatchUnsafeImpl(const double* values,
                                                            double cached_neg_log2b) const noexcept {
     using VectorOps = arch::simd::VectorOps;
 
-    // Allocate aligned temp buffer
-    std::vector<double, arch::simd::aligned_allocator<double>> tmp(count);
+    // Every step works in `results` (VectorOps is in-place safe): no temporary, so no per-call
+    // allocation (src/batch_scratch.h says why that matters).
 
-    // Step 1: tmp = x - mu
-    VectorOps::scalar_add(values, -cached_mu, tmp.data(), count);
+    // Step 1: results = x - mu
+    VectorOps::scalar_add(values, -cached_mu, results, count);
 
-    // Step 2: tmp = |x - mu|  (scalar fabs loop; compilers auto-vectorise this)
+    // Step 2: results = |x - mu|  (scalar fabs loop; compilers auto-vectorise this)
     for (std::size_t i = 0; i < count; ++i)
-        tmp[i] = std::fabs(tmp[i]);
+        results[i] = std::fabs(results[i]);
 
-    // Step 3: tmp = -|x - mu| / b
-    VectorOps::scalar_multiply(tmp.data(), cached_neg_inv_b, tmp.data(), count);
+    // Step 3: results = -|x - mu| / b
+    VectorOps::scalar_multiply(results, cached_neg_inv_b, results, count);
 
-    // Step 4: results = tmp + neg_log2b  = -log(2b) - |x-mu|/b = LogPDF
-    VectorOps::scalar_add(tmp.data(), cached_neg_log2b, results, count);
+    // Step 4: results += neg_log2b  = -log(2b) - |x-mu|/b = LogPDF
+    VectorOps::scalar_add(results, cached_neg_log2b, results, count);
 
-    // Fixup: NaN propagates, ±inf → -inf
+    // Fixup (re-reads values, as the non-overlap contract permits, #112): NaN propagates,
+    // ±inf → -inf
     for (std::size_t i = 0; i < count; ++i) {
         if (std::isnan(values[i]))
             results[i] = values[i];

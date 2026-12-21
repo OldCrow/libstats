@@ -32,11 +32,11 @@ namespace stats {
  * - Entropy: 1 + log(2b)  (nats)
  *
  * @par Batch SIMD (LogPDF and PDF):
- * Four-step pipeline using a single temp buffer:
- *   Step 1: tmp = x − μ          [scalar_add(values, −μ, tmp)]
- *   Step 2: tmp = |x − μ|        [scalar fabs loop, auto-vectorised by the compiler]
- *   Step 3: tmp = −|x−μ|/b       [scalar_multiply(tmp, −1/b, tmp)]
- *   Step 4: LogPDF = tmp − log(2b) [scalar_add(tmp, −log(2b), results)]
+ * Four-step pipeline in the output span (no temporary):
+ *   Step 1: r = x − μ            [scalar_add(values, −μ, results)]
+ *   Step 2: r = |x − μ|          [scalar fabs loop, auto-vectorised by the compiler]
+ *   Step 3: r = −|x−μ|/b         [scalar_multiply(results, −1/b, results)]
+ *   Step 4: LogPDF = r − log(2b) [scalar_add(results, −log(2b), results)]
  *   (PDF: append vector_exp)
  * CDF uses a scalar piecewise loop (signed branch prevents clean vectorisation;
  * parallel execution provides throughput for large batches).

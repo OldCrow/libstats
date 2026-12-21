@@ -1,5 +1,6 @@
 #include "libstats/distributions/cauchy.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
@@ -611,12 +612,15 @@ void CauchyDistribution::getLogProbability(std::span<const double> values,
         lg = log_gamma_;
     });
 
-    std::vector<double, arch::simd::aligned_allocator<double>> z(n);
+    // z goes to the delegate whole, so its dispatch (a PARALLEL split, for one) sees the caller's
+    // size; a per-thread reusable buffer holds it, not a per-call allocation (batch_scratch.h).
+    detail::batch_scratch::ThreadScratch scratch(n);
+    double* const z = scratch.data();
     using VectorOps = arch::simd::VectorOps;
-    VectorOps::scalar_add(values.data(), -x0, z.data(), n);
-    VectorOps::scalar_multiply(z.data(), ig, z.data(), n);
+    VectorOps::scalar_add(values.data(), -x0, z, n);
+    VectorOps::scalar_multiply(z, ig, z, n);
 
-    student_t_.getLogProbability(std::span<const double>(z.data(), n), results, hint);
+    student_t_.getLogProbability(std::span<const double>(z, n), results, hint);
 
     // LogPDF_Cauchy(x) = LogPDF_StudentT(1)(z) - log(gamma)
     VectorOps::scalar_add(results.data(), -lg, results.data(), n);

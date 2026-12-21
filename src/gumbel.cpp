@@ -1,5 +1,6 @@
 #include "libstats/distributions/gumbel.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"
@@ -620,22 +621,31 @@ std::istream& operator>>(std::istream& is, GumbelDistribution& dist) {
 void GumbelDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_beta, double cached_neg_log_beta) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getLogProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                             cached_inv_beta, cached_neg_log_beta);
+        });
+        return;
+    }
     using VectorOps = arch::simd::VectorOps;
 
-    std::vector<double, arch::simd::aligned_allocator<double>> tmp(count);
+    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: tmp = z = (x − μ)/β   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp.data(), count);
-    VectorOps::scalar_multiply(tmp.data(), cached_inv_beta, tmp.data(), count);
+    VectorOps::scalar_add(values, -cached_mu, tmp, count);
+    VectorOps::scalar_multiply(tmp, cached_inv_beta, tmp, count);
 
     // Step 2: results = e^(−z); overflows to +inf for very negative z, which is
     // exactly what drives LogPDF to −inf in Step 3.
-    VectorOps::scalar_multiply(tmp.data(), detail::NEG_ONE, results, count);
+    VectorOps::scalar_multiply(tmp, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);
 
     // Step 3: results = −e^(−z) − z − log β
     VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    VectorOps::vector_subtract(results, tmp.data(), results, count);
+    VectorOps::vector_subtract(results, tmp, results, count);
     VectorOps::scalar_add(results, cached_neg_log_beta, results, count);
 
     // Fixup from the local temp (never from `values`).  Required, not defensive:
@@ -667,18 +677,27 @@ void GumbelDistribution::getProbabilityBatchUnsafeImpl(const double* values, dou
 void GumbelDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_beta) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getCumulativeProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                                    cached_inv_beta);
+        });
+        return;
+    }
     using VectorOps = arch::simd::VectorOps;
 
-    std::vector<double, arch::simd::aligned_allocator<double>> tmp(count);
+    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: tmp = z = (x − μ)/β   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp.data(), count);
-    VectorOps::scalar_multiply(tmp.data(), cached_inv_beta, tmp.data(), count);
+    VectorOps::scalar_add(values, -cached_mu, tmp, count);
+    VectorOps::scalar_multiply(tmp, cached_inv_beta, tmp, count);
 
     // Steps 2–4: the double-exponential chain exp(−exp(−z)).
     // z ≪ 0 → e^(−z) = +inf → −inf → exp = 0 exactly;
     // z ≫ 0 → e^(−z) = 0    → −0   → exp = 1 exactly.
-    VectorOps::scalar_multiply(tmp.data(), detail::NEG_ONE, results, count);
+    VectorOps::scalar_multiply(tmp, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);
     VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);

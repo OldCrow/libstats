@@ -1,5 +1,6 @@
 #include "libstats/distributions/logistic.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"
@@ -685,20 +686,29 @@ std::istream& operator>>(std::istream& is, LogisticDistribution& dist) {
 void LogisticDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_neg_inv_s, double cached_neg_log_s) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getLogProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                             cached_neg_inv_s, cached_neg_log_s);
+        });
+        return;
+    }
     using VectorOps = arch::simd::VectorOps;
 
-    std::vector<double, arch::simd::aligned_allocator<double>> tmp(count);
+    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: tmp = x − μ   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp.data(), count);
+    VectorOps::scalar_add(values, -cached_mu, tmp, count);
 
     // Step 2: tmp = |x − μ| then tmp = −|z| = −|x − μ|/s
     for (std::size_t i = 0; i < count; ++i)
         tmp[i] = std::fabs(tmp[i]);
-    VectorOps::scalar_multiply(tmp.data(), cached_neg_inv_s, tmp.data(), count);
+    VectorOps::scalar_multiply(tmp, cached_neg_inv_s, tmp, count);
 
     // Step 3: results = e^(−|z|) ∈ (0, 1]
-    VectorOps::vector_exp(tmp.data(), results, count);
+    VectorOps::vector_exp(tmp, results, count);
 
     // Steps 4–5: results = log(1 + e^(−|z|)).  The argument is in (1, 2], so the
     // plain log is as accurate here as log1p would be (used by the scalar path).
@@ -707,7 +717,7 @@ void LogisticDistribution::getLogProbabilityBatchUnsafeImpl(
 
     // Steps 6–8: results = −|z| − 2·log(1 + e^(−|z|)) − log s
     VectorOps::scalar_multiply(results, detail::NEG_TWO, results, count);
-    VectorOps::vector_add(tmp.data(), results, results, count);
+    VectorOps::vector_add(tmp, results, results, count);
     VectorOps::scalar_add(results, cached_neg_log_s, results, count);
 
     // Fixup from the local temp (never from `values`).  After Step 2 tmp holds
@@ -741,13 +751,22 @@ void LogisticDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
 void LogisticDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_s) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getCumulativeProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                                    cached_inv_s);
+        });
+        return;
+    }
     using VectorOps = arch::simd::VectorOps;
 
-    std::vector<double, arch::simd::aligned_allocator<double>> tmp(count);
+    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: tmp = z = (x − μ)/s   (the only read of `values`; sign retained)
-    VectorOps::scalar_add(values, -cached_mu, tmp.data(), count);
-    VectorOps::scalar_multiply(tmp.data(), cached_inv_s, tmp.data(), count);
+    VectorOps::scalar_add(values, -cached_mu, tmp, count);
+    VectorOps::scalar_multiply(tmp, cached_inv_s, tmp, count);
 
     // Step 2: results = −|z|, then results = e^(−|z|) ∈ (0, 1]
     for (std::size_t i = 0; i < count; ++i)

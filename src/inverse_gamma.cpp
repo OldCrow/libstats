@@ -1,5 +1,6 @@
 #include "libstats/distributions/inverse_gamma.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
@@ -683,11 +684,14 @@ void InverseGammaDistribution::getLogProbability(std::span<const double> values,
     if (count == 0)
         return;
 
-    // Scratch buffer of reciprocals. It is a distinct allocation, so the
-    // delegate is never called with its input and output aliased (#112).
+    // Scratch buffer of reciprocals. It is distinct from results, so the
+    // delegate is never called with its input and output aliased (#112), and
+    // goes to the delegate whole, so its dispatch sees the caller's size: a
+    // per-thread reusable buffer, not a per-call allocation (batch_scratch.h).
     // Non-usable inputs get a finite placeholder in the support interior and
     // are overwritten in the fixup pass below.
-    std::vector<double> scratch(count);
+    detail::batch_scratch::ThreadScratch scratch_buffer(count);
+    double* const scratch = scratch_buffer.data();
     for (std::size_t i = 0; i < count; ++i) {
         double inv_x = detail::ZERO_DOUBLE;
         double edge = detail::ZERO_DOUBLE;
@@ -701,7 +705,7 @@ void InverseGammaDistribution::getLogProbability(std::span<const double> values,
     withCacheSnapshot([&] {
         a = alpha_;
         b = beta_;
-        gamma_.getLogProbability(std::span<const double>(scratch), results, hint);
+        gamma_.getLogProbability(std::span<const double>(scratch, count), results, hint);
     });
 
     // Re-reading `values` after `results` has been written is exactly what the

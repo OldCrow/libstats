@@ -1,5 +1,6 @@
 #include "libstats/distributions/lognormal.h"
 
+#include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -681,6 +682,15 @@ std::istream& operator>>(std::istream& is, LogNormalDistribution& d) {
 void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_neg_inv_2sigma2, double cached_log_norm_const) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                          cached_neg_inv_2sigma2, cached_log_norm_const);
+        });
+        return;
+    }
     const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
 
     if (!use_simd) {
@@ -697,18 +707,18 @@ void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp.data(), count);
+    arch::simd::VectorOps::vector_log(values, temp, count);
     // Step 2: results = log(x) − μ  (z)
-    arch::simd::VectorOps::scalar_add(temp.data(), -cached_mu, results, count);
+    arch::simd::VectorOps::scalar_add(temp, -cached_mu, results, count);
     // Step 3: results = z²
     arch::simd::VectorOps::vector_multiply(results, results, results, count);
     // Step 4: results = −z²/(2σ²)
     arch::simd::VectorOps::scalar_multiply(results, cached_neg_inv_2sigma2, results, count);
     // Step 5: results = −z²/(2σ²) − log(x)
-    arch::simd::VectorOps::vector_subtract(results, temp.data(), results, count);
+    arch::simd::VectorOps::vector_subtract(results, temp, results, count);
     // Step 6: results += log_norm_const
     arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
     // PDF: exponentiate
@@ -724,6 +734,15 @@ void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
 void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_neg_inv_2sigma2, double cached_log_norm_const) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getLogProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                             cached_neg_inv_2sigma2, cached_log_norm_const);
+        });
+        return;
+    }
     const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
 
     if (!use_simd) {
@@ -740,18 +759,18 @@ void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp.data(), count);
+    arch::simd::VectorOps::vector_log(values, temp, count);
     // Step 2: results = log(x) − μ  (z)
-    arch::simd::VectorOps::scalar_add(temp.data(), -cached_mu, results, count);
+    arch::simd::VectorOps::scalar_add(temp, -cached_mu, results, count);
     // Step 3: results = z²
     arch::simd::VectorOps::vector_multiply(results, results, results, count);
     // Step 4: results = −z²/(2σ²)
     arch::simd::VectorOps::scalar_multiply(results, cached_neg_inv_2sigma2, results, count);
     // Step 5: results = −z²/(2σ²) − log(x)
-    arch::simd::VectorOps::vector_subtract(results, temp.data(), results, count);
+    arch::simd::VectorOps::vector_subtract(results, temp, results, count);
     // Step 6: results += log_norm_const
     arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
 
@@ -765,6 +784,15 @@ void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
 void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_sigma_sqrt2) const noexcept {
+    // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
+    // allocates (batch_scratch.h); each chunk takes this same path.
+    if (count > detail::batch_scratch::kChunkCapacity) {
+        detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
+            getCumulativeProbabilityBatchUnsafeImpl(values + off, results + off, n, cached_mu,
+                                                    cached_inv_sigma_sqrt2);
+        });
+        return;
+    }
     const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
 
     if (!use_simd) {
@@ -782,18 +810,18 @@ void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         return;
     }
 
-    std::vector<double, arch::simd::aligned_allocator<double>> temp(count);
+    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp.data(), count);
+    arch::simd::VectorOps::vector_log(values, temp, count);
     // Step 2: temp = log(x) − μ
-    arch::simd::VectorOps::scalar_add(temp.data(), -cached_mu, temp.data(), count);
+    arch::simd::VectorOps::scalar_add(temp, -cached_mu, temp, count);
     // Step 2b: temp = (log(x) − μ) / (σ√2)  — this is the erf argument w,
     // kept around (rather than overwritten in place) so the per-lane
     // tail fixup below can see it.
-    arch::simd::VectorOps::scalar_multiply(temp.data(), cached_inv_sigma_sqrt2, temp.data(), count);
+    arch::simd::VectorOps::scalar_multiply(temp, cached_inv_sigma_sqrt2, temp, count);
     // Step 3: results = erf(w)
-    arch::simd::VectorOps::vector_erf(temp.data(), results, count);
+    arch::simd::VectorOps::vector_erf(temp, results, count);
     // Step 4: results = 1 + erf(w)
     arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
     // Step 5: results = 0.5·(1 + erf(w))
