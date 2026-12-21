@@ -456,6 +456,14 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   in-file loops into dispatched kernels first (what F5 proposes), which
   makes portable free; contraction off project-wide would make native
   and portable (and x86 and ARM scalar code) agree.
+  **Decided [user, 2026-12-21]:** (a) S5: `LIBSTATS_PORTABLE` becomes the
+  default only after the distribution files' in-file loops move into
+  dispatched kernels (F5), so portable costs nothing. (b) FP contraction
+  off project-wide, as in corvus. Both change output bits, so both land
+  before the recaptures. **On hold [user, 2026-12-21]:** libstats work
+  pauses while a corvus audit runs in another session (brief: corvus
+  `docs/AUDIT-BRIEF-PLACEMENT-SIMD-THREADING.md`, `00f1ca2`); its breaking
+  changes, if any, are folded in here before these changes start.
   **libstats audit done [DERIVED, 2026-12-21; OPEN,
   user: which probes, then which fixes]:**
   `docs/PLACEMENT_SENSITIVITY_AUDIT.md` (uncommitted), 17 findings, none
