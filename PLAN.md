@@ -328,7 +328,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   LogPDF VECTORIZED now 3.59–4.32 (AVX-512) and 6.10–8.99 (AVX2) in 30
   processes each, none slow (was 18 of 30 per tier).
   **Owed [OPEN]:** every machine's tables for these families predate the
-  fix, so all need recapture; CI on the commit (needs macos-15 green).
+  fix, so all need recapture. CI green on `bbcc98b` (run 50700768804,
+  all 15 jobs, macos-15, Strict warnings and ThreadSanitizer included).
   **Placement audits [decided, user, 2026-12-20]:** a read-only audit
   of libstats for the remaining placement, allocator, code-layout and
   Intel-specific hazards runs first (report:
@@ -359,6 +360,78 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   redoes its sitting, then K, then I, then M, each adding what is unique
   to its ISA (older x86-64 without FMA on I, NEON on M). I's spinner
   fault (above) goes to Z with the review.
+  **Z has two core speeds; placement fix [DERIVED, Z, 2026-12-21; fix
+  decided, user]:** a standalone probe (scratchpad `smt/smt_probe3.cpp`,
+  `refStepNs`/`tputStepNs`, the measuring thread held on each physical
+  core in turn) reads ref 1.050 / tput 0.46–0.49 ns/step on cores 0 and 4
+  and 1.42–1.59 / 0.63–0.73 on cores 1, 2, 3 and 5, alone or with 5
+  spinners. Windows gives cores 0 and 4 scheduling class 1 (efficiency
+  class 0 everywhere); a Zen 4 + Zen 4c part would explain it [INFERRED].
+  So Z's "clock flapping 1.5x under the spinners" was the unplaced
+  measuring thread moving between core classes, not the clock, and every
+  Z capture's single-threaded cells mix the two classes (a likely source
+  of Z's spread > 1.1 cells [INFERRED]). I's signature (throughput 1.45x
+  slow, latency normal) fits a spinner on its SMT sibling instead
+  [INFERRED; untested on I]. **Fix (uncommitted):** `sustained_timing.h`
+  `placementCpus()` ranks one logical CPU per physical core (Windows:
+  scheduling, then efficiency class; Linux: `acpi_cppc/highest_perf`,
+  else `cpuinfo_max_freq`; macOS: none, no hard affinity); ClockPin holds
+  the measuring thread on the last top-ranked core and each spinner on
+  another core during single-threaded cells, restores the caller's
+  affinity for multi-threaded cells, and keeps placing the measuring
+  thread after a stand-down or with 0 spinners. Logs a `pin placement`
+  line. Checked: clang-cl Release 0 warnings; GCC strict flags
+  `-fsyntax-only` clean (Windows path; the Linux path compiles only in
+  CI); smokes on Z place it on CPU 8 (rank 256) with 5 and 0 spinners.
+  Whether the spinners now hold Z's level needs a quiet sitting (the
+  smokes ran at 46% background load and stood down at 26–28% off, on the
+  fast level 1.050). **Decision owed [OPEN, user]:** tables time
+  single-threaded cells on the fastest core class, while production
+  threads land on either class and PARALLEL spans both; on Z that is a
+  1.5x choice in what a SCALAR or VECTORIZED row means.
+  **SIMD and threading review done [DERIVED, 2026-12-21; OPEN, user:
+  which fixes]:** `docs/SIMD_THREADING_AUDIT.md` (uncommitted), S1–S17,
+  correctness-only probes, no timing. Checked by the coordinator from the
+  probe outputs and objects: S3 (nested `ParallelUtils::parallelFor`
+  deadlocks: 617 tasks pending, no progress in 15 s; no `src/` code nests
+  it), S4 (SCALAR and a span of one agree with each other but not with
+  VECTORIZED: e.g. Gaussian PDF 59,776 of 200,003 elements differ, Weibull
+  PDF up to 6.4e-15 relative; VECTORIZED equals PARALLEL everywhere;
+  **decision owed:** route tails and small spans through the vector body,
+  or document that only VECTORIZED and PARALLEL agree), S5 (the global
+  `/arch` puts AVX-512 in the floor objects: `simd_fallback` 54 zmm
+  instructions, `simd_sse2` 69, `cpu_detection` 8; a Windows binary built
+  on Z faults on I; `LIBSTATS_PORTABLE=ON` avoids it), S11
+  (`LIBSTATS_MAX_SIMD_TIER` does not cap corvus: the AVX2-capped tree
+  runs Highway at `AVX3_ZEN4`, so Z's AVX2-capped bundle timed corvus
+  kernels at AVX-512), S13 (pool size ignores process affinity:
+  `threads=12` under `start /affinity 3`). Report-only, not rechecked:
+  S1 (`vector_pow*` wrong for negative bases on AVX/AVX2/AVX-512/NEON),
+  S2 (`logSumExpArray` NaN handling changes at n ≥ 8), S6 (AVX-512 gate
+  tests F+DQ, objects need VL/BW), S8 (Gaussian `fit` result changes at a
+  size threshold, 47 ulp in the mean), S7, S9, S10, S14–S17. S12 (ClockPin
+  placement hazards): (2) no placement after a stand-down was already
+  fixed; (3) Linux pool threads inheriting a held affinity is fixed by
+  creating the pool before the pin in `strategy_profile`
+  (`table_ab_bench` already did); (1) is the core-class decision above;
+  (5) more than one processor group and (6) macOS run unplaced.
+  **libstats audit done [DERIVED, 2026-12-21; OPEN,
+  user: which probes, then which fixes]:**
+  `docs/PLACEMENT_SENSITIVITY_AUDIT.md` (uncommitted), 17 findings, none
+  timed. Checked by the coordinator against code, objects and bundles:
+  F2 (VECTORIZED makes whole-span passes, PARALLEL blocks at 1024: K's
+  VECTORIZED Gaussian LogPDF rises 0.46→0.91 ns/element from 4096 to
+  500K, Exponential 0.71→1.28; M rises less; Z flat; can move V→P
+  crossovers on K), F3 (fixup loops compile to masked stores: 13
+  distribution objects in the AVX2-capped build, 15 in the AVX-512 build;
+  a masked store is microcoded on Zen, so Z's AVX2-capped captures carry
+  it), F5 (`/arch` is global on Windows only, `CMakeLists.txt:280-334`;
+  Unix sets SIMD flags per file), F6 (`SliceJob` atomics share a line
+  with its read-mostly fields, `src/thread_pool.cpp`), F17
+  (`vector_pow_avx` re-reads `base` after writing `output`,
+  `src/simd_avx.cpp:461-473`; no distribution calls it). The rest are as
+  the report states them, unverified. Recaptures stay on hold until the
+  probes decide which library changes come first.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
