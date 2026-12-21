@@ -354,6 +354,11 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the 3 h 47 min of waits but not the bad level; placing the timed thread
   and spinners on distinct physical cores is the proposed fix. **[OPEN,
   user]: I waits for the placement audit and Z's pending work.**
+  **Order after the audit [decided, user, 2026-12-20]:** Z's review
+  extends `3c2a903` to every source of offset-related effects; Z then
+  redoes its sitting, then K, then I, then M, each adding what is unique
+  to its ISA (older x86-64 without FMA on I, NEON on M). I's spinner
+  fault (above) goes to Z with the review.
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
