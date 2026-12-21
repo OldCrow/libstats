@@ -282,7 +282,53 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   the bench fixed, Laplace LogPDF still reads 4.8 or 27.8 units by
   process (9 of 20; earlier at a fixed bench address too), consistent
   with the temp buffer, not yet proven. A caller would see the same, and
-  captures of those families carry it.
+  captures of those families carry it. **Placement tests [DERIVED, Z,
+  2026-12-20]** (scratch probe `place_probe`, not in the repository;
+  Laplace LogPDF, 8192 elements, cost in reference-loop units per
+  element): (T2) the cause is the allocation, not where the temp lands.
+  The library's steps with the temp at each of 64 page offsets and no
+  allocation cost 4.1–4.2 (AVX-512; one outlier at 8.7), while the
+  library call, which allocates, read 5.0 then 35.2 in the same process.
+  Timed alone, the same `aligned_allocator` vector costs 0.6 units
+  (fast) or 22–28 (slow, about 190 µs a call); every slow library call
+  coincided with a slow allocation, and library slow ≈ fast + slow
+  allocation. Across 30 processes per tier the library call was slow in
+  18 of 30 on each tier; the same steps computed in
+  the output span read 3.6 / 6.2 in all 60. (T3) the distribution
+  object's placement does not matter: SCALAR read 56–66 at all 64
+  object offsets and in all 60 processes; the VECTORIZED slow stretch
+  in that sweep is time-ordered (allocation epochs), not offset-ordered.
+  (T1) `strategy_profile` on six families at output offset 64 vs 2048,
+  3 runs each, alternating, AVX-512: SCALAR is unaffected (0.94–1.05);
+  VECTORIZED and PARALLEL slow by the same factor, up to 2.9× at 16K–32K
+  elements (Exponential, Gamma, Gaussian, Uniform). The winning strategy
+  changed in 98 of 432 rows, 92 of them within 5% at one offset; the
+  other 6 are PARALLEL vs VECTORIZED within 10–16%, at sizes where both
+  run the same single-thread code. So the output offset changes a
+  caller's speed, not the ranking. **Implication [DERIVED; OPEN, user:
+  fix and scope]:** the per-call allocation is a library defect: it
+  costs on every platform, and on Windows it flips a process into a
+  mode about 6× slower for Laplace. The fix is to compute in the
+  output span (Laplace needs no temp) or use caller-free scratch, in
+  all eleven. Their VECTORIZED and PARALLEL costs drop, so their
+  crossovers move and every machine's tables for them need recapture
+  after the fix. No CMake or build change is indicated. **Fixed in `3c2a903`
+  (cast fix `0384405`) [DERIVED, Z, 2026-12-20; decided, user: fix all
+  eleven]:** `src/batch_scratch.h` (new) gives the kernels their scratch
+  without the allocator. Laplace works in `results`; Beta, Gamma (PDF,
+  LogPDF, CDF), Gumbel, Logistic, LogNormal, Rayleigh, Weibull and
+  `logSumExpArray` run in 512-element chunks beside a stack buffer;
+  Cauchy and InverseGamma, which hand the whole span to another
+  distribution's batch call (chunking would change its dispatch), use a
+  per-thread buffer the thread keeps. Verified: both tiers build with no
+  warnings; the eleven files pass GCC with the Strict job's flags; L1
+  143/143; outputs bit-identical to the old library (4,887 hashes over 15
+  configurations × PDF, LogPDF, CDF × 4 strategies × 27 sizes around the
+  chunk edges, edge values included, and `logSumExpArray`); Laplace
+  LogPDF VECTORIZED now 3.59–4.32 (AVX-512) and 6.10–8.99 (AVX2) in 30
+  processes each, none slow (was 18 of 30 per tier).
+  **Owed [OPEN]:** every machine's tables for these families predate the
+  fix, so all need recapture; CI on the commit (needs macos-15 green).
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
