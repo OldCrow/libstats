@@ -337,6 +337,23 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   reusing the libstats checklist: bench buffer placement first (I's
   2026-11-24 `erf` 4K aliasing was a corvus kernel), then code layout and
   the Intel hazards.
+  **I's 7c sitting at `377477c` [DERIVED, I, 2026-12-20]:** the capture
+  is clean (bundle `2026-12-20T16-27-18Z_…_sha-377477c`, in I's tree,
+  uncommitted with its TABLES_V300 entry and candidate): 0 off the level,
+  irregular 0.3–0.4%, 0 timed out, throughput levels within 0.25%, clock
+  check OK. It predates `63f3d74` (bench buffers) and `3c2a903` (per-call
+  temps), so it is superseded for recapture unless the user decides
+  otherwise. **The A/B was stopped [user, 2026-12-20]**: the new pass
+  pinned a throughput level of 0.837 ns/step (old pass and capture
+  0.559–0.592; latency level normal), so nearly every pinned cell waited
+  for a level it never returned to (232 of ~5,545 rows in 3 h 47 min);
+  the old pass read 49 of 2530 off (1.9%, over the 1% bound). Likely
+  cause, untested: the spinners have no core affinity, so one can share
+  the timed thread's SMT sibling, and the pin's level is taken once.
+  `63f3d74`'s stand-down on the first timed-out wait would have ended
+  the 3 h 47 min of waits but not the bad level; placing the timed thread
+  and spinners on distinct physical cores is the proposed fix. **[OPEN,
+  user]: I waits for the placement audit and Z's pending work.**
 - **Dispatch is settled in v3.0.0, not re-arbitrated later [user,
   2026-12-16; a release gate].** Every decision on dispatch and
   crossover profiling (what a row and a cost are keyed on, how they
@@ -5030,10 +5047,9 @@ From the four L7 results and Z's `pool_wake_bench` run.
      kAvx LogNormal PDF cost ("The floor spot-check needs no sitting"
      below): 2 helpers at 4,096 while the cost is at least 12.21 ns.
      The REFUSE decisions of `99c19a7` fall; the new A/B's go to the
-     user. **Stopped at the smoke [I, 2026-12-20; OPEN, user]**: the
-     pin's throughput reference reads about 3% above its level in every
-     cell on I (status entry, 2026-12-20;
-     `docs/bench-evidence/2026-12-20-ivb-spaced-v2-pin/`).
+     user. **Capture done, A/B stopped [I, 2026-12-20; OPEN, user]**: the
+     A/B's new pass pinned a bad throughput level (status entry,
+     2026-12-20). Next: after the placement audit and Z's pending work.
    - **Z** (`kAvx512`, and the AVX2-capped bundle as kAvx2's
      `confirm=`): the whole x86-64 sitting above, steps 1–6 (Z has run
      none of 7b). **Captured 2026-12-20 as evidence only [Z; OPEN,
