@@ -37,8 +37,17 @@
 // physical core busy, a background wakeup must share a core (SMT), sometimes the measuring
 // thread's, which the latency reference cannot see; a throughput reference (tputStepNs) can. A
 // pinned cell with either reference off its pinned level is retaken. Where the spinners make the
-// clock flap instead of holding it (Z, a 6-core laptop part: two levels 1.5x apart), the pin
-// stands down at start and says so (ClockPin's constructor).
+// clock flap instead of holding it, the pin stands down at start and says so (ClockPin's
+// constructor).
+//
+// Core placement. While a pinned cell runs, the measuring thread is held on one logical CPU of
+// the fastest core class and each spinner on a logical CPU of another physical core
+// (placementCpus, below). Unplaced, the scheduler moved the measuring thread between core classes:
+// Z (Ryzen 7 7445HS, Windows) has two cores, Windows's scheduling class 1, that run both
+// references 1.4-1.5x faster than its other four, which is the "flapping clock" the stand-down was
+// written for (2026-12-21). On I (Ivy Bridge) the throughput level read 1.45x slow with the
+// latency level normal, a spinner on its SMT sibling. Multi-threaded cells run with the caller's
+// own affinity restored. macOS has no hard affinity, so there the pin runs unplaced.
 //
 // Slow-call episodes. In spaced timing on K, 15-20% of calls run 1.3-3x slow, in episodes of up
 // to about 100 ms, with or without the pin; the throughput reference rises during many of them,
@@ -76,7 +85,25 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
+
+#if defined(_WIN32)
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #ifndef _WIN32_WINNT
+        #define _WIN32_WINNT 0x0A00  // GetSystemCpuSetInformation (MinGW defaults lower)
+    #endif
+    #include <cstring>
+    #include <windows.h>
+#elif defined(__linux__)
+    #include <pthread.h>
+    #include <sched.h>
+#endif
 
 #if defined(__x86_64__) || defined(_M_X64)
     #include <immintrin.h>
@@ -361,7 +388,7 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
     using clk = std::chrono::steady_clock;
     constexpr std::size_t kSpacedMinCalls = 20;
     const auto seconds = [](clk::duration d) { return std::chrono::duration<double>(d).count(); };
-    const double warm_us = std::min(vectorWarmUs(), gap_us / 2.0);
+    const double warm_us = (std::min)(vectorWarmUs(), gap_us / 2.0);
     const auto rest_of_gap = [&](clk::time_point g) {
         between();
         busyGap(gap_us - warm_us -
@@ -418,17 +445,175 @@ inline unsigned pinSpinnersFromEnv(unsigned fallback) {
     return fallback;
 }
 
+/// One logical CPU of a physical core, and the core's rank: higher is the faster core class.
+struct PlacementCpu {
+    unsigned cpu;
+    long rank;
+};
+
+/// One logical CPU per physical core the process may run on, in the OS's order, each with its
+/// core's rank: the clock pin's placement. Windows ranks by the CPU set's scheduling class, then
+/// efficiency class; Linux by acpi_cppc/highest_perf, else cpufreq/cpuinfo_max_freq. Empty where
+/// the topology is unknown or affinity is not hard (macOS), or on Windows with more than one
+/// processor group.
+inline std::vector<PlacementCpu> placementCpus() {
+    std::vector<PlacementCpu> out;
+#if defined(_WIN32) && _WIN32_WINNT >= 0x0A00
+    if (GetActiveProcessorGroupCount() != 1)
+        return out;
+    DWORD_PTR process_mask = 0, system_mask = 0;
+    if (!GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask))
+        return out;
+    ULONG len = 0;
+    GetSystemCpuSetInformation(nullptr, 0, &len, GetCurrentProcess(), 0);
+    std::vector<std::uint64_t> buf(len / sizeof(std::uint64_t) + 1);  // 8-byte aligned
+    if (len == 0 || !GetSystemCpuSetInformation(
+                        static_cast<SYSTEM_CPU_SET_INFORMATION*>(static_cast<void*>(buf.data())),
+                        len, &len, GetCurrentProcess(), 0))
+        return out;
+    const auto* bytes = static_cast<const unsigned char*>(static_cast<const void*>(buf.data()));
+    std::vector<unsigned> cores_seen;
+    for (ULONG at = 0; at < len;) {
+        SYSTEM_CPU_SET_INFORMATION entry{};
+        std::memcpy(&entry, bytes + at, (std::min)(sizeof(entry), std::size_t{len - at}));
+        const auto* e = &entry;
+        if (e->Size == 0)
+            break;
+        at += e->Size;
+        if (e->Type != CpuSetInformation)
+            continue;
+        const unsigned cpu = e->CpuSet.LogicalProcessorIndex;
+        if (cpu >= 8 * sizeof(DWORD_PTR) || !(process_mask & (DWORD_PTR{1} << cpu)))
+            continue;
+        const unsigned core = e->CpuSet.CoreIndex;
+        if (std::find(cores_seen.begin(), cores_seen.end(), core) != cores_seen.end())
+            continue;
+        cores_seen.push_back(core);
+        out.push_back({cpu, 256L * e->CpuSet.SchedulingClass + e->CpuSet.EfficiencyClass});
+    }
+#elif defined(__linux__)
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) != 0)
+        return out;
+    std::vector<std::pair<long, long>> seen;  // (package, core) already placed
+    for (unsigned cpu = 0; cpu < CPU_SETSIZE; ++cpu) {
+        if (!CPU_ISSET(cpu, &set))
+            continue;
+        const auto read = [cpu](const char* leaf) {
+            const std::string path =
+                "/sys/devices/system/cpu/cpu" + std::to_string(cpu) + "/" + leaf;
+            long v = -1;
+            if (std::FILE* f = std::fopen(path.c_str(), "r")) {
+                if (std::fscanf(f, "%ld", &v) != 1)
+                    v = -1;
+                std::fclose(f);
+            }
+            return v;
+        };
+        const std::pair<long, long> key{read("topology/physical_package_id"),
+                                        read("topology/core_id")};
+        if (key.first < 0 || key.second < 0)
+            return {};
+        if (std::find(seen.begin(), seen.end(), key) == seen.end()) {
+            seen.push_back(key);
+            long rank = read("acpi_cppc/highest_perf");
+            if (rank < 0)
+                rank = read("cpufreq/cpuinfo_max_freq");
+            out.push_back({cpu, rank < 0 ? 0 : rank});
+        }
+    }
+#endif
+    return out;
+}
+
+/// The calling thread's affinity, saved by pinThisThread for restoreThisThread.
+struct SavedAffinity {
+#if defined(_WIN32)
+    DWORD_PTR mask = 0;
+#elif defined(__linux__)
+    cpu_set_t set{};
+#endif
+    bool valid = false;
+};
+
+/// Holds the calling thread on logical CPU `cpu`; saves its affinity in `saved` when given.
+inline bool pinThisThread(unsigned cpu, SavedAffinity* saved) {
+#if defined(_WIN32)
+    const DWORD_PTR prev = SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR{1} << cpu);
+    if (prev == 0)
+        return false;
+    if (saved) {
+        saved->mask = prev;
+        saved->valid = true;
+    }
+    return true;
+#elif defined(__linux__)
+    if (saved) {
+        CPU_ZERO(&saved->set);
+        saved->valid = pthread_getaffinity_np(pthread_self(), sizeof(saved->set), &saved->set) == 0;
+        if (!saved->valid)
+            return false;
+    }
+    cpu_set_t one;
+    CPU_ZERO(&one);
+    CPU_SET(cpu, &one);
+    return pthread_setaffinity_np(pthread_self(), sizeof(one), &one) == 0;
+#else
+    (void)cpu;
+    (void)saved;
+    return false;
+#endif
+}
+
+inline void restoreThisThread(const SavedAffinity& saved) {
+    if (!saved.valid)
+        return;
+#if defined(_WIN32)
+    SetThreadAffinityMask(GetCurrentThread(), saved.mask);
+#elif defined(__linux__)
+    pthread_setaffinity_np(pthread_self(), sizeof(saved.set), &saved.set);
+#endif
+}
+
 /// Holds `spinners` threads busy while single-threaded cells are timed, so the calling core runs
 /// at the all-core turbo limit (see the file comment). The destructor stops and joins them, so
-/// no spinner outlives the pin, whatever path leaves the scope. With 0 spinners it does nothing.
+/// no spinner outlives the pin, whatever path leaves the scope. With 0 spinners, or once stood
+/// down, it still places the measuring thread for single-threaded cells.
 class ClockPin {
    public:
     /// `tol`: the relative distance from the pinned reference within which a cell's reference
     /// counts as on the level. K's turbo levels are 2.8% apart at the bottom (3.5 against 3.6).
-    explicit ClockPin(unsigned spinners, double tol = 0.015) : tol_(tol) {
+    explicit ClockPin(unsigned spinners, double tol = 0.015)
+        : tol_(tol), requested_(spinners), owner_(std::this_thread::get_id()) {
+        // Placement: the measuring thread on the last core of the highest rank (the first core
+        // takes most interrupts on Windows), spinners round-robin on the others. Z's cores 0 and
+        // 4 (scheduling class 1) run the references 1.4-1.5x faster than its other four.
+        {
+            const std::vector<PlacementCpu> cpus = placementCpus();
+            if (cpus.size() >= 2) {
+                std::size_t pick = 0;
+                for (std::size_t i = 1; i < cpus.size(); ++i)
+                    if (cpus[i].rank >= cpus[pick].rank)
+                        pick = i;
+                timed_cpu_ = cpus[pick].cpu;
+                timed_rank_ = cpus[pick].rank;
+                for (std::size_t i = 0; i < cpus.size(); ++i) {
+                    if (i == pick)
+                        continue;
+                    spinner_cpus_.push_back(cpus[i].cpu);
+                    slower_cores_ += cpus[i].rank < timed_rank_ ? 1 : 0;
+                }
+                placed_ = true;
+            }
+        }
         try {
             for (unsigned i = 0; i < spinners; ++i)
-                threads_.emplace_back([this] { run(); });
+                threads_.emplace_back([this, i] {
+                    if (placed_)
+                        pinThisThread(spinner_cpus_[i % spinner_cpus_.size()], nullptr);
+                    run();
+                });
         } catch (...) {
             stopAndJoin();  // the destructor does not run for a constructor that throws
             throw;
@@ -470,7 +655,10 @@ class ClockPin {
         if (held_off_share_ > kMaxHeldOffShare)
             standDown();
     }
-    ~ClockPin() { stopAndJoin(); }
+    ~ClockPin() {
+        stopAndJoin();
+        unpinCaller();
+    }
     ClockPin(const ClockPin&) = delete;
     ClockPin& operator=(const ClockPin&) = delete;
 
@@ -481,6 +669,7 @@ class ClockPin {
     static constexpr double kMaxHeldOffShare = 0.10;
 
     bool active() const { return !threads_.empty(); }
+    bool placed() const { return placed_; }
     bool stoodDown() const { return stood_down_; }
     double heldOffShare() const { return held_off_share_; }
     unsigned spinners() const { return static_cast<unsigned>(threads_.size()); }
@@ -495,15 +684,21 @@ class ClockPin {
     std::size_t pinnedCells() const { return pinned_cells_; }
 
     /// Spinners busy (true) or parked (false). Returns once every spinner is in that state.
+    /// The measuring thread is placed (held, true) or given back its own affinity (false)
+    /// whether or not spinners run: placement outlives a stand-down.
     void hold(bool on) {
-        if (!active())
-            return;
-        {
-            std::lock_guard<std::mutex> lk(m_);
-            spin_.store(on, std::memory_order_relaxed);
+        if (on)
+            pinCaller();
+        if (active()) {
+            {
+                std::lock_guard<std::mutex> lk(m_);
+                spin_.store(on, std::memory_order_relaxed);
+            }
+            cv_.notify_all();
+            waitParked(on ? 0 : spinners());
         }
-        cv_.notify_all();
-        waitParked(on ? 0 : spinners());
+        if (!on)
+            unpinCaller();
     }
 
     /// Both references within `tol` of their pinned levels: the latency one sees the clock, the
@@ -524,7 +719,7 @@ class ClockPin {
     template <class TimeFn>
     CellTiming time(bool single_threaded, TimeFn&& time_cell) {
         constexpr int kMaxTries = 3;
-        hold(single_threaded);  // no-op without spinners
+        hold(single_threaded);  // places the measuring thread; spinners too when active
         if (!single_threaded)
             return time_cell();
         ++pinned_cells_;
@@ -611,6 +806,17 @@ class ClockPin {
 
     /// One line for a log: spinners, the pinned level, and the retake counts.
     void report(std::FILE* f, const char* when) const {
+        {
+            if (placed_)
+                std::fprintf(f,
+                             "pin placement (%s): measuring thread on CPU %u (rank %ld), %u "
+                             "spinners on %zu other physical cores, %u of them of a lower rank\n",
+                             when, timed_cpu_, timed_rank_, requested_, spinner_cpus_.size(),
+                             slower_cores_);
+            else
+                std::fprintf(f, "pin placement (%s): none (no core topology or no hard affinity)\n",
+                             when);
+        }
         if (!active()) {
             if (stood_down_ && stood_down_after_cells_ > 0)
                 std::fprintf(f,
@@ -654,6 +860,18 @@ class ClockPin {
         stood_down_ = true;
     }
 
+    // The caller is held only while spinners run, and only from the thread that made the pin.
+    void pinCaller() {
+        if (placed_ && !caller_pinned_ && std::this_thread::get_id() == owner_)
+            caller_pinned_ = pinThisThread(timed_cpu_, &caller_saved_);
+    }
+    void unpinCaller() {
+        if (caller_pinned_ && std::this_thread::get_id() == owner_) {
+            restoreThisThread(caller_saved_);
+            caller_pinned_ = false;
+        }
+    }
+
     void stopAndJoin() {
         {
             std::lock_guard<std::mutex> lk(m_);
@@ -691,6 +909,15 @@ class ClockPin {
     }
 
     double tol_;
+    unsigned requested_ = 0;
+    std::thread::id owner_;
+    bool placed_ = false;
+    unsigned timed_cpu_ = 0;
+    long timed_rank_ = 0;
+    unsigned slower_cores_ = 0;
+    std::vector<unsigned> spinner_cpus_;
+    bool caller_pinned_ = false;
+    SavedAffinity caller_saved_;
     bool stood_down_ = false;
     std::size_t stood_down_after_cells_ = 0;  // 0: at start, by the level check
     double held_off_share_ = 0.0;

@@ -176,7 +176,10 @@ class StrategyProfiler {
         }
 
         // The clock pin (sustained_timing.h): the other physical cores busy during SCALAR and
-        // VECTORIZED cells, parked for PARALLEL ones. Joined before the summary.
+        // VECTORIZED cells, parked for PARALLEL ones. Joined before the summary. The pool is
+        // created first: the pin holds this thread on one CPU during single-threaded cells, and
+        // on Linux a thread created then would inherit that affinity.
+        [[maybe_unused]] auto& pool = stats::ParallelUtils::getGlobalThreadPool();
         pin_ = std::make_unique<bench_timing::ClockPin>(
             bench_timing::pinSpinnersFromEnv(defaultPinSpinners()));
         pin_->report(stdout, "start");
