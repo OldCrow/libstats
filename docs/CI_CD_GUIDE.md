@@ -288,6 +288,7 @@ The current project validation set:
 | Machine | OS | CPU | SIMD | Role |
 |---|---|---|---|---|
 | MacBook Pro 14,1 (2017) | macOS Ventura | Intel Kaby Lake | SSE2+AVX+AVX2+FMA | AVX2/FMA validation |
+| MacBook Pro 16,1 (2019): parallel, optional | macOS 26 Tahoe | Intel Coffee Lake (i9-9880H) | SSE2+AVX+AVX2+FMA | Second AVX2/FMA machine beside Kaby Lake; no release waits for it |
 | Mac Mini M1 | macOS 27 Golden Gate | Apple Silicon M1 | NEON only | ARM/NEON path validation |
 | Asus TUF A16 (2025) | Windows 11 Pro | Ryzen 7 7445 (Zen 4) | +AVX-512 | Windows (clang-cl performance, MSVC correctness); the only AVX-512 machine |
 | MacBook Pro 9,1 (2012) | Linux Mint 22.3 | Intel Ivy Bridge (i7-3820QM) | SSE2+AVX, no AVX2, no FMA | Linux (GCC, Clang, glibc); the only machine that selects the AVX tier natively. In the fleet under macOS Catalina through v1.5.x; back under Linux since 2026-11 |
