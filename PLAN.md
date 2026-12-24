@@ -1385,7 +1385,7 @@ machines. The comparison was shown to fail on one changed bit.
 | K | 2026-12-24 | AppleClang 15.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 | I | | | | | | owed |
 | M | | | | | | owed |
-| C | | | | | | optional |
+| C | 2026-12-24 | AppleClang 21.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 
 The hashes identify a sweep; they need not match between machines, because
 compilers and math libraries differ in the last bits.
