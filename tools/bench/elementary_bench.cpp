@@ -4,6 +4,11 @@
 // blocks, and reports the fastest block (sustained_timing.h). The earlier minimum of nine calls
 // put the whole n = 1000 row inside the cold start of the process: it read 0.72x between two
 // binaries whose kernels were the same.
+//
+// Buffers: each input has its own output at the placement bench_buffers.h fixes. Until 2026-12-24
+// all three were separate heap vectors, so a ratio against an earlier record is comparable, but
+// its absolute ns are not.
+#include "bench_buffers.h"
 #include "libstats/platform/simd.h"
 #include "sustained_timing.h"
 
@@ -11,7 +16,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <random>
-#include <vector>
 using clk = std::chrono::steady_clock;
 static double sink;
 template <class F>
@@ -39,35 +43,39 @@ int main() {
     std::mt19937_64 rng(3);
     std::uniform_real_distribution<double> u(0.05, 20.0), ue(-3.0, 3.0);
     for (std::size_t n : {std::size_t(1000), std::size_t(1000000)}) {
-        std::vector<double> x(n), xe(n), y(n);
-        for (auto& v : x)
+        bench_buffers::InOut wide(n), narrow(n);  // inputs in [0.05, 20] and [-3, 3]
+        for (auto& v : wide.in())
             v = u(rng);
-        for (auto& v : xe)
+        for (auto& v : narrow.in())
             v = ue(rng);
+        const double* x = wide.in().data();
+        const double* xe = narrow.in().data();
+        double* y = wide.out().data();
+        double* ye = narrow.out().data();
         std::printf("n=%-8zu exp %5.2f  log %5.2f  cos %5.2f  sin %5.2f  erf %5.2f\n", n,
                     ns_per(n,
                            [&] {
-                               V::vector_exp(xe.data(), y.data(), n);
+                               V::vector_exp(xe, ye, n);
+                               sink += ye[n / 2];
+                           }),
+                    ns_per(n,
+                           [&] {
+                               V::vector_log(x, y, n);
                                sink += y[n / 2];
                            }),
                     ns_per(n,
                            [&] {
-                               V::vector_log(x.data(), y.data(), n);
+                               V::vector_cos(x, y, n);
                                sink += y[n / 2];
                            }),
                     ns_per(n,
                            [&] {
-                               V::vector_cos(x.data(), y.data(), n);
-                               sink += y[n / 2];
-                           }),
-                    ns_per(n,
-                           [&] {
-                               V::vector_sin(x.data(), y.data(), n);
+                               V::vector_sin(x, y, n);
                                sink += y[n / 2];
                            }),
                     ns_per(n, [&] {
-                        V::vector_erf(xe.data(), y.data(), n);
-                        sink += y[n / 2];
+                        V::vector_erf(xe, ye, n);
+                        sink += ye[n / 2];
                     }));
     }
     std::printf("(sink %g)\n", sink);

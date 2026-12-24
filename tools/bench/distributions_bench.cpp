@@ -6,6 +6,11 @@
 // blocks, and reports the fastest block (sustained_timing.h). The earlier minimum of seven calls
 // was short enough to read the CPU clock the previous cell left behind: a batch PDF timed
 // straight after a parallel batch CDF read up to 1.44x slower with identical code.
+//
+// Buffers: bench_buffers.h fixes where the output sits relative to the input. Until 2026-12-24
+// they were separate heap vectors, so a ratio against an earlier record is comparable, but its
+// absolute ns are not.
+#include "bench_buffers.h"
 #include "libstats/distributions/beta.h"
 #include "libstats/distributions/binomial.h"
 #include "libstats/distributions/exponential.h"
@@ -24,7 +29,6 @@
 #include <cstdlib>
 #include <random>
 #include <span>
-#include <vector>
 using clk = std::chrono::steady_clock;
 static double sink = 0.0;
 template <class F>
@@ -36,51 +40,52 @@ void bench(const char* name, D& d, double lo, double hi, bool integer) {
     const std::size_t N = 1'000'000, NS = 100'000, NQ = 10'000;
     std::mt19937_64 rng(42);
     std::uniform_real_distribution<double> u(lo, hi);
-    std::vector<double> x(N), y(N), p(NQ);
-    for (auto& v : x) {
+    bench_buffers::InOut xy(N), quantile_in(NQ);
+    const std::span<const double> xs = xy.in();
+    const std::span<double> ys = xy.out();
+    const std::span<const double> ps = quantile_in.in();
+    for (auto& v : xy.in()) {
         v = u(rng);
         if (integer)
             v = std::round(v);
     }
     std::uniform_real_distribution<double> up(1e-6, 1 - 1e-6);
-    for (auto& v : p)
+    for (auto& v : quantile_in.in())
         v = up(rng);
-    std::span<const double> xs(x);
-    std::span<double> ys(y);
     double cdf_b = ns_per(N, [&] {
         d.getCumulativeProbability(xs, ys);
-        sink += y[N / 2];
+        sink += ys[N / 2];
     });
     double pdf_b = ns_per(N, [&] {
         d.getProbability(xs, ys);
-        sink += y[N / 2];
+        sink += ys[N / 2];
     });
     double lpdf_b = ns_per(N, [&] {
         d.getLogProbability(xs, ys);
-        sink += y[N / 2];
+        sink += ys[N / 2];
     });
     double cdf_s = ns_per(NS, [&] {
         double a = 0;
         for (std::size_t i = 0; i < NS; ++i)
-            a += d.getCumulativeProbability(x[i]);
+            a += d.getCumulativeProbability(xs[i]);
         sink += a;
     });
     double pdf_s = ns_per(NS, [&] {
         double a = 0;
         for (std::size_t i = 0; i < NS; ++i)
-            a += d.getProbability(x[i]);
+            a += d.getProbability(xs[i]);
         sink += a;
     });
     double lpdf_s = ns_per(NS, [&] {
         double a = 0;
         for (std::size_t i = 0; i < NS; ++i)
-            a += d.getLogProbability(x[i]);
+            a += d.getLogProbability(xs[i]);
         sink += a;
     });
     double q = ns_per(NQ, [&] {
         double a = 0;
         for (std::size_t i = 0; i < NQ; ++i)
-            a += d.getQuantile(p[i]);
+            a += d.getQuantile(ps[i]);
         sink += a;
     });
     std::printf("%-12s %9.1f %9.1f %9.1f %9.1f %9.1f %9.1f %9.1f\n", name, pdf_b, lpdf_b, cdf_b,

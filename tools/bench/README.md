@@ -129,6 +129,14 @@ change the two durations. This is separate from the process-level
 `LIBSTATS_BENCH_WARMUP_SECONDS` below, which covers a step that arrives seconds
 into a run.
 
+Placement: a bench fixes the placement of everything it times, code and data,
+and never leaves it to the linker or the heap. `bench_buffers.h` holds a cell's
+input and output at fixed relative addresses, because an output just past its
+input modulo 4 KiB ran Gaussian LogPDF up to 3.4× slow. `strategy_profile` and
+`table_ab_bench` use it, and since 2026-12-24 so do `distributions_bench` and
+`elementary_bench`. Compare those two with an earlier record by their ratio
+against `main`, not by absolute ns.
+
 ## Windows (Zen 4)
 
 An MSVC build of corvus stops at AVX2 (Highway blocklists AVX-512 under
