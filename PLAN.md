@@ -208,7 +208,7 @@ R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
   `SameMajorVersion` a `find_package(libstats 2.x)` consumer would
   accept it and fail to configure without corvus; it also ends
   "zero external dependencies". Branch names stay. Knock-on [user,
-  2026-10-04]: New Distributions (#3) becomes v3.1.0, after corvus;
+  2026-10-04]: New Distributions (#3) becomes v3.1.0 (v3.2.0 since 2026-12-24), after corvus;
   the Architecture Refactor (#4) becomes "post-v3", v3.x or v4 decided
   later. The accuracy patch (#8) may be overtaken by this release (see
   GitHub Milestones). GitHub milestones retitled 2026-10-04 [user].
@@ -302,8 +302,8 @@ R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-12-04 (counts below; no
-open issue without a milestone; no open PRs).
+Last reconciled against live GitHub state: 2026-12-24 (milestones and
+counts below).
 - GitHub is the source for issues and milestones. The itemized lists
   live in one place, the v3.0.0 branch's `PLAN.md` ("State of the v3.0.0
   issues", "GitHub Milestones"), because that is where issues are filed,
@@ -318,13 +318,17 @@ not sort in version order (two title renumberings, 2026-07-21 and
 2026-08-16).
 
 Release order [user, 2026-10-04]: v3.0.0 corvus (#6) → the accuracy
-patch (#8) as v3.0.1 (re-scoped 2026-10-26; Decided) → v3.1.0 New
-Distributions (#3) → Architecture Refactor (#4, post-v3).
+patch (#8) as v3.0.1 (re-scoped 2026-10-26; Decided) → v3.1.0 Call
+paths (#11) → v3.2.0 New Distributions (#3) → Architecture Refactor (#4,
+post-v3). v3.1.0 Call paths was added, and New Distributions renumbered,
+on 2026-12-24 [user]; reasons: the v3.0.0 branch's `PLAN.md`, "Way ahead
+to v3.0.0".
 
-Open, 2026-12-04:
-- **#6 v3.0.0 — corvus adoption**: 33 open, 3 closed.
-- **#8 Accuracy, contracts & kernel hygiene patch**: 33 open, 10 closed.
-- **#3 v3.1.0 — New Distributions (Extended)**: 8 open.
+Open, 2026-12-24:
+- **#6 v3.0.0 — corvus adoption**: 37 open, 3 closed.
+- **#8 Accuracy, contracts & kernel hygiene patch**: 34 open, 10 closed.
+- **#11 v3.1.0 — Call paths**: 3 open.
+- **#3 v3.2.0 — New Distributions (Extended)**: 8 open.
 - **#4 Post-v3 — Architecture Refactor**: 8 open.
 
 The 2026-10-26 itemization, with the reasons for the 17 issues moved
