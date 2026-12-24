@@ -46,7 +46,7 @@ repos:
 
   # C++ formatting with clang-format (the hook passes -i itself)
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v23.1.8
     hooks:
       - id: clang-format
         name: Format C++ code with clang-format
@@ -57,14 +57,14 @@ repos:
 
   # CMake formatting with gersemi (configured in .gersemirc)
   - repo: https://github.com/BlankSpruce/gersemi-pre-commit
-    rev: 0.29.2
+    rev: 0.30.0
     hooks:
       - id: gersemi
         name: Format CMake files
 
   # Shell script checks
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         name: Check shell scripts
