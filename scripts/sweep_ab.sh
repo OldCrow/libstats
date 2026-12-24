@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# =============================================================================
+# sweep_ab.sh
+#
+# Does a change move any result? Builds two commits of this repo side by side, runs the correctness
+# suite on the new one, writes the fixed and off-grid accuracy sweeps of both, and compares them bit
+# for bit. Linux and macOS. Written for the corvus v1.3.0 pin (PLAN.md, "Sweep runbook: the corvus
+# v1.3.0 baseline"); it serves any commit pair that must not change bits.
+#
+# The commits are built in detached worktrees under --out, so this checkout is not touched and may
+# be dirty. The compiler and Highway are the same for both. An installed corvus is ignored: each
+# tree fetches the release it pins, because a system v1.3.0 would satisfy the old tree's v1.2.1
+# floor and the comparison would test nothing.
+#
+# Results do not depend on load, so no quiet machine is needed.
+#
+# USAGE (from the repository root)
+#   scripts/sweep_ab.sh --old 0296770d --new 538ba00f --isa AVX2 --out ~/libstats-sweep-v130
+#
+# Options:
+#   --old REV, --new REV  the commits to compare (required)
+#   --isa NAME            the tier the sweeps must report: AVX-512, AVX2, AVX or NEON (required)
+#   --out DIR             work folder, outside this checkout (required); a rerun reuses it
+#   --jobs N              build parallelism (default 4)
+#   --skip-tests          leave out the correctness suite on the new tree
+#
+# The last line is "RESULT: PASS" or "RESULT: FAIL"; the summary is also in <out>/summary.txt.
+# Exit codes: 0 pass; 1 setup or build error; 2 a test failed or a row moved.
+# =============================================================================
+set -u
+
+OLD=""
+NEW=""
+ISA=""
+OUT=""
+JOBS=4
+TESTS=true
+
+usage() { sed -n '/^# USAGE/,/^# Exit codes/p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+need() { [ "$#" -ge 2 ] || die "missing value for $1"; }
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --old) need "$@"; OLD=$2; shift 2 ;;
+        --new) need "$@"; NEW=$2; shift 2 ;;
+        --isa) need "$@"; ISA=$2; shift 2 ;;
+        --out) need "$@"; OUT=$2; shift 2 ;;
+        --jobs) need "$@"; JOBS=$2; shift 2 ;;
+        --skip-tests) TESTS=false; shift ;;
+        *) usage ;;
+    esac
+done
+[ -n "$OLD" ] && [ -n "$NEW" ] && [ -n "$ISA" ] && [ -n "$OUT" ] || usage
+
+REPO=$(git rev-parse --show-toplevel) || die "not in a git checkout"
+for tool in cmake ninja python3; do
+    command -v "$tool" >/dev/null || die "$tool is not on PATH"
+done
+for rev in "$OLD" "$NEW"; do
+    git -C "$REPO" cat-file -e "$rev^{commit}" 2>/dev/null || die "no commit $rev here: git fetch"
+done
+# The Claude Code sandbox hides these sysctls, and the library then tunes itself differently.
+if [ "$(uname)" = Darwin ]; then
+    [ "$(sysctl -n hw.l1dcachesize 2>/dev/null || echo 0)" -gt 0 ] ||
+        die "cache-size sysctls are hidden: run this outside the Claude Code sandbox"
+fi
+
+mkdir -p "$OUT" || die "cannot create $OUT"
+OUT=$(cd "$OUT" && pwd)
+case "$OUT/" in "$REPO"/*) die "--out must be outside $REPO" ;; esac
+mkdir -p "$OUT/old-csv" "$OUT/new-csv" "$OUT/logs"
+SUMMARY="$OUT/summary.txt"
+: >"$SUMMARY"
+say() { echo "$*" | tee -a "$SUMMARY"; }
+
+say "host $(uname -sm), $(date '+%Y-%m-%d %H:%M'), old $OLD, new $NEW, expected tier $ISA"
+
+build() { # side rev [cmake --build arguments]
+    local side=$1 rev=$2
+    local tree="$OUT/$side" log="$OUT/logs/$side"
+    shift 2
+    if [ ! -e "$tree/.git" ]; then
+        git -C "$REPO" worktree add --detach "$tree" "$rev" >"$log.worktree.log" 2>&1 ||
+            die "worktree for $rev failed: $log.worktree.log"
+    fi
+    [ "$(git -C "$tree" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "$rev^{commit}")" ] ||
+        die "$tree is not at $rev: use a fresh --out"
+    [ -z "$(git -C "$tree" status --porcelain --untracked-files=no)" ] || die "$tree is dirty"
+    # The logs are appended to, so a rerun that builds nothing still reports the first build.
+    cmake -S "$tree" -B "$tree/build-release" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON >>"$log.configure.log" 2>&1 ||
+        die "configure of $side failed: $log.configure.log"
+    cmake --build "$tree/build-release" --parallel "$JOBS" "$@" >>"$log.build.log" 2>&1 ||
+        die "build of $side failed: $log.build.log"
+    say "$side: $(grep -o 'fetched corvus v[0-9.]*' "$log.configure.log" | tail -1), $(grep -c 'warning:' "$log.build.log") compiler warnings, $(sed -n 's/^-- The CXX compiler identification is //p' "$log.configure.log" | tail -1)"
+}
+build old "$OLD" --target accuracy_sweep
+if $TESTS; then build new "$NEW"; else build new "$NEW" --target accuracy_sweep; fi
+
+fail=0
+if $TESTS; then
+    ctest --test-dir "$OUT/new/build-release" -LE "timing|benchmark" --parallel "$JOBS" \
+        --output-on-failure >"$OUT/logs/new.ctest.log" 2>&1 || fail=1
+    say "tests (new): $(grep 'tests passed' "$OUT/logs/new.ctest.log" || echo 'no summary: see logs/new.ctest.log')"
+fi
+
+# Each sweep runs inside its own tree, because it stamps the commit of the current directory. The
+# output is emptied first, so an earlier run's rows cannot stand in for a sweep that failed.
+pids=()
+for side in old new; do
+    for kind in fixed offgrid; do
+        csv="$OUT/$side-csv/$kind.csv"
+        : >"$csv"
+        args=("$csv")
+        [ "$kind" = offgrid ] && args+=(--offgrid)
+        (cd "$OUT/$side" && exec build-release/tools/accuracy_sweep "${args[@]}") \
+            >"$OUT/logs/$side.$kind.log" 2>&1 &
+        pids+=($!)
+    done
+done
+for pid in "${pids[@]}"; do
+    wait "$pid" || { say "a sweep failed: see $OUT/logs"; fail=1; }
+done
+
+python3 "$REPO/scripts/compare_sweeps.py" "$OUT/old-csv" "$OUT/new-csv" --isa "$ISA" \
+    >"$OUT/logs/compare.log" 2>&1 || fail=1
+tee -a "$SUMMARY" <"$OUT/logs/compare.log"
+
+if [ "$fail" -ne 0 ]; then
+    say "RESULT: FAIL"
+    exit 2
+fi
+say "RESULT: PASS"
