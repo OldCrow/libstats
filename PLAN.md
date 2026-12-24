@@ -1384,7 +1384,7 @@ machines. The comparison was shown to fail on one changed bit.
 | Z | 2026-12-24 | clang-cl 23.1.7, cl.exe 19.52 | 144/144 | above | above | pass |
 | K | 2026-12-24 | AppleClang 15.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 | I | | | | | | owed |
-| M | | | | | | owed |
+| M | 2026-12-24 | AppleClang 21.0.0 | 140/140 | 26,884, `bc809742f142` | 11,398, `a304d14471b0` | pass |
 | C | 2026-12-24 | AppleClang 21.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 
 The hashes identify a sweep; they need not match between machines, because
