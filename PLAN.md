@@ -42,9 +42,10 @@ over 28 documents, and not acted on [OPEN]:
   provenance record.
 
 ## Status [DERIVED] — entries dated individually
-**corvus v1.2.1 (released 2026-11-27) is the v3.0.0 branch's pin**
-(`ba1463f` on `dev/v3.0.0-corvus-adoption`) [DECIDED, user]. What it
-changes and what the bump carried: that branch's `PLAN.md`; the note
+**corvus v1.3.0 (released 2026-12-24) is the release v3.0.0 pins**
+[DECIDED, user, 2026-12-21]. `dev/v3.0.0-corvus-adoption` still carries
+v1.2.1 (`ba1463f`) until the bump [OPEN]. What it changes and the bump's
+steps: that branch's `PLAN.md`; the note
 that stood here is in `git show e956ca0:PLAN.md`, Status.
 
 **Fourth fleet machine: Ivy Bridge on Linux, since 2026-11-16.** MacBook
