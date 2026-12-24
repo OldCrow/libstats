@@ -284,8 +284,8 @@ the legs add:
 
 **L1 — native correctness.** Fresh Release build (`cmake --preset release
 -G Ninja`, or the Windows presets in AGENTS.md); expect no compiler
-warnings of libstats' own (K also gets the two expected below-floor CMake
-warnings, one per library). Run `system_inspector --quick` and record the
+warnings of libstats' own (K also gets the four expected below-floor CMake
+warnings, two per library). Run `system_inspector --quick` and record the
 tier. Run `ctest -LE "timing|benchmark"` and record the count: Z has four
 Windows-only cases (`test_pool_unload_windows_*`) more than the others.
 Record what `test_parallel_backend_selection` selects: GCD on the Macs,
@@ -1327,7 +1327,7 @@ machines. The comparison was shown to fail on one changed bit.
 
 | Machine | `--isa` | What to expect |
 |---|---|---|
-| **K** | `AVX2` | AppleClang 15: two below-floor CMake warnings in `logs/*.configure.log`, not counted by the script |
+| **K** | `AVX2` | AppleClang 15: below-floor CMake warnings in `logs/*.configure.log`, two for old and four for new (corvus v1.3.0 checks the floors too), not counted by the script |
 | **C** | `AVX2` | As K, without the below-floor warnings |
 | **I** | `AVX` | GCC 13.3; no FMA, so the slowest run |
 | **M** | `NEON` | AppleClang 21 |
