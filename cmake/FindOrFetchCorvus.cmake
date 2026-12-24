@@ -5,10 +5,8 @@
 # inverses, lgamma/lbeta, digamma/trigamma, Bessel I0/I1). Its kernels are validated per SIMD tier
 # against an mpmath oracle, so the pin below is an accuracy pin as much as an API pin: bump it only
 # together with a characterization-sweep regeneration (docs/ACCURACY_CHARACTERIZATION.md). The
-# version floor is the same number for the same reason — an older system corvus predates the
-# validated bounds. The fetched pin is v1.2.1 and the floor stays 1.2: v1.2.1 returns v1.2.0's bits
-# (a sweep with no row moved, 2026-11-27) and changes only what a one-value span call costs, so a
-# system v1.2.0 is as accurate and slower on the scalar routes.
+# version floor is the same number: src/math_utils.cpp calls the scalar forms of erf, lgamma and
+# their siblings, which v1.3.0 added, so an older corvus does not compile here.
 #
 # Provider matters downstream. corvus reaches libstats_static as $<LINK_ONLY:corvus::corvus>, which
 # install(EXPORT) can only express when corvus is a package (an imported target); a fetched corvus
@@ -16,9 +14,9 @@
 # — the same rule corvus applies to Highway — and the wheel path (pylibstats FetchContent → libstats
 # → corvus → Highway) never installs, so it never trips it.
 
-# The floor is the pinned version (CMake House Style), 1.2.1, so a system corvus is the release the
+# The floor is the pinned version (CMake House Style), 1.3.0, so a system corvus is the release the
 # fetch path validates [user, 2026-12-13]. SameMajorVersion still accepts later 1.x releases.
-find_package(corvus 1.2.1 CONFIG QUIET)
+find_package(corvus 1.3.0 CONFIG QUIET)
 
 if(corvus_FOUND)
     set(LIBSTATS_CORVUS_PROVIDER "system")
@@ -73,7 +71,7 @@ else()
     FetchContent_Declare(
         corvus
         GIT_REPOSITORY https://github.com/OldCrow/corvus.git
-        GIT_TAG v1.2.1
+        GIT_TAG v1.3.0
         GIT_SHALLOW TRUE
         SYSTEM
     )
@@ -115,7 +113,7 @@ else()
     endfunction()
     _libstats_fetch_corvus()
     set(LIBSTATS_CORVUS_PROVIDER "fetched")
-    message(STATUS "libstats: fetched corvus v1.2.1 via FetchContent; 'install' target disabled")
+    message(STATUS "libstats: fetched corvus v1.3.0 via FetchContent; 'install' target disabled")
 
     # A fetched corvus is compiled by this build's compiler. Under cl.exe that costs twice: Highway
     # blocklists AVX-512, so corvus stops at AVX2, and the kernels come out 3-19x slower than

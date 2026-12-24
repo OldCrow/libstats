@@ -11,7 +11,7 @@ corvus adoption (milestone #6; was v2.5.0's scope until the renumbering of
 2026-10-04). corvus becomes the special-function engine: every local
 special-function core is retired, and the installed package depends on
 corvus. The major bump is the new dependency
-(`find_dependency(corvus 1.2.1 CONFIG)` under `SameMajorVersion`) and the
+(`find_dependency(corvus 1.3.0 CONFIG)` under `SameMajorVersion`) and the
 removal of the work-stealing strategy and pool (Breaking, below); the rest of
 the API is additive over v2.5.0.
 
@@ -53,8 +53,8 @@ and only its special-function calls were re-pointed at corvus.
   shortcut for shape ≥ 1e16 (#226), which returned the shape itself at 1e32
   where the p = 0.1 and 0.9 quantiles lie 0.711 ulp away; corvus rounds
   them correctly and `GammaQuantileAccuracy.LargeShape` now expects that.
-  `gamma_p`, `gamma_q`, `beta_p`, `beta_q` and their inverses go through
-  corvus's scalar entry points, not a length-1 span. The pre-adoption edge contracts (NaN in, NaN out; out-of-domain
+  A single value goes through corvus's scalar forms, which v1.3.0 has for
+  every function, not a length-1 span; the bits are the same (#339). The pre-adoption edge contracts (NaN in, NaN out; out-of-domain
   reads 0 or 1 as before; the I_½(a, a) = ½ tie) are kept as guards around
   the call. `beta_i_pair(x, 1 − x, …)` takes whichever side is small, as
   `beta_p(a, b, x)` or `beta_q(b, a, 1 − x)`.
@@ -85,8 +85,8 @@ and only its special-function calls were re-pointed at corvus.
 ### Added
 - `detail::erfc_inv`, `gamma_q_inv`, `beta_q_inv`, `log_bessel_i0_scaled`
   as a corvus call, and a span-first-argument `vector_gamma_q` for Poisson.
-- `cmake/FindOrFetchCorvus.cmake` (find_package first with a 1.2 floor,
-  FetchContent pinned to v1.2.0); the `corvus-pin-currency` CI canary;
+- `cmake/FindOrFetchCorvus.cmake` (find_package first with a 1.3.0
+  floor, FetchContent pinned to v1.3.0); the `corvus-pin-currency` CI canary;
   the CI install-contract leg installs Highway and corvus into its prefix;
   the sanitizer leg compiles corvus and Highway under ASan/UBSan.
 - `tools/bench/`: `elementary_bench`, `distributions_bench`,
@@ -137,8 +137,7 @@ and only its special-function calls were re-pointed at corvus.
   the CPU's best target. A system corvus cannot be capped and CMake warns.
 
 ### Pending before release
-- Pin bump to corvus v1.2.0 (the v1.1.0 correctness fixes and the throughput
-  release), then: regenerate `docs/ACCURACY_CHARACTERIZATION.md` on all
+- Regenerate `docs/ACCURACY_CHARACTERIZATION.md` on all
   three ISAs, re-derive the dispatch tables (R8 → derive script → A/B), the
   native M1 / Kaby Lake / Zen 4 record legs, and the pylibstats pin.
 ## [2.5.1] - 2026-11-25
