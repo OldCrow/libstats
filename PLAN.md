@@ -1382,7 +1382,7 @@ machines. The comparison was shown to fail on one changed bit.
 | Machine | Date | Compiler | Tests | Fixed: rows, sha256 | Off-grid: rows, sha256 | Result |
 |---|---|---|---|---|---|---|
 | Z | 2026-12-24 | clang-cl 23.1.7, cl.exe 19.52 | 144/144 | above | above | pass |
-| K | | | | | | owed |
+| K | 2026-12-24 | AppleClang 15.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 | I | | | | | | owed |
 | M | | | | | | owed |
 | C | | | | | | optional |
