@@ -318,17 +318,18 @@ not sort in version order (two title renumberings, 2026-07-21 and
 2026-08-16).
 
 Release order [user, 2026-10-04]: v3.0.0 corvus (#6) → the accuracy
-patch (#8) as v3.0.1 (re-scoped 2026-10-26; Decided) → v3.1.0 Call
+patch (#8) as a v3.0.x (re-scoped 2026-10-26; Decided) → v3.1.0 Call
 paths (#11) → v3.2.0 New Distributions (#3) → Architecture Refactor (#4,
 post-v3). v3.1.0 Call paths was added, and New Distributions renumbered,
-on 2026-12-24 [user]; reasons: the v3.0.0 branch's `PLAN.md`, "Way ahead
+on 2026-12-24 [user]. The same day 11 issues moved into v3.0.0 (10 from
+#8, and #307), and v3.0.1 was kept for the first urgent bug. Reasons: the v3.0.0 branch's `PLAN.md`, "Way ahead
 to v3.0.0".
 
 Open, 2026-12-24:
-- **#6 v3.0.0 — corvus adoption**: 37 open, 3 closed.
-- **#8 Accuracy, contracts & kernel hygiene patch**: 34 open, 10 closed.
+- **#6 v3.0.0 — corvus adoption**: 48 open, 3 closed.
+- **#8 Accuracy, contracts & kernel hygiene patch**: 24 open, 10 closed.
 - **#11 v3.1.0 — Call paths**: 3 open.
-- **#3 v3.2.0 — New Distributions (Extended)**: 8 open.
+- **#3 v3.2.0 — New Distributions (Extended)**: 7 open.
 - **#4 Post-v3 — Architecture Refactor**: 8 open.
 
 The 2026-10-26 itemization, with the reasons for the 17 issues moved
