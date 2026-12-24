@@ -27,12 +27,13 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done but for CI.
+`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done on Z and in CI.
 
-1. **Baseline [done on Z, 2026-12-24; CI not yet run].** `main` merged
+1. **Baseline [done on Z and in CI, 2026-12-24].** `main` merged
    (`0296770d`), corvus pinned at v1.3.0, the one-value wrappers replaced
-   by corvus's scalar forms, this file pruned. The proof on Z, and what K,
-   I and M still owe: "corvus v1.3.0 is released". Next: CI on the branch.
+   by corvus's scalar forms, this file pruned. The proof on Z:
+   "corvus v1.3.0 is released". Next: K, I and M (C optional) run the
+   "Sweep runbook" there and push; the probes start after that.
    `corvus::limit_target` is not used in the library: it is process-wide
    and not thread-safe.
 2. **Probes** (placement audit §4). P2 on K; P1 on every machine; P3, P4,
@@ -119,7 +120,8 @@ to 3.0.0 is a release step.
 - No batch kernel allocates a temporary per call (`3c2a903`, `0384405`).
 - The audits' small fixes (`dde8765`, below), the last change to `src/`
   before the corvus v1.3.0 bump, which moves no result.
-  The last CI run recorded here is 50700768804, green on `bbcc98b`.
+  The last CI run recorded here is 51646436123, green on `7be7475` (the
+  v1.3.0 pin).
 
 **Void or superseded:** every threshold table and row cost in
 `dispatch_thresholds.h`, and every bundle and A/B so far. All of them
@@ -1306,12 +1308,87 @@ v1.3.0, three ways: clang-cl 23.1.7 (AVX-512), clang-cl capped at AVX2, and
 cl.exe 19.52. The fixed sweep (26,882 rows) and the off-grid sweep (seed
 213, 11,389 rows) are bit-identical in all three. At v1.3.0: 144/144
 correctness tests and 0 warnings on each; `simd_verification` 70 of 70
-(AVX-512). corvus came from an export of the tag; CI is the first build
-through the pin itself.
+(AVX-512). corvus came from an export of the tag; CI run 51646436123, all
+15 jobs green, is the first build through the pin itself.
 
-**K, I and M owe the same comparison [OPEN]**, at their next sitting:
-sweep the commits before and after the bump on one compiler, and record
-here that no row moved.
+### Sweep runbook: the corvus v1.3.0 baseline [OPEN on K, I, M, C]
+
+Shows on each machine that the pin moved no result: `0296770d` (v1.2.1)
+against its child `538ba00f` (v1.3.0), with the machine's own compiler. K,
+I and M are owed, and **the probes ("Way ahead", step 2) wait for them
+[user, 2026-12-24]**. C is optional and holds nothing up, but runs the same
+steps as K. One `scripts/sweep_ab.sh` run does all of it: two worktrees,
+two Release builds, the correctness suite on the new one, four sweeps, the
+comparison. It fetches corvus from GitHub and ignores an installed one.
+The machine need not be quiet; do not run it beside a timing run.
+Rehearsed in full on Z's WSL2 guest, 2026-12-24 (GCC 15.2, AVX-512): pass,
+140/140 tests, 11 minutes with `--jobs 6`; expect longer on the older
+machines. The comparison was shown to fail on one changed bit.
+
+| Machine | `--isa` | What to expect |
+|---|---|---|
+| **K** | `AVX2` | AppleClang 15: two below-floor CMake warnings in `logs/*.configure.log`, not counted by the script |
+| **C** | `AVX2` | As K, without the below-floor warnings |
+| **I** | `AVX` | GCC 13.3; no FMA, so the slowest run |
+| **M** | `NEON` | AppleClang 21 |
+
+1. **Shell.** On the Macs, a normal terminal or Claude Code with its sandbox
+   off: the sandbox hides the cache sizes and blocks the SSH agent. The
+   script refuses to run when the cache sizes are hidden. Needed on `PATH`:
+   `cmake` (3.25 or later), `ninja`, `python3`; nothing else is installed.
+2. **Update the branch**, in the machine's libstats checkout with a clean
+   tree. The key is needed here and in step 5, not between. On C, clone
+   `git@github.com:OldCrow/libstats.git` first if there is no checkout.
+
+   ```bash
+   git fetch origin
+   git switch dev/v3.0.0-corvus-adoption
+   git pull --rebase
+   ```
+
+3. **Run**, with the machine's tier from the table:
+
+   ```bash
+   scripts/sweep_ab.sh --old 0296770d --new 538ba00f --isa AVX2 --out ~/libstats-sweep-v130
+   ```
+
+   It may be started again after an interruption: it reuses its builds.
+4. **Read `~/libstats-sweep-v130/summary.txt`.** A pass shows all of these:
+   `old: fetched corvus v1.2.1` and `new: fetched corvus v1.3.0`, each with
+   0 compiler warnings; `100% tests passed`; `SAME fixed.csv` and
+   `SAME offgrid.csv`; `RESULT: PASS`. The number of tests and rows may
+   differ a little from Z's.
+   **Anything else is a finding: stop, change no code, and report the
+   summary and the first moved rows.** Keep the folder.
+5. **Record and push.** Pull again, fill in only this machine's row below,
+   commit that one file, push. Run each git command alone and check
+   `git log -1`. The CSVs are not committed; the hashes stand for them.
+
+   ```bash
+   git pull --rebase
+   # now fill in the machine's row in PLAN.md
+   git commit -m "PLAN: <machine>: corvus v1.3.0 moves no result" -- PLAN.md
+   git push
+   ```
+
+6. **Clean up**, once the push is confirmed. This deletes the two worktrees
+   and their builds; the summary, logs and CSVs stay.
+
+   ```bash
+   git worktree remove --force ~/libstats-sweep-v130/old
+   git worktree remove --force ~/libstats-sweep-v130/new
+   ```
+
+| Machine | Date | Compiler | Tests | Fixed: rows, sha256 | Off-grid: rows, sha256 | Result |
+|---|---|---|---|---|---|---|
+| Z | 2026-12-24 | clang-cl 23.1.7, cl.exe 19.52 | 144/144 | above | above | pass |
+| K | | | | | | owed |
+| I | | | | | | owed |
+| M | | | | | | owed |
+| C | | | | | | optional |
+
+The hashes identify a sweep; they need not match between machines, because
+compilers and math libraries differ in the last bits.
 
 **New, and optional: capping a system corvus**
 
