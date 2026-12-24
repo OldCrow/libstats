@@ -12,6 +12,69 @@ milestones, the 2026-08-21 review, the corvus spike) is in
 `git show f508b12:PLAN.md`. Each fixed issue carries a status comment
 naming its commits.
 
+## Way ahead to v3.0.0 [DECIDED, user, 2026-12-24]
+
+Finish every change to results, costs or the measuring method, then freeze
+`src/`, then recapture once. Where an older entry below disagrees (the hold
+of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
+F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
+`docs/SIMD_THREADING_AUDIT.md`. Nothing here is started.
+
+1. **Baseline.** Merge `main` (conflicts in `AGENTS.md` and `PLAN.md`
+   only). Pin corvus v1.3.0: the steps under "corvus v1.3.0 is released",
+   plus `docs/BUILD_SYSTEM_GUIDE.md`, `docs/CI_CD_GUIDE.md` (still says
+   v1.2.0) and `tools/bench/README.md`. CI, and Z's sweep with no row
+   moved. K, I and M prove the bump at their next sitting, by sweeping the
+   commits before and after it. `corvus::limit_target` is not used in the
+   library: it is process-wide and not thread-safe. Prune this file.
+2. **Probes** (placement audit §4). P2 on K; P1 on every machine; P3, P4,
+   P5 and P7 on Z; per-element cost across parameters (#353).
+3. **Settle the dispatch design, before any capture:** #353, what the bench
+   charges for (F8, F11), and the performance-measurement audit.
+4. **Library changes, in this order.**
+   1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
+      path at n >= 257, the one place native and portable still differ.
+   2. In-file loops into dispatched kernels (F5, and F3 with it), tested
+      as bit-identical against 4.1.
+   3. SIMD tails and small batches through the vector code (S4; changes
+      bits).
+   4. As the probes justify: blocking for VECTORIZED (F2), scratch
+      placement (F1, F4, F10), the slice job's cache line (F6).
+   5. `LIBSTATS_PORTABLE` on by default.
+   6. Gaussian `fit` (S8), the S10 items, include cleanup (#343, #344).
+5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
+   capture, A/B, and the #156 regression check. I smokes the spinner
+   placement (`c06938a`) first; it has not run there. K varies the
+   environment size between runs (corvus #120).
+6. **Release:** apply the tables, then "After the legs", steps 5 and 6.
+
+Decisions behind it:
+- **S4, batch agreement.** Every batch call gives an element the same bits
+  whatever its position, the batch's length or the strategy. Only the
+  scalar methods and FORCE_SCALAR may differ, in the last bits. AUTO stops
+  choosing SCALAR for small batches, so those no longer mix parameter
+  states.
+- **#353.** Bernoulli and Geometric dispatch on their own rows and costs.
+  The parameter probe then decides between cost by parameter and a
+  documented limit.
+- **F2.** Blocking goes into v3.0.0 if P2 confirms it on K. If it does not,
+  discuss before going on.
+- **AVX2 machine.** K stays the official one through v3.0.0. C (Coffee
+  Lake) adds measurements beside it; whether C replaces K is decided after
+  the release.
+- **Not in v3.0.0:** batch quantiles (#338), the scalar call's lock cost
+  (F7) and passing the caller's floating-point state to helpers (S9).
+  Proposed home [OPEN, user]: a new milestone, v3.1.0 "Call paths",
+  between the v3.0.1 patch and New Distributions (which becomes v3.2.0),
+  so the new distributions are written once, on the final call paths.
+  #217 (v3.0.1) comes before F7: it routes every lock through
+  `withCacheSnapshot`.
+- **Later-milestone issues that touch this work [OPEN, user: pull in?]:**
+  #307 (the fixed element gate below which nothing forks) is dispatch
+  design, step 3. #321 and #178 (InverseGamma's serial passes) change its
+  rows, step 4.2. #283 is S8, step 4.6. #284 removes public helpers "at
+  the next major", which is this release.
+
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-05]
 
 Branch `dev/v3.0.0-corvus-adoption`, built on the v2.5.0 release. corvus
