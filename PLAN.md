@@ -29,19 +29,23 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
    library: it is process-wide and not thread-safe. Prune this file.
 2. **Probes** (placement audit §4). P2 on K; P1 on every machine; P3, P4,
    P5 and P7 on Z; per-element cost across parameters (#353).
-3. **Settle the dispatch design, before any capture:** #353, what the bench
-   charges for (F8, F11), and the performance-measurement audit.
+3. **Settle the dispatch design, before any capture:** #353, the fixed
+   element gate (#307), what the bench charges for (F8, F11), and the
+   performance-measurement audit.
 4. **Library changes, in this order.**
    1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
       path at n >= 257, the one place native and portable still differ.
    2. In-file loops into dispatched kernels (F5, and F3 with it), tested
-      as bit-identical against 4.1.
+      as bit-identical against 4.1. InverseGamma's serial passes go into
+      its slices here (#321, #178).
    3. SIMD tails and small batches through the vector code (S4; changes
-      bits).
+      bits). Then the density fixes #314, #315 and #317 (change bits).
    4. As the probes justify: blocking for VECTORIZED (F2), scratch
       placement (F1, F4, F10), the slice job's cache line (F6).
    5. `LIBSTATS_PORTABLE` on by default.
-   6. Gaussian `fit` (S8), the S10 items, include cleanup (#343, #344).
+   6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
+      parallel helpers (#284, #319), the breaking parts of #220, include
+      cleanup (#343, #344).
 5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
    capture, A/B, and the #156 regression check. I smokes the spinner
    placement (`c06938a`) first; it has not run there. K varies the
@@ -65,15 +69,19 @@ Decisions behind it:
 - **Not in v3.0.0:** batch quantiles (#338), the scalar call's lock cost
   (F7, #359) and passing the caller's floating-point state to helpers
   (S9, #360). They are milestone #11, v3.1.0 "Call paths", between the
-  v3.0.1 patch and New Distributions (now v3.2.0), so that new
-  distributions are written once, on the final call paths. #217 (v3.0.1)
-  comes before #359: it routes every lock through `withCacheSnapshot`.
-- **Later-milestone issues that touch this work [OPEN, user: pull in?]:**
-  #307 (the fixed element gate below which nothing forks) is dispatch
-  design, step 3; pulling it in changes the decision of 2026-11-25 that
-  left it, with thresholds by pool state, to v3.1.x. #321 and #178 (InverseGamma's serial passes) change its
-  rows, step 4.2. #283 is S8, step 4.6. #284 removes public helpers "at
-  the next major", which is this release.
+  patch milestone and New Distributions (now v3.2.0), so that new
+  distributions are written once, on the final call paths. #217 (patch
+  milestone) comes before #359: it routes every lock through `withCacheSnapshot`.
+- **Pulled into v3.0.0 [user, 2026-12-24]:** the 11 later-milestone issues
+  that would void a threshold row, change results in code this release
+  rewrites, or need a breaking change: #307, #321, #178, #283, #181, #314,
+  #315, #317, #284, #319, #220. #307 comes in as the gate only;
+  thresholds by pool state stay v3.1.x. Its text still says "Not for
+  v3.0.0"; this entry wins. #220: settle the breaking parts here, the rest
+  may stay open.
+- **v3.0.1 is kept for the first urgent bug [user, 2026-12-24].** The 24
+  issues left in the patch milestone ship as whichever v3.0.x they are
+  ready for.
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-05]
 
@@ -1572,7 +1580,8 @@ one-element call).
 
 ## State of the v3.0.0 issues [DERIVED, 2026-11-24]
 
-Milestone #6: 35 open, 3 closed (#312; #266 and #272 as split). Issues stay open until this
+Milestone #6: 48 open, 3 closed (#312; #266 and #272 as split); the 11
+pulled in on 2026-12-24 are under "Way ahead to v3.0.0". Issues stay open until this
 branch reaches `main`; `fixed-on-branch` marks the ones that are fixed
 and guarded here, each with a status comment.
 
@@ -1664,7 +1673,8 @@ Filed from this work into the patch milestone: #314, #315, #316, #317,
 For v3.0.0:
 - **Scope and order [user, 2026-10-26, 2026-11-19].** v3.0.0 is the
   corvus adoption plus the issues it needs. The accuracy patch
-  (milestone #8) ships after it, as v3.0.1; none of its issues close as
+  (milestone #8) ships after it, as a v3.0.x (24 issues since
+  2026-12-24, "Way ahead to v3.0.0"); none of its issues close as
   overtaken, since they are real defects. Then v3.1.0 Call paths and
   v3.2.0 New Distributions [user, 2026-12-24], then the Architecture
   Refactor.
@@ -1813,26 +1823,24 @@ counts).
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (37 open, 3 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (48 open, 3 closed): itemized in "State
   of the v3.0.0 issues" above.
-- **#8 Accuracy, contracts & kernel hygiene patch** (34 open, 10 closed),
-  v3.0.1:
+- **#8 Accuracy, contracts & kernel hygiene patch** (24 open, 10 closed),
+  a v3.0.x:
   - Accuracy: #215, #243, #244, #245, #246, #249, #250, #263, #273, #277,
-    #314, #315, #317, #318, #334. #245 may already be fixed (`cd9a2ab`);
+    #318, #334. #245 may already be fixed (`cd9a2ab`);
     check before working it. #244's "exact path" premise looks wrong.
     (#316 closed 2026-11-24.)
   - Oracle and test tooling: #259, #260, #261.
-  - Concurrency: #181, #182, #217.
-  - Contracts, API and docs: #220, #253, #269. (#268 closed 2026-11-24.)
+  - Concurrency: #182, #217.
+  - Contracts, API and docs: #253, #269. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219, #349.
-  - Speed and the parallel layer: #178, #283, #284, #319, #321.
 - **#11 v3.1.0 — Call paths** (3 open; created 2026-12-24): #338 (a batch
   quantile for the corvus-backed inverses), #359 (the per-call lock),
   #360 (the caller's floating-point state in pool helpers).
-- **#3 v3.2.0 — New Distributions (Extended)** (8 open): #58 GEV, #59
+- **#3 v3.2.0 — New Distributions (Extended)** (7 open): #58 GEV, #59
   LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
-  BetaBinomial + Zipf, and #307 (the fixed 4,096-element gate in
-  `parallelForSlices`). Settle #62's Zipf CDF design before planning; it
+  BetaBinomial + Zipf. Settle #62's Zipf CDF design before planning; it
   scopes corvus work. Also #339 (corvus scalar code paths; closes with
   v3.0.0's wrapper change) and #342 (one large
   VECTORIZED LogNormal PDF call 1.6× slower per element than the same
