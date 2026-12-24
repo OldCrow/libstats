@@ -63,15 +63,15 @@ Decisions behind it:
   Lake) adds measurements beside it; whether C replaces K is decided after
   the release.
 - **Not in v3.0.0:** batch quantiles (#338), the scalar call's lock cost
-  (F7) and passing the caller's floating-point state to helpers (S9).
-  Proposed home [OPEN, user]: a new milestone, v3.1.0 "Call paths",
-  between the v3.0.1 patch and New Distributions (which becomes v3.2.0),
-  so the new distributions are written once, on the final call paths.
-  #217 (v3.0.1) comes before F7: it routes every lock through
-  `withCacheSnapshot`.
+  (F7, #359) and passing the caller's floating-point state to helpers
+  (S9, #360). They are milestone #11, v3.1.0 "Call paths", between the
+  v3.0.1 patch and New Distributions (now v3.2.0), so that new
+  distributions are written once, on the final call paths. #217 (v3.0.1)
+  comes before #359: it routes every lock through `withCacheSnapshot`.
 - **Later-milestone issues that touch this work [OPEN, user: pull in?]:**
   #307 (the fixed element gate below which nothing forks) is dispatch
-  design, step 3. #321 and #178 (InverseGamma's serial passes) change its
+  design, step 3; pulling it in changes the decision of 2026-11-25 that
+  left it, with thresholds by pool state, to v3.1.x. #321 and #178 (InverseGamma's serial passes) change its
   rows, step 4.2. #283 is S8, step 4.6. #284 removes public helpers "at
   the next major", which is this release.
 
@@ -1457,8 +1457,8 @@ issue (comment of 2026-11-25):
 4. **The release documents state the cost** per route and tier, and
    advise the batch API for bulk work and clang-cl on Windows.
 5. **Follow-ups in v3.1.0:** #338 (a batch quantile for the
-   corvus-backed inverses) and #339 (corvus scalar code paths, which
-   waits on corvus #110).
+   corvus-backed inverses) and #339 (corvus scalar code paths; corvus
+   v1.3.0's recover no speed, so #339 closes with the wrapper change).
 
 #156 is labelled `fixed-on-branch` and closes with the release. What
 follows is the record of what was asked of each machine.
@@ -1665,8 +1665,9 @@ For v3.0.0:
 - **Scope and order [user, 2026-10-26, 2026-11-19].** v3.0.0 is the
   corvus adoption plus the issues it needs. The accuracy patch
   (milestone #8) ships after it, as v3.0.1; none of its issues close as
-  overtaken, since they are real defects. Then v3.1.0 New Distributions,
-  then the Architecture Refactor.
+  overtaken, since they are real defects. Then v3.1.0 Call paths and
+  v3.2.0 New Distributions [user, 2026-12-24], then the Architecture
+  Refactor.
 - **Per-call cost does not block v3.0.0 [user, 2026-11-18].** It ships on
   corvus for the accuracy, pinned at v1.3.0 [user, 2026-12-21]. corvus's
   scalar forms (#110) turned out not to recover the speed; what is left of
@@ -1801,8 +1802,8 @@ Standing:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-12-09. No open issue
-without a milestone; no open PRs.
+Last reconciled against live GitHub state: 2026-12-24 (milestones and
+counts).
 - GitHub is the collaborator-facing source for issues and milestones;
   this file is the agent-facing state. When creating, closing, retitling
   or moving an issue or milestone, update this file in the same change.
@@ -1812,9 +1813,9 @@ without a milestone; no open PRs.
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (35 open, 3 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (37 open, 3 closed): itemized in "State
   of the v3.0.0 issues" above.
-- **#8 Accuracy, contracts & kernel hygiene patch** (33 open, 10 closed),
+- **#8 Accuracy, contracts & kernel hygiene patch** (34 open, 10 closed),
   v3.0.1:
   - Accuracy: #215, #243, #244, #245, #246, #249, #250, #263, #273, #277,
     #314, #315, #317, #318, #334. #245 may already be fixed (`cd9a2ab`);
@@ -1823,16 +1824,17 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   - Oracle and test tooling: #259, #260, #261.
   - Concurrency: #181, #182, #217.
   - Contracts, API and docs: #220, #253, #269. (#268 closed 2026-11-24.)
-  - Cleanup and CI: #114, #152, #218, #219.
+  - Cleanup and CI: #114, #152, #218, #219, #349.
   - Speed and the parallel layer: #178, #283, #284, #319, #321.
-- **#3 v3.1.0 — New Distributions (Extended)** (9 open): #58 GEV, #59
+- **#11 v3.1.0 — Call paths** (3 open; created 2026-12-24): #338 (a batch
+  quantile for the corvus-backed inverses), #359 (the per-call lock),
+  #360 (the caller's floating-point state in pool helpers).
+- **#3 v3.2.0 — New Distributions (Extended)** (8 open): #58 GEV, #59
   LogLogistic, #60 Triangular, #61 Wald, #62 Hypergeometric +
   BetaBinomial + Zipf, and #307 (the fixed 4,096-element gate in
   `parallelForSlices`). Settle #62's Zipf CDF design before planning; it
-  scopes corvus work. Also #338 (a batch quantile for the corvus-backed
-  inverses) and #339 (corvus scalar code paths; waits on corvus #110):
-  #156's follow-ups, performance work and not new distributions, placed
-  here as the first release after v3.0.1. Also #342 (one large
+  scopes corvus work. Also #339 (corvus scalar code paths; closes with
+  v3.0.0's wrapper change) and #342 (one large
   VECTORIZED LogNormal PDF call 1.6× slower per element than the same
   work in pieces; serial path, cause untested) [user, 2026-12-09].
 - **#4 Post-v3 — Architecture Refactor** (8 open): #40, #41, #42, #43,
