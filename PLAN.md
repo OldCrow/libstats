@@ -45,7 +45,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
       path at n >= 257, the one place native and portable still differ.
    2. In-file loops into dispatched kernels (F5, and F3 with it), tested
       as bit-identical against 4.1. InverseGamma's serial passes go into
-      its slices here (#321, #178).
+      its slices here (#321, #178). The kernels settle the edges in the
+      same pass, without a branch, in place of the fix-up passes (#361).
    3. SIMD tails and small batches through the vector code (S4; changes
       bits). Then the density fixes #314, #315 and #317 (change bits).
    4. As the probes justify: blocking for VECTORIZED (F2), scratch
@@ -55,7 +56,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
       parallel helpers (#284, #319), the breaking parts of #220, include
       cleanup (#343, #344).
 5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
-   capture, A/B, and the #156 regression check. I smokes the spinner
+   L2b, capture, A/B, and the #156 regression check. I smokes the spinner
    placement (`c06938a`) first; it has not run there. K varies the
    environment size between runs (corvus #120).
 6. **Release:** apply the tables, then "After the legs", steps 5 and 6.
@@ -66,6 +67,10 @@ Decisions behind it:
   scalar methods and FORCE_SCALAR may differ, in the last bits. AUTO stops
   choosing SCALAR for small batches, so those no longer mix parameter
   states.
+- **Accuracy after each change of bits [user, 2026-12-24].** On Z, the row
+  gate and the off-grid sweep run after 4.1, after 4.3's tails, and after
+  4.3's density fixes, so that a worse row points to one change. All four
+  machines run both once more after the freeze (step 5).
 - **#353.** Bernoulli and Geometric dispatch on their own rows and costs.
   The parameter probe then decides between cost by parameter and a
   documented limit.
@@ -172,9 +177,13 @@ T3: the distribution object's placement does not matter.
 
 ### Open, not covered by "Way ahead"
 
-- **Placement rule [OPEN, user: adopt]**: a bench fixes the placement of
-  everything it times, code and data, and never leaves it to the linker or
-  the heap.
+- **Placement rule [DECIDED, user, 2026-12-24]**: a bench fixes the
+  placement of everything it times, code and data, and never leaves it to
+  the linker or the heap. `strategy_profile`, `table_ab_bench` and, since
+  2026-12-24, `distributions_bench` and `elementary_bench` take their
+  buffers from `bench_buffers.h`. The probes and the other benches in
+  `tools/bench/` still use heap vectors: move one before relying on its
+  numbers for cheap kernels.
 - **Whether the spinners now hold Z's clock level** [OPEN] needs a quiet
   sitting: the smokes of `c06938a` ran at 46% background load and the pin
   stood down.
@@ -185,9 +194,9 @@ T3: the distribution object's placement does not matter.
   them for Modern Standby; and whether to re-measure the 2026-11-27
   quantile figures, whose "v1.2.1" build was corvus `main` at `b089e83`
   (`docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`).
-- **An audit of branchy fix-up passes across the batch kernels** [user,
-  2026-12-19: an issue]. Uniform CDF's clamp pass mispredicts about once
-  per element on fresh random inputs; it is not fixed before the capture.
+- **Branchy fix-up passes across the batch kernels** are #361 (v3.0.0),
+  closed by "Way ahead" 4.2 [user, 2026-12-24]. This replaces the audit of
+  2026-12-19 and its "not fixed before the capture".
 - **A corvus placement audit** follows the libstats one, from its
   checklist [user, 2026-12-20]. corvus showed no code-placement effect on
   the paths tested (K); its cheap span kernels are untested alone
@@ -394,7 +403,10 @@ owes".)
 #156 is labelled `fixed-on-branch` and closes with the release.
 
 **The regression check, in each machine's coming sitting**: measurement A,
-the bench against `main`, read against the tier's baseline by item 3.
+the bench against `main`. **A cell fails when its dev ÷ `main` ratio is
+more than 1.25× the ratio recorded on #156 [user, 2026-12-24]**; `main` is
+the control, and absolute ns are not compared, because the bench's buffers
+have moved since the baselines (`bench_buffers.h`, 2026-12-24).
 `tools/bench/distributions_bench.cpp` and `elementary_bench.cpp` from this
 branch's tip, built with the library's own flags against a Release build
 of `main`'s tip and one of this branch (`tools/bench/README.md`). Three
@@ -409,10 +421,14 @@ under `docs/bench-evidence/<date>-<machine>-…/`.
   `2026-11-24-zen4-v300-l4/` (clang-cl) and
   `2026-11-24-zen4-v300-msvc-and-scaling/` (all-MSVC), all under
   `docs/bench-evidence/`.
-- Allow for v1.3.0's one-value cost (0.3 to 4.7 ns a call) and the rules
-  for measuring under "corvus v1.3.0 is released".
-- Known artifact on I: `erf` at 256 and 4,096 read 1.5× slow from 4K
-  aliasing between the bench's two buffers.
+- `main`'s library code has had only comment and release edits since the
+  baselines of M, I and Z. K's (`19d2c35`) predates the Cauchy quantile
+  fix (#316), #268 and the cached thread count (`b8c149c`).
+- v1.3.0's one-value cost (0.3 to 4.7 ns a call) can fail a cheap scalar
+  cell: explain such a cell, do not waive it. Follow the rules for
+  measuring under "corvus v1.3.0 is released".
+- Known artifact in I's baseline: `erf` at 256 and 4,096 read 1.5× slow
+  from 4K aliasing between the bench's two buffers.
 - Measurement B (corvus per call against span length) is done on all four
   and is not repeated: at 2 to 8 lanes a scalar entry point would leave
   Beta's scalar CDF and Gamma's quantile 2–9× above `main`.
@@ -505,7 +521,7 @@ pull request at the release (step 6), the `PROTOTYPE` tags came out
 
 ## State of the v3.0.0 issues [DERIVED, 2026-11-24]
 
-Milestone #6: 48 open, 3 closed (#312; #266 and #272 as split); the 11
+Milestone #6: 49 open, 3 closed (#312; #266 and #272 as split); the 11
 pulled in on 2026-12-24 are under "Way ahead to v3.0.0". Issues stay open
 until this branch reaches `main`; `fixed-on-branch` marks the ones that are
 fixed and guarded here, each with a status comment.
@@ -767,7 +783,7 @@ counts).
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (48 open, 3 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (49 open, 3 closed): itemized in "State
   of the v3.0.0 issues" above.
 - **#8 Accuracy, contracts & kernel hygiene patch** (24 open, 10 closed),
   a v3.0.x:
