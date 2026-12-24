@@ -464,6 +464,8 @@ released 2026-11-25** (tag on `c744eb3`) and is merged in here.
   pauses while a corvus audit runs in another session (brief: corvus
   `docs/AUDIT-BRIEF-PLACEMENT-SIMD-THREADING.md`, `00f1ca2`); its breaking
   changes, if any, are folded in here before these changes start.
+  **[2026-12-24] That audit is finished and asks for no breaking change, so
+  the hold can lift.**
   **libstats audit done [DERIVED, 2026-12-21; OPEN,
   user: which probes, then which fixes]:**
   `docs/PLACEMENT_SENSITIVITY_AUDIT.md` (uncommitted), 17 findings, none
@@ -1603,8 +1605,9 @@ For v3.0.0:
   overtaken, since they are real defects. Then v3.1.0 New Distributions,
   then the Architecture Refactor.
 - **Per-call cost does not block v3.0.0 [user, 2026-11-18].** It ships on
-  corvus v1.2.1 for the accuracy. Speed is recovered on a v3.1.0 pinned
-  to corvus v1.3.0 (corvus #110, #111). Speedups that need no corvus
+  corvus for the accuracy, pinned at v1.3.0 [user, 2026-12-21]. corvus's
+  scalar forms (#110) turned out not to recover the speed; what is left of
+  it is corvus #111, for corvus v1.5.0. Speedups that need no corvus
   change may be scoped into v3.0.0. Measured on Ivy Bridge, corvus's
   worst case in the fleet (two lanes, no FMA): single calls `lgamma(2)`
   18 → 144 ns, `lbeta` 76 → 1,742, `gamma_p` 112 → 1,358, `beta_i`
@@ -6602,89 +6605,77 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
 - **libhmm** ships the same corvus release (fleet coherence rule, libhmm
   #106) and needs the GoogleTest install fix (libhmm #146, this repo's
   #287). Shared rules and kernels: libhmm #103, #108.
-- **corvus**: #110 (scalar entry points for `lgamma` and `lbeta`) and
-  #111 (`LgammaDiffDd` cost) are the v1.3.0 work that v3.1.0 waits on;
+- **corvus**: #110 (scalar entry points) is released in v1.3.0; #111
+  (`LgammaDiffDd` cost) moved to corvus v1.5.0;
   #44 (von Mises quadrature machinery, fixed-cost incomplete gamma/beta)
   and #45 (`expm1`, `log1pmx` spans, landed) came from v2.5.0. The
-  corvus session is the user's own. What its v1.3.0 milestone asks of
+  corvus session is the user's own. What its v1.3.0 asks of
   this repo is the subsection below.
 - **standards**: the Node 20 action finding and the capture-harness
   convention (one harness for warm-up, the quiet gate, the throttling
   opt-out and the bundle layout) are candidates for the fleet repo.
 
-### corvus v1.3.0 — what it asks of this repo [OPEN; K, 2026-11-27, from its six open issues]
+### corvus v1.3.0 is released: bump the pin [OPEN]
 
-corvus's v1.3.0 milestone ("Scalar paths and ISA tuning") holds #22, #97,
-#110, #111, #120 and #121; v1.4.0 holds #19. Read against this branch's
-code at `7c4b809`. Item 1 is done; the rest are rules for measuring
-and for the bump.
+Released 2026-12-24, signed tag `v1.3.0` on corvus `76dfd0d`. **v3.0.0 pins
+v1.3.0, not v1.2.1 [DECIDED, user, 2026-12-21].** Source: corvus's release
+notes and `PLAN.md`; nothing here is measured in libstats.
 
-1. **The overload-set break is fixed ahead of the bump [user, 2026-11-27;
-   K, `05fdb41`].** `corvus_scalar(Fn, …)` in
-   `src/math_utils.cpp` took a corvus function by name and deduced its
-   type, which works only while the name is one function. corvus #110
-   adds scalar overloads for the span-only functions, and each name then
-   becomes an overload set, as `gamma_p` and the seven others did at
-   v1.1.0. The template is gone: twelve named wrappers in a `one_value`
-   namespace (`erf`, `erfc`, `erfinv`, `erfcinv`, `lgamma`, `lbeta`,
-   `digamma`, `trigamma`, `i0`, `i1`, `i0e`, `i1e`) each call the span
-   form with explicit spans, and the fifteen calls use them. Shown on K:
-   with the twelve scalar overloads declared ahead of `corvus.h`, the
-   old file fails to compile (15 errors, "no matching function for call
-   to 'corvus_scalar'") and the new one compiles; `accuracy_sweep`'s
-   26,882 rows are bit-identical before and after; 0 warnings, 135/135.
-   No test guards it: the break needs a corvus that does not exist yet.
-   At the v1.3.0 bump each wrapper's body becomes the scalar entry,
-   which corvus promises returns the bits of a length-1 span; a sweep
-   with no row moved is the proof, as for v1.2.1.
-2. **A v1.3.0 that carries #22 is an accuracy bump on the tiers it
-   covers, not a patch [rule for the bump].** #22 is a non-gather kernel
-   for gather-weak CPUs before AVX-512 (Kaby Lake's class); it is a
-   different method and corvus does not expect bit-identity. Where
-   corvus dispatches it, this repo owes L2 and L2b again: the `isa=`
-   block, `data/accuracy/allow_<ISA>.csv` and the row gate. #110, #111,
-   #120 and #121 are performance only and need the no-row-moved sweep.
-   Before that bump, check that no test on a corvus-backed route asserts
-   exact bits where the published bound is what is promised [not
-   audited].
-3. **On K, a comparison of two builds under about 1.3× on a gather-kernel
-   route is not a result until the link is checked (#120).** A load that
-   follows an AVX2 gather is delayed when it touches bytes 0x7c0–0x7cf
-   of its page, and the linker decides whether a kernel's literal lies
-   there: 10–30 ns per one-value call on `erf`, and 19% on `erfinv` at
-   batch (54.5 against 45.8 ns per element). The routes exposed are the
-   ones through corvus's table kernels (`erf`, `erfinv`, `erfcinv`,
-   `lgamma` and their consumers); libstats' own AVX2 kernels use no
-   gather. It bears on three things here: #156's 1.25× guard read on K,
-   the VECTORIZED side of every kAvx2 row captured through those
-   kernels, and any A/B on K. Check with corvus's
-   `docs/bench-evidence/2026-11-26-kaby-v1.2.1/n7/window_check.py`
-   against the executable, or relink with the constants moved 64 bytes.
-   Which of K's committed figures were taken with a literal in the
-   window is not known. Nothing a consumer can do removes it; corvus's
-   candidates are an aligned constant table or #22.
-4. **A guard or baseline figure comes from at least three fresh
-   processes (#97).** `digamma`, `trigamma` and `i0` read at one of two
-   speeds, 1.50× apart, from process to process on Zen 4, cause unknown
-   and suspected to follow buffer addresses. The routes here are von
-   Mises (`i0`) and the entropy and fitting paths (`digamma`,
-   `trigamma`). The benches' three passes are three processes already;
-   a single run of one of those routes is not a regression reading.
-5. **Keep one-value calls at length 1, and do not build spans of 2 to
-   N−1 values in place just before a call (#121).** v1.2.1 fixed the
-   one-element case only: a caller that writes N or more values and then
-   calls still waits on its own stores (about 30 ns on `erfinv`), and a
-   2- or 3-element tail after a full vector is 2–8 ns slower than
-   before on AVX2. The batch wrappers here fill their constant-parameter
-   block once before the loop, so only a batch's first block can pay it.
-   #338 (a batch quantile) should hand corvus long spans, not short ones
-   assembled per call.
-6. **Normalising constants are the consumer side of #110 and #111.**
-   `lbeta` costs 1.2–1.8 µs a call on the non-FMA tier and is 31–48% of
-   four concurrency races there, most of it `LgammaDiffDd`, which a
-   scalar entry does not remove. What this repo controls is how often it
-   asks: once per parameter set, from the cache. Whether any setter
-   recomputes a constant it did not change is not audited.
-7. **#19 (v1.4.0)** is the von Mises complement 1 − I₁/I₀ in
-   double-double. `bessel_i1_i0_complement` stays here until then, in
-   one function, as #47's decision 5 left it.
+**What moves**
+
+- **No result, with flush-to-zero off.** No kernel arithmetic, bound or API
+  signature changed. corvus #22, which would have been an accuracy bump, is
+  not in this release. A sweep with no row moved is the proof on each tier.
+- **Results are now correct with flush-to-zero on.** On Linux, linking with
+  `-ffast-math` turns it on. This covers x86, and AArch64 with GCC or Clang.
+  It protects corvus's calls only, not libstats' own kernels.
+- **A one-value call costs a little more:** 0.3 to 4.7 ns for the
+  flush-to-zero check, by corvus's measurements on five machines. Batches are
+  unchanged. Allow for it when reading #156's 1.25× guard.
+- **The corvus audit is finished** and asks for no breaking change, so the
+  hold of 2026-12-21 can lift.
+
+**To do for the bump**
+
+1. Move 1.2.1 to 1.3.0 in `cmake/FindOrFetchCorvus.cmake` (the floor,
+   `GIT_TAG`, the status message and the comments),
+   `cmake/libstats-config.cmake.in`, and the two CI steps that install corvus
+   to a prefix.
+2. Turn the twelve `one_value` wrappers in `src/math_utils.cpp` into calls to
+   the scalar forms, such as `corvus::erf(x)`. The bits are the same as a span
+   of one, and so is the speed: this is tidier code, not a speedup (#339).
+3. Run the sweep on each tier and record that no row moved.
+
+**New, and optional: capping a system corvus**
+
+`LIBSTATS_MAX_SIMD_TIER` caps a fetched corvus at build time, but only warns
+for a system one (audit S11). `corvus::limit_target(name)` can cap that one
+too, at run time.
+
+| `LIBSTATS_MAX_SIMD_TIER` | Pass to `limit_target` |
+|---|---|
+| `AVX2` | `"AVX2"` |
+| `AVX` | `"SSE4"` |
+| `SSE2` | `"SSE2"` |
+
+- Call it before any thread uses corvus. The limit applies to the whole
+  process, including other code that uses the same Highway library.
+- Check the result: `false` means nothing changed, because the tier is
+  unknown, not built or not supported by the CPU. On macOS x86-64 there is no
+  run-time SSE2 tier.
+- Do not call `hwy::SupportedTargets()` directly afterwards: it ends the
+  limit.
+
+**Rules for measuring that still hold** (the detail, by route, is in
+`git show 52d02ce8:PLAN.md`, "corvus v1.3.0 — what it asks of this repo")
+
+- corvus #120 (gathers on Kaby Lake) and #121 (short spans) are open, for
+  corvus v1.4.0 and v1.5.0. #120 is now known to affect Coffee Lake too, and
+  to depend on stack position as well as the link, so the same binary can read
+  differently.
+- corvus #97: on Zen 4 the 1.5× slow readings are the first rows a process
+  times, not a kernel. Pin and warm the thread before the first row. The cause
+  is still open.
+
+**Compilers:** corvus v1.3.0 enforces the same fleet floors as this branch, so
+nothing new is refused.
