@@ -58,4 +58,11 @@ bytes past the input, 1,024 elements, spacings 2-99 from input pages 0 and 3:
 
 Agner Fog's microarchitecture manual (chapter 24.16) gives a multiple of 1,024
 bytes for Zen 4's false dependence and does not mention physical addresses.
-AMD's optimization guide (57647) could not be fetched.
+AMD's optimization guide (57647 rev 1.01, section 2.12) says linear address
+bits 0-11 decide store-to-load forwarding and says nothing of bits 12-15.
+
+`pages/` is the timed run of the mode written for this: `d9de371b`, 08:24-08:55,
+five passes, no standby event. The clock pin stood down in passes 1 and 2; their
+ratios at 1,024 elements agree with passes 3-5. 18% of all cells differ by more
+than 10% between passes, 7% of the controls: a slow cell depends on the physical
+pages its process was given, so `report.md` judges steadiness on the controls.

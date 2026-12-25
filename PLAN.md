@@ -1355,7 +1355,7 @@ path. **Such a fix is part of the setup, not a failed run or a finding.**
 | **C** (optional) | as K | load 2.0 | 70 min |
 | **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 95 min |
 | **M** | P1, P2, #353 | CPU 15% | 50 min |
-| **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 155 min (130 measured without `pages`) |
+| **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 160 min (measured, in two runs) |
 
 Z's estimate was 60 minutes, so the other times may be low too.
 
@@ -1406,7 +1406,7 @@ The machines may run in any order, or at the same time.
    `RESULT: incomplete`, start again with a new `--out`.
 5. **Read `~/libstats-probes/results/report.md`.** Its last section counts
    the cells whose passes differ by more than 10%: if they are more than a
-   tenth of a mode, the machine was not quiet; repeat that mode with
+   tenth of a mode (`pages`: of its controls), the machine was not quiet; repeat that mode with
    `--only <mode>` and a new `--out`, and in step 6 take that mode's files
    from the repeat, whose own `report.md` goes in as `report-<mode>.md`.
    Modes: `alias` and `pages` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
@@ -1455,7 +1455,7 @@ point counts above 2× or below half the cost its row charges.
 | C (optional) | | | | | | – | – | – | |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
-| Z | 2026-12-25 | `d3776c62` | F1 holds in the bare forward loops, 1.19×; no library kernel, 1.00×. F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 37 |
+| Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 37 |
 
 † More than a tenth of the mode's cells were unsteady in the run and again in
 its repeat (P1 11%, P5 17% and 22% patched, P7 19%); the verdicts did not
@@ -1484,10 +1484,20 @@ pages. It hits 1,024 elements as hard as 32,768. Consequences:
 - A program cannot see physical addresses, so no choice of offset between two
   *pages* avoids it; an offset within the page does (half a page is clear).
 - Walking backward moves the slow window to an output just before the input
-  (4,032), so 4.4 would have to choose the direction, not always reverse.
+  (4,032; 13.9× at worst), so 4.4 would have to choose the direction, not
+  always reverse.
+- Timed on Z, five passes, worst of 32 spacings: Gaussian LogPDF, Laplace
+  LogPDF and Uniform CDF run 3.0–4.2× slow at 1,024 elements and 2.1–3.8× at
+  16,384 and 32,768, at 64–256 bytes past the input.
+- AMD's guide (57647 rev 1.01, §2.12) says linear bits 0–11 decide
+  store-to-load forwarding and advises against stores in flight that share
+  them. It does not mention bits 12–15; those are our measurement. Its way
+  predictor (§2.6.2.3) hashes the linear address, which cannot tell huge pages
+  from small ones at the same linear spacing, so it is not the cause.
 
 **Z: how to read the verdicts** [DERIVED, 2026-12-25; review with the user].
-- F9: the output's alignment matters, not the input's. With the output on a
+- F9: the output's alignment matters, not the input's (AMD 57647 §2.6.2:
+  stores write in 32-byte units; a misaligned one takes two cycles). With the output on a
   32-byte boundary a misaligned input costs 3–8%; with it off, Gaussian
   LogPDF 32%, Laplace 27%, Uniform CDF 5%.
 - F2: each block pays 15–70 ns for its call, which hides part of the gain.

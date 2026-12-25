@@ -1,0 +1,7 @@
+placement_probe pages round 0, tier AVX-512
+pin placement (start): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (start): stood down, 10% of held level samples off the level (1.04980 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+pin placement (end): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (end): stood down, 10% of held level samples off the level (1.04980 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (end): off; 648 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)

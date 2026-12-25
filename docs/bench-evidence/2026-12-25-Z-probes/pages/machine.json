@@ -1,0 +1,18 @@
+{
+  "machine": "Z",
+  "smoke": false,
+  "commit": "d9de371b",
+  "dirty": false,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "passes": 5,
+  "gate": [
+    "cpu",
+    8.0
+  ],
+  "started": "2026-12-25 08:24",
+  "power": "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)",
+  "tier": "AVX-512",
+  "standby_events": 0,
+  "finished": "2026-12-25 08:55",
+  "complete": true
+}

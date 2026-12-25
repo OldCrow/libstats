@@ -76,7 +76,8 @@ Fields: **Where**, **Mechanism**, **Affects**, **Change**, **Tables**
 - **Mechanism.** A load whose low 12 address bits match an in-flight store
   waits for that store. (**Zen 4 compares bits 0–15 of the physical address**,
   so there the period is 64 KiB and depends on which pages the caller got;
-  found 2026-12-25, PLAN "Z: what F1 is". Read "mod 4096" below accordingly.)
+  found 2026-12-25, PLAN "Z: what F1 is"; AMD's guide 57647 §2.12 documents
+  only linear bits 0–11. Read "mod 4096" below accordingly.)
   Forward iteration with the output a short distance ahead of the input (mod
   4096) hits this on every vector. Measured (PLAN,
   T1, Z): output offset 64 against 2048 slows VECTORIZED and PARALLEL by up
@@ -326,7 +327,9 @@ Fields: **Where**, **Mechanism**, **Affects**, **Change**, **Tables**
   output.
 - **Tables.** Slightly: it raises VECTORIZED's real cost, so real
   crossovers are a little lower than the tables say.
-- **Confidence.** Code confirmed; cost inferred.
+- **Measured, Z, 2026-12-25.** The output's 32-byte alignment decides it: with
+  it, a misaligned input costs 3–8%; without it, up to 1.32×.
+- **Confidence.** Code confirmed; cost measured on Z only.
 - **Probe.** P1 with both pointers advanced by 16 bytes (one-line change),
   on Z and K.
 

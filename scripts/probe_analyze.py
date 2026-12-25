@@ -311,6 +311,10 @@ def main():
     for mode, group in sorted(cells.items()):
         if not group:
             continue
+        if mode == "pages":
+            # A slow cell depends on the physical pages each pass gets; the controls do not.
+            mode = "pages (controls)"
+            group = {key: p for key, p in group.items() if key[4].endswith("-control")}
         loose = sum((max(p) - min(p)) / middle(p) > QUIET_SPREAD for p in group.values())
         rows.append([mode, len(group), min(len(p) for p in group.values()),
                      f"{loose} ({100 * loose / len(group):.0f}%)"])
