@@ -78,7 +78,9 @@ Step 3 waits for the probes on I and M, and step 4 for step 3.
       bits). Then the density fixes #314, #315 and #317 (change bits).
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
       runbook, first.) As the probes justify: blocking for VECTORIZED (F2), scratch
-      placement (F1, F4, F10), the slice job's cache line (F6).
+      placement (F1, F4, F10), the slice job's cache line (F6). Before the
+      scratch placement, run the page-spacing test ("K: two tests owed",
+      probe runbook).
    5. `LIBSTATS_PORTABLE` on by default.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
       parallel helpers (#284, #319), the breaking parts of #220, include
@@ -86,7 +88,8 @@ Step 3 waits for the probes on I and M, and step 4 for step 3.
 5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
    L2b, capture, A/B, and the #156 regression check. I smokes the spinner
    placement (`c06938a`) first; it has not run there. K varies the
-   environment size between runs (corvus #120).
+   environment size between runs (corvus #120). Before K's sitting, run the
+   slow-cell test ("K: two tests owed", probe runbook).
 6. **Release:** apply the tables, then "After the legs", steps 5 and 6.
 
 Decisions behind it:
@@ -1474,6 +1477,10 @@ The machines may run in any order, or at the same time.
    `ownership` P7, `params` #353. A failed self-test, a warning or a
    wrong tier is a finding: stop and report it. Change no library code. (Tooling
    fixes on a Mac: see the top of this runbook.)
+   **Look for "clock pin ... stood down" there too.** Such a pass ran unpinned,
+   on K at a clock step 6–10% shorter, which by itself can put most of a mode over
+   the 10% line. Name those passes in the evidence README, and compare the
+   verdicts with the pinned passes alone (K's `report-pinned.md` shows how).
 6. **Record and push.** Pull, copy the result without the build logs, fill
    in the machine's row below and its column in "Where each machine stands"
    ("Way ahead"), commit both. In the row, give the report's bold
@@ -1547,6 +1554,25 @@ Evidence: `docs/bench-evidence/2026-12-25-K-probes/`.
   misaligned input costs at most 4% (without the stack block); with it off,
   Gaussian LogPDF costs 38%, Laplace LogPDF 10–14%, Uniform CDF nothing in
   most cells.
+
+**K: two tests owed** [OPEN; user, 2026-12-25]. Neither holds up I or M, which
+run the probes unchanged; read their reports for both effects first, then
+design the tests.
+- *Slow cells, before K's sitting (step 5).* 4% of the `alias` and `pages` cells
+  took over 2× their best, the fastest call included, so the bench's retake rule
+  (median against fastest call) misses them. They appear in cells of 0.12 s and
+  not in cells of 0.4 s; the capture's default is 0.25 s, so it may be exposed.
+  Test: time one bare loop again and again at 0.12, 0.25 and 0.4 s, with
+  timestamps. It answers how long a slow spell lasts and whether it can fill a
+  0.25 s cell. If it can, settle longer cells or a better retake rule before the
+  sitting.
+- *Page spacing, before step 4.4's scratch placement.* The same offset is slow in
+  some passes only, most clearly from 16,384 elements up, where the two buffers
+  fill or exceed K's 256 KB L2: a cache effect is possible, not tested. Test:
+  time all 32 spacings one by one, where `pages` keeps only the slowest, at 1,024
+  and 16,384 elements. I is the better machine for the cause, since Linux can
+  show physical addresses, but its answer may not carry over to K. If 4.4 works
+  in blocks of 1,024, that size decides.
 
 **Z: a stack block needs a place clear of both buffers** [DERIVED,
 2026-12-25]. P1's `buffered` walk sometimes ran about 2.1× slow, which its
