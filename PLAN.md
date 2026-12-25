@@ -54,6 +54,9 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
       as bit-identical against 4.1. InverseGamma's serial passes go into
       its slices here (#321, #178). The kernels settle the edges in the
       same pass, without a branch, in place of the fix-up passes (#361).
+      Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
+      same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
+      relying on the compiler may slow I down (its GCC 13.3 not checked).
    3. SIMD tails and small batches through the vector code (S4; changes
       bits). Then the density fixes #314, #315 and #317 (change bits).
    4. As the probes justify: blocking for VECTORIZED (F2), scratch
@@ -1336,13 +1339,28 @@ script have not been run, so the smoke in step 3 matters most there.
 | **M** | P1, P2, #353 | CPU 15% | 25 min |
 | **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 60 min |
 
+The machines may run in any order, or at the same time.
+
 1. **Prepare.** The machine to itself, on mains power: no builds, sweeps or
-   other sessions. Macs: a normal terminal, or Claude Code with its sandbox
-   off. I: set the governor to `schedutil` first; the script checks it. Z:
-   Aura Wallpaper off; the script opts the probes out of power throttling,
-   keeps the display on and checks for standby. Needed on `PATH`: `cmake`,
-   `ninja`, `python3`, and on Z clang-cl.
-2. **Update the branch** (needs the key):
+   other sessions. Follow this machine's entry under "Machine-specific
+   items", "Quiet-run gotchas", above; C follows K's.
+   Needed on `PATH`: `cmake` (3.25 or later), `ninja`, `python3`.
+   - **K, C**: a normal terminal, or Claude Code with its sandbox off (the
+     script refuses to run where the cache sizes are hidden). Start when the
+     5-minute load is below 2.0 too.
+   - **M**: Terminal.app, not Claude Code; Backblaze, CCC and Time Machine
+     off, as its entry says.
+   - **I**: note the governor
+     (`cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`). If it is
+     not `schedutil`, the user sets it with
+     `sudo cpupower frequency-set -g schedutil` and restores it afterwards.
+   - **Z**: Git Bash for every command below but the git ones, which go in
+     PowerShell; clang-cl on `PATH`; Aura Wallpaper off. The script finds
+     Visual Studio, opts the probes out of power throttling, keeps the
+     display on and checks for standby.
+2. **Update the branch**, in the machine's checkout with a clean tree (needs
+   the key). On C, clone `git@github.com:OldCrow/libstats.git` first if
+   there is no checkout.
 
    ```bash
    git fetch origin
@@ -1368,21 +1386,28 @@ script have not been run, so the smoke in step 3 matters most there.
    `RESULT: incomplete`, start again with a new `--out`.
 5. **Read `~/libstats-probes/results/report.md`.** Its last section counts
    the cells whose passes differ by more than 10%: if they are more than a
-   tenth of a mode, the machine was not quiet; repeat with
-   `--only <mode>` and a new `--out`. A failed self-test, a warning or a
+   tenth of a mode, the machine was not quiet; repeat that mode with
+   `--only <mode>` and a new `--out`, and in step 6 take that mode's files
+   from the repeat, whose own `report.md` goes in as `report-<mode>.md`.
+   Modes: `alias` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
+   `ownership` P7, `params` #353. A failed self-test, a warning or a
    wrong tier is a finding: stop and report it. Change no code.
-6. **Record and push.** Copy the result, without the build logs, fill in the
-   machine's row, commit both. Run each git command alone and check
-   `git log -1`.
+6. **Record and push.** Pull, copy the result without the build logs, fill
+   in the machine's row, commit both. In the row, give the report's bold
+   verdict and its worst ratio per probe, for example "F2 holds, 1.31×", and
+   the commit from `machine.json`. Record what the report says; the user
+   decides what follows from it. Replace K by the machine's letter. Run each
+   git command alone and check `git log -1`.
 
    ```bash
+   git pull --rebase
    D=docs/bench-evidence/$(date +%F)-K-probes
    mkdir -p $D/logs
    cp ~/libstats-probes/results/{*.csv,machine.json,report.md} $D/
    cp ~/libstats-probes/results/logs/{run,*_[0-9]}.txt $D/logs/
+   # now fill in the machine's row in PLAN.md
    git add $D PLAN.md
    git commit -m "bench-evidence: placement probes on K"
-   git pull --rebase
    git push
    ```
 
@@ -1395,7 +1420,7 @@ point counts above 2× or below half the cost its row charges.
 
 | Probe | Question | If it holds | If it does not |
 |---|---|---|---|
-| P1 | F1: is an output just past its input, modulo 4 KiB, slow? F9: is an input 16 bytes off a cache line? | 4.4 takes the walk that shows no slow offset | document it; no code |
+| P1 | F1: is an output just past its input, modulo 4 KiB, slow? F9: is an input 16 bytes off a cache line? | F1: 4.4 takes the walk that shows no slow offset. F9: document the cost; the user decides on more | document it; no code |
 | P2 | F2: do blocks of 1,024 beat one long call? K decides | blocking in 4.4 | discuss first [user] |
 | P3 | F3, #361: what do the separate, guarded and same-pass edges cost? | sets what #361 should gain in 4.2 | #361 still removes the branch; expect no speed |
 | P4 | F4, F10: do the caller's buffers collide with a kernel's scratch? | scratch placement in 4.4 | drop F4 and F10 |
@@ -1422,8 +1447,8 @@ Where the programs differ from the audit's sketches [DERIVED]:
 - P2, P4, P5, P7 and #353 time the library's own public calls.
 - GCC 15.2 at `-O3` vectorizes P3's same-pass loop for AVX-512 but leaves
   it scalar for AVX and AVX2, where clang vectorizes it (I's GCC 13.3 not
-  checked). So 4.2 must write those kernels with explicit vectors and not
-  trust the compiler, or #361 may slow I down.
+  checked). It affects no probe run, since P3 runs on clang machines only;
+  the consequence is written at step 4.2.
 
 ### Sweep runbook: the corvus v1.3.0 baseline [done, 2026-12-24]
 
