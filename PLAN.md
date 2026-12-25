@@ -1574,6 +1574,18 @@ design the tests.
   show physical addresses, but its answer may not carry over to K. If 4.4 works
   in blocks of 1,024, that size decides.
 
+**C: decide after I and M** [user, 2026-12-25]. C is close to K (same core
+family, macOS, AVX2), so it would mostly repeat K's answers, and F2 is settled.
+Its use is the slow cells:
+- On M but not on I, or on neither: run C, to tell macOS, the Intel chip and K
+  itself apart.
+- On both: the probe is the likelier cause, and C adds little.
+
+C can also show whether the page-spacing effect repeats, but not why: macOS
+hides physical addresses. `--only alias,pages` is enough for both questions,
+about 40 minutes by K's times, plus the build and smoke. The full set would also
+inform the choice between C and K after the release; it is not urgent.
+
 **Z: a stack block needs a place clear of both buffers** [DERIVED,
 2026-12-25]. P1's `buffered` walk sometimes ran about 2.1× slow, which its
 report does not show. Cause, tested with the probe's own function in four
