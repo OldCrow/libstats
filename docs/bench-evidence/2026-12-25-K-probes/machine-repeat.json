@@ -1,0 +1,19 @@
+{
+  "machine": "K",
+  "smoke": false,
+  "commit": "feb6675b",
+  "dirty": false,
+  "platform": "macOS-13.7.8-x86_64-i386-64bit-Mach-O",
+  "passes": 5,
+  "gate": [
+    "load",
+    2.0
+  ],
+  "started": "2026-12-25 16:28",
+  "cpu": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+  "power": "System-wide power settings:\n SleepDisabled\t\t0\nCurrently in use:\n lidwake              1\n autopoweroff         1\n lowpowermode         0\n standbydelayhigh     86400\n autopoweroffdelay    259200\n standbydelaylow      10800\n standby              1\n proximitywake        1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n gpuswitch            2\n hibernatefile        /var/vm/sleepimage\n highstandbythreshold 50\n displaysleep         10 (display sleep prevented by caffeinate, Amphetamine)\n womp                 1\n networkoversleep     0\n sleep                1 (sleep prevented by Claude, caffeinate, caffeinate, Amphetamine)\n tcpkeepalive         1\n halfdim              1\n acwake               0\n disksleep            10",
+  "tier": "AVX2",
+  "standby_events": 0,
+  "finished": "2026-12-25 17:44",
+  "complete": true
+}

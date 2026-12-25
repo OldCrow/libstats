@@ -35,11 +35,11 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | Step | Z | K | I | M | C (optional) |
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
-| 2. Probes ("Probe runbook") | done 2026-12-25 | **next** | **next** | **next** | when convenient |
+| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | **next** | **next** | when convenient |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
-Step 3 waits for the probes on K, I and M, and step 4 for step 3.
+Step 3 waits for the probes on I and M, and step 4 for step 3.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -54,7 +54,7 @@ Step 3 waits for the probes on K, I and M, and step 4 for step 3.
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; Z has run them (row there). K, I and M have not
+   this file) are ready; Z and K have run them (rows there). I and M have not
    started [user, 2026-12-25]: they start from the branch tip, which holds
    the bench fixes below and the same `src/` as Z's run.
    P6 (F7) belongs to #359, v3.1.0.
@@ -1513,7 +1513,7 @@ point counts above 2× or below half the cost its row charges.
 
 | Machine | Date | Commit | P1: F1, F9 | P2: F2 | P3 | P4: F4 | P5: F6 | P7: F8 | #353: points out of band |
 |---|---|---|---|---|---|---|---|---|---|
-| K | | | | | | – | – | – | |
+| K | 2026-12-25 | `feb6675b` | `pages`: F1 holds for the library, 1.48×. `alias`: F1 holds, library 1.68×, bare forward loops 1.89×; F9 matters, 1.46× (bare backward loop 1.64×) ‡ | F2 holds, 1.48× (11 cells); no block of 1,024 loses more than 3% | same pass 1.37–9.40× faster than separate, 1.20–9.91× than guarded | – | – | – | 40 |
 | C (optional) | | | | | | – | – | – | |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
@@ -1522,6 +1522,31 @@ point counts above 2× or below half the cost its row charges.
 † More than a tenth of the mode's cells were unsteady in the run and again in
 its repeat (P1 11%, 7% without the stack block; P5 17%, 22% patched; P7 19%); the verdicts did not
 change. Not repeated a third time.
+
+‡ Unsteady in the run and again in its repeat (`alias` 89% and 98%, `pages` 18%
+and 88%): the clock pin stood down in some passes, and 4% of the cells ran in a
+slow state. F1 holds and F9 matters in both, and on the pinned passes of both
+runs together, where the library's worst are `pages` 1.38×, `alias` 1.70× and
+F9 1.38×. The library's 1.68× and 1.70× in `alias` are one cell, Uniform CDF at 24
+bytes, slow in only some passes; its steady worst is Gaussian LogPDF, 1.34× at
+48 and 80 bytes. Not repeated a third time.
+Evidence: `docs/bench-evidence/2026-12-25-K-probes/`.
+
+**K: against Intel's predictions, below** [DERIVED, 2026-12-25; pinned passes]:
+- *Hit:* in `alias`, the bare loops and Gaussian LogPDF are slow at the same
+  offsets in nearly every pass, and worst with the input 16 bytes off (loops
+  1.89× against about 1.6×).
+- *Miss:* page spacings are not alike. In `pages` the same offset, 16 or 32
+  bytes past, is slow in some passes and not in others from 16,384 elements up
+  (Gaussian LogPDF at 32 bytes: 1.00× to 1.56×), so `alias` does not show all
+  that `pages` shows. Cause unknown.
+- *Hit:* `buffered` runs 1.3–1.7× slow in every pass with the output
+  2,096–2,304 bytes past an input 16 bytes off. The report prints 1.00× because
+  it compares near offsets only.
+- *Hit:* F9 is the output's alignment. With the output on a 32-byte boundary a
+  misaligned input costs at most 4% (without the stack block); with it off,
+  Gaussian LogPDF costs 38%, Laplace LogPDF 10–14%, Uniform CDF nothing in
+  most cells.
 
 **Z: a stack block needs a place clear of both buffers** [DERIVED,
 2026-12-25]. P1's `buffered` walk sometimes ran about 2.1× slow, which its

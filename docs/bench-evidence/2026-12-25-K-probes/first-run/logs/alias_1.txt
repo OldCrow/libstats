@@ -1,0 +1,9 @@
+placement_probe alias round 0, tier AVX2
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): stood down, 18% of held level samples off the level (1.44092 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+multi-threaded cells (start): 0 cells, 0 retakes, 0 irregular after 3 tries (same test)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): stood down, 18% of held level samples off the level (1.44092 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (end): off; 912 single-threaded cells, 13 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+multi-threaded cells (end): 0 cells, 0 retakes, 0 irregular after 3 tries (same test)
