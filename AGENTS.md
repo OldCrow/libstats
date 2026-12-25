@@ -209,6 +209,9 @@ run), and reading the test catches neither. Detail: `docs/test_architecture.md`.
 - CI workflows, pre-commit hooks, Windows setup, validation machines →
   `docs/CI_CD_GUIDE.md`; fleet CI rules →
   [CI House Style](https://github.com/OldCrow/standards/blob/main/CI-HOUSE-STYLE.md)
+- Timing anything, or changing a bench →
+  [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md);
+  where libstats stands: `docs/PERFORMANCE_MEASUREMENT_AUDIT.md`
 - Accuracy characterization, per-version validation → `docs/ACCURACY_CHARACTERIZATION.md`,
   `docs/VALIDATION_HISTORY.md`
 - Adding a distribution → the `add-distribution` skill (invoke it; do not

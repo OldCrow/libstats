@@ -203,10 +203,12 @@ T3: the distribution object's placement does not matter.
 - **Whether the irregular count should gate a run** [OPEN, 2026-12-19]
   (`check_run_clock.py --irregular-max`). K's clean runs read 0.7–1.3%, a
   disturbed smoke 83%. It is reported, not flagged.
-- **Z's earlier locked-screen records** [OPEN, user]: whether to audit
-  them for Modern Standby; and whether to re-measure the 2026-11-27
-  quantile figures, whose "v1.2.1" build was corvus `main` at `b089e83`
-  (`docs/bench-evidence/2026-11-27-zen4-corvus-v121-quantiles/`).
+- **Z's earlier locked-screen records** [DERIVED, 2026-12-25]: the captures
+  of 10-14 and 11-24, the 10-15 rounds and others ran in Modern Standby. At
+  equal tiers standby moves the median cell by 2% or less; the recapture
+  replaces them. The 2026-11-27 quantile figures have no time stamps (and
+  their "v1.2.1" was corvus `main` at `b089e83`): do not quote them. List:
+  the measurement audit.
 - **Branchy fix-up passes across the batch kernels** are #361 (v3.0.0),
   closed by "Way ahead" 4.2 [user, 2026-12-24]. This replaces the audit of
   2026-12-19 and its "not fixed before the capture".
@@ -452,23 +454,22 @@ Steps 1–3 are done or carried by "Way ahead": the dev branch opens its
 pull request at the release (step 6), the `PROTOTYPE` tags came out
 2026-11-24, and #156 and the pool design are decided.
 
-4. Performance-measurement audit [OPEN, 2026-12-04]: check the benchmarks
-   and timing tools against each rule of
-   [PERFORMANCE-MEASUREMENT.md](https://github.com/OldCrow/standards/blob/main/PERFORMANCE-MEASUREMENT.md),
-   record here where libstats stands, then name the standard in the
-   AGENTS.md reading map; from then it binds this repo. It comes before
-   step 3's table capture and before step 5 states any timing: the
-   sittings already in go into the release docs only where they meet
-   the rules, and are taken again where they do not.
-   **Rules 9 and 10 [standards `e55e631`, 2026-12-17]** came from this
-   repo's K incident and bind libstats now: `test_code_layout` follows
-   both. The capture and A/B tools now follow rule 10 [user,
-   2026-12-17: "record clock first"]: every cell carries a
-   reference-clock sample (`RefStep_ns`, `ref_step_ns`;
-   `tools/bench/sustained_timing.h`), and `scripts/check_run_clock.py`
-   flags a run whose median sample differs from the others' by more
-   than 3%, a run taken at another clock state (on K, 3.49 against
-   3.89 GHz, about 12%). Bundles before this have no such column.
+4. Performance-measurement audit [DONE on Z, 2026-12-25]:
+   `docs/PERFORMANCE_MEASUREMENT_AUDIT.md`, findings M1–M12. The standard is
+   in the AGENTS.md reading map and binds this repo from here. libstats
+   meets rules 1, 5, 6, 7 and 9, and rule 10 in the capture and A/B tools
+   (`scripts/check_run_clock.py` flags a run more than 3% off the others'
+   clock); rules 2 and 3 partly; rules 4 and 8 not. Sittings already in go
+   into the release docs only where they meet the rules, and are taken
+   again where they do not. Open:
+   - **M1 [OPEN, user]:** `vector_log_avx512` makes ten batches 4.6–11× slow
+     while one page of constants is unmapped. A branch fixes it, results
+     unchanged. Proposed for "Way ahead" 4.2, before the capture.
+   - **Bench fixes before the capture [OPEN, user]:** M2, M3, M5, M6, M7,
+     M9, M10; part of "Way ahead" step 3. M4, M8, M11 and M12 before step 5.
+   - **OldCrow/standards [OPEN, user]:** nine gaps and two corrections.
+   - **OldCrow/corvus [OPEN, user]:** no return to v1.3.0; two items for
+     v1.4.0 (the 64-byte offset effect in the kernels, `exp` on underflow).
 5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines. Also
@@ -1477,8 +1478,10 @@ The probe cycled 4 input sets and Zen 4's branch predictor learned them. The
 rerun with 64 (`5039bdba`, five passes, 1 of 207 cells unsteady) charges 36 of
 207 cells over 15% more: Bernoulli CDF 1.28 to 5.28 ns, Exponential CDF 2.52 to
 6.53, TruncatedNormal CDF 9.6 to 18.6 (its unsteady row was a predictor at its
-limit). Points out of band: 29, not 37. The dispatch tables are not affected:
-`strategy_profile` redraws its inputs. A machine that ran `params` before
+limit). Points out of band: 29, not 37. The dispatch tables are little affected:
+`strategy_profile` redraws inputs up to 16,384 elements only, so its cells at
+20,480 and 25,000 are learned, and the row's median mostly hides them
+(measurement audit, M3). A machine that ran `params` before
 `5039bdba` reruns it: `--only params`.
 
 **Z: why P5 and P7 are unsteady** [DERIVED, 2026-12-25]. Mostly sporadic slow
