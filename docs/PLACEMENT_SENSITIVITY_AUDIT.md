@@ -74,8 +74,11 @@ Fields: **Where**, **Mechanism**, **Affects**, **Change**, **Tables**
   `src/uniform.cpp:951-1080`; and every fixup loop, which is a second
   `values`→`results` pass (F3). Bench side: `tools/bench/bench_buffers.h:60-61`.
 - **Mechanism.** A load whose low 12 address bits match an in-flight store
-  waits for that store. Forward iteration with the output a short distance
-  ahead of the input (mod 4096) hits this on every vector. Measured (PLAN,
+  waits for that store. (**Zen 4 compares bits 0–15 of the physical address**,
+  so there the period is 64 KiB and depends on which pages the caller got;
+  found 2026-12-25, PLAN "Z: what F1 is". Read "mod 4096" below accordingly.)
+  Forward iteration with the output a short distance ahead of the input (mod
+  4096) hits this on every vector. Measured (PLAN,
   T1, Z): output offset 64 against 2048 slows VECTORIZED and PARALLEL by up
   to 2.9× at 16K–32K elements; SCALAR is unaffected. `63f3d747` moved the
   bench's buffers to a safe offset. The library is unchanged, so a caller

@@ -1,0 +1,75 @@
+2026-12-25 00:40:58 machine Z at d3776c62, modes ['alias', 'blocking', 'pool', 'ownership']
+2026-12-25 00:42:37 built build: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-25 00:44:08 built build-pool: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-25 00:44:11 pass 1/5: alias
+2026-12-25 00:44:31   gate cpu 4.47, 4.44: quiet
+2026-12-25 00:54:59   alias_1.csv: exit 0, 1140 rows, 602 s
+2026-12-25 00:54:59 pass 1/5: blocking
+2026-12-25 00:55:19   gate cpu 4.25, 4.30: quiet
+2026-12-25 00:57:56   blocking_1.csv: exit 0, 140 rows, 133 s
+2026-12-25 00:57:56 pass 1/5: pool
+2026-12-25 00:58:16   gate cpu 4.76, 3.36: quiet
+2026-12-25 00:58:50   pool_1.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:59:10   gate cpu 4.39, 4.63: quiet
+2026-12-25 00:59:44   pool-patched_1.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:59:44 pass 1/5: ownership
+2026-12-25 01:00:04   gate cpu 3.47, 4.58: quiet
+2026-12-25 01:01:04   ownership_1.csv: exit 0, 72 rows, 36 s
+2026-12-25 01:01:04 pass 2/5: alias
+2026-12-25 01:01:24   gate cpu 3.28, 4.34: quiet
+2026-12-25 01:11:35   alias_2.csv: exit 0, 1140 rows, 586 s
+2026-12-25 01:11:35 pass 2/5: blocking
+2026-12-25 01:11:55   gate cpu 3.91, 3.55: quiet
+2026-12-25 01:14:41   blocking_2.csv: exit 0, 140 rows, 141 s
+2026-12-25 01:14:41 pass 2/5: pool
+2026-12-25 01:15:01   gate cpu 3.79, 4.00: quiet
+2026-12-25 01:15:35   pool-patched_2.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:15:55   gate cpu 4.71, 4.10: quiet
+2026-12-25 01:16:28   pool_2.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:16:28 pass 2/5: ownership
+2026-12-25 01:16:48   gate cpu 3.52, 4.43: quiet
+2026-12-25 01:17:51   ownership_2.csv: exit 0, 72 rows, 38 s
+2026-12-25 01:17:51 pass 3/5: alias
+2026-12-25 01:18:11   gate cpu 3.61, 3.20: quiet
+2026-12-25 01:28:45   alias_3.csv: exit 0, 1140 rows, 609 s
+2026-12-25 01:28:45 pass 3/5: blocking
+2026-12-25 01:29:05   gate cpu 5.63, 3.29: quiet
+2026-12-25 01:31:34   blocking_3.csv: exit 0, 140 rows, 124 s
+2026-12-25 01:31:34 pass 3/5: pool
+2026-12-25 01:31:54   gate cpu 4.41, 4.44: quiet
+2026-12-25 01:32:28   pool_3.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:32:48   gate cpu 4.54, 4.31: quiet
+2026-12-25 01:33:21   pool-patched_3.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:33:21 pass 3/5: ownership
+2026-12-25 01:33:41   gate cpu 5.33, 3.23: quiet
+2026-12-25 01:34:42   ownership_3.csv: exit 0, 72 rows, 36 s
+2026-12-25 01:34:42 pass 4/5: alias
+2026-12-25 01:35:02   gate cpu 4.07, 4.06: quiet
+2026-12-25 01:48:01   alias_4.csv: exit 0, 1140 rows, 754 s
+2026-12-25 01:48:01 pass 4/5: blocking
+2026-12-25 01:48:21   gate cpu 4.13, 5.24: quiet
+2026-12-25 01:50:31   blocking_4.csv: exit 0, 140 rows, 105 s
+2026-12-25 01:50:31 pass 4/5: pool
+2026-12-25 01:50:51   gate cpu 3.68, 4.81: quiet
+2026-12-25 01:51:24   pool-patched_4.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:51:44   gate cpu 3.98, 4.15: quiet
+2026-12-25 01:52:18   pool_4.csv: exit 0, 18 rows, 9 s
+2026-12-25 01:52:18 pass 4/5: ownership
+2026-12-25 01:52:38   gate cpu 3.80, 3.62: quiet
+2026-12-25 01:53:36   ownership_4.csv: exit 0, 72 rows, 33 s
+2026-12-25 01:53:36 pass 5/5: alias
+2026-12-25 01:53:56   gate cpu 3.99, 4.17: quiet
+2026-12-25 02:04:51   alias_5.csv: exit 0, 1140 rows, 630 s
+2026-12-25 02:04:51 pass 5/5: blocking
+2026-12-25 02:05:11   gate cpu 3.17, 4.66: quiet
+2026-12-25 02:07:44   blocking_5.csv: exit 0, 140 rows, 128 s
+2026-12-25 02:07:44 pass 5/5: pool
+2026-12-25 02:08:04   gate cpu 5.33, 3.85: quiet
+2026-12-25 02:08:38   pool_5.csv: exit 0, 18 rows, 9 s
+2026-12-25 02:08:58   gate cpu 3.78, 3.98: quiet
+2026-12-25 02:09:31   pool-patched_5.csv: exit 0, 18 rows, 9 s
+2026-12-25 02:09:31 pass 5/5: ownership
+2026-12-25 02:09:51   gate cpu 3.59, 3.74: quiet
+2026-12-25 02:10:51   ownership_5.csv: exit 0, 72 rows, 34 s
+2026-12-25 02:10:51 report: results/report.md
+2026-12-25 02:10:51 RESULT: complete

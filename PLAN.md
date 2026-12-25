@@ -42,8 +42,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; no machine has run them yet. P6 (F7) belongs to
-   #359, v3.1.0.
+   this file) are ready; Z has run them (row there), K, I and M have not.
+   P6 (F7) belongs to #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
    element gate (#307), what the bench charges for (F8, F11), and the
    performance-measurement audit.
@@ -59,7 +59,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
       relying on the compiler may slow I down (its GCC 13.3 not checked).
    3. SIMD tails and small batches through the vector code (S4; changes
       bits). Then the density fixes #314, #315 and #317 (change bits).
-   4. As the probes justify: blocking for VECTORIZED (F2), scratch
+   4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
+      runbook, first.) As the probes justify: blocking for VECTORIZED (F2), scratch
       placement (F1, F4, F10), the slice job's cache line (F6).
    5. `LIBSTATS_PORTABLE` on by default.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
@@ -179,8 +180,9 @@ Cauchy LogPDF (StudentT's).
 - **Report-only, not rechecked**: S8, S9, S10, S14–S17.
 
 **Placement tests** [DERIVED, Z, 2026-12-20]. T1: the output's offset from
-the input modulo 4 KiB changes a call's speed (at 64 bytes V and P up to
-2.9× slow at 16K–32K elements), not the ranking of strategies. T2: the
+the input changes a call's speed (at 64 bytes V and P up to 2.9× slow at
+16K–32K elements), not the ranking of strategies. The period is 64 KiB of
+physical address, not 4 KiB: "Z: what F1 is", in the probe runbook. T2: the
 per-call allocation of a temporary, not where it landed, put Laplace
 LogPDF in a mode about 6× slower in 18 of 30 processes; `3c2a903` removed
 it (none slow in 30, both tiers; output bit-identical over 4,887 hashes).
@@ -1349,11 +1351,13 @@ path. **Such a fix is part of the setup, not a failed run or a finding.**
 
 | Machine | Probes | Gate | Time (estimate) |
 |---|---|---|---|
-| **K** | P1, P2, P3, #353 | load 2.0 | 45 min |
-| **C** (optional) | as K | load 2.0 | 45 min |
-| **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 70 min |
-| **M** | P1, P2, #353 | CPU 15% | 25 min |
-| **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 60 min |
+| **K** | P1, P2, P3, #353 | load 2.0 | 70 min |
+| **C** (optional) | as K | load 2.0 | 70 min |
+| **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 95 min |
+| **M** | P1, P2, #353 | CPU 15% | 50 min |
+| **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 155 min (130 measured without `pages`) |
+
+Z's estimate was 60 minutes, so the other times may be low too.
 
 The machines may run in any order, or at the same time.
 
@@ -1405,7 +1409,7 @@ The machines may run in any order, or at the same time.
    tenth of a mode, the machine was not quiet; repeat that mode with
    `--only <mode>` and a new `--out`, and in step 6 take that mode's files
    from the repeat, whose own `report.md` goes in as `report-<mode>.md`.
-   Modes: `alias` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
+   Modes: `alias` and `pages` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
    `ownership` P7, `params` #353. A failed self-test, a warning or a
    wrong tier is a finding: stop and report it. Change no library code. (Tooling
    fixes on a Mac: see the top of this runbook.)
@@ -1451,7 +1455,52 @@ point counts above 2× or below half the cost its row charges.
 | C (optional) | | | | | | – | – | – | |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
-| Z | | | | | | | | | |
+| Z | 2026-12-25 | `d3776c62` | F1 holds in the bare forward loops, 1.19×; no library kernel, 1.00×. F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 37 |
+
+† More than a tenth of the mode's cells were unsteady in the run and again in
+its repeat (P1 11%, P5 17% and 22% patched, P7 19%); the verdicts did not
+change. Not repeated a third time.
+
+**Z: the stack block has a slow mode the report does not show** [DERIVED,
+2026-12-25]. In 43 of 3,040 cell-passes P1's `buffered` walk ran more than
+1.5× slower than the cell's best, about 2.1× typically, 39 of them with the
+output 2,048–2,304 bytes past the input. The probe puts its block half a page
+from the output, so there the block lies just past the input: the copy-in then
+has F1's own pattern. That cause is inferred from the offsets, not tested. The
+report uses those offsets as its controls, so its "1.00× through a stack block"
+does not clear that remedy for step 4.4. Evidence:
+`docs/bench-evidence/2026-12-25-Z-probes/README.md`.
+
+**Z: what F1 is** [DERIVED, 2026-12-25]. Zen 4 delays a load behind an earlier
+store when **bits 0–15 of their physical addresses** match, or nearly: the
+output 64 to about 256 bytes past the input, modulo 64 KiB. Two 4 KiB pages
+collide one time in sixteen, by chance; in physically contiguous memory (a 2
+MiB huge page) exactly at every 16th page. Predicted, then seen: spacings 16,
+32, 48... in 4 of 4 huge-page runs, irregular ones in 3 of 3 with scattered
+pages. It hits 1,024 elements as hard as 32,768. Consequences:
+- `alias` tries one page spacing per cell and mostly misses it, so its "no
+  library kernel" on Z is void as an answer to F1. `pages` (added 2026-12-25)
+  times the worst of 32 spacings; run it on every machine.
+- A program cannot see physical addresses, so no choice of offset between two
+  *pages* avoids it; an offset within the page does (half a page is clear).
+- Walking backward moves the slow window to an output just before the input
+  (4,032), so 4.4 would have to choose the direction, not always reverse.
+
+**Z: how to read the verdicts** [DERIVED, 2026-12-25; review with the user].
+- F9: the output's alignment matters, not the input's. With the output on a
+  32-byte boundary a misaligned input costs 3–8%; with it off, Gaussian
+  LogPDF 32%, Laplace 27%, Uniform CDF 5%.
+- F2: each block pays 15–70 ns for its call, which hides part of the gain.
+  Extrapolated without it: Exponential about 1.3×, Laplace 1.15–1.18×, no real
+  losses, but the control reads 1.09× too. Read K's P2 the same way; the
+  agreed bound stays the verdict.
+- F8, F6: in 6 of P7's 12 cells and 8 of P5's 18, PARALLEL wakes no helper
+  (cheap kernel below its work floor) and equals VECTORIZED, so they test
+  nothing. F8 shows in 4 of the 6 others and would change one choice at the
+  1.25× margin: Gaussian LogPDF at 256,000 (P÷V 0.70 to 0.88).
+- #353: 21 of the 37 points are a step at large parameters, 14 small or
+  special ones (Bernoulli, Geometric), 2 the bench's own inputs (F11).
+  TruncatedNormal CDF's profiled cost moved 26% between two runs.
 
 Where the programs differ from the audit's sketches [DERIVED]:
 

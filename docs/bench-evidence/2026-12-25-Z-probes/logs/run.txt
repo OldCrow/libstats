@@ -1,0 +1,120 @@
+2026-12-24 22:30:52 machine Z at d3776c62, modes ['alias', 'blocking', 'fixup', 'scratch', 'params', 'pool', 'ownership']
+2026-12-24 22:32:21 built build: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-24 22:33:48 built build-pool: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-24 22:33:51 pass 1/5: alias
+2026-12-24 22:34:11   gate cpu 3.11, 4.58: quiet
+2026-12-24 22:46:35   alias_1.csv: exit 0, 1140 rows, 719 s
+2026-12-24 22:46:35 pass 1/5: blocking
+2026-12-24 22:46:55   gate cpu 3.99, 3.55: quiet
+2026-12-24 22:49:34   blocking_1.csv: exit 0, 140 rows, 134 s
+2026-12-24 22:49:34 pass 1/5: fixup
+2026-12-24 22:49:54   gate cpu 7.03, 4.14: quiet
+2026-12-24 22:51:00   fixup_1.csv: exit 0, 54 rows, 41 s
+2026-12-24 22:51:00 pass 1/5: scratch
+2026-12-24 22:51:20   gate cpu 5.19, 3.92: quiet
+2026-12-24 22:55:43   scratch_1.csv: exit 0, 512 rows, 238 s
+2026-12-24 22:55:43 pass 1/5: params
+2026-12-24 22:56:03   gate cpu 6.88, 6.61: quiet
+2026-12-24 22:58:53   params_1.csv: exit 0, 207 rows, 145 s
+2026-12-24 22:58:53 pass 1/5: pool
+2026-12-24 22:59:13   gate cpu 3.52, 4.79: quiet
+2026-12-24 22:59:46   pool_1.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:00:06   gate cpu 4.55, 3.87: quiet
+2026-12-24 23:00:40   pool-patched_1.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:00:40 pass 1/5: ownership
+2026-12-24 23:01:00   gate cpu 3.89, 3.83: quiet
+2026-12-24 23:01:59   ownership_1.csv: exit 0, 72 rows, 34 s
+2026-12-24 23:01:59 pass 2/5: alias
+2026-12-24 23:02:19   gate cpu 4.12, 4.01: quiet
+2026-12-24 23:13:48   alias_2.csv: exit 0, 1140 rows, 664 s
+2026-12-24 23:13:48 pass 2/5: blocking
+2026-12-24 23:14:08   gate cpu 3.93, 3.75: quiet
+2026-12-24 23:16:44   blocking_2.csv: exit 0, 140 rows, 131 s
+2026-12-24 23:16:44 pass 2/5: fixup
+2026-12-24 23:17:04   gate cpu 4.72, 3.83: quiet
+2026-12-24 23:18:03   fixup_2.csv: exit 0, 54 rows, 34 s
+2026-12-24 23:18:03 pass 2/5: scratch
+2026-12-24 23:18:23   gate cpu 3.92, 4.34: quiet
+2026-12-24 23:19:14   scratch_2.csv: exit 0, 512 rows, 26 s
+2026-12-24 23:19:14 pass 2/5: params
+2026-12-24 23:19:34   gate cpu 3.62, 4.60: quiet
+2026-12-24 23:22:33   params_2.csv: exit 0, 207 rows, 153 s
+2026-12-24 23:22:33 pass 2/5: pool
+2026-12-24 23:22:53   gate cpu 3.19, 3.54: quiet
+2026-12-24 23:23:26   pool-patched_2.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:23:46   gate cpu 3.84, 5.02: quiet
+2026-12-24 23:24:20   pool_2.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:24:20 pass 2/5: ownership
+2026-12-24 23:24:40   gate cpu 4.38, 3.42: quiet
+2026-12-24 23:25:43   ownership_2.csv: exit 0, 72 rows, 38 s
+2026-12-24 23:25:43 pass 3/5: alias
+2026-12-24 23:26:03   gate cpu 4.13, 4.97: quiet
+2026-12-24 23:27:24   alias_3.csv: exit 0, 1140 rows, 56 s
+2026-12-24 23:27:24 pass 3/5: blocking
+2026-12-24 23:27:44   gate cpu 3.42, 3.74: quiet
+2026-12-24 23:30:01   blocking_3.csv: exit 0, 140 rows, 111 s
+2026-12-24 23:30:01 pass 3/5: fixup
+2026-12-24 23:30:21   gate cpu 4.04, 3.40: quiet
+2026-12-24 23:31:48   fixup_3.csv: exit 0, 54 rows, 62 s
+2026-12-24 23:31:48 pass 3/5: scratch
+2026-12-24 23:32:08   gate cpu 4.41, 4.28: quiet
+2026-12-24 23:37:55   scratch_3.csv: exit 0, 512 rows, 323 s
+2026-12-24 23:37:55 pass 3/5: params
+2026-12-24 23:38:15   gate cpu 4.38, 3.59: quiet
+2026-12-24 23:41:26   params_3.csv: exit 0, 207 rows, 166 s
+2026-12-24 23:41:26 pass 3/5: pool
+2026-12-24 23:41:46   gate cpu 5.09, 3.67: quiet
+2026-12-24 23:42:20   pool_3.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:42:40   gate cpu 3.91, 4.33: quiet
+2026-12-24 23:43:13   pool-patched_3.csv: exit 0, 18 rows, 9 s
+2026-12-24 23:43:13 pass 3/5: ownership
+2026-12-24 23:43:33   gate cpu 4.52, 4.10: quiet
+2026-12-24 23:44:33   ownership_3.csv: exit 0, 72 rows, 35 s
+2026-12-24 23:44:33 pass 4/5: alias
+2026-12-24 23:44:53   gate cpu 4.41, 4.27: quiet
+2026-12-24 23:56:22   alias_4.csv: exit 0, 1140 rows, 664 s
+2026-12-24 23:56:22 pass 4/5: blocking
+2026-12-24 23:56:42   gate cpu 3.44, 3.36: quiet
+2026-12-24 23:59:13   blocking_4.csv: exit 0, 140 rows, 127 s
+2026-12-24 23:59:13 pass 4/5: fixup
+2026-12-24 23:59:33   gate cpu 3.78, 3.58: quiet
+2026-12-25 00:00:22   fixup_4.csv: exit 0, 54 rows, 24 s
+2026-12-25 00:00:22 pass 4/5: scratch
+2026-12-25 00:00:42   gate cpu 4.62, 5.15: quiet
+2026-12-25 00:05:29   scratch_4.csv: exit 0, 512 rows, 261 s
+2026-12-25 00:05:29 pass 4/5: params
+2026-12-25 00:05:49   gate cpu 4.05, 6.13: quiet
+2026-12-25 00:09:17   params_4.csv: exit 0, 207 rows, 183 s
+2026-12-25 00:09:17 pass 4/5: pool
+2026-12-25 00:09:37   gate cpu 4.13, 4.59: quiet
+2026-12-25 00:10:11   pool-patched_4.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:10:31   gate cpu 3.73, 4.40: quiet
+2026-12-25 00:11:05   pool_4.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:11:05 pass 4/5: ownership
+2026-12-25 00:11:25   gate cpu 5.02, 4.92: quiet
+2026-12-25 00:12:28   ownership_4.csv: exit 0, 72 rows, 39 s
+2026-12-25 00:12:28 pass 5/5: alias
+2026-12-25 00:12:48   gate cpu 4.68, 3.50: quiet
+2026-12-25 00:23:25   alias_5.csv: exit 0, 1140 rows, 612 s
+2026-12-25 00:23:25 pass 5/5: blocking
+2026-12-25 00:23:45   gate cpu 4.21, 4.94: quiet
+2026-12-25 00:26:09   blocking_5.csv: exit 0, 140 rows, 119 s
+2026-12-25 00:26:09 pass 5/5: fixup
+2026-12-25 00:26:29   gate cpu 4.97, 4.87: quiet
+2026-12-25 00:27:43   fixup_5.csv: exit 0, 54 rows, 49 s
+2026-12-25 00:27:43 pass 5/5: scratch
+2026-12-25 00:28:03   gate cpu 4.00, 3.59: quiet
+2026-12-25 00:33:57   scratch_5.csv: exit 0, 512 rows, 330 s
+2026-12-25 00:33:57 pass 5/5: params
+2026-12-25 00:34:17   gate cpu 3.51, 4.11: quiet
+2026-12-25 00:37:20   params_5.csv: exit 0, 207 rows, 157 s
+2026-12-25 00:37:20 pass 5/5: pool
+2026-12-25 00:37:40   gate cpu 3.39, 5.20: quiet
+2026-12-25 00:38:13   pool_5.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:38:33   gate cpu 6.45, 4.72: quiet
+2026-12-25 00:39:07   pool-patched_5.csv: exit 0, 18 rows, 9 s
+2026-12-25 00:39:07 pass 5/5: ownership
+2026-12-25 00:39:27   gate cpu 4.16, 3.74: quiet
+2026-12-25 00:40:33   ownership_5.csv: exit 0, 72 rows, 41 s
+2026-12-25 00:40:34 report: results/report.md
+2026-12-25 00:40:34 RESULT: complete

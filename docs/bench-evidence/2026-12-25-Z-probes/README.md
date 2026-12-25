@@ -1,0 +1,61 @@
+# Placement probes on Z, 2026-12-24/25
+
+Asus TUF A16 (Zen 4, Windows 11), clang-cl 23.1.7, AVX-512, at `d3776c62`.
+Screen locked, display held on, no standby event from before the builds to
+the end of either run. Runbook and verdicts: `PLAN.md`, "Probe runbook".
+
+| Files | From |
+|---|---|
+| `report.md`, `machine.json`, `logs/run.txt`; the `fixup`, `scratch` and `params` CSVs and logs | the full run, 22:30–00:40 |
+| `report-repeat.md`, `machine-repeat.json`, `logs/run-repeat.txt`; the `alias`, `blocking`, `pool`, `pool-patched` and `ownership` CSVs and logs | the repeat of those modes, 00:40–02:10 |
+
+For the repeated modes read `report-repeat.md`; `report.md` shows them as the
+full run measured them. Cells whose passes differ by more than 10%:
+
+| Mode | Full run | Repeat |
+|---|---|---|
+| `alias` (P1) | 11% | 11% |
+| `blocking` (P2) | 13% | 0% |
+| `pool` / `pool-patched` (P5) | 28% / 28% | 17% / 22% |
+| `ownership` (P7) | 35% | 19% |
+
+The repeat changed no verdict.
+
+**A run before these is void.** It started at 20:24 and Modern Standby began at
+20:25:44, during its builds: the runner held the display on only after them,
+and counted events only from then, so it saw the exit alone. Both runs here ran
+the same runner inside a wrapper that held the display from the start and
+counted events over the whole time. The runner now does both itself.
+
+## The stack block's slow mode
+
+`buffered` cell-passes above 1.5× the cell's best pass, both runs together: 43
+of 3,040 (19 in the full run, 24 in the repeat), about 2.1× typically; the
+`forward` walk had 4 of 3,040, `backward` none. 39 of the 43 have the output
+2,048–2,304 bytes past the input. `buffered` puts its block half a page from
+the output, which at those offsets is just past the input, so the copy-in
+repeats F1's pattern. The cause is inferred, not tested. The report takes those
+offsets as unaliased controls and so cannot show it.
+
+## F1's period: 64 KiB of physical address
+
+`alias` found no slow library kernel, yet `strategy_profile` with
+`LIBSTATS_BENCH_OUT_OFFSET=64` against 2048 (VECTORIZED, 3 runs each,
+2026-12-25) still slowed Gaussian LogPDF 4.3× at 8,192 elements, 2.7× at
+16,384 and 3.8× at 32,768, and not at 1,024, 4,096 or 20,000. The slow page
+spacing repeats every 16 pages within some blocks and is irregular in others,
+at unchanged virtual spacing.
+
+`huge_pages.c` tests the explanation that physical address bits 0-15 decide: a
+2 MiB huge page is physically contiguous, so the slow spacings must be the
+multiples of 16 pages. Z's WSL2 guest, GCC 15.2, `-O3 -march=native`, output 64
+bytes past the input, 1,024 elements, spacings 2-99 from input pages 0 and 3:
+
+| Pages | Runs | Slow spacings |
+|---|---|---|
+| huge | 4 of 4 | 16, 32, 48, 64, 80, 96, from both input pages |
+| 4 KiB, scattered | 3 of 3 | 9-14 irregular ones, different in each run and from each input page |
+
+Agner Fog's microarchitecture manual (chapter 24.16) gives a multiple of 1,024
+bytes for Zen 4's false dependence and does not mention physical addresses.
+AMD's optimization guide (57647) could not be fetched.

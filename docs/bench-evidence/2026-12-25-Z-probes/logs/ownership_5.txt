@@ -1,0 +1,5 @@
+placement_probe ownership round 4, tier AVX-512
+pin placement (start): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (start): 5 spinners, level 1.04980 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.26855 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+pin placement (end): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (end): 5 spinners, level 1.04980 ns/step (tol 1.5%), 36 pinned cells, 10 retakes, 0 off the level after 3 tries; throughput level 0.26855 ns/step; 3 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
