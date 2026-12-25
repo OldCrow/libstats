@@ -49,17 +49,30 @@ processes; single cells reached 1.4-1.7×.
 
 ## Learned inputs in `params`
 
-`input-sets/`: one quick pass each of `params` with 4 and with 64 input sets
-(not records: shorter cells, no quiet gate). TruncatedNormal(0, 1, -2, 2) CDF,
-profiled inputs, ns by number of sets, three processes each: 9.1-9.2 at 1 and 2,
-9.4 at 4, 16.4-17.5 at 8, 17.8 at 16, 18.7 at 64. The `params` CSVs here used 4
-sets and are superseded.
+`params/` is the record: `5039bdba`, 09:37-10:19, five passes, 64 input sets, no
+standby event. The `params` CSVs beside this file used 4 sets and are superseded:
+the branch predictor learned them. TruncatedNormal(0, 1, -2, 2) CDF, profiled
+inputs, ns by number of sets, three processes each: 9.1-9.2 at 1, 9.2-9.3 at 2, 9.4 at 4,
+16.4-17.5 at 8, 17.8 at 16, 18.7 at 64.
 
 ## Unsteady `pool` and `ownership` cells
 
-`input-sets/retime.csv`: eight cells, six buffer pairs, five timings each, clock
-pinned. Columns: kernel, n, how, output gap, pair, round, median ns, fastest ns,
-latency and throughput reference.
+`retime/`: buffer pairs timed again and again, spaced as in P7, VECTORIZED cells
+pinned, no standby event. Columns: kernel, n, how, output gap, pair, round, median
+ns, fastest ns, latency and throughput reference.
+
+- `fixed_order.csv`, one process: Uniform PDF at 51,200 and 102,400 has pairs that
+  stay slow in all five rounds, up to 2×.
+- `random_order_1..3.csv`, three processes: no pair stays slow. Single timings
+  reach 2.3×, the fastest call within 3%. The first file's pattern is unexplained.
+
+Two tests of physical placement, calls back to back:
+
+- `page_colour.c` (WSL2, GCC 15.2): 12 buffer sets, slowest over fastest 1.08-1.16
+  at 20,480 elements in 4 KiB pages against 1.00 in huge pages; at most 1.04
+  against 1.01 at 51,200 and 102,400.
+- `recommit.cpp` (Windows): new physical pages under the same addresses move the
+  cost at most about 3%, apart from single timings up to 1.26×.
 
 ## F1's period: 64 KiB of physical address
 

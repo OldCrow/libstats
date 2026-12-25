@@ -1455,7 +1455,7 @@ point counts above 2× or below half the cost its row charges.
 | C (optional) | | | | | | – | – | – | |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
-| Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | rerun due |
+| Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 29 (`5039bdba`) |
 
 † More than a tenth of the mode's cells were unsteady in the run and again in
 its repeat (P1 11%, 7% without the stack block; P5 17%, 22% patched; P7 19%); the verdicts did not
@@ -1472,22 +1472,24 @@ block as far as possible from both buffers modulo 4 KiB, no offset stayed slow
 in all runs. So a block in step 4.4 must be placed against both. Rare 1.5×
 cells at any offset remain, cause unknown.
 
-**Z: `params` read branchy kernels too cheap** [DERIVED, 2026-12-25]. The probe
-cycled 4 input sets and Zen 4's branch predictor learned them. With 64 sets, 35
-of 207 cells cost over 15% more: Bernoulli CDF 1.28 to 5.27 ns, Exponential CDF
-2.55 to 6.5, TruncatedNormal CDF 9.3 to 18.5 (its unsteady row was a predictor
-at its limit). The probe now cycles 64. **Z's #353 column is void until
-`params` reruns**; a quick run gives 29 points out of band, not 37. The dispatch
-tables are not affected: `strategy_profile` redraws its inputs. A machine that ran
-`params` before this change reruns it: `--only params`.
+**Z: `params` read branchy kernels too cheap; rerun** [DERIVED, 2026-12-25].
+The probe cycled 4 input sets and Zen 4's branch predictor learned them. The
+rerun with 64 (`5039bdba`, five passes, 1 of 207 cells unsteady) charges 36 of
+207 cells over 15% more: Bernoulli CDF 1.28 to 5.28 ns, Exponential CDF 2.52 to
+6.53, TruncatedNormal CDF 9.6 to 18.6 (its unsteady row was a predictor at its
+limit). Points out of band: 29, not 37. The dispatch tables are not affected:
+`strategy_profile` redraws its inputs. A machine that ran `params` before
+`5039bdba` reruns it: `--only params`.
 
-**Z: why P5 and P7 are unsteady** [DERIVED, 2026-12-25]. Not the buffers: six
-buffer pairs agree within 3%, re-timed five times each. In a slow cell the
-typical call takes up to 1.4× longer while the fastest does not move, and the
-reference clock is normal in all but one: the short slow episodes that
-`sustained_timing.h` describes, source unknown. By fastest calls P7 has 3
-unsteady cells of 72, not 14, and F8 shows in the same kernels, so a third
-repeat would add nothing.
+**Z: why P5 and P7 are unsteady** [DERIVED, 2026-12-25]. Mostly sporadic slow
+spells, largest in the unpinned PARALLEL cells: the typical call takes up to 2.3×
+longer, the fastest barely moves and the reference clock is normal. Source
+unknown (`sustained_timing.h` describes the same episodes). Physical pages add
+8–16% at 20,480 elements under WSL2, gone in huge pages, and at most about 3%
+natively back to back. [OPEN] In one process of four, some buffer pairs stayed
+up to 2× slow through five fixed-order rounds; three random-order processes did
+not repeat it. By fastest calls P7 has 3 unsteady cells of 72, not 14, and F8
+shows in the same kernels, so a third repeat would add nothing.
 
 **Z: what F1 is** [DERIVED, 2026-12-25]. Zen 4 delays a load behind an earlier
 store when **bits 0–15 of their physical addresses** match, or nearly: the
@@ -1549,7 +1551,8 @@ predictions, not limits; a miss is worth a line in the machine's row.
   (cheap kernel below its work floor) and equals VECTORIZED, so they test
   nothing. F8 shows in 4 of the 6 others and would change one choice at the
   1.25× margin: Gaussian LogPDF at 256,000 (P÷V 0.70 to 0.88).
-- #353: wait for the rerun (above).
+- #353: of the 29 points, 14 are large parameters and 15 small or special
+  ones (Bernoulli, Binomial with n ≤ 5, NegBinomial r = 1, Geometric).
   TruncatedNormal CDF's profiled cost moved 26% between two runs.
 
 Where the programs differ from the audit's sketches [DERIVED]:

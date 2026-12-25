@@ -1,0 +1,30 @@
+2026-12-25 09:37:53 machine Z at 5039bdba, modes ['params']
+2026-12-25 09:39:26 built build: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-25 09:39:28 pass 1/5: params
+2026-12-25 09:39:48   gate cpu 4.94, 4.83: quiet
+2026-12-25 09:45:56   params_1.csv: exit 0, 207 rows, 342 s
+2026-12-25 09:45:56 pass 2/5: params
+2026-12-25 09:46:16   gate cpu 4.66, 5.10: quiet
+2026-12-25 09:50:21   params_2.csv: exit 0, 207 rows, 220 s
+2026-12-25 09:50:21 pass 3/5: params
+2026-12-25 09:50:41   gate cpu 5.69, 4.73: quiet
+2026-12-25 09:58:37   params_3.csv: exit 0, 207 rows, 452 s
+2026-12-25 09:58:37 pass 4/5: params
+2026-12-25 09:58:57   gate cpu 11.16, 16.63 over 8.0: waiting
+2026-12-25 09:59:37   gate cpu 14.02, 6.37 over 8.0: waiting
+2026-12-25 10:00:17   gate cpu 7.45, 9.82 over 8.0: waiting
+2026-12-25 10:00:57   gate cpu 14.25, 15.87 over 8.0: waiting
+2026-12-25 10:01:37   gate cpu 15.66, 9.07 over 8.0: waiting
+2026-12-25 10:02:17   gate cpu 6.70, 9.96 over 8.0: waiting
+2026-12-25 10:02:57   gate cpu 9.21, 20.14 over 8.0: waiting
+2026-12-25 10:03:37   gate cpu 13.97, 10.16 over 8.0: waiting
+2026-12-25 10:04:17   gate cpu 6.39, 9.85 over 8.0: waiting
+2026-12-25 10:04:57   gate cpu 9.75, 16.88 over 8.0: waiting
+2026-12-25 10:05:37   gate cpu 12.59, 4.99 over 8.0: waiting
+2026-12-25 10:06:17   gate cpu 6.25, 7.67: quiet
+2026-12-25 10:12:32   params_4.csv: exit 0, 207 rows, 349 s
+2026-12-25 10:12:32 pass 5/5: params
+2026-12-25 10:12:52   gate cpu 4.70, 4.49: quiet
+2026-12-25 10:19:18   params_5.csv: exit 0, 207 rows, 361 s
+2026-12-25 10:19:19 report: results/report.md
+2026-12-25 10:19:19 RESULT: complete
