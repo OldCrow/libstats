@@ -27,7 +27,19 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is ready to run.
+`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is under way.
+
+**Where each machine stands** (update your own column when you push; steps
+3, 4 and 6 are not per machine):
+
+| Step | Z | K | I | M | C (optional) |
+|---|---|---|---|---|---|
+| 1. Baseline | done | done | done | done | done |
+| 2. Probes ("Probe runbook") | done 2026-12-25 | **next** | **next** | **next** | when convenient |
+| Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
+| 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
+
+Step 3 waits for the probes on K, I and M, and step 4 for step 3.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -47,8 +59,9 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
    the bench fixes below and the same `src/` as Z's run.
    P6 (F7) belongs to #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
-   element gate (#307), what the bench charges for (F8, F11), and the
-   performance-measurement audit.
+   element gate (#307), and what the bench charges for (F8, F11). The
+   performance-measurement audit is done, its bench fixes with it ("After
+   the legs", 4).
 4. **Library changes, in this order.**
    1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
       path at n >= 257, the one place native and portable still differ.
@@ -226,7 +239,7 @@ T3: the distribution object's placement does not matter.
 The first round of legs (L1–L7) ran on all four machines in November
 2026. What is still to run is one sitting per machine, in the order Z, K,
 I, M ("Way ahead", step 5), by the "Step 7 runbook" under "Pool design —
-decided", with L1 and L2 as below and the #156 regression check. Each
+decided", with L1, L2 and L2b as below and the #156 regression check. Each
 machine writes only its own tier.
 
 "Changed 2026-11-22", cited by bundle manifests: from `8c55bfc` the
@@ -981,6 +994,24 @@ after `src/` is frozen, in the order Z, K, I, M. The rules and gotchas
 are under "Fleet legs for v3.0.0". Tiers: Z `kAvx512` (clang-cl, plus an
 AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 
+0. **Before any sitting:**
+   - "Way ahead" steps 2, 3 and 4 are done, `src/` is frozen and its CI is
+     green.
+   - **Trial capture on Z [OPEN; agreed, user, 2026-12-25]**, read before
+     any machine captures. It waits for nothing: any evening, display on,
+     nothing else running, `build-clangcl` up to date. spaced-v3 has only
+     been smoke-tested, on a machine in use.
+
+     ```powershell
+     .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -Smoke
+     ```
+
+     It is a trial, not a record (`-Smoke` keeps it out of `data\`). Read
+     from it: how many PARALLEL cells stay irregular after three tries
+     (43–65% had a median over 10% above the minimum before retakes; if most
+     still do, the retakes buy nothing: stop and decide first); its length,
+     for "Time" below; that the clock check says OK; how many cells are
+     `Coarse`.
 1. **Sync and build** Release at the frozen head. Configure prints `Code
    layout:` and the options: Z
    `/clang:-mbranches-within-32B-boundaries;/clang:-falign-loops=64`, I
@@ -996,9 +1027,10 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 
    Read under `<build>/profiles/dispatcher/`: `logs/run.txt` (gate,
    warm-up, `exit=0`, the governor on I, `caffeinated=1` on macOS),
-   `logs/noise_run1.txt`, `metadata.json`, and the pin lines. **I smokes
+   `logs/noise_run1.txt`, `metadata.json` (`timing_method` must say
+   `spaced-v3`), and the pin lines. **I smokes
    the spinner placement of `c06938a` first.**
-3. **L1, then L2** ("The steps").
+3. **L1, then L2 and L2b** ("The steps").
 4. **Layout check: passed on all four** (K 6 of 6 with the options and 0
    of 6 without; Z 7 of 7; I within 1.004–1.006×; M within 1.008×).
    Repeat it only if the layout options change: `ctest -R
@@ -1034,6 +1066,9 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    at least 6.10 ns) and I wakes 2 (at least 12.21). If a count changes,
    say so; the release documents state the result.
 9. **The #156 regression check** ("#156 — decided").
+10. **Record**: your status line ("Leg status") and your column in "Where
+    each machine stands"; commit the evidence and push. The next machine
+    pulls first.
 
 **Reading the clock check** (`logs/clock_check.txt`, both tools). It must
 say `OK: one clock across the runs`. Per run: off the level at most 1%,
@@ -1049,23 +1084,6 @@ retaken like the others, and a finer clock on Windows. Rebuild first: the
 capture stops on a stale program. Read the `multi-threaded cells` line of each
 run's log, and the rows `analyze_crossovers.py` lists as moving by more than
 2× between medians and minima.
-
-**Trial capture on Z [OPEN; agreed, user, 2026-12-25]:** one quiet run
-before step 5's captures; the probes on K, I and M do not wait for it.
-spaced-v3 has only been smoke-tested, on a machine in use. Any evening:
-display on, nothing else running, clang-cl build up to date:
-
-```powershell
-.\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -Smoke
-```
-
-It is a trial, not a record (`-Smoke` keeps it out of `data\`). Read from it:
-
-- how many PARALLEL cells stay irregular after three tries (43–65% had a
-  median over 10% above the minimum before retakes). If most still do, the
-  retakes buy nothing: stop and decide before the other machines capture;
-- the run's length, for the times below;
-- that the clock check says OK, and how many cells are `Coarse`.
 
 **spaced-v2** ("7c"; `scripts/PROFILING_METHOD.md`) [user, 2026-12-18/19]:
 a 2 ms gap, fresh inputs each gap up to 16,384 elements (a fixed input is
@@ -1084,9 +1102,9 @@ Uniform PDF, which kept the table's 500,000 because a 0.24 ns cost recorded
 to two decimals cannot decide 300,000.
 
 **Time** under spaced-v2: K's capture 3 h 48 min and A/B 2 h 21 min; M's
-2 h 52 min and 2 h 42 min. spaced-v3 takes longer, by as much as its
-PARALLEL retakes; the trial capture on Z will tell. Z's run was estimated at 46 minutes before
-spaced-v2; allow I and Z about 20% over their earlier captures.
+2 h 52 min and 2 h 42 min. Z's run was estimated at 46 minutes before
+spaced-v2; allow I and Z about 20% over their earlier captures. spaced-v3
+takes longer, by its PARALLEL retakes; the trial capture on Z will tell.
 
 **Deriving** [user, 2026-12-16; the "Dry-run derivation",
 `docs/bench-evidence/2026-12-16-step7-dry-derivation/`]
@@ -1364,16 +1382,24 @@ machine's probes five times behind the quiet gate, and writes a report with
 a verdict per probe. **No library code may change until the four machines
 have run**: they must measure the same `src/`.
 
+**Start from `57ce6d0a` or later**, with its CI run green (`gh run list
+--workflow ci.yml --branch dev/v3.0.0-corvus-adoption --limit 1`). Z ran at
+earlier commits: `src/` and `include/` are the same, and what the bench
+fixes changed for the probes is under "Z's `params` row stands", below.
+
 **Macs: expect minor corrections [user, 2026-12-24].** The probes were
-written on Z and smoke-tested there natively (clang-cl) and in its WSL2
-guest (GCC 15.2), 2026-12-24. Nothing has run on macOS or built with
+written on Z and smoke-tested there natively (clang-cl), again after the
+bench fixes (2026-12-25), and in its WSL2 guest (GCC 15.2, 2026-12-24; after
+the fixes a syntax check only). Nothing has run on macOS or built with
 AppleClang, so K, C and M may need small fixes to the probe tooling: a
 compiler flag or warning, the `top` or `sysctl` parsing, `caffeinate`, a
 path. **Such a fix is part of the setup, not a failed run or a finding.**
 
 - Find them with the smoke (step 3), before the timed run.
 - Fix only `scripts/probe_*.py`, `tools/bench/probes/` and the probe block
-  of `tools/CMakeLists.txt`. Never touch `src/`, `include/` or the limits in
+  of `tools/CMakeLists.txt`; and, only to make them compile,
+  `tools/bench/sustained_timing.h` and `profile_inputs.h`, which the probes
+  share with the capture. Never touch `src/`, `include/` or the limits in
   `probe_analyze.py`.
 - Commit and push the fix by itself before the timed run, which refuses a
   tree with uncommitted changes, and repeat the smoke. The next Mac pulls it.
@@ -1421,7 +1447,9 @@ The machines may run in any order, or at the same time.
    git pull --rebase
    ```
 
-3. **Smoke**, a few minutes, mostly the build. Use the machine's letter, and
+   Check the start point: `git merge-base --is-ancestor 57ce6d0a HEAD &&
+   echo ok`.
+3. **Smoke**: the build, then about five minutes on Z, most of it `params`. Use the machine's letter, and
    on Z `python` for `python3`. Expect 0 warnings and
    `RESULT: complete (smoke: no record)`; its numbers mean nothing.
 
@@ -1447,7 +1475,8 @@ The machines may run in any order, or at the same time.
    wrong tier is a finding: stop and report it. Change no library code. (Tooling
    fixes on a Mac: see the top of this runbook.)
 6. **Record and push.** Pull, copy the result without the build logs, fill
-   in the machine's row, commit both. In the row, give the report's bold
+   in the machine's row below and its column in "Where each machine stands"
+   ("Way ahead"), commit both. In the row, give the report's bold
    verdict and its worst ratio per probe, for example "F2 holds, 1.31×", and
    the commit from `machine.json`. Record what the report says; the user
    decides what follows from it. Replace K by the machine's letter. Run each
@@ -1459,7 +1488,7 @@ The machines may run in any order, or at the same time.
    mkdir -p $D/logs
    cp ~/libstats-probes/results/{*.csv,machine.json,report.md} $D/
    cp ~/libstats-probes/results/logs/{run,*_[0-9]}.txt $D/logs/
-   # now fill in the machine's row in PLAN.md
+   # now fill in the machine's row and its column in PLAN.md
    git add $D PLAN.md
    git commit -m "bench-evidence: placement probes on K"
    git push
