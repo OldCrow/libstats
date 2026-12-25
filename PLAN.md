@@ -27,13 +27,13 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done on Z and in CI.
+`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is next.
 
-1. **Baseline [done on Z and in CI, 2026-12-24].** `main` merged
-   (`0296770d`), corvus pinned at v1.3.0, the one-value wrappers replaced
-   by corvus's scalar forms, this file pruned. The proof on Z:
-   "corvus v1.3.0 is released". Next: K, I and M (C optional) run the
-   "Sweep runbook" there and push; the probes start after that.
+1. **Baseline [done on all five machines and in CI, 2026-12-24].**
+   `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
+   wrappers replaced by corvus's scalar forms, this file pruned. The pin
+   moved no result on any machine: "corvus v1.3.0 is released" and the
+   "Sweep runbook" table there. The probes can start.
    `corvus::limit_target` is not used in the library: it is process-wide
    and not thread-safe.
 2. **Probes** (placement audit §4). P2 on K; P1 on every machine; P3, P4,
@@ -107,7 +107,7 @@ to 3.0.0 is a release step.
 **In the tree:**
 - corvus is the special-function engine, found or fetched
   (`cmake/FindOrFetchCorvus.cmake`), pinned at v1.3.0; what the pin
-  means and who still owes the sweep: "corvus v1.3.0 is released".
+  means and each machine's sweep: "corvus v1.3.0 is released".
 - The pool design: #346 (`9bcafd9`), the WORK_STEALING removal #347
   (`8a20daf`), the 1.25× margin #348 (`f81f69a`), the two dependency
   floors #350 (`b16e7ad`) and #352 (`6d265a1`).
@@ -1283,11 +1283,12 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   convention (one harness for warm-up, the quiet gate, the throttling
   opt-out and the bundle layout) are candidates for the fleet repo.
 
-### corvus v1.3.0 is released: pinned [OPEN on K, I, M]
+### corvus v1.3.0 is released: pinned [done, 2026-12-24]
 
 Released 2026-12-24, signed tag `v1.3.0` on corvus `76dfd0d`. **v3.0.0 pins
 v1.3.0, not v1.2.1 [DECIDED, user, 2026-12-21].** Source: corvus's release
-notes and `PLAN.md`; only the proof on Z below is measured in libstats.
+notes and `PLAN.md`; only the proof on Z and the sweep table below are
+measured in libstats.
 
 **What moves**
 
@@ -1311,15 +1312,14 @@ correctness tests and 0 warnings on each; `simd_verification` 70 of 70
 (AVX-512). corvus came from an export of the tag; CI run 51646436123, all
 15 jobs green, is the first build through the pin itself.
 
-### Sweep runbook: the corvus v1.3.0 baseline [OPEN on K, I, M, C]
+### Sweep runbook: the corvus v1.3.0 baseline [done, 2026-12-24]
 
 Shows on each machine that the pin moved no result: `0296770d` (v1.2.1)
-against its child `538ba00f` (v1.3.0), with the machine's own compiler. K,
-I and M are owed, and **the probes ("Way ahead", step 2) wait for them
-[user, 2026-12-24]**. C is optional and holds nothing up, but runs the same
-steps as K. One `scripts/sweep_ab.sh` run does all of it: two worktrees,
-two Release builds, the correctness suite on the new one, four sweeps, the
-comparison. It fetches corvus from GitHub and ignores an installed one.
+against its child `538ba00f` (v1.3.0), with the machine's own compiler.
+**All five machines pass** (table below), so the probes ("Way ahead", step
+2), which waited for this [user, 2026-12-24], can start. One
+`scripts/sweep_ab.sh` run does all of it: two worktrees, two Release
+builds, the correctness suite on the new one, four sweeps, the comparison. It fetches corvus from GitHub and ignores an installed one.
 The machine need not be quiet; do not run it beside a timing run.
 Rehearsed in full on Z's WSL2 guest, 2026-12-24 (GCC 15.2, AVX-512): pass,
 140/140 tests, 11 minutes with `--jobs 6`; expect longer on the older
