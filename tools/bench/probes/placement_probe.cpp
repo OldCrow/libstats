@@ -691,7 +691,9 @@ void runParams(Probe& p) {
         "TruncatedNormal", "0;1;4;6", TruncatedNormalDistribution::create(0.0, 1.0, 4.0, 6.0)));
 
     constexpr std::size_t n = 4096;
-    constexpr std::size_t kSets = 4;  // used in turn, against learned branches
+    // Input sets used in turn. Zen 4's branch predictor learns 4 of them (Bernoulli CDF 1.3 ns
+    // against 5.3 with 64; TruncatedNormal CDF 9.3 against 18.5, 2026-12-25).
+    constexpr std::size_t kSets = 64;
     const auto budget = shortBudget(0.4);
     for (const Family& family : families)
         for (std::size_t i = 0; i < family.cases.size(); ++i) {
@@ -717,7 +719,7 @@ void runParams(Probe& p) {
                                     return bench_timing::timeCell(
                                         [&] {
                                             const std::size_t at = n * ((*next)++ % kSets);
-                                            f(b->in().subspan(at, n), b->out().subspan(at, n),
+                                            f(b->in().subspan(at, n), b->out().first(n),
                                               kVectorized);
                                         },
                                         budget);

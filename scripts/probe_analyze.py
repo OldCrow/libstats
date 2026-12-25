@@ -147,6 +147,11 @@ def blocking(cells):
     for (case, op, n), arms in sorted(groups.items()):
         whole = middle(arms[0])
         row = [f"{case} {op}", n, f"{whole:.3f}"]
+        free = ""
+        if 1024 in arms and 512 in arms:
+            # Cost = c + call/block, so blocks of 1,024 and 512 give c, the cost without calls.
+            large, small = middle(arms[1024]), middle(arms[512])
+            free = f"{whole / (2 * large - small):.2f}× ({(small - large) * 1024:.0f})"
         for block in (1024, 512):
             if block not in arms:
                 row.append("")
@@ -159,8 +164,9 @@ def blocking(cells):
                     gains.append((ratio, f"{case} {op} at {n}"))
                 if ratio < 1 / MATTERS:
                     losses.append((ratio, f"{case} {op} at {n}"))
-        rows.append(row)
-    table(["kernel", "n", "whole, ns", "gain from blocks of 1,024", "of 512"], rows)
+        rows.append(row + [free])
+    table(["kernel", "n", "whole, ns", "gain from blocks of 1,024", "of 512",
+           "without the calls (ns per call)"], rows)
     if gains:
         print(f"**F2 holds here**: blocks of 1,024 beat the whole call in every pass in {len(gains)} "
               f"cells above 32,768 elements; best {max(gains)[1]}, {max(gains)[0]:.2f}×.")
@@ -170,7 +176,8 @@ def blocking(cells):
     if losses:
         print(f"Blocks lose in {len(losses)} cells; worst {min(losses)[1]}, {min(losses)[0]:.2f}×.")
     print("LogNormal already works in blocks and is the control. Each block pays one dispatch, "
-          "so a library loop would gain slightly more than this.\n")
+          "so a library loop would gain more: the last column estimates it from the two block "
+          "sizes. Read it against the control's; the verdict uses the measured gain.\n")
 
 
 def fixup(cells):
@@ -315,6 +322,10 @@ def main():
             # A slow cell depends on the physical pages each pass gets; the controls do not.
             mode = "pages (controls)"
             group = {key: p for key, p in group.items() if key[4].endswith("-control")}
+        if mode == "alias":
+            # The stack block's page against the input's differs between passes too.
+            mode = "alias (without buffered)"
+            group = {key: p for key, p in group.items() if key[4] != "buffered"}
         loose = sum((max(p) - min(p)) / middle(p) > QUIET_SPREAD for p in group.values())
         rows.append([mode, len(group), min(len(p) for p in group.values()),
                      f"{loose} ({100 * loose / len(group):.0f}%)"])

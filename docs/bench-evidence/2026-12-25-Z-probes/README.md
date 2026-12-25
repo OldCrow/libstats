@@ -30,12 +30,36 @@ counted events over the whole time. The runner now does both itself.
 ## The stack block's slow mode
 
 `buffered` cell-passes above 1.5× the cell's best pass, both runs together: 43
-of 3,040 (19 in the full run, 24 in the repeat), about 2.1× typically; the
-`forward` walk had 4 of 3,040, `backward` none. 39 of the 43 have the output
-2,048–2,304 bytes past the input. `buffered` puts its block half a page from
-the output, which at those offsets is just past the input, so the copy-in
-repeats F1's pattern. The cause is inferred, not tested. The report takes those
-offsets as unaliased controls and so cannot show it.
+of 3,040, about 2.1× typically, 39 of them with the output 2,048-2,304 bytes
+past the input. `stack_walk.cpp` calls the probe's own function (AVX-512 build)
+with the input on 64 successive pages. With the input 16 bytes off a line, slow
+pages (above 1.3×) in four processes, output 2,112 bytes past the input:
+
+| Process | Slow input pages | Worst |
+|---|---|---|
+| 1 | 0 1 7 8 23 24 39 40 58 59 | 2.22× |
+| 2 | 19 20 35 36 51 52 | 2.23× |
+| 3 | 22 23 38 39 54 55 57 | 2.19× |
+| 4 | 20 21 36 37 52 53 | 2.19× |
+
+The runs of 16 pages are F1's period. At 1,024 and 3,072 bytes past the input at
+most one page was slow. With the block placed as far as possible from both
+buffers modulo 4 KiB (`block_place.cpp`), no offset was slow in all three
+processes; single cells reached 1.4-1.7×.
+
+## Learned inputs in `params`
+
+`input-sets/`: one quick pass each of `params` with 4 and with 64 input sets
+(not records: shorter cells, no quiet gate). TruncatedNormal(0, 1, -2, 2) CDF,
+profiled inputs, ns by number of sets, three processes each: 9.1-9.2 at 1 and 2,
+9.4 at 4, 16.4-17.5 at 8, 17.8 at 16, 18.7 at 64. The `params` CSVs here used 4
+sets and are superseded.
+
+## Unsteady `pool` and `ownership` cells
+
+`input-sets/retime.csv`: eight cells, six buffer pairs, five timings each, clock
+pinned. Columns: kernel, n, how, output gap, pair, round, median ns, fastest ns,
+latency and throughput reference.
 
 ## F1's period: 64 KiB of physical address
 

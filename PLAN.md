@@ -1406,7 +1406,7 @@ The machines may run in any order, or at the same time.
    `RESULT: incomplete`, start again with a new `--out`.
 5. **Read `~/libstats-probes/results/report.md`.** Its last section counts
    the cells whose passes differ by more than 10%: if they are more than a
-   tenth of a mode (`pages`: of its controls), the machine was not quiet; repeat that mode with
+   tenth of a mode (`pages`: of its controls; `alias`: without `buffered`), the machine was not quiet; repeat that mode with
    `--only <mode>` and a new `--out`, and in step 6 take that mode's files
    from the repeat, whose own `report.md` goes in as `report-<mode>.md`.
    Modes: `alias` and `pages` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
@@ -1455,21 +1455,39 @@ point counts above 2× or below half the cost its row charges.
 | C (optional) | | | | | | – | – | – | |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
-| Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 37 |
+| Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | rerun due |
 
 † More than a tenth of the mode's cells were unsteady in the run and again in
-its repeat (P1 11%, P5 17% and 22% patched, P7 19%); the verdicts did not
+its repeat (P1 11%, 7% without the stack block; P5 17%, 22% patched; P7 19%); the verdicts did not
 change. Not repeated a third time.
 
-**Z: the stack block has a slow mode the report does not show** [DERIVED,
-2026-12-25]. In 43 of 3,040 cell-passes P1's `buffered` walk ran more than
-1.5× slower than the cell's best, about 2.1× typically, 39 of them with the
-output 2,048–2,304 bytes past the input. The probe puts its block half a page
-from the output, so there the block lies just past the input: the copy-in then
-has F1's own pattern. That cause is inferred from the offsets, not tested. The
-report uses those offsets as its controls, so its "1.00× through a stack block"
-does not clear that remedy for step 4.4. Evidence:
-`docs/bench-evidence/2026-12-25-Z-probes/README.md`.
+**Z: a stack block needs a place clear of both buffers** [DERIVED,
+2026-12-25]. P1's `buffered` walk sometimes ran about 2.1× slow, which its
+report does not show. Cause, tested with the probe's own function in four
+processes: its block sits half a page from the output, so with the output
+2,096–2,304 bytes past the input the block lies just past the *input*, and the
+copy-in has F1's pattern (2.2–2.4×, input 16 bytes off; a vector-loop copy
+1.6–2.0× at either alignment). The slow input pages repeat every 16. With the
+block as far as possible from both buffers modulo 4 KiB, no offset stayed slow
+in all runs. So a block in step 4.4 must be placed against both. Rare 1.5×
+cells at any offset remain, cause unknown.
+
+**Z: `params` read branchy kernels too cheap** [DERIVED, 2026-12-25]. The probe
+cycled 4 input sets and Zen 4's branch predictor learned them. With 64 sets, 35
+of 207 cells cost over 15% more: Bernoulli CDF 1.28 to 5.27 ns, Exponential CDF
+2.55 to 6.5, TruncatedNormal CDF 9.3 to 18.5 (its unsteady row was a predictor
+at its limit). The probe now cycles 64. **Z's #353 column is void until
+`params` reruns**; a quick run gives 29 points out of band, not 37. The dispatch
+tables are not affected: `strategy_profile` redraws its inputs. A machine that ran
+`params` before this change reruns it: `--only params`.
+
+**Z: why P5 and P7 are unsteady** [DERIVED, 2026-12-25]. Not the buffers: six
+buffer pairs agree within 3%, re-timed five times each. In a slow cell the
+typical call takes up to 1.4× longer while the fastest does not move, and the
+reference clock is normal in all but one: the short slow episodes that
+`sustained_timing.h` describes, source unknown. By fastest calls P7 has 3
+unsteady cells of 72, not 14, and F8 shows in the same kernels, so a third
+repeat would add nothing.
 
 **Z: what F1 is** [DERIVED, 2026-12-25]. Zen 4 delays a load behind an earlier
 store when **bits 0–15 of their physical addresses** match, or nearly: the
@@ -1495,21 +1513,43 @@ pages. It hits 1,024 elements as hard as 32,768. Consequences:
   predictor (§2.6.2.3) hashes the linear address, which cannot tell huge pages
   from small ones at the same linear spacing, so it is not the cause.
 
+**K, C and I: what Intel's guides predict** [DERIVED, 2026-12-25, written before
+those machines ran]. Sources: Intel's Optimization Reference Manual, volume 1
+(248966-051) and volume 2 (356477-051, Sandy and Ivy Bridge). These are
+predictions, not limits; a miss is worth a line in the machine's row.
+- F1 (vol. 1 §15.8): a load and an earlier store conflict on *linear* bits 5–11,
+  so the period is 4 KiB and the physical pages do not matter. Expect every page
+  spacing to be slow alike, `alias` to show what `pages` shows, and the same
+  offsets slow in every pass. A penalty is about 5 cycles, and more for a load
+  that spans two cache lines, which may wait for the store to commit: expect the
+  worst ratios 16 bytes off (`shift16`).
+- Stack block: the probe's block is then just past the input whenever the output
+  is 2,096–2,304 past it, so expect `buffered` slow there in every pass. That is
+  the block's place, not a fault of the remedy (see Z above).
+- F9 (vol. 1 §15.6.3): align stores before loads, as on Z. A store that splits a
+  page costs about 150 cycles in that guide; Skylake cut only the *load* split,
+  from 100 cycles to 5 (§2.7.3).
+- I only (vol. 2 §2.1.5; vol. 1 §15.7, §3.6.1.3): stores drain at 16 bytes a
+  cycle; 32-byte loads that are not 32-byte aligned wait for all earlier store
+  addresses; 32-byte loads can lose to 16-byte ones beyond L1; loads can meet
+  bank conflicts. Expect a larger F9 than on K, and a possible gain from blocks
+  (F2) that K does not share. Haswell and later have no bank conflicts or line
+  replacement cost, so K and C should not show these.
+
 **Z: how to read the verdicts** [DERIVED, 2026-12-25; review with the user].
 - F9: the output's alignment matters, not the input's (AMD 57647 §2.6.2:
   stores write in 32-byte units; a misaligned one takes two cycles). With the output on a
   32-byte boundary a misaligned input costs 3–8%; with it off, Gaussian
   LogPDF 32%, Laplace 27%, Uniform CDF 5%.
 - F2: each block pays 15–70 ns for its call, which hides part of the gain.
-  Extrapolated without it: Exponential about 1.3×, Laplace 1.15–1.18×, no real
-  losses, but the control reads 1.09× too. Read K's P2 the same way; the
-  agreed bound stays the verdict.
+  The report's last P2 column estimates the gain without it: Exponential about
+  1.3×, Laplace 1.15–1.18×, no real losses, but the control reads 1.09× too.
+  Read K's P2 with it; the agreed bound stays the verdict.
 - F8, F6: in 6 of P7's 12 cells and 8 of P5's 18, PARALLEL wakes no helper
   (cheap kernel below its work floor) and equals VECTORIZED, so they test
   nothing. F8 shows in 4 of the 6 others and would change one choice at the
   1.25× margin: Gaussian LogPDF at 256,000 (P÷V 0.70 to 0.88).
-- #353: 21 of the 37 points are a step at large parameters, 14 small or
-  special ones (Bernoulli, Geometric), 2 the bench's own inputs (F11).
+- #353: wait for the rerun (above).
   TruncatedNormal CDF's profiled cost moved 26% between two runs.
 
 Where the programs differ from the audit's sketches [DERIVED]:
