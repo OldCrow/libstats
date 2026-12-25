@@ -1319,7 +1319,8 @@ against its child `538ba00f` (v1.3.0), with the machine's own compiler.
 **All five machines pass** (table below), so the probes ("Way ahead", step
 2), which waited for this [user, 2026-12-24], can start. One
 `scripts/sweep_ab.sh` run does all of it: two worktrees, two Release
-builds, the correctness suite on the new one, four sweeps, the comparison. It fetches corvus from GitHub and ignores an installed one.
+builds, the correctness suite on the new one, four sweeps, the
+comparison. It fetches corvus from GitHub and ignores an installed one.
 The machine need not be quiet; do not run it beside a timing run.
 Rehearsed in full on Z's WSL2 guest, 2026-12-24 (GCC 15.2, AVX-512): pass,
 140/140 tests, 11 minutes with `--jobs 6`; expect longer on the older
@@ -1381,14 +1382,20 @@ machines. The comparison was shown to fail on one changed bit.
 
 | Machine | Date | Compiler | Tests | Fixed: rows, sha256 | Off-grid: rows, sha256 | Result |
 |---|---|---|---|---|---|---|
-| Z | 2026-12-24 | clang-cl 23.1.7, cl.exe 19.52 | 144/144 | above | above | pass |
+| Z | 2026-12-24 | clang-cl 23.1.7, AVX-512 | 144/144 | 26,884, `43b81067463e` | 11,398, `f83242f3a26a` | pass |
+| Z | 2026-12-24 | clang-cl 23.1.7, capped at AVX2 | 144/144 | 26,884, `1de898c89549` | 11,398, `585a4f2b0037` | pass |
+| Z | 2026-12-24 | cl.exe 19.52 | 144/144 | 26,884, `e68673958958` | 11,398, `84d82d190694` | pass |
 | K | 2026-12-24 | AppleClang 15.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 | I | 2026-12-24 | GCC 13.3.0 | 140/140 | 26,884, `9cb9306d736e` | 11,398, `e5a67e94b0a4` | pass |
 | M | 2026-12-24 | AppleClang 21.0.0 | 140/140 | 26,884, `bc809742f142` | 11,398, `a304d14471b0` | pass |
 | C | 2026-12-24 | AppleClang 21.0.0 | 140/140 | 26,884, `0a70f5453fcb` | 11,398, `838807369baf` | pass |
 
-The hashes identify a sweep; they need not match between machines, because
-compilers and math libraries differ in the last bits.
+The row counts here include the sweep's header and comment lines (2 and
+9), so they are the 26,882 and 11,389 data rows of the proof on Z. The
+hashes identify a sweep; they need not match between machines, because
+compilers and math libraries differ in the last bits. K's and C's do
+match [DERIVED]: AppleClang 15 on Kaby Lake and AppleClang 21 on Coffee
+Lake give the same bits in every row.
 
 **New, and optional: capping a system corvus**
 
