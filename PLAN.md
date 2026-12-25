@@ -1327,9 +1327,25 @@ correctness tests and 0 warnings on each; `simd_verification` 70 of 70
 `tools/bench/probes/placement_probe` (Release), checks it, runs the
 machine's probes five times behind the quiet gate, and writes a report with
 a verdict per probe. **No library code may change until the four machines
-have run**: they must measure the same `src/`. Smoke-tested on Z (clang-cl)
-and on its WSL2 guest (GCC 15.2), 2026-12-24; the macOS branches of the
-script have not been run, so the smoke in step 3 matters most there.
+have run**: they must measure the same `src/`.
+
+**Macs: expect minor corrections [user, 2026-12-24].** The probes were
+written on Z and smoke-tested there natively (clang-cl) and in its WSL2
+guest (GCC 15.2), 2026-12-24. Nothing has run on macOS or built with
+AppleClang, so K, C and M may need small fixes to the probe tooling: a
+compiler flag or warning, the `top` or `sysctl` parsing, `caffeinate`, a
+path. **Such a fix is part of the setup, not a failed run or a finding.**
+
+- Find them with the smoke (step 3), before the timed run.
+- Fix only `scripts/probe_*.py`, `tools/bench/probes/` and the probe block
+  of `tools/CMakeLists.txt`. Never touch `src/`, `include/` or the limits in
+  `probe_analyze.py`.
+- Commit and push the fix by itself before the timed run, which refuses a
+  tree with uncommitted changes, and repeat the smoke. The next Mac pulls it.
+- If the fix changes what is timed (a loop, a case, a cell's length, the
+  gate), stop and ask first: the machines must stay comparable.
+- Still findings: a self-test that computes wrong values, a wrong tier, or
+  an error or warning in the library's own code.
 
 | Machine | Probes | Gate | Time (estimate) |
 |---|---|---|---|
@@ -1391,7 +1407,8 @@ The machines may run in any order, or at the same time.
    from the repeat, whose own `report.md` goes in as `report-<mode>.md`.
    Modes: `alias` P1, `blocking` P2, `fixup` P3, `scratch` P4, `pool` P5,
    `ownership` P7, `params` #353. A failed self-test, a warning or a
-   wrong tier is a finding: stop and report it. Change no code.
+   wrong tier is a finding: stop and report it. Change no library code. (Tooling
+   fixes on a Mac: see the top of this runbook.)
 6. **Record and push.** Pull, copy the result without the build logs, fill
    in the machine's row, commit both. In the row, give the report's bold
    verdict and its worst ratio per probe, for example "F2 holds, 1.31×", and
