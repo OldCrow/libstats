@@ -69,14 +69,23 @@ def gap_us(path):
     return 0.0
 
 
-def load(path):
-    """-> {(dist, op): {size: {strategy: median_us}}}"""
+def load(path, column="MedianTime_us"):
+    """-> {(dist, op): {size: {strategy: time_us}}}, from the CSV's `column`"""
     d = defaultdict(lambda: defaultdict(dict))
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             d[(row["Distribution"], row["Operation"])][int(row["BatchSize"])][
-                row["Strategy"]] = float(row["MedianTime_us"])
+                row["Strategy"]] = float(row[column])
     return d
+
+
+def has_minima(paths):
+    """Whether every CSV carries MinTime_us (added 2026-11-22, #320)."""
+    for path in paths:
+        with open(path, newline="", encoding="utf-8") as f:
+            if "MinTime_us" not in (csv.DictReader(f).fieldnames or []):
+                return False
+    return True
 
 
 def parallel_wins(vectorized, parallel, margin=1.0):
@@ -222,6 +231,22 @@ def render(rows, grid, nruns, table=None):
     return "\n".join(out)
 
 
+def moved_by_minima(rows, min_rows):
+    """Rows whose candidate from the cells' minima is more than SPREAD_LIMIT away from the one from
+    their medians: interference, or a real spread, decides that row.
+    -> [(dist, op, by_median, by_min)]"""
+    by_min = {(d, o): c for d, o, _, c in min_rows}
+    out = []
+    for dist, op, _, cand in rows:
+        other = by_min.get((dist, op))
+        if other is None or other == cand:
+            continue
+        a, b = (INF if x == NEVER else x for x in (cand, other))
+        if max(a, b) == INF or max(a, b) / min(a, b) > SPREAD_LIMIT:
+            out.append((dist, op, cand, other))
+    return out
+
+
 def self_test():
     def mk(**per_size):
         # keys "sN" -> size N; values (VECTORIZED, PARALLEL) times
@@ -258,6 +283,10 @@ def self_test():
     grid = [64, 128, 256, 512]
     assert within_one_step(grid, 128, 256) and not within_one_step(grid, 64, 256)
     assert within_one_step(grid, NEVER, NEVER) and not within_one_step(grid, 64, NEVER)
+    # medians against minima: more than 2x apart, or NEVER on one side only
+    med = [("A", "PDF", [], 4096), ("B", "PDF", [], 4096), ("C", "PDF", [], NEVER), ("D", "PDF", [], NEVER)]
+    low = [("A", "PDF", [], 2048), ("B", "PDF", [], 1024), ("C", "PDF", [], 4096), ("D", "PDF", [], NEVER)]
+    assert moved_by_minima(med, low) == [("B", "PDF", 4096, 1024), ("C", "PDF", NEVER, 4096)]
     # end to end render on synthetic rows
     rows = [("X", "PDF", [128, 256, 128], candidate([128, 256, 128]))]
     assert rows[0][3] == 128
@@ -293,6 +322,13 @@ def main():
     print("margin %g; capture gap %s us" % (a.margin, "/".join("%g" % g for g in gaps)))
     table = parse_table(a.header, a.table) if a.table else None
     print(render(rows, grid, len(runs), table))
+    moved = moved_by_minima(rows, analyze([load(p, "MinTime_us") for p in files], a.margin)[0]) if has_minima(files) else None
+    if moved is None:
+        print("\nminima: not in this capture")
+    else:
+        print("\n%d of %d rows move by more than %gx when read from minima instead of medians:" % (len(moved), len(rows), SPREAD_LIMIT))
+        for dist, op, by_median, by_min in moved:
+            print("  %-18s%-8s median %-8s min %s" % (dist, op, by_median, by_min))
 
 
 if __name__ == "__main__":

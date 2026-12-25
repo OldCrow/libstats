@@ -96,9 +96,13 @@ if ($Dirty -gt 0 -and -not $AllowDirty) {
     Write-Error "The tree has $Dirty uncommitted tracked change(s); the bundle would not match a commit. Commit, or pass -AllowDirty."
     exit 1
 }
-$CodeCommit = ([string](git -C $ProjectRoot log -1 --format=%cI -- src include cmake CMakeLists.txt tools/CMakeLists.txt tools/strategy_profile.cpp tools/bench/sustained_timing.h)).Trim()
-if ($CodeCommit -and (Get-Item $StrategyProfile).LastWriteTime -lt (Get-Date $CodeCommit)) {
-    Write-Warning "strategy_profile.exe is older than the last commit to the sources it is built from: rebuild."
+# File times, not commit times: committing after a build does not make the build stale, a pull does.
+$Newest = git -C $ProjectRoot ls-files -- src include tools/strategy_profile.cpp tools/tool_utils.h 'tools/bench/*.h' |
+    ForEach-Object { Get-Item (Join-Path $ProjectRoot $_) -ErrorAction SilentlyContinue } |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($Newest -and (Get-Item $StrategyProfile).LastWriteTime -lt $Newest.LastWriteTime) {
+    $msg = "strategy_profile.exe is older than $($Newest.FullName): rebuild it."
+    if ($AllowDirty) { Write-Warning $msg } else { Write-Error "$msg (-AllowDirty measures it anyway.)"; exit 1 }
 }
 
 $Arch = switch ($env:PROCESSOR_ARCHITECTURE) { 'AMD64' { 'x86_64' } 'ARM64' { 'arm64' } default { $env:PROCESSOR_ARCHITECTURE.ToLower() } }
@@ -250,6 +254,11 @@ if (-not $cpu) {
 }
 $os = Get-CimRetry Win32_OperatingSystem
 if (-not $os) { $os = [pscustomobject]@{ Caption = 'Windows'; Version = [Environment]::OSVersion.Version.ToString() } }
+# What the program says it did, not what this script assumes.
+$Run1Log = Get-Content (Join-Path $LogDir 'strategy_profile_run1.txt') -ErrorAction SilentlyContinue
+$TimingMethod = $Run1Log | ForEach-Object { if ($_ -match '^Timing method: (\S+)') { $Matches[1] } } | Select-Object -First 1
+$Placement = $Run1Log | ForEach-Object { if ($_ -match '^pin placement \(start\): (.*)') { $Matches[1] } } | Select-Object -First 1
+if (-not $TimingMethod) { $TimingMethod = 'unknown' }
 $meta = [ordered]@{
     captured_at_utc  = $Stamp
     run_id           = $RunId
@@ -262,7 +271,8 @@ $meta = [ordered]@{
     build_dir        = $BuildDir -replace '\\', '/'
     build_type       = $BuildType
     cxx_compiler     = $CxxCompiler
-    timing_method    = 'sustained-v1'
+    timing_method    = $TimingMethod
+    core_placement   = [string]$Placement
     gap_us           = $GapUs
     include_large    = $Large.IsPresent
     warmup_s         = $WarmupSec

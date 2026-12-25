@@ -53,7 +53,16 @@
 // to about 100 ms, with or without the pin; the throughput reference rises during many of them,
 // so something shares the measuring core, cause unknown (2026-12-18). When an episode covers
 // most of a cell, its median moves and its minimum does not: a single-threaded cell whose median
-// exceeds its minimum by more than 10% is retaken, pin or no pin.
+// exceeds its minimum by more than 10% is retaken, pin or no pin. Multi-threaded cells are retaken
+// and counted by the same test since 2026-12-25: they are compared with the single-threaded ones,
+// and 43-65% of them had a median more than 10% above their minimum.
+//
+// The clock's step. steady_clock ticks every 100 ns on Windows and about 42 ns on Apple silicon. A
+// spaced cell times one call, so a small batch read a few ticks, and one throughput-reference
+// sample on Z lasts 11 ticks: one tick is 9% of it, against the pin's 1.5% tolerance. nowNs()
+// therefore reads the CPU's cycle counter on Windows x64. Where a cell's median is still under
+// kCoarseSteps steps, it reports the mean of the middle half of its calls, which resolves less
+// than a step, and CellTiming::coarse says so.
 //
 // What a spaced gap holds (2026-12-19; docs/bench-evidence/2026-12-19-k-spaced-cell-bimodality).
 // After about 0.7 ms with no 256-bit instruction, Skylake-family cores power down the upper half
@@ -68,8 +77,8 @@
 //   LIBSTATS_BENCH_CELL_WARMUP_SECONDS (default 0.15), LIBSTATS_BENCH_CELL_SECONDS (default 0.25).
 //   LIBSTATS_BENCH_VECTOR_WARM_US: vector work at the end of each spaced gap (default 100; 0 =
 //   off). It runs only after the caller's enableVectorWarm(true), on a host with AVX.
-//   LIBSTATS_BENCH_REFILL_MAX: the largest batch whose inputs are redrawn each gap (default
-//   16384; larger batches exceed what the predictor can learn).
+//   LIBSTATS_BENCH_REFILL_MAX: the largest batch whose inputs change in each gap (default: no
+//   limit; 16384 until 2026-12-25; 0 = off, to measure repeated inputs on purpose).
 //   LIBSTATS_BENCH_PIN_SPINNERS: spinner threads for the clock pin (0 = off; default: the
 //   caller's choice, see pinSpinnersFromEnv).
 #pragma once
@@ -100,6 +109,10 @@
     #endif
     #include <cstring>
     #include <windows.h>
+    #if defined(_MSC_VER) && defined(_M_X64)
+        #include <intrin.h>
+        #define LIBSTATS_BENCH_HAS_TSC 1
+    #endif
 #elif defined(__linux__)
     #include <pthread.h>
     #include <sched.h>
@@ -170,6 +183,66 @@ inline CellBudget cellBudgetFromEnv() {
     return b;
 }
 
+#ifdef LIBSTATS_BENCH_HAS_TSC
+/// Nanoseconds per time-stamp-counter tick, or 0 when the counter does not run at a constant rate
+/// (CPUID 80000007H, EDX bit 8). Calibrated once against steady_clock over 50 ms: 2 parts in 10^6.
+inline double tscNsPerTick() {
+    static const double ns = [] {
+        int r[4] = {};
+        __cpuid(r, static_cast<int>(0x80000000U));
+        if (static_cast<unsigned>(r[0]) < 0x80000007U)
+            return 0.0;
+        __cpuid(r, static_cast<int>(0x80000007U));
+        if ((r[3] & (1 << 8)) == 0)
+            return 0.0;
+        using clk = std::chrono::steady_clock;
+        const auto t0 = clk::now();
+        const unsigned __int64 c0 = __rdtsc();
+        auto t1 = t0;
+        while (t1 - t0 < std::chrono::milliseconds(50))
+            t1 = clk::now();
+        const unsigned __int64 c1 = __rdtsc();
+        return std::chrono::duration<double, std::nano>(t1 - t0).count() /
+               static_cast<double>(c1 - c0);
+    }();
+    return ns;
+}
+#endif
+
+/// Nanoseconds on the finest clock at hand; only differences mean anything (see the file comment).
+inline double nowNs() {
+#ifdef LIBSTATS_BENCH_HAS_TSC
+    if (const double per_tick = tscNsPerTick(); per_tick > 0.0) {
+        _mm_lfence();  // earlier work has finished, and later work has not begun
+        const unsigned __int64 c = __rdtsc();
+        _mm_lfence();
+        return static_cast<double>(c) * per_tick;
+    }
+#endif
+    return static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::steady_clock::now().time_since_epoch())
+                                   .count());
+}
+
+/// The smallest step nowNs() takes, the cost of reading it included.
+inline double clockStepNs() {
+    static const double step = [] {
+        double best = 1e9;
+        for (int i = 0; i < 1000; ++i) {
+            const double a = nowNs();
+            double b = nowNs();
+            while (b <= a)
+                b = nowNs();
+            best = (std::min)(best, b - a);
+        }
+        return best;
+    }();
+    return step;
+}
+
+/// Below this many clock steps a median is too coarse to use (see the file comment).
+inline constexpr double kCoarseSteps = 20.0;
+
 /// Per-call times in nanoseconds over the timed blocks.
 struct CellTiming {
     double median_ns = 0.0;     // median block
@@ -179,6 +252,9 @@ struct CellTiming {
     std::size_t blocks = 0;     // timed blocks
     double ref_step_ns = 0.0;   // median reference-clock sample: ns per step (see the file comment)
     double tput_step_ns = 0.0;  // median throughput-reference sample: ns per step (see tputStepNs)
+    bool coarse = false;        // median under kCoarseSteps clock steps: median_ns is a mean
+    int tries = 1;              // times the pin took the cell (ClockPin::time)
+    bool irregular = false;     // still irregular after the last try (ClockPin::regular)
 };
 
 /// Reference-clock steps per sample: about 6 us at 3.5 GHz, long against the clock read.
@@ -188,13 +264,12 @@ inline constexpr int kRefSteps = 4096;
 /// 64-bit multiply: about 5 cycles). Not an LCG: a compiler steps an affine recurrence several at
 /// a time (AppleClang 15 ran one at half a cycle a step), which a nonlinear step prevents.
 LIBSTATS_BENCH_REF_FN inline double refStepNs() {
-    using clk = std::chrono::steady_clock;
     static volatile std::uint64_t sink = 0;
     std::uint64_t a = sink | 1;
-    const auto t0 = clk::now();
+    const double t0 = nowNs();
     for (int i = 0; i < kRefSteps; ++i)
         a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
-    const double ns = std::chrono::duration<double, std::nano>(clk::now() - t0).count();
+    const double ns = nowNs() - t0;
     sink = a;
     return ns / kRefSteps;
 }
@@ -205,17 +280,16 @@ LIBSTATS_BENCH_REF_FN inline double refStepNs() {
 /// the multiplier busy, so a busy sibling slows them 1.4x (2026-12-18). The clock pin retakes a
 /// cell when either reference is off its level.
 LIBSTATS_BENCH_REF_FN inline double tputStepNs() {
-    using clk = std::chrono::steady_clock;
     static volatile std::uint64_t sink = 0;
     std::uint64_t a = sink | 1, b = a + 2, c = a + 4, d = a + 6;
-    const auto t0 = clk::now();
+    const double t0 = nowNs();
     for (int i = 0; i < kRefSteps / 4; ++i) {
         a = (a ^ (a >> 29)) * 0xbf58476d1ce4e5b9ULL;
         b = (b ^ (b >> 29)) * 0xbf58476d1ce4e5b9ULL;
         c = (c ^ (c >> 29)) * 0xbf58476d1ce4e5b9ULL;
         d = (d ^ (d >> 29)) * 0xbf58476d1ce4e5b9ULL;
     }
-    const double ns = std::chrono::duration<double, std::nano>(clk::now() - t0).count();
+    const double ns = nowNs() - t0;
     sink = a ^ b ^ c ^ d;
     return ns / kRefSteps;
 }
@@ -303,9 +377,10 @@ inline double envNumber(const char* name, double fallback) {
     return fallback;
 }
 
-/// The largest batch whose inputs a caller redraws in each spaced gap (see the file comment).
+/// The largest batch whose inputs a caller changes in each spaced gap (see the file comment).
+inline constexpr double kRefillNoLimit = 1e15;
 inline std::size_t refillMaxFromEnv() {
-    return static_cast<std::size_t>(envNumber("LIBSTATS_BENCH_REFILL_MAX", 16384.0));
+    return static_cast<std::size_t>(envNumber("LIBSTATS_BENCH_REFILL_MAX", kRefillNoLimit));
 }
 
 /// Set by the caller from the library's CPU detection; the warm-up needs AVX.
@@ -360,9 +435,15 @@ inline void vectorWarm(double us) {
 inline void reportGap(std::FILE* out, double gap_us, bool refills) {
     if (gap_us <= 0.0)
         return;
-    std::fprintf(out, "spaced gap: %.0f us; vector warm-up %.0f us; fresh inputs %s\n", gap_us,
-                 vectorWarmUs(),
-                 refills ? ("up to n = " + std::to_string(refillMaxFromEnv())).c_str() : "off");
+    const std::size_t limit = refillMaxFromEnv();
+    const std::string fresh = !refills || limit == 0 ? "off"
+                              : limit >= static_cast<std::size_t>(kRefillNoLimit)
+                                  ? "at every size"
+                                  : "up to n = " + std::to_string(limit);
+    std::fprintf(out,
+                 "spaced gap: %.0f us; vector warm-up %.0f us; fresh inputs %s; clock step %.1f "
+                 "ns\n",
+                 gap_us, vectorWarmUs(), fresh.c_str(), clockStepNs());
 }
 
 /// The default `between` for timeCellSpaced: nothing.
@@ -410,9 +491,9 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
     double total_ns = 0.0;
     for (const auto t0 = clk::now();
          call_ns.size() < kSpacedMinCalls || seconds(clk::now() - t0) < budget.timed_s;) {
-        const auto a = clk::now();
+        const double a = nowNs();
         f();
-        const double ns = std::chrono::duration<double, std::nano>(clk::now() - a).count();
+        const double ns = nowNs() - a;
         total_ns += ns;
         call_ns.push_back(ns);
         // The gap's first few us sample the references; the gap's length is unchanged.
@@ -430,6 +511,15 @@ CellTiming timeCellSpaced(F&& f, double gap_us, const CellBudget& budget = cellB
     std::nth_element(call_ns.begin(), call_ns.begin() + static_cast<std::ptrdiff_t>(out.blocks / 2),
                      call_ns.end());
     out.median_ns = call_ns[out.blocks / 2];
+    if (out.median_ns < kCoarseSteps * clockStepNs()) {
+        out.coarse = true;
+        std::sort(call_ns.begin(), call_ns.end());
+        const std::size_t lo = out.blocks / 4, hi = out.blocks - lo;
+        double sum = 0.0;
+        for (std::size_t i = lo; i < hi; ++i)
+            sum += call_ns[i];
+        out.median_ns = sum / static_cast<double>(hi - lo);
+    }
     out.ref_step_ns = medianOf(ref_ns);
     out.tput_step_ns = medianOf(tput_ns);
     return out;
@@ -682,6 +772,7 @@ class ClockPin {
     std::size_t levelWaitTimeouts() const { return level_wait_timeouts_; }
     double levelWaitSeconds() const { return level_wait_s_; }
     std::size_t pinnedCells() const { return pinned_cells_; }
+    std::size_t multiIrregular() const { return multi_irregular_; }
 
     /// Spinners busy (true) or parked (false). Returns once every spinner is in that state.
     /// The measuring thread is placed (held, true) or given back its own affinity (false)
@@ -715,13 +806,29 @@ class ClockPin {
     /// cell is irregular (regular(), below); this applies with 0 spinners too, the level check
     /// aside. Before retaking an off-level try, it waits for the level (waitForLevel), so the
     /// retake does not land in the same disturbance. A cell still failing is counted in
-    /// offLevel() or irregular(). A multi-threaded cell runs with the spinners parked, once.
+    /// offLevel() or irregular(). A multi-threaded cell runs with the spinners parked and is
+    /// retaken by the same regularity test; the most regular try is kept (multiIrregular()).
     template <class TimeFn>
     CellTiming time(bool single_threaded, TimeFn&& time_cell) {
         constexpr int kMaxTries = 3;
         hold(single_threaded);  // places the measuring thread; spinners too when active
-        if (!single_threaded)
-            return time_cell();
+        if (!single_threaded) {
+            ++multi_cells_;
+            CellTiming most_regular;
+            for (int attempt = 1; attempt <= kMaxTries; ++attempt) {
+                multi_retakes_ += attempt > 1 ? 1 : 0;
+                CellTiming t = time_cell();
+                t.tries = attempt;
+                if (regular(t))
+                    return t;
+                if (attempt == 1 || irregularity(t) < irregularity(most_regular))
+                    most_regular = t;
+            }
+            ++multi_irregular_;
+            most_regular.tries = kMaxTries;
+            most_regular.irregular = true;
+            return most_regular;
+        }
         ++pinned_cells_;
         // Keep the first clean try; failing that, the most regular try on the level, else the
         // most regular try.
@@ -730,7 +837,8 @@ class ClockPin {
         for (int attempt = 1; attempt <= kMaxTries; ++attempt) {
             if (attempt > 1)
                 ++retakes_;
-            const CellTiming t = time_cell();
+            CellTiming t = time_cell();
+            t.tries = attempt;
             const bool on = !active() || onLevel(t);
             if (on && regular(t))
                 return t;
@@ -746,6 +854,8 @@ class ClockPin {
             ++off_level_;
         else
             ++irregular_;
+        best.tries = kMaxTries;
+        best.irregular = !regular(best);
         return best;
     }
 
@@ -850,6 +960,10 @@ class ClockPin {
                          kRegularityFloorNs, level_waits_, level_wait_s_, level_wait_timeouts_,
                          kLevelWaitS);
         }
+        std::fprintf(f,
+                     "multi-threaded cells (%s): %zu cells, %zu retakes, %zu irregular after 3 "
+                     "tries (same test)\n",
+                     when, multi_cells_, multi_retakes_, multi_irregular_);
         std::fflush(f);
     }
 
@@ -924,6 +1038,7 @@ class ClockPin {
     double reference_ns_ = 0.0;
     double tput_reference_ns_ = 0.0;
     std::size_t retakes_ = 0, off_level_ = 0, irregular_ = 0, pinned_cells_ = 0;
+    std::size_t multi_cells_ = 0, multi_retakes_ = 0, multi_irregular_ = 0;
     std::size_t level_waits_ = 0, level_wait_timeouts_ = 0;
     double level_wait_s_ = 0.0;
     std::vector<std::thread> threads_;

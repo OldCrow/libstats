@@ -190,6 +190,13 @@ build_tree() {  # src, build dir, tag
 build_tree "$ROOT" "$AB/old" old
 build_tree "$NEWSRC" "$AB/new" new
 /bin/cp -f "$AB/table_ab_old" "$AB/table_ab_new" "$OUT/"
+# The two programs must dispatch differently, or the A/B times one table twice (Standards
+# PERFORMANCE-MEASUREMENT.md, rule 2).
+FP_OLD="$("$AB/table_ab_old" --fingerprint)"; FP_NEW="$("$AB/table_ab_new" --fingerprint)"
+log "dispatch fingerprint old=$FP_OLD new=$FP_NEW"
+if [ -z "$FP_OLD" ] || [ -z "$FP_NEW" ] || [ "$FP_OLD" = "$FP_NEW" ]; then
+    log "old and new choose the same strategies everywhere (or gave no fingerprint): ABORT"; exit 1
+fi
 
 # ── QUIET GATE AND NOISE (as capture_dispatcher_profile.sh) ──────────────────
 load1() {

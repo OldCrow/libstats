@@ -65,6 +65,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -140,7 +141,7 @@ double nsPer(std::size_t n, bool single_threaded, F&& f, G&& refill) {
 }
 
 void row(const char* name, const char* op, std::size_t n, const char* strategy, double ns) {
-    std::printf("%s,%s,%zu,%s,%.2f,%.0f,%.5f,%.5f\n", name, op, n, strategy, ns, gGapUs, gRefStepNs,
+    std::printf("%s,%s,%zu,%s,%.4f,%.0f,%.5f,%.5f\n", name, op, n, strategy, ns, gGapUs, gRefStepNs,
                 gTputStepNs);
     std::fflush(stdout);
 }
@@ -155,7 +156,7 @@ constexpr Forced kStrategies[] = {{"auto", Strategy::AUTO},
 
 // As strategy_profile's profile_distribution: inputs drawn per size by the profiler's own
 // generator (profile_inputs.h), then per op, per strategy, a fresh output of n values. In a
-// spaced run each gap redraws the inputs from a second stream, as the profiler does.
+// spaced run each gap brings the next input set from a second stream, as the profiler does.
 template <class D>
 void bench(const char* name, const D& d) {
     gKnown.insert(name);
@@ -166,6 +167,9 @@ void bench(const char* name, const D& d) {
     const std::size_t refill_max = bench_timing::refillMaxFromEnv();
     for (std::size_t n : gSizes) {
         const std::vector<double> drawn = profile_inputs::make(name, n, gen);
+        std::optional<profile_inputs::Rotation> rotation;
+        if (gGapUs > 0.0 && n <= refill_max)
+            rotation.emplace(name, n, refill_gen);
         for (const char* op : {"pdf", "logpdf", "cdf"}) {
             for (const Forced& f : kStrategies) {
                 // One block, the output half a page past the input's page offset
@@ -175,10 +179,8 @@ void bench(const char* name, const D& d) {
                 std::copy(drawn.begin(), drawn.end(), x.begin());
                 const std::span<const double> xs(x);
                 const auto refill = [&] {
-                    if (n > refill_max)
-                        return;
-                    const std::vector<double> fresh = profile_inputs::make(name, n, refill_gen);
-                    std::copy(fresh.begin(), fresh.end(), x.begin());
+                    if (rotation)
+                        rotation->next(x);
                 };
                 const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
                 const std::span<double> y = buffers.out();
@@ -200,15 +202,35 @@ void bench(const char* name, const D& d) {
     }
 }
 
+/// A hash of every strategy the linked library's dispatcher picks, over all distributions and
+/// batch operations and sizes 1.6% apart up to 4M: two programs whose tables differ in effect
+/// print different values. The A/B stops when old and new agree, whatever the headers say.
+std::uint64_t dispatchFingerprint() {
+    using stats::detail::DistributionType;
+    using stats::detail::OperationType;
+    const stats::detail::PerformanceDispatcher dispatcher;
+    const auto& system = stats::detail::SystemCapabilities::current();
+    std::uint64_t h = 0xcbf29ce484222325ULL;  // FNV-1a
+    for (int d = 0; d <= static_cast<int>(DistributionType::TRUNCATED_NORMAL); ++d)
+        for (const OperationType op :
+             {OperationType::PDF, OperationType::LOG_PDF, OperationType::CDF})
+            for (std::size_t n = 1; n <= 4000000; n += 1 + n / 64)
+                h = (h ^ static_cast<std::uint64_t>(dispatcher.selectStrategy(
+                             n, static_cast<DistributionType>(d), op, system))) *
+                    0x100000001b3ULL;
+    return h;
+}
+
 }  // namespace
 
 int usage(const char* argv0) {
     std::fprintf(stderr,
-                 "usage: %s [--gap-us N] [--large] [--only NAME[,NAME...]]\n"
+                 "usage: %s [--gap-us N] [--large] [--only NAME[,NAME...]] [--fingerprint]\n"
                  "  --gap-us N  serial work after each call, whole us (0 = back to back, default;\n"
                  "              2000 = v3.0.0's spaced regime)\n"
                  "  --large     add 750k, 1M, 1.5M and 2M to the 28-size grid\n"
-                 "  --only      run only these cases (CSV names, e.g. Gaussian,LogNormal)\n",
+                 "  --only      run only these cases (CSV names, e.g. Gaussian,LogNormal)\n"
+                 "  --fingerprint  print a hash of the library's dispatch choices and stop\n",
                  argv0);
     return 2;
 }
@@ -216,6 +238,10 @@ int usage(const char* argv0) {
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
+        if (arg == "--fingerprint") {
+            std::printf("%016llx\n", static_cast<unsigned long long>(dispatchFingerprint()));
+            return 0;
+        }
         if (arg == "--large") {
             gSizes.insert(gSizes.end(), std::begin(kLargeSizes), std::end(kLargeSizes));
         } else if (arg == "--gap-us" && i + 1 < argc) {

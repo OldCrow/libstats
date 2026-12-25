@@ -42,7 +42,9 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; Z has run them (row there), K, I and M have not.
+   this file) are ready; Z has run them (row there). K, I and M have not
+   started [user, 2026-12-25]: they start from the branch tip, which holds
+   the bench fixes below and the same `src/` as Z's run.
    P6 (F7) belongs to #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
    element gate (#307), what the bench charges for (F8, F11), and the
@@ -57,6 +59,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
       Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
       same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
       relying on the compiler may slow I down (its GCC 13.3 not checked).
+      Branch around the rare-case constants in `vector_log_avx512`, and check
+      the `exp` and SSE2 kernels for the same loads (measurement audit, M1).
    3. SIMD tails and small batches through the vector code (S4; changes
       bits). Then the density fixes #314, #315 and #317 (change bits).
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
@@ -462,14 +466,17 @@ pull request at the release (step 6), the `PROTOTYPE` tags came out
    clock); rules 2 and 3 partly; rules 4 and 8 not. Sittings already in go
    into the release docs only where they meet the rules, and are taken
    again where they do not. Open:
-   - **M1 [OPEN, user]:** `vector_log_avx512` makes ten batches 4.6–11× slow
-     while one page of constants is unmapped. A branch fixes it, results
-     unchanged. Proposed for "Way ahead" 4.2, before the capture.
-   - **Bench fixes before the capture [OPEN, user]:** M2, M3, M5, M6, M7,
-     M9, M10; part of "Way ahead" step 3. M4, M8, M11 and M12 before step 5.
+   - **M1 [DECIDED, user, 2026-12-25]:** `vector_log_avx512` makes ten
+     batches 4.6–11× slow while one page of constants is unmapped. A branch
+     fixes it, results unchanged. "Way ahead" step 4, with a trim guard shown
+     to fail first.
+   - **Bench fixes [DONE, 2026-12-25]:** M2, M3, M5, M6, M7, M9, M10; the
+     timing method is now **spaced-v3** (`scripts/PROFILING_METHOD.md`). M4,
+     M8, M11 and M12 before step 5.
    - **OldCrow/standards [OPEN, user]:** nine gaps and two corrections.
-   - **OldCrow/corvus [OPEN, user]:** no return to v1.3.0; two items for
-     v1.4.0 (the 64-byte offset effect in the kernels, `exp` on underflow).
+   - **OldCrow/corvus [DONE, 2026-12-25]:** no return to v1.3.0; filed for
+     v1.4.0 as OldCrow/corvus#143 (the 64-byte offset effect in the kernels)
+     and OldCrow/corvus#144 (`exp` on underflow).
 5. Release docs: version 2.5.1 → 3.0.0, `CHANGELOG.md`,
    `docs/VALIDATION_HISTORY.md` (matrix, costs, the threshold tables),
    `MIGRATION_GUIDE.md`, README and AGENTS status lines. Also
@@ -1036,6 +1043,30 @@ irregular share is printed, not flagged. K's clean figures: capture
 run, an irregular share well above K's, or a `timed out` count above 0 is a
 finding: stop and report before the A/B. Retaking a run is the user's call.
 
+**spaced-v3** (2026-12-25) is what the recapture uses: spaced-v2 below, with
+fresh inputs at every size, Gaussian inputs from N(0, 1), PARALLEL cells
+retaken like the others, and a finer clock on Windows. Rebuild first: the
+capture stops on a stale program. Read the `multi-threaded cells` line of each
+run's log, and the rows `analyze_crossovers.py` lists as moving by more than
+2× between medians and minima.
+
+**Trial capture on Z [OPEN; agreed, user, 2026-12-25]:** one quiet run
+before step 5's captures; the probes on K, I and M do not wait for it.
+spaced-v3 has only been smoke-tested, on a machine in use. Any evening:
+display on, nothing else running, clang-cl build up to date:
+
+```powershell
+.\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -Smoke
+```
+
+It is a trial, not a record (`-Smoke` keeps it out of `data\`). Read from it:
+
+- how many PARALLEL cells stay irregular after three tries (43–65% had a
+  median over 10% above the minimum before retakes). If most still do, the
+  retakes buy nothing: stop and decide before the other machines capture;
+- the run's length, for the times below;
+- that the clock check says OK, and how many cells are `Coarse`.
+
 **spaced-v2** ("7c"; `scripts/PROFILING_METHOD.md`) [user, 2026-12-18/19]:
 a 2 ms gap, fresh inputs each gap up to 16,384 elements (a fixed input is
 memorised by the branch predictor), 100 µs of vector work before each call
@@ -1053,7 +1084,8 @@ Uniform PDF, which kept the table's 500,000 because a 0.24 ns cost recorded
 to two decimals cannot decide 300,000.
 
 **Time** under spaced-v2: K's capture 3 h 48 min and A/B 2 h 21 min; M's
-2 h 52 min and 2 h 42 min. Z's run was estimated at 46 minutes before
+2 h 52 min and 2 h 42 min. spaced-v3 takes longer, by as much as its
+PARALLEL retakes; the trial capture on Z will tell. Z's run was estimated at 46 minutes before
 spaced-v2; allow I and Z about 20% over their earlier captures.
 
 **Deriving** [user, 2026-12-16; the "Dry-run derivation",
@@ -1481,8 +1513,13 @@ rerun with 64 (`5039bdba`, five passes, 1 of 207 cells unsteady) charges 36 of
 limit). Points out of band: 29, not 37. The dispatch tables are little affected:
 `strategy_profile` redraws inputs up to 16,384 elements only, so its cells at
 20,480 and 25,000 are learned, and the row's median mostly hides them
-(measurement audit, M3). A machine that ran `params` before
-`5039bdba` reruns it: `--only params`.
+(measurement audit, M3; fixed since).
+
+**Z's `params` row stands after the bench fixes** [DERIVED, 2026-12-25].
+`params` now draws its Gaussian row from N(0, 1), so K, I and M will charge
+Gaussian CDF on other inputs than Z did (Z: 6.65 ns on the old ramp). Z timed
+N(0, 1) in the same run, 3.64 ns: against it, Gaussian(0.7, 1.9) CDF is 1.34×,
+not 0.73×, and no point goes in or out of band.
 
 **Z: why P5 and P7 are unsteady** [DERIVED, 2026-12-25]. Mostly sporadic slow
 spells, largest in the unpinned PARALLEL cells: the typical call takes up to 2.3×

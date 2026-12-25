@@ -182,6 +182,25 @@ are not comparable cell for cell with it
 
 The log prints a `spaced gap:` line with both settings.
 
+### Spaced capture, corrected (`spaced-v3`, from 2026-12-25)
+
+The measurement audit (`docs/PERFORMANCE_MEASUREMENT_AUDIT.md`) changed what a
+cell reads. `spaced-v2` cells are not comparable with these.
+
+- **Inputs change in every gap, at every size.** Sets drawn beforehand are
+  copied in, in turn: 262,144 values, at least two sets
+  (`profile_inputs::Rotation`). `LIBSTATS_BENCH_REFILL_MAX` now defaults to no
+  limit; 0 repeats one input on purpose.
+- **Gaussian inputs are N(0, 1)**, not a sorted ramp from −4 to 4.
+- **PARALLEL cells are retaken** by the irregularity test below, up to three
+  tries, and counted on the log's `multi-threaded cells` line.
+- **A finer clock.** On Windows x64 the bench reads the time-stamp counter:
+  `steady_clock` steps by 100 ns there. A cell whose median is under 20 clock
+  steps reports the mean of its middle half of calls in `MedianTime_us`.
+- **Three more CSV columns:** `Tries`, `Irregular` and `Coarse` (the mean
+  above). `analyze_crossovers.py` also lists the rows that move by more than
+  2× when read from minima instead of medians.
+
 ### Clock pin (from 2026-12-18)
 
 On x86-64 a single-threaded cell's clock follows the turbo limit for the

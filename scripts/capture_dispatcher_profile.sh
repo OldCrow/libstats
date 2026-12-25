@@ -144,10 +144,12 @@ if [ "$DIRTY" -gt 0 ] && ! $ALLOW_DIRTY; then
     echo "The tree has $DIRTY uncommitted tracked change(s); the bundle would not match a commit. Commit, or pass --allow-dirty." >&2
     exit 1
 fi
-CODE_TIME="$(git -C "$PROJECT_ROOT" log -1 --format=%ct -- src include cmake CMakeLists.txt tools/CMakeLists.txt tools/strategy_profile.cpp tools/bench/sustained_timing.h)"
-EXE_TIME="$(stat -c %Y "$STRATEGY_PROFILE" 2>/dev/null || stat -f %m "$STRATEGY_PROFILE")"
-if [ -n "$CODE_TIME" ] && [ "$EXE_TIME" -lt "$CODE_TIME" ]; then
-    echo "Warning: strategy_profile is older than the last commit to the sources it is built from: rebuild." >&2
+# File times, not commit times: committing after a build does not make the build stale, a pull does.
+NEWER="$(cd "$PROJECT_ROOT" && find src include tools/strategy_profile.cpp tools/tool_utils.h tools/bench/*.h \
+    -type f \( -name '*.cpp' -o -name '*.h' -o -name '*.inc' \) -newer "$STRATEGY_PROFILE" | head -1)"
+if [ -n "$NEWER" ]; then
+    echo "strategy_profile is older than $NEWER: rebuild it (--allow-dirty measures it anyway)." >&2
+    $ALLOW_DIRTY || exit 1
 fi
 
 STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
@@ -265,6 +267,9 @@ else
     OS_DESC="$(uname -sr)"
 fi
 json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+# What the program says it did, not what this script assumes.
+TIMING_METHOD="$(sed -n 's/^Timing method: \([^ ]*\).*/\1/p' "$LOG_DIR/strategy_profile_run1.txt" | head -1)"
+PLACEMENT="$(sed -n 's/^pin placement (start): //p' "$LOG_DIR/strategy_profile_run1.txt" | head -1)"
 cat >"$BUNDLE/metadata.json" <<EOF
 {
   "captured_at_utc": "$STAMP",
@@ -278,7 +283,8 @@ cat >"$BUNDLE/metadata.json" <<EOF
   "build_dir": "$(json "$BUILD_DIR")",
   "build_type": "$BUILD_TYPE",
   "cxx_compiler": "$(json "$CXX_COMPILER")",
-  "timing_method": "sustained-v1",
+  "timing_method": "${TIMING_METHOD:-unknown}",
+  "core_placement": "$(json "$PLACEMENT")",
   "gap_us": $GAP_US,
   "include_large": $INCLUDE_LARGE,
   "warmup_s": $WARMUP,

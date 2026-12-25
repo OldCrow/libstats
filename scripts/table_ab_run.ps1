@@ -145,7 +145,11 @@ if (Test-Path $NewSrc) {
     git -C $Root worktree add -q --detach $NewSrc HEAD *>> $Log
 }
 if ($LASTEXITCODE -ne 0) { Log 'candidate worktree failed'; exit 1 }
-Copy-Item -Force $Candidate (Join-Path $NewSrc 'include\libstats\core\dispatch_thresholds.h')
+$NewHeader = Join-Path $NewSrc 'include\libstats\core\dispatch_thresholds.h'
+Copy-Item -Force $Candidate $NewHeader
+# Copy-Item keeps the source's date. A candidate older than the last build then looked up to date to
+# Ninja, and "new" kept the previous candidate's table (seen 2026-12-25).
+(Get-Item $NewHeader).LastWriteTime = Get-Date
 $hash = (Get-FileHash $Candidate -Algorithm SHA256).Hash.Substring(0, 16).ToLower()
 $diffLines = @(Compare-Object (Get-Content (Join-Path $Root 'include\libstats\core\dispatch_thresholds.h')) (Get-Content $Candidate)).Count
 Log "candidate=$Candidate sha256=$hash header_diff_lines=$diffLines"
@@ -180,6 +184,14 @@ function Build-Tree($src, $b, $tag) {
 Build-Tree $Root (Join-Path $Ab 'old') 'old'
 Build-Tree $NewSrc (Join-Path $Ab 'new') 'new'
 Copy-Item -Force (Join-Path $Ab 'table_ab_old.exe'), (Join-Path $Ab 'table_ab_new.exe') $Out
+# The two programs must dispatch differently, or the A/B times one table twice (Standards
+# PERFORMANCE-MEASUREMENT.md, rule 2).
+$fpOld = ([string](& (Join-Path $Ab 'table_ab_old.exe') --fingerprint)).Trim()
+$fpNew = ([string](& (Join-Path $Ab 'table_ab_new.exe') --fingerprint)).Trim()
+Log "dispatch fingerprint old=$fpOld new=$fpNew"
+if (-not $fpOld -or -not $fpNew -or $fpOld -eq $fpNew) {
+    Log 'old and new choose the same strategies everywhere (or gave no fingerprint): ABORT'; exit 1
+}
 
 # ── RUNS: old, new, old, new ... ─────────────────────────────────────────────
 Remove-Item Env:LIBSTATS_THREAD_COUNT -ErrorAction SilentlyContinue

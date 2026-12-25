@@ -59,6 +59,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -72,8 +73,10 @@ using namespace std::chrono;
 namespace {
 
 constexpr int DEFAULT_RNG_SEED = 42;
-constexpr const char* TIMING_METHOD = "sustained-v1";  // recorded in capture bundles
-constexpr const char* SPACED_TIMING_METHOD = "spaced-v2";
+// The capture scripts copy the method from the log's "Timing method:" line into a bundle's
+// metadata: change the name here whenever a cell's meaning changes.
+constexpr const char* TIMING_METHOD = "sustained-v1";
+constexpr const char* SPACED_TIMING_METHOD = "spaced-v3";
 
 /// The clock pin's default spinner count: every other physical core on x86-64, where the
 /// turbo limit is set by the active-core count (sustained_timing.h); off elsewhere until
@@ -102,6 +105,9 @@ struct StrategyProfileResult {
     std::size_t blocks;
     double ref_step_ns;   // the cell's reference-clock sample (sustained_timing.h)
     double tput_step_ns;  // the cell's throughput-reference sample (sustained_timing.h)
+    int tries;            // times the cell was taken (ClockPin::time)
+    bool irregular;       // median still over 1.10x the fastest call after the last try
+    bool coarse;          // under 20 clock steps: MedianTime_us is a mean
 };
 
 std::string operation_to_string(ProfileOperation operation) {
@@ -194,7 +200,7 @@ class StrategyProfiler {
     std::mt19937 gen_;
     // Fresh inputs in each spaced gap (sustained_timing.h): a second stream, so the first input
     // of every cell, drawn from gen_, stays the same whatever the retakes draw.
-    mutable std::mt19937 refill_gen_;
+    std::mt19937 refill_gen_;
     std::size_t refill_max_;
     std::vector<StrategyProfileResult> results_;
     std::vector<std::size_t> batch_sizes_;
@@ -280,6 +286,9 @@ class StrategyProfiler {
             std::cout << "  Profiling batch size " << batch_size << "..." << std::flush;
 
             const auto input_values = generator(batch_size);
+            std::optional<profile_inputs::Rotation> rotation;
+            if (gap_us_ > 0.0 && batch_size <= refill_max_)
+                rotation.emplace(distribution_name, batch_size, refill_gen_);
 
             for (auto operation : OPERATIONS) {
                 for (auto strategy : STRATEGIES) {
@@ -289,12 +298,13 @@ class StrategyProfiler {
                         continue;
                     }
                     const bench_timing::CellTiming timing = benchmark_strategy(
-                        distribution_name, distribution, input_values, operation, strategy);
+                        distribution, input_values, rotation, operation, strategy);
 
                     results_.push_back({distribution_name, operation_to_string(operation),
                                         batch_size, strategy, timing.median_ns / 1000.0,
                                         timing.min_ns / 1000.0, timing.mean_ns / 1000.0,
-                                        timing.blocks, timing.ref_step_ns, timing.tput_step_ns});
+                                        timing.blocks, timing.ref_step_ns, timing.tput_step_ns,
+                                        timing.tries, timing.irregular, timing.coarse});
                 }
             }
 
@@ -304,9 +314,9 @@ class StrategyProfiler {
     }
 
     template <typename Distribution>
-    bench_timing::CellTiming benchmark_strategy(const std::string& distribution_name,
-                                                const Distribution& distribution,
+    bench_timing::CellTiming benchmark_strategy(const Distribution& distribution,
                                                 const std::vector<double>& input_values,
+                                                std::optional<profile_inputs::Rotation>& rotation,
                                                 ProfileOperation operation,
                                                 Strategy strategy) const {
         // One block, the output half a page past the input's page offset (bench_buffers.h): two
@@ -320,13 +330,11 @@ class StrategyProfiler {
         const auto call = [&] {
             perform_operation(distribution, input_span, output_span, operation, strategy);
         };
-        // Redraw the inputs in place, so the predictor cannot learn them (sustained_timing.h).
+        // The next input set, written in place: the predictor cannot learn the inputs, and the
+        // calling core has written them (profile_inputs.h).
         const auto refill = [&] {
-            if (inputs.size() > refill_max_)
-                return;
-            const std::vector<double> fresh =
-                profile_inputs::make(distribution_name, inputs.size(), refill_gen_);
-            std::copy(fresh.begin(), fresh.end(), inputs.begin());
+            if (rotation)
+                rotation->next(inputs);
         };
         const auto time_cell = [&] {
             return gap_us_ > 0.0 ? bench_timing::timeCellSpaced(call, gap_us_, budget_, refill)
@@ -680,9 +688,11 @@ class StrategyProfiler {
         // Gap_us is the serial work between calls: 0 for a back-to-back capture. RefStep_ns is the
         // cell's reference-clock sample, for comparing runs on one machine
         // (scripts/check_run_clock.py), and TputStep_ns its throughput reference, which a busy
-        // SMT sibling slows (sustained_timing.h); appended so positional readers are unaffected.
+        // SMT sibling slows (sustained_timing.h). Tries, Irregular and Coarse (spaced-v3): how
+        // often the cell was taken, whether its spread stayed wide, and whether its median was too
+        // few clock steps to use. All appended, so positional readers are unaffected.
         csv_file << "Distribution,Operation,BatchSize,Strategy,MedianTime_us,MinTime_us,"
-                    "MeanTime_us,Blocks,Gap_us,RefStep_ns,TputStep_ns\n";
+                    "MeanTime_us,Blocks,Gap_us,RefStep_ns,TputStep_ns,Tries,Irregular,Coarse\n";
         csv_file << std::fixed << std::setprecision(6);
 
         for (const auto& result : results_) {
@@ -691,7 +701,8 @@ class StrategyProfiler {
                      << result.median_time_us << "," << result.min_time_us << ","
                      << result.mean_time_us << "," << result.blocks << ","
                      << static_cast<long long>(gap_us_) << "," << result.ref_step_ns << ","
-                     << result.tput_step_ns << "\n";
+                     << result.tput_step_ns << "," << result.tries << ","
+                     << (result.irregular ? 1 : 0) << "," << (result.coarse ? 1 : 0) << "\n";
         }
 
         std::cout << "Results saved to " << output_csv_path << "\n";

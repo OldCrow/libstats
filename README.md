@@ -284,7 +284,7 @@ and the per-distribution headers.
 
 ### 🔧 **Analysis Tools** (`tools/` directory)
 - `system_inspector` - CPU capabilities and system information
-- `simd_verification` - SIMD correctness and speedup verification
+- `simd_verification` - SIMD correctness check, with a rough speedup per operation
 - `strategy_profile` - Canonical forced-strategy profiler for dispatcher threshold tuning
 - `parallel_batch_fitting_benchmark` - Parallel batch fitting performance analysis
 - `accuracy_sweep` + `accuracy_vs_mpmath.py` - Accuracy sweep (pdf, logpdf, cdf, quantile, survival) against mpmath; see [docs/ACCURACY_CHARACTERIZATION.md](docs/ACCURACY_CHARACTERIZATION.md)

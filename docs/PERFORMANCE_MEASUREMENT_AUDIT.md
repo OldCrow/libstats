@@ -183,6 +183,11 @@ method; check both files; stop, not warn.
 `scripts/table_ab_run.ps1:149-151` logs the candidate header's hash and diff
 size. **Fix:** log both programs' hashes and stop if they match.
 
+The fix's own test found a second fault: `Copy-Item` kept the candidate header's
+date, so a candidate older than the last build was not compiled in, and "new"
+kept the previous candidate's table. Fixed; no committed A/B came from the
+Windows script.
+
 ### M10. Core class: a smaller bias than S12 feared, on Z [demonstrated]
 
 Z's two preferred cores run every kernel tried 1.34–1.44× faster than the other
@@ -267,13 +272,14 @@ F1 and F2, and `exp`'s underflow path. The kernels with parameters
 Before the recapture ("Way ahead", steps 3 and 4):
 
 - [ ] M1: branch around the rare constants; add the trim guard [library; user's decision]
-- [ ] M2: draw Gaussian inputs from N(0,1)
-- [ ] M3: fresh inputs at every size (with F8)
-- [ ] M5: retake and flag PARALLEL cells; compare rows from medians and minima
-- [ ] M6: lift small cells clear of the clock tick
-- [ ] M7: correct method label; stale-binary check covers every source
-- [ ] M9: A/B logs and compares both programs' hashes
-- [ ] M10: core class in the bundle
+- [x] M2: draw Gaussian inputs from N(0,1)
+- [x] M3: fresh inputs at every size (F8's charging is still a step 3 decision)
+- [x] M5: retake and flag PARALLEL cells; compare rows from medians and minima
+- [x] M6: lift small cells clear of the clock tick (the CPU's counter on Windows;
+  a mean for cells under 20 clock steps)
+- [x] M7: correct method label; stale-binary check covers every source, and stops
+- [x] M9: A/B logs a fingerprint of each program's dispatch choices, stops if equal
+- [x] M10: core class in the bundle (`core_placement` in `metadata.json`)
 
 Before the release documents:
 
@@ -285,4 +291,4 @@ Before the release documents:
 Elsewhere:
 
 - [ ] OldCrow/standards: the rules and corrections above
-- [ ] OldCrow/corvus: two items for v1.4.0
+- [x] OldCrow/corvus: two items for v1.4.0 (OldCrow/corvus#143, OldCrow/corvus#144)

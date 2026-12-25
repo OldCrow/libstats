@@ -2,8 +2,13 @@
 // (tools/bench/table_ab_bench.cpp). One source, so the A/B times the workload the tables were
 // derived from: the input values set a row's per-element cost, and with it its crossover
 // (step 7, K's first A/B: Exponential CDF cost 12 ns on the profiler's exp(1) draws and 5.9 ns on
-// the bench's old uniform [0, 6]). The bodies are the profiler's own generators, moved here
-// unchanged; each draws `count` values from `gen` in the profiler's order.
+// the bench's old uniform [0, 6]). Each generator draws `count` values from `gen`.
+//
+// Gaussian draws from N(0, 1) since 2026-12-25. Until then it was a sorted ramp from -4 to 4, the
+// same on every call: CDF read 6.6 ns on it against 3.7 on N(0, 1), because its scalar tail pass
+// took 32% of the ramp against 8% of a normal sample (docs/PERFORMANCE_MEASUREMENT_AUDIT.md, M2).
+//
+// Rotation supplies the fresh inputs for the gap between timed calls.
 #pragma once
 
 #include "libstats/core/math_constants.h"
@@ -12,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -31,10 +37,9 @@ inline std::vector<double> make(std::string_view name, std::size_t count, std::m
     }
     if (name == "Gaussian") {
         std::vector<double> values(count);
-        const double denominator =
-            static_cast<double>(std::max<std::size_t>(1, count > 0 ? count - 1 : 0));
-        for (std::size_t i = 0; i < count; ++i) {
-            values[i] = -4.0 + 8.0 * static_cast<double>(i) / denominator;
+        std::normal_distribution<double> dist(ZERO_DOUBLE, ONE);
+        for (auto& value : values) {
+            value = dist(gen);
         }
         return values;
     }
@@ -232,5 +237,40 @@ inline std::vector<double> make(std::string_view name, std::size_t count, std::m
     }
     throw std::invalid_argument("profile_inputs::make: no generator for " + std::string(name));
 }
+
+/// Input sets of `n` values, drawn once and copied into the timed buffer in turn, so that a branch
+/// predictor cannot learn a cell's inputs and the caller's core has written them, as a real
+/// caller's has. Drawing afresh in every gap would not fit the gap at large sizes: spaced-v2
+/// therefore never redrew above 16,384 values, and Zen 4 learned the repeated set (at 20,480,
+/// Bernoulli CDF 1.3 ns against 5.3; the audit's M3).
+///
+/// kDistinct values in all, at least two sets. Zen 4 learns 4 sets of 1,024 values and not 64; at
+/// one repeated set of 65,536 values, 3 of 81 batches still read up to 13% cheap.
+class Rotation {
+   public:
+    static constexpr std::size_t kDistinct = 262144;
+
+    Rotation(std::string_view name, std::size_t n, std::mt19937& gen)
+        : n_(n), sets_(std::max<std::size_t>(2, (kDistinct + n - 1) / n)) {
+        values_.reserve(n_ * sets_);
+        for (std::size_t s = 0; s < sets_; ++s) {
+            const std::vector<double> set = make(name, n_, gen);
+            values_.insert(values_.end(), set.begin(), set.end());
+        }
+    }
+
+    /// Copies the next set into `out`, which holds n values.
+    void next(std::span<double> out) {
+        const auto from = values_.begin() + static_cast<std::ptrdiff_t>(at_ * n_);
+        std::copy(from, from + static_cast<std::ptrdiff_t>(n_), out.begin());
+        at_ = (at_ + 1) % sets_;
+    }
+
+   private:
+    std::size_t n_;
+    std::size_t sets_;
+    std::size_t at_ = 0;
+    std::vector<double> values_;
+};
 
 }  // namespace profile_inputs
