@@ -34,15 +34,15 @@ MACOS = sys.platform == "darwin"
 MACHINES = {
     # gate: (kind, maximum); load is the 1-minute load average, cpu is percent over 10 s.
     "Z": {"tier": "AVX-512", "gate": ("cpu", 8.0),
-          "modes": ["alias", "blocking", "fixup", "scratch", "params", "pool", "ownership"]},
+          "modes": ["alias", "pages", "blocking", "fixup", "scratch", "params", "pool", "ownership"]},
     "K": {"tier": "AVX2", "gate": ("load", 2.0),
-          "modes": ["alias", "blocking", "fixup", "params"]},
+          "modes": ["alias", "pages", "blocking", "fixup", "params"]},
     "C": {"tier": "AVX2", "gate": ("load", 2.0),
-          "modes": ["alias", "blocking", "fixup", "params"]},
+          "modes": ["alias", "pages", "blocking", "fixup", "params"]},
     "I": {"tier": "AVX", "gate": ("load", 0.30), "governor": "schedutil",
-          "modes": ["alias", "blocking", "scratch", "params"]},
+          "modes": ["alias", "pages", "blocking", "scratch", "params"]},
     "M": {"tier": "NEON", "gate": ("cpu", 15.0),
-          "modes": ["alias", "blocking", "params"]},
+          "modes": ["alias", "pages", "blocking", "params"]},
 }
 SMOKE_ENV = {
     "LIBSTATS_BENCH_CELL_WARMUP_SECONDS": "0.0005",
@@ -136,6 +136,14 @@ def standby_events(since):
                   f"StartTime=[datetime]'{since:%Y-%m-%dT%H:%M:%S}'}} -ErrorAction SilentlyContinue)"
                   ".Count")
     return int(text) if text.isdigit() else -1
+
+
+def in_standby():
+    """Whether Modern Standby was entered and not left. Holding the display does not end it."""
+    return WINDOWS and output(
+        "powershell", "-NoProfile", "-Command",
+        "(Get-WinEvent -MaxEvents 1 -FilterHashtable @{LogName='System';"
+        "ProviderName='Microsoft-Windows-Kernel-Power';Id=506,507}).Id") == "506"
 
 
 # ---- the quiet gate -----------------------------------------------------------------------------
@@ -278,6 +286,7 @@ def main():
     parser.add_argument("--warmup", type=float, default=25, help="discarded seconds before a mode")
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
+    began = datetime.now()
     machine = MACHINES[args.machine]
     modes = args.only.split(",") if args.only else machine["modes"]
     if set(modes) - set(MACHINES["Z"]["modes"]):
@@ -303,6 +312,8 @@ def main():
     if not args.smoke and facts.get("scaling_governor", "") != machine.get(
             "governor", facts.get("scaling_governor", "")):
         raise Fatal(f"cpu0 governor is {facts['scaling_governor']}, not {machine['governor']}")
+    if in_standby() and not args.smoke:
+        raise Fatal("the machine is in Modern Standby: wake the display first")
     log(f"machine {args.machine} at {commit}{' SMOKE' if args.smoke else ''}, modes {modes}")
 
     env = visual_studio_environment() if WINDOWS else dict(os.environ)
@@ -330,23 +341,21 @@ def main():
         run_env.update(SMOKE_ENV)
 
     complete = True
-    began = datetime.now()
-    with awake():
-        for number in range(args.passes):
-            for mode in modes:
-                log(f"pass {number + 1}/{args.passes}: {mode}")
-                variants = ["", "patched"] if mode == "pool" else [""]
-                if number % 2:
-                    variants.reverse()
-                for variant in variants:
-                    if not args.smoke and not wait_quiet(machine["gate"], args.wait_min, log):
-                        log("  the gate did not settle: skipped")
-                        complete = False
-                        continue
-                    warm_up(binaries[variant], args.warmup, run_env)
-                    stem = f"{mode}{'-patched' if variant else ''}_{number + 1}"
-                    complete &= run_probe(binaries[variant], mode, number, results / f"{stem}.csv",
-                                          results / "logs" / f"{stem}.txt", run_env, log)
+    for number in range(args.passes):
+        for mode in modes:
+            log(f"pass {number + 1}/{args.passes}: {mode}")
+            variants = ["", "patched"] if mode == "pool" else [""]
+            if number % 2:
+                variants.reverse()
+            for variant in variants:
+                if not args.smoke and not wait_quiet(machine["gate"], args.wait_min, log):
+                    log("  the gate did not settle: skipped")
+                    complete = False
+                    continue
+                warm_up(binaries[variant], args.warmup, run_env)
+                stem = f"{mode}{'-patched' if variant else ''}_{number + 1}"
+                complete &= run_probe(binaries[variant], mode, number, results / f"{stem}.csv",
+                                      results / "logs" / f"{stem}.txt", run_env, log)
     facts["standby_events"] = standby_events(began)
     if facts["standby_events"]:
         log(f"standby events during the run: {facts['standby_events']}: not a record")
@@ -369,7 +378,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        # Around the builds too: the display can time out during them.
+        with awake():
+            sys.exit(main())
     except Fatal as error:
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(1)

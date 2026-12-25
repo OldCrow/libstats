@@ -6,6 +6,10 @@
 //                  does walking backward, or going through a stack block, avoid it? Bare loops per
 //                  SIMD tier, and three library kernels. With both buffers 0 and 16 bytes past a
 //                  64-byte line (F9).
+//   pages      P1  The same question for the worst of 32 page spacings, at 1,024 to 32,768
+//   elements.
+//                  On Zen 4 the slowdown needs one page spacing in sixteen, and which one differs
+//                  between allocations; alias, with one spacing, misses it.
 //   blocking   P2  Is one VECTORIZED call over a long span slower than the same work in blocks of
 //                  1,024 or 512 elements?
 //   fixup      P3  What does the separate edge pass cost against a guarded one and against edges
@@ -55,6 +59,8 @@
 #include "probe_loops.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -294,6 +300,103 @@ void runAlias(Probe& p) {
             p.compare(c.name, params, op, n, std::move(arms));
         }
     }
+}
+
+using Kernel = std::function<void(const double*, double*, std::size_t)>;
+
+/// An input, and an output that can start any of 32 whole pages further on. Zen 4 slows only some
+/// page pairs, a set that repeats every 16 pages in some blocks and is irregular in others
+/// (consistent with a match on physical address bits 0-15, which a program cannot see).
+class PageSweep {
+   public:
+    static constexpr std::size_t kSpacings = 32;
+
+    PageSweep(std::size_t n, std::size_t shift, std::size_t gap)
+        : n_(n),
+          shift_(shift),
+          gap_(gap),
+          first_out_((n * sizeof(double) + kPage - 1) / kPage * kPage + kPage),
+          block_(n + (first_out_ + (kSpacings + 2) * kPage) / sizeof(double), 0, 0) {}
+
+    double* in() const { return at(shift_); }
+    /// The output at the gap, or half a page from it, where it cannot alias.
+    double* out(bool control) const {
+        const std::size_t offset = control ? (gap_ + kPage / 2) % kPage : gap_;
+        return at(first_out_ + spacing_ * kPage + shift_ + offset);
+    }
+
+    /// Keeps the spacing at which the kernel is slowest. A quick screen, taken before the cell is
+    /// timed, so that the timed value is not the one it was chosen by.
+    void chooseWorst(const Kernel& f) {
+        using Clock = std::chrono::steady_clock;
+        const std::size_t calls = 1 + 8192 / n_;
+        std::array<double, kSpacings> best;
+        best.fill(std::numeric_limits<double>::max());
+        for (int round = 0; round < 7; ++round)
+            for (spacing_ = 0; spacing_ < kSpacings; ++spacing_) {
+                f(in(), out(false), n_);
+                const auto start = Clock::now();
+                for (std::size_t c = 0; c < calls; ++c)
+                    f(in(), out(false), n_);
+                const std::chrono::duration<double> took = Clock::now() - start;
+                best[spacing_] = std::min(best[spacing_], took.count());
+            }
+        spacing_ =
+            static_cast<std::size_t>(std::max_element(best.begin(), best.end()) - best.begin());
+    }
+
+   private:
+    double* at(std::size_t bytes) const { return block_.in().data() + bytes / sizeof(double); }
+
+    std::size_t n_;
+    std::size_t shift_;
+    std::size_t gap_;
+    std::size_t first_out_;
+    std::size_t spacing_ = 0;
+    Buffers block_;
+};
+
+void runPages(Probe& p) {
+    const auto budget = shortBudget(0.12);
+    const probe::Loops* const native = supportedLoops().back();
+    for (const std::size_t n : {std::size_t{1024}, std::size_t{16384}, std::size_t{32768}})
+        for (const std::size_t shift : {std::size_t{0}, std::size_t{16}}) {
+            const std::string params = "shift" + std::to_string(shift);
+            const auto measure = [&](const std::string& name, const std::string& op,
+                                     const std::string& arm, const std::vector<double>& x,
+                                     const Kernel& f) {
+                std::vector<Probe::Arm> arms;
+                for (const std::size_t gap : {0, 16, 32, 64, 96, 128, 256, 1024, 4032}) {
+                    const auto b = std::make_shared<PageSweep>(n, shift, gap);
+                    std::copy(x.begin(), x.end(), b->in());
+                    b->chooseWorst(f);
+                    for (const bool control : {false, true})
+                        arms.push_back({control ? arm + "-control" : arm, static_cast<long>(gap),
+                                        [b, f, n, control, budget] {
+                                            return bench_timing::timeCell(
+                                                [&] { f(b->in(), b->out(control), n); }, budget);
+                                        }});
+                }
+                p.compare(name, params, op, n, std::move(arms));
+            };
+            std::vector<double> x(n);
+            std::iota(x.begin(), x.end(), 0.0);
+            const std::string loop = std::string("loop-") + native->tier;
+            measure(loop, "add", "forward", x, native->forward);
+            measure(loop, "add", "backward", x, native->backward);
+            measure(loop, "add", "buffered", x, native->buffered);
+            for (const auto& [c, op] :
+                 {std::pair{gaussian(), "LogPDF"}, std::pair{laplace(), "LogPDF"},
+                  std::pair{uniform(), "CDF"}}) {
+                std::mt19937 gen(42);
+                fillFromQuantiles(c, x, gen);
+                const auto batch = c.op(op);
+                measure(c.name, op, "library", x,
+                        [batch](const double* in, double* out, std::size_t m) {
+                            batch({in, m}, {out, m}, kVectorized);
+                        });
+            }
+        }
 }
 
 void runBlocking(Probe& p) {
@@ -683,9 +786,9 @@ int selfTest() {
 
 int main(int argc, char** argv) {
     const std::vector<std::pair<std::string, void (*)(Probe&)>> modes = {
-        {"alias", runAlias},     {"blocking", runBlocking}, {"fixup", runFixup},
-        {"scratch", runScratch}, {"pool", runPool},         {"ownership", runOwnership},
-        {"params", runParams}};
+        {"alias", runAlias},         {"pages", runPages},     {"blocking", runBlocking},
+        {"fixup", runFixup},         {"scratch", runScratch}, {"pool", runPool},
+        {"ownership", runOwnership}, {"params", runParams}};
     const std::string mode = argc > 1 ? argv[1] : "";
     const int round = argc > 3 && std::string(argv[2]) == "--round" ? std::atoi(argv[3]) : 0;
     std::fprintf(stderr, "placement_probe %s round %d, tier %s\n", mode.c_str(), round,
@@ -699,7 +802,7 @@ int main(int argc, char** argv) {
             return 0;
         }
     std::fprintf(stderr,
-                 "usage: placement_probe alias|blocking|fixup|scratch|pool|ownership|"
+                 "usage: placement_probe alias|pages|blocking|fixup|scratch|pool|ownership|"
                  "params|self-test [--round N]\n");
     return 1;
 }

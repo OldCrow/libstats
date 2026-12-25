@@ -104,8 +104,38 @@ def alias(cells):
         (case, arm), ratio = max(ratios.items(), key=lambda item: item[1])
         library = max((r for (c, a), r in ratios.items() if a == "library"), default=1.0)
         print(f"**F9 {'matters' if library > MATTERS else 'does not matter'} for the library's "
-              f"kernels here**: an input 16 bytes off a cache line costs them at most {library:.2f}×; "
+              f"kernels here**: an input and output both 16 bytes off a cache line cost them at most {library:.2f}×; "
               f"the worst of all is {case} {arm} at {ratio:.2f}×.\n")
+
+
+def pages(cells):
+    print("## P1 at the worst page spacing, by batch size (F1)\n")
+    grouped = sweeps(cells)
+    rows, worst = [], defaultdict(lambda: (1.0, ""))
+    for (case, params, op, n, arm), sweep in sorted(grouped.items()):
+        if arm.endswith("-control"):
+            continue
+        control = grouped[(case, params, op, n, arm + "-control")]
+        slow = {}
+        for x, passes in sweep.items():
+            ratios = [a / b for a, b in zip(passes, control[x])]
+            if middle(ratios) > SLOW_OFFSET and sum(
+                    r > SLOW_OFFSET for r in ratios) * 2 > len(ratios):
+                slow[x] = middle(ratios)
+        for x, ratio in slow.items():
+            worst[arm] = max(worst[arm], (ratio, f"{case} {op}, n {n}, {params}, {x} bytes past"))
+        rows.append([case, params, n, arm, f"{middle([middle(c) for c in control.values()]):.3f}",
+                     ", ".join(map(str, sorted(slow))) or "none",
+                     f"{max(slow.values()):.2f}×" if slow else ""])
+    table(["case", "input alignment", "n", "walk", "ns half a page away", "slow offsets (bytes)",
+           "worst"], rows)
+    library, where = worst["library"]
+    print(f"**F1 {'holds' if library > 1 else 'does not show'} for the library's kernels at the "
+          f"worst of 32 page spacings**: {library:.2f}×{f' ({where})' if where else ''}; bare loops: "
+          f"forward {worst['forward'][0]:.2f}×, backward {worst['backward'][0]:.2f}×, through a "
+          f"stack block {worst['buffered'][0]:.2f}× (the block against the output only: its page "
+          "against the input's is not varied). An ordinary buffer pair meets that spacing by "
+          "chance.\n")
 
 
 def blocking(cells):
@@ -266,8 +296,8 @@ def main():
         print("**INCOMPLETE RUN: not a record.**\n")
     print(f"Commit `{facts['commit']}`, tier {facts.get('tier')}, {facts['passes']} passes, gate "
           f"{facts['gate'][0]} {facts['gate'][1]}, {facts['platform']}.\n")
-    for mode, answer in (("alias", alias), ("blocking", blocking), ("fixup", fixup),
-                         ("scratch", scratch)):
+    for mode, answer in (("alias", alias), ("pages", pages), ("blocking", blocking),
+                         ("fixup", fixup), ("scratch", scratch)):
         if cells[mode]:
             answer(cells[mode])
     if cells["pool"] and cells["pool-patched"]:
