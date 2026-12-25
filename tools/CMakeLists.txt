@@ -87,6 +87,34 @@ add_libstats_tool(toctou_validator toctou_validator.cpp)
 add_libstats_tool(copy_move_stress copy_move_stress.cpp)
 add_libstats_tool(accuracy_sweep accuracy_sweep.cpp)
 
+# The probes of PLAN.md, "Way ahead to v3.0.0", step 2 (scripts/probe_run.py builds and runs them).
+# Not part of the default build. The bare loops are compiled once per SIMD tier.
+add_libstats_tool(placement_probe bench/probes/placement_probe.cpp)
+target_include_directories(placement_probe PRIVATE ${CMAKE_SOURCE_DIR}/tools)
+function(add_probe_loops tier)
+    add_library(probe_loops_${tier} OBJECT EXCLUDE_FROM_ALL bench/probes/probe_loops.cpp)
+    target_compile_definitions(probe_loops_${tier} PRIVATE PROBE_TIER=${tier})
+    target_compile_options(probe_loops_${tier} PRIVATE ${ARGN})
+    libstats_apply_warnings(probe_loops_${tier})
+    libstats_apply_code_layout(probe_loops_${tier})
+    target_sources(placement_probe PRIVATE $<TARGET_OBJECTS:probe_loops_${tier}>)
+endfunction()
+add_probe_loops(base)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x64)$")
+    target_compile_definitions(placement_probe PRIVATE PROBE_X86_TIERS)
+    if(MSVC)
+        add_probe_loops(avx /arch:AVX)
+        add_probe_loops(avx2 /arch:AVX2)
+        add_probe_loops(avx512 /arch:AVX512)
+    else()
+        # The top level may already have added a higher tier for the whole build.
+        add_probe_loops(avx -mavx -mno-avx2 -mno-fma -mno-avx512f)
+        add_probe_loops(avx2 -mavx2 -mfma -mno-avx512f)
+        add_probe_loops(avx512 -mavx512f -mavx512dq -mavx512vl -mavx512bw)
+    endif()
+endif()
+set_target_properties(placement_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
 # Issue #33 opt-in dev tools -- gated separately since these are research/experiment tools, not part
 # of the standard tool set built by every developer.
 if(LIBSTATS_BUILD_SIMD_DEV_TOOLS)

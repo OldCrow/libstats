@@ -54,6 +54,11 @@ These are part of the normal development workflow and are expected to be used re
   worktrees outside the checkout, runs the correctness suite on the new one, and
   compares their fixed and off-grid accuracy sweeps bit for bit with
   `compare_sweeps.py`. Linux and macOS; needs no quiet machine.
+- `probe_run.py` — builds and runs the placement probes
+  (`tools/bench/probes/`) on one machine behind its quiet gate; Linux, macOS
+  and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".
+- `probe_analyze.py` — turns one machine's probe results into a report with a
+  verdict per probe; `probe_run.py` calls it.
 - `PROFILING_METHOD.md` — the binding threshold-measurement method doc.
 - `gen_neon_erf_table.py` — regenerates `src/neon_erf_data.inc`, the
   1537-entry precomputed erf table used by `vector_erf_neon`. Re-run if the

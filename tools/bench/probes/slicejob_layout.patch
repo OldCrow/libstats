@@ -1,0 +1,42 @@
+--- a/src/thread_pool.cpp
++++ b/src/thread_pool.cpp
+@@ -352,9 +352,9 @@
+     std::size_t slice;
+     std::size_t runners;  // the caller and the helpers woken
+
+-    std::atomic<std::size_t> next{0};   // the first unclaimed element
+-    std::atomic<std::size_t> done{0};   // elements whose piece has ended
+-    std::atomic<bool> helperIn{false};  // a helper has entered the job
++    alignas(64) std::atomic<std::size_t> next{0};  // the first unclaimed element
++    alignas(64) std::atomic<std::size_t> done{0};  // elements whose piece has ended
++    alignas(64) std::atomic<bool> helperIn{false};  // a helper has entered the job
+     std::mutex mutex;
+     std::condition_variable finished;  // done == count
+     std::exception_ptr error;          // of the lowest-starting piece that threw (mutex)
+@@ -389,11 +389,15 @@
+             helperIn.store(true, std::memory_order_release);
+         std::size_t begin = 0;
+         std::size_t end = 0;
++        const Kernel run = kernel;
++        void* const with = context;
++        const std::size_t step = slice;
++        const std::size_t total = count;
+         while (claim(begin, end)) {
+             try {
+                 detail::forEachSliceOfRange(
+-                    begin, end, slice,
+-                    [this](std::size_t start, std::size_t len) { kernel(context, start, len); });
++                    begin, end, step,
++                    [run, with](std::size_t start, std::size_t len) { run(with, start, len); });
+             } catch (...) {
+                 std::lock_guard<std::mutex> lock(mutex);
+                 if (!error || begin < errorAt) {
+@@ -402,7 +406,7 @@
+                 }
+             }
+             const std::size_t length = end - begin;
+-            if (done.fetch_add(length, std::memory_order_acq_rel) + length == count) {
++            if (done.fetch_add(length, std::memory_order_acq_rel) + length == total) {
+                 std::lock_guard<std::mutex> lock(mutex);
+                 finished.notify_all();
+             }

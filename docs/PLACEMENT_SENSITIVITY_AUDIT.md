@@ -464,6 +464,10 @@ Fields: **Where**, **Mechanism**, **Affects**, **Change**, **Tables**
 
 None of these was run. Run them on a quiet machine, Release only.
 
+These are the audit's sketches. The programs that run are
+`tools/bench/probes/`, driven by `scripts/probe_run.py`; `PLAN.md`, "Probe
+runbook", lists the machines and where the programs differ from this text.
+
 **P1 — offset sweep, forward and backward (F1, F9). Z, K, I, M. Minutes.**
 Standalone. A slow band in `forward` that is absent in `backward` confirms
 the direction fix. For F9, change `block` to `block + 16`.

@@ -27,7 +27,7 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is next.
+`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is ready to run.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -36,8 +36,14 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
    "Sweep runbook" table there. The probes can start.
    `corvus::limit_target` is not used in the library: it is process-wide
    and not thread-safe.
-2. **Probes** (placement audit §4). P2 on K; P1 on every machine; P3, P4,
-   P5 and P7 on Z; per-element cost across parameters (#353).
+2. **Probes** (placement audit §4), on the machines the audit names
+   [user, 2026-12-24]: P1 and per-element cost across parameters (#353) on
+   every machine; P2 on K, then I and M, with Z as the control; P3 on Z,
+   with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
+   whatever K runs, here and in later steps; its runs are optional and
+   nothing waits for them. The programs and the "Probe runbook" (end of
+   this file) are ready; no machine has run them yet. P6 (F7) belongs to
+   #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
    element gate (#307), what the bench charges for (F8, F11), and the
    performance-measurement audit.
@@ -1311,6 +1317,113 @@ cl.exe 19.52. The fixed sweep (26,882 rows) and the off-grid sweep (seed
 correctness tests and 0 warnings on each; `simd_verification` 70 of 70
 (AVX-512). corvus came from an export of the tag; CI run 51646436123, all
 15 jobs green, is the first build through the pin itself.
+
+### Probe runbook [OPEN; Z, K, I, M; C optional]
+
+"Way ahead", step 2. One command per machine builds
+`tools/bench/probes/placement_probe` (Release), checks it, runs the
+machine's probes five times behind the quiet gate, and writes a report with
+a verdict per probe. **No library code may change until the four machines
+have run**: they must measure the same `src/`. Smoke-tested on Z (clang-cl)
+and on its WSL2 guest (GCC 15.2), 2026-12-24; the macOS branches of the
+script have not been run, so the smoke in step 3 matters most there.
+
+| Machine | Probes | Gate | Time (estimate) |
+|---|---|---|---|
+| **K** | P1, P2, P3, #353 | load 2.0 | 45 min |
+| **C** (optional) | as K | load 2.0 | 45 min |
+| **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 70 min |
+| **M** | P1, P2, #353 | CPU 15% | 25 min |
+| **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 60 min |
+
+1. **Prepare.** The machine to itself, on mains power: no builds, sweeps or
+   other sessions. Macs: a normal terminal, or Claude Code with its sandbox
+   off. I: set the governor to `schedutil` first; the script checks it. Z:
+   Aura Wallpaper off; the script opts the probes out of power throttling,
+   keeps the display on and checks for standby. Needed on `PATH`: `cmake`,
+   `ninja`, `python3`, and on Z clang-cl.
+2. **Update the branch** (needs the key):
+
+   ```bash
+   git fetch origin
+   git switch dev/v3.0.0-corvus-adoption
+   git pull --rebase
+   ```
+
+3. **Smoke**, a few minutes, mostly the build. Use the machine's letter, and
+   on Z `python` for `python3`. Expect 0 warnings and
+   `RESULT: complete (smoke: no record)`; its numbers mean nothing.
+
+   ```bash
+   python3 scripts/probe_run.py --machine K --out ~/libstats-probes-smoke --smoke
+   ```
+
+4. **Run.** Leave the machine alone until it ends. The key is not needed.
+
+   ```bash
+   python3 scripts/probe_run.py --machine K --out ~/libstats-probes
+   ```
+
+   A pass ends in `RESULT: complete`. After an interruption, or
+   `RESULT: incomplete`, start again with a new `--out`.
+5. **Read `~/libstats-probes/results/report.md`.** Its last section counts
+   the cells whose passes differ by more than 10%: if they are more than a
+   tenth of a mode, the machine was not quiet; repeat with
+   `--only <mode>` and a new `--out`. A failed self-test, a warning or a
+   wrong tier is a finding: stop and report it. Change no code.
+6. **Record and push.** Copy the result, without the build logs, fill in the
+   machine's row, commit both. Run each git command alone and check
+   `git log -1`.
+
+   ```bash
+   D=docs/bench-evidence/$(date +%F)-K-probes
+   mkdir -p $D/logs
+   cp ~/libstats-probes/results/{*.csv,machine.json,report.md} $D/
+   cp ~/libstats-probes/results/logs/{run,*_[0-9]}.txt $D/logs/
+   git add $D PLAN.md
+   git commit -m "bench-evidence: placement probes on K"
+   git pull --rebase
+   git push
+   ```
+
+7. **Clean up**: `~/libstats-probes` and `~/libstats-probes-smoke` can go
+   once the push is confirmed.
+
+What each probe decides. The limits were set before any run: an offset or
+position is slow above 1.15×, an effect counts above 1.10×, a parameter
+point counts above 2× or below half the cost its row charges.
+
+| Probe | Question | If it holds | If it does not |
+|---|---|---|---|
+| P1 | F1: is an output just past its input, modulo 4 KiB, slow? F9: is an input 16 bytes off a cache line? | 4.4 takes the walk that shows no slow offset | document it; no code |
+| P2 | F2: do blocks of 1,024 beat one long call? K decides | blocking in 4.4 | discuss first [user] |
+| P3 | F3, #361: what do the separate, guarded and same-pass edges cost? | sets what #361 should gain in 4.2 | #361 still removes the branch; expect no speed |
+| P4 | F4, F10: do the caller's buffers collide with a kernel's scratch? | scratch placement in 4.4 | drop F4 and F10 |
+| P5 | F6: does the slice job's shared cache line cost PARALLEL time? | `slicejob_layout.patch` in 4.4 | drop F6 |
+| P7 | F8: is PARALLEL under-charged when the caller keeps its data? | the bench rewrites inputs and reads outputs (step 3) | the bench stays |
+| #353 | How far does cost move with parameters? | cost by parameter, or a documented limit (step 3) | rows stay as they are |
+
+| Machine | Date | Commit | P1: F1, F9 | P2: F2 | P3 | P4: F4 | P5: F6 | P7: F8 | #353: points out of band |
+|---|---|---|---|---|---|---|---|---|---|
+| K | | | | | | – | – | – | |
+| C (optional) | | | | | | – | – | – | |
+| I | | | | | – | | – | – | |
+| M | | | | | – | – | – | – | |
+| Z | | | | | | | | | |
+
+Where the programs differ from the audit's sketches [DERIVED]:
+
+- P1 times each near offset beside the one half a page further on, which
+  crosses cache lines the same way without aliasing. The sketch's sweep
+  would have reported plain misalignment as aliasing.
+- P3 adds the same-pass form (#361) and inputs half outside the support.
+- P4 moves the caller's buffers through a page in one process, in place of
+  60 processes at random addresses.
+- P2, P4, P5, P7 and #353 time the library's own public calls.
+- GCC 15.2 at `-O3` vectorizes P3's same-pass loop for AVX-512 but leaves
+  it scalar for AVX and AVX2, where clang vectorizes it (I's GCC 13.3 not
+  checked). So 4.2 must write those kernels with explicit vectors and not
+  trust the compiler, or #361 may slow I down.
 
 ### Sweep runbook: the corvus v1.3.0 baseline [done, 2026-12-24]
 
