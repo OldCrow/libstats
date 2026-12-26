@@ -40,6 +40,9 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
 Step 3 waits for the probes on M, and step 4 for step 3.
+Until every machine has run its probes, rows record results only; what follows
+from them (F1, F2, F4, F9, F10 and the rest) is decided then, on all the data
+together [user, 2026-12-26].
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
