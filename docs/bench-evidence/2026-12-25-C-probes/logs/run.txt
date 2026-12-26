@@ -1,0 +1,147 @@
+2026-12-25 19:39:21 machine C at dd5615ea, modes ['alias', 'pages', 'blocking', 'fixup', 'params']
+2026-12-25 19:41:11 built build: 0 warnings, AppleClang 21.0.0.21000101
+2026-12-25 19:41:11 pass 1/5: alias
+2026-12-25 19:41:31   gate load 3.81, 3.31 over 2.0: waiting
+2026-12-25 19:42:11   gate load 3.25, 2.82 over 2.0: waiting
+2026-12-25 19:42:51   gate load 2.37, 2.01 over 2.0: waiting
+2026-12-25 19:43:32   gate load 1.59, 1.51: quiet
+2026-12-25 19:53:08   alias_1.csv: exit 0, 912 rows, 552 s
+2026-12-25 19:53:08 pass 1/5: pages
+2026-12-25 19:53:28   gate load 7.46, 6.32 over 2.0: waiting
+2026-12-25 19:54:08   gate load 4.51, 3.97 over 2.0: waiting
+2026-12-25 19:54:48   gate load 2.75, 2.33 over 2.0: waiting
+2026-12-25 19:55:28   gate load 1.95, 2.11 over 2.0: waiting
+2026-12-25 19:56:08   gate load 1.55, 1.43: quiet
+2026-12-25 20:01:35   pages_1.csv: exit 0, 648 rows, 302 s
+2026-12-25 20:01:35 pass 1/5: blocking
+2026-12-25 20:01:55   gate load 7.75, 6.56 over 2.0: waiting
+2026-12-25 20:02:35   gate load 4.47, 4.01 over 2.0: waiting
+2026-12-25 20:03:15   gate load 2.56, 2.63 over 2.0: waiting
+2026-12-25 20:03:55   gate load 2.35, 2.38 over 2.0: waiting
+2026-12-25 20:04:35   gate load 1.58, 1.33: quiet
+2026-12-25 20:06:00   blocking_1.csv: exit 0, 140 rows, 60 s
+2026-12-25 20:06:00 pass 1/5: fixup
+2026-12-25 20:06:20   gate load 3.58, 3.29 over 2.0: waiting
+2026-12-25 20:07:00   gate load 2.56, 2.63 over 2.0: waiting
+2026-12-25 20:07:40   gate load 2.36, 2.00 over 2.0: waiting
+2026-12-25 20:08:20   gate load 1.58, 1.74: quiet
+2026-12-25 20:08:56   fixup_1.csv: exit 0, 42 rows, 11 s
+2026-12-25 20:08:56 pass 1/5: params
+2026-12-25 20:09:16   gate load 5.00, 4.53 over 2.0: waiting
+2026-12-25 20:09:56   gate load 3.44, 2.92 over 2.0: waiting
+2026-12-25 20:10:36   gate load 2.06, 2.29 over 2.0: waiting
+2026-12-25 20:11:16   gate load 2.09, 1.84 over 2.0: waiting
+2026-12-25 20:11:56   gate load 1.83, 1.62: quiet
+2026-12-25 20:18:08   params_1.csv: exit 0, 207 rows, 347 s
+2026-12-25 20:18:08 pass 2/5: alias
+2026-12-25 20:18:28   gate load 7.38, 6.32 over 2.0: waiting
+2026-12-25 20:19:08   gate load 4.22, 3.57 over 2.0: waiting
+2026-12-25 20:19:48   gate load 2.69, 2.35 over 2.0: waiting
+2026-12-25 20:20:28   gate load 1.69, 1.50: quiet
+2026-12-25 20:29:13   alias_2.csv: exit 0, 912 rows, 499 s
+2026-12-25 20:29:13 pass 2/5: pages
+2026-12-25 20:29:33   gate load 7.08, 6.06 over 2.0: waiting
+2026-12-25 20:30:13   gate load 3.98, 3.66 over 2.0: waiting
+2026-12-25 20:30:53   gate load 2.69, 2.28 over 2.0: waiting
+2026-12-25 20:31:33   gate load 1.72, 1.53: quiet
+2026-12-25 20:37:14   pages_2.csv: exit 0, 648 rows, 316 s
+2026-12-25 20:37:14 pass 2/5: blocking
+2026-12-25 20:37:34   gate load 7.34, 6.37 over 2.0: waiting
+2026-12-25 20:38:14   gate load 4.19, 3.55 over 2.0: waiting
+2026-12-25 20:38:54   gate load 2.42, 2.04 over 2.0: waiting
+2026-12-25 20:39:34   gate load 1.96, 1.73: quiet
+2026-12-25 20:40:59   blocking_2.csv: exit 0, 140 rows, 60 s
+2026-12-25 20:40:59 pass 2/5: fixup
+2026-12-25 20:41:19   gate load 2.23, 1.97 over 2.0: waiting
+2026-12-25 20:41:59   gate load 1.61, 1.59: quiet
+2026-12-25 20:42:34   fixup_2.csv: exit 0, 42 rows, 10 s
+2026-12-25 20:42:34 pass 2/5: params
+2026-12-25 20:42:54   gate load 2.62, 2.44 over 2.0: waiting
+2026-12-25 20:43:34   gate load 1.94, 1.65: quiet
+2026-12-25 20:48:14   params_2.csv: exit 0, 207 rows, 255 s
+2026-12-25 20:48:14 pass 3/5: alias
+2026-12-25 20:48:34   gate load 1.86, 1.65: quiet
+2026-12-25 20:49:45   alias_3.csv: exit 0, 912 rows, 45 s
+2026-12-25 20:49:45 pass 3/5: pages
+2026-12-25 20:50:05   gate load 2.34, 2.13 over 2.0: waiting
+2026-12-25 20:50:45   gate load 1.49, 1.26: quiet
+2026-12-25 20:57:11   pages_3.csv: exit 0, 648 rows, 361 s
+2026-12-25 20:57:11 pass 3/5: blocking
+2026-12-25 20:57:31   gate load 7.28, 6.23 over 2.0: waiting
+2026-12-25 20:58:11   gate load 4.28, 4.17 over 2.0: waiting
+2026-12-25 20:58:51   gate load 2.85, 2.57 over 2.0: waiting
+2026-12-25 20:59:31   gate load 2.00, 2.01 over 2.0: waiting
+2026-12-25 21:00:11   gate load 1.52, 1.44: quiet
+2026-12-25 21:03:29   blocking_3.csv: exit 0, 140 rows, 173 s
+2026-12-25 21:03:29 pass 3/5: fixup
+2026-12-25 21:03:49   gate load 8.12, 7.09 over 2.0: waiting
+2026-12-25 21:04:29   gate load 4.68, 4.04 over 2.0: waiting
+2026-12-25 21:05:09   gate load 2.83, 2.70 over 2.0: waiting
+2026-12-25 21:05:49   gate load 1.86, 1.58: quiet
+2026-12-25 21:06:28   fixup_3.csv: exit 0, 42 rows, 14 s
+2026-12-25 21:06:28 pass 3/5: params
+2026-12-25 21:06:48   gate load 4.71, 3.99 over 2.0: waiting
+2026-12-25 21:07:28   gate load 2.80, 2.67 over 2.0: waiting
+2026-12-25 21:08:09   gate load 1.62, 1.60: quiet
+2026-12-25 21:15:12   params_3.csv: exit 0, 207 rows, 398 s
+2026-12-25 21:15:12 pass 4/5: alias
+2026-12-25 21:15:32   gate load 7.26, 6.68 over 2.0: waiting
+2026-12-25 21:16:12   gate load 5.06, 4.36 over 2.0: waiting
+2026-12-25 21:16:52   gate load 2.81, 2.69 over 2.0: waiting
+2026-12-25 21:17:32   gate load 2.48, 2.55 over 2.0: waiting
+2026-12-25 21:18:12   gate load 2.10, 1.94 over 2.0: waiting
+2026-12-25 21:18:52   gate load 1.43, 1.21: quiet
+2026-12-25 21:28:44   alias_4.csv: exit 0, 912 rows, 567 s
+2026-12-25 21:28:44 pass 4/5: pages
+2026-12-25 21:29:04   gate load 7.55, 7.98 over 2.0: waiting
+2026-12-25 21:29:44   gate load 5.73, 4.93 over 2.0: waiting
+2026-12-25 21:30:24   gate load 3.62, 3.14 over 2.0: waiting
+2026-12-25 21:31:04   gate load 2.18, 2.07 over 2.0: waiting
+2026-12-25 21:31:44   gate load 1.44, 1.36: quiet
+2026-12-25 21:37:46   pages_4.csv: exit 0, 648 rows, 337 s
+2026-12-25 21:37:46 pass 4/5: blocking
+2026-12-25 21:38:06   gate load 7.14, 6.35 over 2.0: waiting
+2026-12-25 21:38:46   gate load 4.31, 3.81 over 2.0: waiting
+2026-12-25 21:39:26   gate load 2.43, 2.13 over 2.0: waiting
+2026-12-25 21:40:06   gate load 1.64, 1.46: quiet
+2026-12-25 21:43:13   blocking_4.csv: exit 0, 140 rows, 162 s
+2026-12-25 21:43:13 pass 4/5: fixup
+2026-12-25 21:43:33   gate load 7.19, 6.17 over 2.0: waiting
+2026-12-25 21:44:13   gate load 4.12, 3.64 over 2.0: waiting
+2026-12-25 21:44:53   gate load 2.56, 2.39 over 2.0: waiting
+2026-12-25 21:45:33   gate load 1.67, 1.58: quiet
+2026-12-25 21:46:14   fixup_4.csv: exit 0, 42 rows, 16 s
+2026-12-25 21:46:14 pass 4/5: params
+2026-12-25 21:46:34   gate load 4.31, 3.80 over 2.0: waiting
+2026-12-25 21:47:14   gate load 4.03, 3.72 over 2.0: waiting
+2026-12-25 21:47:54   gate load 2.67, 2.26 over 2.0: waiting
+2026-12-25 21:48:34   gate load 1.64, 1.38: quiet
+2026-12-25 21:53:14   params_4.csv: exit 0, 207 rows, 254 s
+2026-12-25 21:53:14 pass 5/5: alias
+2026-12-25 21:53:34   gate load 1.39, 1.40: quiet
+2026-12-25 21:54:44   alias_5.csv: exit 0, 912 rows, 45 s
+2026-12-25 21:54:44 pass 5/5: pages
+2026-12-25 21:55:04   gate load 2.56, 2.33 over 2.0: waiting
+2026-12-25 21:55:44   gate load 1.79, 1.60: quiet
+2026-12-25 22:01:47   pages_5.csv: exit 0, 648 rows, 338 s
+2026-12-25 22:01:47 pass 5/5: blocking
+2026-12-25 22:02:07   gate load 7.27, 6.22 over 2.0: waiting
+2026-12-25 22:02:47   gate load 4.08, 3.53 over 2.0: waiting
+2026-12-25 22:03:27   gate load 2.32, 2.22 over 2.0: waiting
+2026-12-25 22:04:07   gate load 1.79, 1.59: quiet
+2026-12-25 22:07:29   blocking_5.csv: exit 0, 140 rows, 176 s
+2026-12-25 22:07:29 pass 5/5: fixup
+2026-12-25 22:07:49   gate load 7.18, 6.16 over 2.0: waiting
+2026-12-25 22:08:29   gate load 5.36, 4.77 over 2.0: waiting
+2026-12-25 22:09:09   gate load 3.22, 2.95 over 2.0: waiting
+2026-12-25 22:09:49   gate load 2.54, 2.30 over 2.0: waiting
+2026-12-25 22:10:29   gate load 1.73, 1.70: quiet
+2026-12-25 22:11:21   fixup_5.csv: exit 0, 42 rows, 27 s
+2026-12-25 22:11:21 pass 5/5: params
+2026-12-25 22:11:41   gate load 4.66, 4.32 over 2.0: waiting
+2026-12-25 22:12:21   gate load 3.42, 2.96 over 2.0: waiting
+2026-12-25 22:13:01   gate load 2.38, 2.08 over 2.0: waiting
+2026-12-25 22:13:41   gate load 1.60, 1.51: quiet
+2026-12-25 22:20:28   params_5.csv: exit 0, 207 rows, 383 s
+2026-12-25 22:20:29 report: results/report.md
+2026-12-25 22:20:29 RESULT: complete

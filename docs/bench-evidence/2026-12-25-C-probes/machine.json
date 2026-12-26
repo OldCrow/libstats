@@ -1,0 +1,19 @@
+{
+  "machine": "C",
+  "smoke": false,
+  "commit": "dd5615ea",
+  "dirty": false,
+  "platform": "macOS-26.7.5-x86_64-i386-64bit-Mach-O",
+  "passes": 5,
+  "gate": [
+    "load",
+    2.0
+  ],
+  "started": "2026-12-25 19:39",
+  "cpu": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+  "power": "System-wide power settings:\n SleepDisabled\t\t0\nCurrently in use:\n lidwake              1\n lowpowermode         0\n standbydelayhigh     86400\n standbydelaylow      10800\n standby              1\n proximitywake        1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n gpuswitch            2\n hibernatefile        /var/vm/sleepimage\n highstandbythreshold 50\n displaysleep         10 (display sleep prevented by caffeinate, caffeinate, Amphetamine)\n womp                 1\n networkoversleep     0\n sleep                1 (sleep prevented by Claude, caffeinate, caffeinate, caffeinate, caffeinate, Amphetamine)\n acwake               0\n halfdim              1\n tcpkeepalive         1\n disksleep            10",
+  "tier": "AVX2",
+  "standby_events": 0,
+  "finished": "2026-12-25 22:20",
+  "complete": true
+}

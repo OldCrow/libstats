@@ -1,0 +1,7 @@
+placement_probe params round 4, tier AVX2
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): 7 spinners, level 1.26050 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.33813 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+multi-threaded cells (start): 0 cells, 0 retakes, 0 irregular after 3 tries (same test)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): 7 spinners, level 1.26050 ns/step (tol 1.5%), 207 pinned cells, 42 retakes, 4 off the level after 3 tries; throughput level 0.33813 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 42 waits for the level, 90.5 s in all, 0 timed out (60 s)
+multi-threaded cells (end): 0 cells, 0 retakes, 0 irregular after 3 tries (same test)

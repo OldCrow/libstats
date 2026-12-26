@@ -35,7 +35,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | Step | Z | K | I | M | C (optional) |
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
-| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | **next** | **next** | when convenient |
+| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | **next** | **next** | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
@@ -54,7 +54,7 @@ Step 3 waits for the probes on I and M, and step 4 for step 3.
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; Z and K have run them (rows there). I and M have not
+   this file) are ready; Z, K and C have run them (rows there). I and M have not
    started [user, 2026-12-25]: they start from the branch tip, which holds
    the bench fixes below and the same `src/` as Z's run.
    P6 (F7) belongs to #359, v3.1.0.
@@ -1521,7 +1521,7 @@ point counts above 2× or below half the cost its row charges.
 | Machine | Date | Commit | P1: F1, F9 | P2: F2 | P3 | P4: F4 | P5: F6 | P7: F8 | #353: points out of band |
 |---|---|---|---|---|---|---|---|---|---|
 | K | 2026-12-25 | `feb6675b` | `pages`: F1 holds for the library, 1.48×. `alias`: F1 holds, library 1.68×, bare forward loops 1.89×; F9 matters, 1.46× (bare backward loop 1.64×) ‡ | F2 holds, 1.48× (11 cells); no block of 1,024 loses more than 3% | same pass 1.37–9.40× faster than separate, 1.20–9.91× than guarded | – | – | – | 40 |
-| C (optional) | | | | | | – | – | – | |
+| C (optional) | 2026-12-25 | `dd5615ea` | `pages`: F1 holds for the library, 1.57×. `alias`: F1 holds, library 1.35×, bare forward loops 1.91×; F9 matters, 1.38× (bare forward loop 1.61×) § | F2 holds, 1.50× (4 cells) §; no block of 1,024 loses more than 2% | same pass 1.29–9.49× faster than separate, 1.22–9.97× than guarded | – | – | – | 42 § |
 | I | | | | | – | | – | – | |
 | M | | | | | – | – | – | – | |
 | Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 29 (`5039bdba`) |
@@ -1538,6 +1538,13 @@ F9 1.38×. The library's 1.68× and 1.70× in `alias` are one cell, Uniform CDF 
 bytes, slow in only some passes; its steady worst is Gaussian LogPDF, 1.34× at
 48 and 80 bytes. Not repeated a third time.
 Evidence: `docs/bench-evidence/2026-12-25-K-probes/`.
+
+§ Over a tenth of the cells unsteady (`alias` 73%, `blocking` 100%, `params`
+97%, `pages` 12%); not repeated. The clock pin stood down in two passes each of
+`alias`, `blocking` and `params`; on the pinned passes alone these modes are at
+0–1% and the verdicts hold (`alias` bare loops 1.92×; F2 1.46×, 9 cells; there no
+block of 1,024 loses more than 4%). `pages` was pinned throughout.
+Evidence: `docs/bench-evidence/2026-12-25-C-probes/`.
 
 **K: against Intel's predictions, below** [DERIVED, 2026-12-25; pinned passes]:
 - *Hit:* in `alias`, the bare loops and Gaussian LogPDF are slow at the same
@@ -1574,17 +1581,23 @@ design the tests.
   show physical addresses, but its answer may not carry over to K. If 4.4 works
   in blocks of 1,024, that size decides.
 
-**C: decide after I and M** [user, 2026-12-25]. C is close to K (same core
-family, macOS, AVX2), so it would mostly repeat K's answers, and F2 is settled.
-Its use is the slow cells:
-- On M but not on I, or on neither: run C, to tell macOS, the Intel chip and K
-  itself apart.
-- On both: the probe is the likelier cause, and C adds little.
-
-C can also show whether the page-spacing effect repeats, but not why: macOS
-hides physical addresses. `--only alias,pages` is enough for both questions,
-about 40 minutes by K's times, plus the build and smoke. The full set would also
-inform the choice between C and K after the release; it is not urgent.
+**C: run beside I, for the slow cells and the page spacing** [user, 2026-12-25;
+this replaces "decide after I and M"]. What it shows [DERIVED]:
+- *Slow cells: C does not have K's.* K's fall on all kinds of cells, controls
+  included; C has none in `alias` (0 of 4,560) and none in `pages`' controls (0 of
+  1,620). So neither the probe nor macOS on Intel in general brings them. K
+  itself, its chip, its macOS 13 and what runs on it remain; C cannot tell these
+  apart. The test K owes stands.
+- *C has slow cells of another kind:* 18 of 540 cell-passes near an alias at 1,024
+  elements, up to 7.7×, in one or two passes of five. They fit F1 at a bad page
+  spacing, as on Z [not tested]. Run K's owed page-spacing test (all 32 spacings
+  one by one) on C too, once it is written [OPEN; user, 2026-12-25]: C lacks K's
+  other slow cells, which would blur the answer. No mode needs a rerun before that.
+- *Page spacing: the effect repeats.* From 16,384 elements up the same offset is
+  slow in some passes and not in others (Gaussian LogPDF, 32 bytes past, input 16
+  off: 1.01× to 1.58×).
+- *The clock pin* stood down in 6 of 25 passes, against 3 of 25 in K's full run.
+  It matters only if C ever runs a capture.
 
 **Z: a stack block needs a place clear of both buffers** [DERIVED,
 2026-12-25]. P1's `buffered` walk sometimes ran about 2.1× slow, which its
