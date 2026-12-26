@@ -35,11 +35,11 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | Step | Z | K | I | M | C (optional) |
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
-| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | **next** | **next** | done 2026-12-25 |
+| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | **next** | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
-Step 3 waits for the probes on I and M, and step 4 for step 3.
+Step 3 waits for the probes on M, and step 4 for step 3.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -54,8 +54,8 @@ Step 3 waits for the probes on I and M, and step 4 for step 3.
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; Z, K and C have run them (rows there). I and M have not
-   started [user, 2026-12-25]: they start from the branch tip, which holds
+   this file) are ready; Z, K, C and I have run them (rows there). M has not
+   started: it starts from the branch tip, which holds
    the bench fixes below and the same `src/` as Z's run.
    P6 (F7) belongs to #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
@@ -1415,7 +1415,7 @@ path. **Such a fix is part of the setup, not a failed run or a finding.**
 |---|---|---|---|
 | **K** | P1, P2, P3, #353 | load 2.0 | 70 min |
 | **C** (optional) | as K | load 2.0 | 70 min |
-| **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 95 min |
+| **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 150 min (measured) |
 | **M** | P1, P2, #353 | CPU 15% | 50 min |
 | **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 160 min (measured, in two runs) |
 
@@ -1522,7 +1522,7 @@ point counts above 2× or below half the cost its row charges.
 |---|---|---|---|---|---|---|---|---|---|
 | K | 2026-12-25 | `feb6675b` | `pages`: F1 holds for the library, 1.48×. `alias`: F1 holds, library 1.68×, bare forward loops 1.89×; F9 matters, 1.46× (bare backward loop 1.64×) ‡ | F2 holds, 1.48× (11 cells); no block of 1,024 loses more than 3% | same pass 1.37–9.40× faster than separate, 1.20–9.91× than guarded | – | – | – | 40 |
 | C (optional) | 2026-12-25 | `dd5615ea` | `pages`: F1 holds for the library, 1.57×. `alias`: F1 holds, library 1.35×, bare forward loops 1.91×; F9 matters, 1.38× (bare forward loop 1.61×) § | F2 holds, 1.50× (4 cells) §; no block of 1,024 loses more than 2% | same pass 1.29–9.49× faster than separate, 1.22–9.97× than guarded | – | – | – | 42 § |
-| I | | | | | – | | – | – | |
+| I | 2026-12-26 | `dd5615ea` | `pages`: F1 does not show for the library, 1.00×; bare loops 1.28×. `alias`: F1 holds, library 1.97×, bare forward loops 5.34×, both at 24 bytes, which `pages` does not time; F9 matters, 1.76× (bare backward loop 1.80×) | F2 holds, 1.61× (10 cells); no block of 1,024 loses more than 1% | – | does not show | – | – | 40 |
 | M | | | | | – | – | – | – | |
 | Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 29 (`5039bdba`) |
 
@@ -1577,9 +1577,32 @@ design the tests.
   some passes only, most clearly from 16,384 elements up, where the two buffers
   fill or exceed K's 256 KB L2: a cache effect is possible, not tested. Test:
   time all 32 spacings one by one, where `pages` keeps only the slowest, at 1,024
-  and 16,384 elements. I is the better machine for the cause, since Linux can
-  show physical addresses, but its answer may not carry over to K. If 4.4 works
-  in blocks of 1,024, that size decides.
+  and 16,384 elements. If 4.4 works in blocks of 1,024, that size decides. I can
+  look for the cause at 1,024 only (Linux shows physical addresses), since it
+  does not show the effect from 16,384 up [DERIVED, 2026-12-26]; its answer may
+  not carry over to K.
+
+**I: against Intel's predictions, below** [DERIVED, 2026-12-26]. All five modes
+steady, no clock pin stood down. Evidence:
+`docs/bench-evidence/2026-12-26-I-probes/`.
+- *Hit:* the same offsets are slow in every pass. The library has one, 24 bytes.
+  glibc aligns `malloc` to 16 bytes, so two separate buffers never sit 24 bytes
+  apart; it takes a span that starts at an odd element.
+- *Miss:* an input 16 bytes off does not make F1 worse (Gaussian LogPDF 1.97×
+  aligned, 1.93× off).
+- *Partly:* page spacings are alike from 16,384 elements up. At 1,024 a few cells
+  near an alias are slow in one or two passes of five, as on C.
+- *Hit, but shifted:* `buffered` runs 1.4–1.5× slow with the input 16 bytes off
+  and the output 2,032–2,144 bytes past it, not 2,096–2,304.
+- *Hit:* F9 is larger than on K, and it is the output's alignment: Gaussian LogPDF
+  1.81× with only the output off, 1.07× with only the input off.
+- *Hit:* blocks gain (F2), though K and C share it.
+- *For 4.4:* no walk is free here. Backward clears 24 bytes but runs up to 1.36×
+  slow with the output just before the input; the stack block shows no slow offset
+  in the report but costs the bare AVX loop 2.3× (0.345 against 0.151 ns).
+- *K's slow cells are not here* either: 0 of 1,620 in `pages`' controls. K alone
+  has them. I does not show K's and C's page-spacing effect at 16,384 elements up,
+  so it can look for a cause at 1,024 only; the larger sizes need C or K.
 
 **C: run beside I, for the slow cells and the page spacing** [user, 2026-12-25;
 this replaces "decide after I and M"]. What it shows [DERIVED]:
