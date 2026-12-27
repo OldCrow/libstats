@@ -550,7 +550,7 @@ double StudentTDistribution::getEntropy() const {
 // 13–14. SMART AUTO-DISPATCH AND EXPLICIT STRATEGY BATCH OPERATIONS
 //==============================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey StudentTDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, !simdLogIsAccurate(-detail::HALF * (getNu() + detail::ONE))};
 }

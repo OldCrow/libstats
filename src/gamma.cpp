@@ -958,7 +958,7 @@ Result<GammaDistribution> GammaDistribution::createFromMoments(double mean,
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS IMPLEMENTATION
 //==========================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey GammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
 }

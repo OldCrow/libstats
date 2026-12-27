@@ -713,7 +713,7 @@ double BetaDistribution::getEntropy() const {
 // 13–14. BATCH OPERATIONS
 //==============================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey BetaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, betaStirlingShapes(getAlpha(), getBeta())};
 }

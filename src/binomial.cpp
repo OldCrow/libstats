@@ -571,7 +571,7 @@ double BinomialDistribution::getEntropy() const {
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS
 //==============================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey BinomialDistribution::costKey(detail::OperationType op) const noexcept {
     // Below n = 20 the densities cost what Bernoulli's do; only n = 1 has its short CDF.
     const int n = getN();

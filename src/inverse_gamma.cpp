@@ -724,7 +724,7 @@ void InverseGammaDistribution::getLogProbability(std::span<const double> values,
     }
 }
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey InverseGammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
 }

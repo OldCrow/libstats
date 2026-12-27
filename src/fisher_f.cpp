@@ -962,7 +962,7 @@ void FDistribution::cdfKernel(const double* values, double* results, std::size_t
     }
 }
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey FDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, getD1() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE &&
                                    getD2() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE};

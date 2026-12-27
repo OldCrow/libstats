@@ -117,10 +117,11 @@ Available preferences:
 
 `WORK_STEALING` and `WorkStealingPool` were removed in v3.0.0 (until then `AUTO` and `MAXIMIZE_THROUGHPUT` chose them on hyper-threaded macOS).
 
-`PARALLEL` (forced or chosen) falls back to the serial batch kernel below
+A `PARALLEL` batch (forced or chosen) is one job on the thread pool, described
+next, at any size: v3.0.0 has no element gate for it (#307). A direct
+`parallelForSlices` call without a work floor still runs on the caller below
 `arch::get_min_elements_for_parallel()` (1,536–8,192 elements, by SIMD
-tier), where forking costs more than it saves. Above it, the batch is one job
-on the thread pool, described next. `FORCE_PARALLEL` asks for that job, not
+tier). `FORCE_PARALLEL` asks for that job, not
 for a thread count: a batch whose work is below one helper's floor runs as
 one kernel call on the caller, as `FORCE_VECTORIZED` does.
 
@@ -138,9 +139,9 @@ Since v3.0.0 a PARALLEL batch is one job on the global `ThreadPool`
 - **The work floor sets the helpers.** A helper is worth waking only for
   about a wake's worth of work: helpers = min(threads − 1, pieces − 1,
   count ÷ elements per helper), where elements per helper is the floor
-  (`kWakeFloorNs`: 25 µs on macOS and Linux, 10 µs on Windows) over the row's
-  VECTORIZED cost per element on the SIMD tier in use
-  (`detail::elementsPerHelper`, the cost tables in
+  (`kWakeFloorNs`: 25 µs on every platform) over the
+  VECTORIZED cost per element of the batch's code path on the SIMD tier in use
+  (`detail::elementsPerHelperOf`, the cost tables in
   `core/dispatch_thresholds.h`). With no helper the caller runs the batch
   alone. A direct `parallelForSlices` call without the argument has no floor.
   `scripts/derive_row_costs.py` derives a cost table from a dispatcher bundle.
@@ -169,15 +170,28 @@ The default dispatcher considers:
 - operation type (`PDF`, `LogPDF`, `CDF`)
 - distribution type
 - current CPU SIMD capabilities
-- calibrated dispatch thresholds
+- for eight distributions, the parameters, where they select another code path
 
-Thresholds live in:
+Since v3.0.0 `AUTO` goes parallel by work: when batch size × cost per element
+reaches one figure per SIMD tier (`detail::kParallelWorkNs`: AVX-512 40 µs,
+NEON 65, AVX2 115, AVX and below 95; all but AVX-512's provisional). Seven
+rows have a second cost for large parameters, where their kernels leave the
+usual path; `costKey` on the distribution picks it. Setting
+`LIBSTATS_DISPATCH=table` in the environment restores the per-row crossover
+table and the element gate, for comparison.
+
+How much work a wake needs depends on how long the pool has rested: on Zen 4
+PARALLEL breaks even at about 30 µs after 2 ms and 50 µs after 60. So a batch
+just above the figure can run slower than `FORCE_VECTORIZED` when calls
+are far apart.
+
+The figures, costs and tables live in:
 
 ```text
 include/libstats/core/dispatch_thresholds.h
 ```
 
-These thresholds are architecture-specific. Performance results from AVX, AVX2, NEON, and AVX-512 systems should not be compared directly.
+These values are architecture-specific. Performance results from AVX, AVX2, NEON, and AVX-512 systems should not be compared directly.
 
 ## Output storage
 

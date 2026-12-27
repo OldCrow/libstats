@@ -1128,7 +1128,7 @@ constexpr RowCostTable kAvx512Cost = {{
 }};
 
 // ============================================================================
-// PROTOTYPE (proto/dispatch-by-work): dispatch by work instead of by table.
+// Dispatch by work (#353, #307).
 //
 // AUTO goes parallel when count x cost per element reaches kParallelWorkNs, whatever the
 // distribution. Seven rows have a second cost: at large parameters their kernels take another
@@ -1294,7 +1294,7 @@ inline std::size_t elementsPerHelper(DistributionType dist, OperationType op) no
     return elementsPerHelper(arch::simd::SIMDPolicy::getBestLevel(), dist, op);
 }
 
-// ── PROTOTYPE: dispatch by work ──────────────────────────────────────────────
+// ── Dispatch by work ──────────────────────────────────────────────
 
 /// Which row prices a batch, and whether its parameters take the row's large-parameter path.
 struct CostKey {
@@ -1327,12 +1327,14 @@ constexpr double getPathCostNs(arch::simd::SIMDPolicy::Level level, CostKey key,
     return getRowCostNs(level, key.row, op);
 }
 
-/// The work, in ns, from which PARALLEL beats VECTORIZED by the 1.25x margin. Per tier, for the
-/// machine that measured it: M 65 us, K 115, I 95, Z 50 (PLAN.md, "What the probes decide").
+/// The work, in ns, from which AUTO goes parallel. Per tier, for the machine that measured it.
+/// AVX-512 (Zen 4) 40 us: docs/bench-evidence/2026-12-27-Z-dispatch-figure/. The longer the pool
+/// has rested, the more work a wake needs: about 30 us after 2 ms, 50 after 60. NEON 65, AVX2 115
+/// and AVX 95 are provisional, from older captures at a 2 ms rest.
 constexpr double kParallelWorkNs(arch::simd::SIMDPolicy::Level level) noexcept {
     using Level = arch::simd::SIMDPolicy::Level;
     return level == Level::NEON     ? 65000.0
-           : level == Level::AVX512 ? 50000.0
+           : level == Level::AVX512 ? 40000.0
            : level == Level::AVX2   ? 115000.0
                                     : 95000.0;
 }

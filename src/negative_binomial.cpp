@@ -743,7 +743,7 @@ double NegativeBinomialDistribution::getEntropy() const {
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS
 //==============================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey NegativeBinomialDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     const double r = getR();
     if (r == detail::ONE)

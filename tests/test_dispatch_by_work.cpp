@@ -1,5 +1,5 @@
-// PROTOTYPE (proto/dispatch-by-work): AUTO goes parallel by count x cost per element, at the cost
-// of the code path the parameters take, with no element gate.
+// AUTO goes parallel by count x cost per element, at the cost of the code path the parameters take,
+// with no element gate.
 #define LIBSTATS_FULL_INTERFACE
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/libstats.h"

@@ -403,7 +403,7 @@ create_libstats_gtest(test_benchmark test_benchmark.cpp)
 # performance_dispatcher.h - Smart auto-dispatch system
 create_libstats_gtest(test_performance_dispatcher test_performance_dispatcher.cpp)
 
-# PROTOTYPE (proto/dispatch-by-work): AUTO by count x cost, costs by code path
+# AUTO by count x cost, costs by code path
 create_libstats_gtest(test_dispatch_by_work test_dispatch_by_work.cpp)
 
 # system_capabilities.cpp - System capability detection and integration

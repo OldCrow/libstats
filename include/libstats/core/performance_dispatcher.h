@@ -125,7 +125,7 @@ class PerformanceDispatcher {
     Strategy selectStrategy(size_t batch_size, DistributionType dist_type, OperationType op_type,
                             const SystemCapabilities& system) const;
 
-    /// PROTOTYPE: PARALLEL from count x cost >= kParallelWorkNs, at the cost of the key's path.
+    /// PARALLEL from count x cost >= kParallelWorkNs, at the cost of the key's path.
     Strategy selectByWork(size_t batch_size, const CostKey& key, OperationType op_type,
                           const SystemCapabilities& system) const;
 

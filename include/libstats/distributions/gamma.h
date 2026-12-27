@@ -133,7 +133,7 @@ class GammaDistribution : public DistributionBase {
     // Dispatch metadata — replaces DistributionTraits<GammaDistribution> (v2.0.0)
     static constexpr detail::DistributionType kDistributionType = detail::DistributionType::GAMMA;
 
-    /// PROTOTYPE: the cost row and path of a batch at these parameters.
+    /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
     static constexpr bool kIsDiscrete = false;
 

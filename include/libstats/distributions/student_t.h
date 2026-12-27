@@ -78,7 +78,7 @@ class StudentTDistribution : public DistributionBase {
     static constexpr detail::DistributionType kDistributionType =
         detail::DistributionType::STUDENT_T;
 
-    /// PROTOTYPE: the cost row and path of a batch at these parameters.
+    /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
     static constexpr bool kIsDiscrete = false;
 

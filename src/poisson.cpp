@@ -569,7 +569,7 @@ double PoissonDistribution::getMedian() const {
 // 13. SMART AUTO-DISPATCH BATCH METHODS
 //==============================================================================
 
-/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
 detail::CostKey PoissonDistribution::costKey(detail::OperationType /*op*/) const noexcept {
     return {kDistributionType, getLambda() >= detail::STIRLING_PREFACTOR_SHAPE};
 }
