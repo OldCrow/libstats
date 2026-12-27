@@ -183,12 +183,11 @@ two, over 81 rows, both with the 1.25× margin:
   answers both.
 
 **Proposals for step 3** [OPEN, user]:
-1. *Dispatch by work (#353, #307): prototype built* [user, 2026-12-26;
-   adoption OPEN], branch `proto/dispatch-by-work`, state below. The plan was: prototype on Z on a child branch: W in
-   place of table and gate, costs by path (Stirling or not). Adopt it if it
-   is no worse than the table in a quiet run, then confirm on K, I and M in
-   step 5. Otherwise keep the table, add rows for the second path, and take
-   the gate from the cost.
+1. *Dispatch by work (#353, #307): prototyped and timed on Z* [user,
+   2026-12-26; adoption OPEN], branch `proto/dispatch-by-work`, result below.
+   Recommended: adopt it with W measured again, on Z 35 µs in place of 50, and
+   confirm on K, I and M in step 5. Otherwise keep the table, add rows for the
+   second path, and take the gate from the cost.
 2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
    outputs inside the timed call too, as the agreed limit says. It moves only
    large batches: on Z one choice of twelve.
@@ -211,20 +210,44 @@ two, over 81 rows, both with the 1.25× margin:
    offset, not the page, and blocks of 1,024 remove the sizes where spacing
    mattered most. Time all 32 spacings before and after 4.4 instead.
 
-**The prototype** [2026-12-26]. AUTO, the gate and the helper count follow
-count × cost; seven rows have a second cost for large parameters; Binomial(1)
-and NegBinomial(1) take Bernoulli's and Geometric's. The 145 correctness tests
-pass on Z (clang-cl); not built on another compiler yet. Next: the quiet run on
-Z, about 3.5 h, from the branch's worktree:
-`python scripts\dispatch_model_run.py --machine Z --out ..\dispatch-by-work-Z`.
-It scores work against a table derived from its own other rounds, because the
-captures in the table above are biased: above 16,384 elements they repeated
-one input set, Zen 4 learned it, and the branchy CDFs' VECTORIZED read up to 4×
-too fast (Bernoulli CDF 5.3 ns, 1.4 at 20,480). That hurts the table more than
-W, so the quiet run decides, not that comparison.
+**The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
+follow count × cost; seven rows have a second cost for large parameters;
+Binomial(1) and NegBinomial(1) take Bernoulli's and Geometric's. The 145
+correctness tests pass on Z (clang-cl); not built on another compiler yet. The
+quiet run is valid (`docs/bench-evidence/2026-12-26-Z-dispatch-by-work/`).
+Slower than the best path, mean / cells over 1.25×:
+
+| Rule | profiled parameters | other parameters |
+|---|---|---|
+| table as compiled, with the gate | 16.2% / 12.3% | 31.9% / 26.9% |
+| table derived from this run, 1.25× margin, no gate | 1.2% / 0.6% | 4.3% / 6.7% |
+| the same, no margin | 0.0% / 0.0% | 1.5% / 2.7% |
+| work, W = 50 µs (as run) | 2.0% / 3.3% | 2.1% / 4.0% |
+| work, W = 35 µs (rescored) | 0.8% / 0.4% | 0.8% / 0.5% |
+| work, W = 30 µs (rescored) | 0.5% / 0.1% | 0.4% / 0.2% |
+
+- *By the rule set before the run, W = 50 µs is not adopted*: a fresh table is
+  better on the profiled parameters.
+- The cause is the figure. All 62 cells over 1.25× stayed VECTORIZED too long,
+  none went PARALLEL too early. 50 µs came from the old captures.
+- *Which figure* [OPEN, user]. 28 to 35 µs all pass the rule; these were
+  scored after the run was read, and no build has run at any of them. 35 keeps
+  #348's 1.25× margin: PARALLEL gains that much in 64% of the cells of
+  35–40 µs, in 17% of those of 31–35 and 13% of those of 28–31. Below 28,
+  some 512-element CDFs lose 1.33–1.40×.
+- *Not measured here:* waking after a long idle gap (this run's is 2 ms), which
+  costs Windows more and argues against the low end; and the 25 µs per helper,
+  since each cell ran one helper count. The gap test decides first [user,
+  2026-12-27]: `scripts/dispatch_gap_run.py` on the branch (`533026ba`), about an
+  hour on a quiet Z, its rule in `scripts/dispatch_gap_judge.py`.
+- CDFs at 512 and 1,024 elements lose up to 1.17× in PARALLEL even at 40–60 µs
+  of work: a piece is at least 256 (`kMinPiece`), so few can be shared. No W cures that.
+- K's, I's and M's W come from the same old captures, so take each again from
+  its step 5 data.
+- InverseGamma densities gain at most 1.3× from 11 helpers: #321 and #178.
 
 **Owed:** the trial capture on Z (any evening); the slow-cell test on K before
-its sitting (its slow cells are K's alone); the prototype in proposal 1.
+its sitting (its slow cells are K's alone).
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 

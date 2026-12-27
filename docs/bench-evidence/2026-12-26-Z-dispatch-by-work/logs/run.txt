@@ -1,0 +1,39 @@
+2026-12-26 21:02:10 machine Z at 9e2a436a
+2026-12-26 21:04:19 built dispatch_model_bench.exe in 125 s
+2026-12-26 21:04:39   gate cpu 2.50, 2.36: quiet
+2026-12-26 21:15:06   pass 1 group 1: exit 0, 1080 rows, 601 s
+2026-12-26 21:15:26   gate cpu 3.72, 3.09: quiet
+2026-12-26 21:26:47   pass 1 group 2: exit 0, 1260 rows, 655 s
+2026-12-26 21:27:07   gate cpu 3.89, 2.51: quiet
+2026-12-26 21:38:49   pass 1 group 3: exit 0, 1260 rows, 677 s
+2026-12-26 21:39:09   gate cpu 3.40, 2.10: quiet
+2026-12-26 21:53:14   pass 1 group 4: exit 0, 1440 rows, 821 s
+2026-12-26 21:53:34   gate cpu 3.13, 3.32: quiet
+2026-12-26 22:08:51   pass 1 group 5: exit 0, 1440 rows, 891 s
+2026-12-26 22:09:11   gate cpu 3.13, 3.54: quiet
+2026-12-26 22:18:23   pass 1 group 6: exit 0, 900 rows, 528 s
+2026-12-26 22:18:43   gate cpu 3.88, 2.87: quiet
+2026-12-26 22:28:29   pass 2 group 1: exit 0, 1080 rows, 560 s
+2026-12-26 22:28:49   gate cpu 5.15, 4.20: quiet
+2026-12-26 22:39:52   pass 2 group 2: exit 0, 1260 rows, 638 s
+2026-12-26 22:40:12   gate cpu 2.94, 2.46: quiet
+2026-12-26 22:51:50   pass 2 group 3: exit 0, 1260 rows, 673 s
+2026-12-26 22:52:10   gate cpu 3.13, 2.86: quiet
+2026-12-26 23:05:53   pass 2 group 4: exit 0, 1440 rows, 798 s
+2026-12-26 23:06:13   gate cpu 2.97, 3.14: quiet
+2026-12-26 23:21:22   pass 2 group 5: exit 0, 1440 rows, 884 s
+2026-12-26 23:21:42   gate cpu 2.53, 2.53: quiet
+2026-12-26 23:30:59   pass 2 group 6: exit 0, 900 rows, 532 s
+2026-12-26 23:31:19   gate cpu 2.45, 2.50: quiet
+2026-12-26 23:41:50   pass 3 group 1: exit 0, 1080 rows, 606 s
+2026-12-26 23:42:10   gate cpu 2.68, 2.47: quiet
+2026-12-26 23:53:17   pass 3 group 2: exit 0, 1260 rows, 642 s
+2026-12-26 23:53:37   gate cpu 3.75, 2.54: quiet
+2026-12-27 00:05:21   pass 3 group 3: exit 0, 1260 rows, 679 s
+2026-12-27 00:05:41   gate cpu 2.96, 2.49: quiet
+2026-12-27 00:19:44   pass 3 group 4: exit 0, 1440 rows, 818 s
+2026-12-27 00:20:04   gate cpu 2.47, 3.87: quiet
+2026-12-27 00:35:12   pass 3 group 5: exit 0, 1440 rows, 883 s
+2026-12-27 00:35:32   gate cpu 2.78, 2.85: quiet
+2026-12-27 00:44:41   pass 3 group 6: exit 0, 900 rows, 524 s
+2026-12-27 00:44:42 RESULT: complete

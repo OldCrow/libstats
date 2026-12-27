@@ -1,0 +1,40 @@
+25 mean 1.0009 worst 1.33 late 0 early 1 par 661 weak 100 lose>2% 10 || mean 1.0041 worst 1.40 late 0 early 5 par 478 weak 56 lose>2% 13
+26 mean 1.0014 worst 1.33 late 0 early 1 par 656 weak 95 lose>2% 10 || mean 1.0038 worst 1.40 late 0 early 4 par 475 weak 53 lose>2% 12
+27 mean 1.0031 worst 1.20 late 0 early 0 par 641 weak 80 lose>2% 9 || mean 1.0040 worst 1.35 late 0 early 3 par 471 weak 49 lose>2% 11
+28 mean 1.0033 worst 1.20 late 0 early 0 par 638 weak 77 lose>2% 8 || mean 1.0023 worst 1.18 late 0 early 0 par 468 weak 46 lose>2% 8
+29 mean 1.0043 worst 1.37 late 1 early 0 par 631 weak 71 lose>2% 7 || mean 1.0029 worst 1.22 late 0 early 0 par 466 weak 44 lose>2% 8
+30 mean 1.0047 worst 1.37 late 1 early 0 par 627 weak 67 lose>2% 6 || mean 1.0041 worst 1.30 late 1 early 0 par 463 weak 42 lose>2% 8
+31 mean 1.0053 worst 1.37 late 2 early 0 par 624 weak 65 lose>2% 6 || mean 1.0056 worst 1.30 late 1 early 0 par 459 weak 38 lose>2% 8
+32 mean 1.0059 worst 1.37 late 3 early 0 par 621 weak 63 lose>2% 6 || mean 1.0064 worst 1.30 late 2 early 0 par 457 weak 37 lose>2% 8
+33 mean 1.0063 worst 1.37 late 3 early 0 par 619 weak 61 lose>2% 6 || mean 1.0074 worst 1.37 late 3 early 0 par 455 weak 36 lose>2% 8
+34 mean 1.0071 worst 1.37 late 4 early 0 par 615 weak 58 lose>2% 6 || mean 1.0078 worst 1.37 late 3 early 0 par 454 weak 35 lose>2% 8
+36 mean 1.0094 worst 1.37 late 5 early 0 par 602 weak 46 lose>2% 6 || mean 1.0098 worst 1.37 late 6 early 0 par 449 weak 33 lose>2% 8
+40 mean 1.0136 worst 1.39 late 19 early 0 par 583 weak 41 lose>2% 6 || mean 1.0119 worst 1.37 late 9 early 0 par 444 weak 31 lose>2% 8
+cells whose work is in each band: n, median gain V/P, share P faster, share >1.25
+25 28 33 1.14 0.72 79% 0%
+28 31 23 1.2 0.9 91% 13%
+31 35 23 1.21 1.15 100% 17%
+35 40 33 1.26 1.0 97% 64%
+40 50 45 1.31 0.85 93% 76%
+50 75 101 1.37 0.92 87% 77%
+75 120 110 1.72 1.03 100% 93%
+120 300 203 2.79 1.01 100% 93%
+losers at 25: [(('Binomial', 'profiled', 'PDF', 512), 26.3, 26.2, 1.33, 1), (('ChiSquared', 'profiled', 'CDF', 512), 50.8, 50.8, 1.09, 1), (('Erlang', 'profiled', 'CDF', 512), 50.7, 51.0, 1.08, 1), (('Gamma', 'profiled', 'CDF', 512), 53.2, 53.4, 1.07, 1), (('InverseGamma', 'profiled', 'CDF', 512), 59.4, 59.8, 1.06, 1), (('StudentT', 'profiled', 'CDF', 512), 40.5, 41.5, 1.17, 1), (('Uniform', 'profiled', 'LogPDF', 200000), 28.6, 43.3, 1.11, 1), (('ChiSquared', '200', 'CDF', 512), 27.8, 28.0, 1.35, 1), (('ChiSquared', '200', 'CDF', 1024), 55.6, 55.7, 1.08, 2), (('Gamma', '100;1', 'CDF', 512), 27.8, 28.0, 1.34, 1), (('Gamma', '100;1', 'CDF', 1024), 55.6, 55.8, 1.08, 2), (('Gamma', '30;1', 'CDF', 512), 27.8, 28.1, 1.34, 1), (('Gamma', '30;1', 'CDF', 1024), 55.6, 55.8, 1.08, 2), (('InverseGamma', '50;60', 'CDF', 512), 44.0, 44.2, 1.13, 1), (('NegBinomial', '100;0.5', 'PDF', 512), 25.7, 25.7, 1.38, 1), (('Poisson', '50', 'CDF', 512), 26.8, 26.8, 1.4, 1), (('StudentT', '100', 'CDF', 512), 47.1, 48.0, 1.12, 1)]
+late at 30: [(('Bernoulli', 'profiled', 'PDF', 2048), 29.9, 30.1, 1.21), (('Beta', 'profiled', 'PDF', 6144), 29.2, 30.7, 1.2), (('Cauchy', 'profiled', 'CDF', 2048), 26.6, 27.4, 1.2), (('Cauchy', 'profiled', 'PDF', 16384), 28.3, 28.3, 1.21), (('ChiSquared', 'profiled', 'PDF', 12288), 25.6, 23.9, 1.11), (('Discrete', 'profiled', 'LogPDF', 100000), 26.5, 25.3, 1.12), (('Exponential', 'profiled', 'CDF', 4096), 26.2, 26.7, 1.17), (('Exponential', 'profiled', 'LogPDF', 100000), 28.3, 33.0, 1.37), (('FisherF', 'profiled', 'PDF', 1024), 26.5, 26.8, 1.18), (('Geometric', 'profiled', 'PDF', 1024), 28.8, 29.0, 1.17), (('Gumbel', 'profiled', 'PDF', 12288), 26.4, 23.8, 1.12), (('HalfNormal', 'profiled', 'PDF', 25000), 27.0, 25.7, 1.14), (('LogNormal', 'profiled', 'CDF', 6144), 27.9, 28.6, 1.18), (('LogNormal', 'profiled', 'PDF', 12288), 26.2, 24.5, 1.15), (('Logistic', 'profiled', 'LogPDF', 12288), 26.7, 26.0, 1.17), (('NegBinomial', 'profiled', 'PDF', 1024), 26.6, 27.0, 1.14), (('Pareto', 'profiled', 'LogPDF', 25000), 26.0, 25.6, 1.16), (('Pareto', 'profiled', 'PDF', 16384), 28.3, 28.1, 1.2), (('Poisson', 'profiled', 'LogPDF', 4096), 26.7, 27.0, 1.2), (('Poisson', 'profiled', 'PDF', 2048), 26.4, 26.8, 1.18), (('Rayleigh', 'profiled', 'CDF', 4096), 25.9, 26.6, 1.16), (('Rayleigh', 'profiled', 'PDF', 12288), 26.4, 25.4, 1.16), (('StudentT', 'profiled', 'LogPDF', 12288), 26.3, 26.1, 1.14), (('VonMises', 'profiled', 'LogPDF', 16384), 26.1, 24.9, 1.12), (('VonMises', 'profiled', 'PDF', 12288), 29.4, 28.6, 1.15), (('Weibull', 'profiled', 'LogPDF', 12288), 28.0, 26.7, 1.17), (('Weibull', 'profiled', 'PDF', 6144), 25.2, 24.6, 1.13), (('Beta', '50;50', 'PDF', 3072), 25.1, 25.2, 1.12), (('Binomial', '1;0.5', 'PDF', 2048), 29.9, 30.1, 1.2), (('Binomial', '5;0.5', 'PDF', 2048), 29.9, 41.9, 1.3), (('ChiSquared', '200', 'PDF', 6144), 26.9, 27.0, 1.18), (('Gamma', '100;1', 'PDF', 6144), 26.9, 27.0, 1.16), (('Gamma', '15;1', 'PDF', 12288), 25.7, 23.6, 1.11), (('Gamma', '30;1', 'PDF', 6144), 26.9, 28.1, 1.18), (('Geometric', '0.01', 'PDF', 1024), 28.8, 56.0, 1.22), (('NegBinomial', '1;0.5', 'PDF', 1024), 28.8, 29.3, 1.18), (('StudentT', '100', 'PDF', 3072), 29.3, 29.3, 1.16)]
+by cost per element, gain at 25-60us of work
+0 0.5 13 1.14 0.9 1.39
+0.5 2 29 1.21 1.03 1.35
+2 10 97 1.25 0.98 1.44
+10 1000 71 1.22 0.72 1.53
+gain by helper count woken
+1 178 1.21
+2 98 1.37
+3 72 1.65
+4 55 1.89
+5 35 2.47
+6 33 2.56
+7 38 2.9
+8 30 3.26
+9 17 3.29
+10 13 3.45
+11 570 4.54

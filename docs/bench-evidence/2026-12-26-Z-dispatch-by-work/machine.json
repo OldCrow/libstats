@@ -1,0 +1,17 @@
+{
+  "machine": "Z",
+  "smoke": false,
+  "commit": "9e2a436a",
+  "dirty": false,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "passes": 3,
+  "gate": [
+    "cpu",
+    8.0
+  ],
+  "started": "2026-12-26 21:02",
+  "power": "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)",
+  "standby_events": 0,
+  "finished": "2026-12-27 00:44",
+  "complete": true
+}
