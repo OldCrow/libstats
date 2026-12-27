@@ -41,7 +41,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 
 Step 4 waits for step 3. Every machine has run its probes, so step 3 can start.
 What follows from the rows (F1, F2, F4, F9, F10 and the rest) is decided now, on
-all the data together [OPEN; user, 2026-12-26].
+all the data together [OPEN; user, 2026-12-26]: "What the probes decide", below.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -127,6 +127,91 @@ Decisions behind it:
 - **v3.0.1 is kept for the first urgent bug [user, 2026-12-24].** The 24
   issues left in the patch milestone ship as whichever v3.0.x they are
   ready for.
+
+### What the probes decide [DERIVED, 2026-12-26; proposals OPEN, user]
+
+All five runs are valid: same `src/`, self-tests passed, no warning, no
+standby. K's and C's unsteady passes are explained by the clock pin.
+
+**Settled by the limits set before the runs:**
+
+| Finding | Result | So |
+|---|---|---|
+| F2, blocks of 1,024 | K 1.48×, C 1.50×, I 1.61×, M 1.13× (512,000 only), Z 1.20× | into 4.4 |
+| F4, F10, scratch position | no slow position on Z or I | dropped |
+| F6, slice job's cache line | no gain on Z | dropped |
+| #361, same-pass edges | 1.2–10× faster than either other form on Z, K, C | stays in 4.2 |
+
+- *F2's losses are the probe's, not the blocks'.* It pays one public call per
+  block, 15–130 ns. Without that [estimate, from the two block sizes] blocks
+  win or break even on every machine and size, but for Exponential LogPDF on
+  M at 32,768–102,400 (0.94×). A library loop pays no such call.
+- *#361 also cures "a row wrong at its own parameters".* Uniform CDF and
+  TruncatedNormal densities are dear on the profiler's inputs because a
+  branch mispredicts [inferred], and only where the loop has a branch: Z's
+  AVX-512 build reads 1.00×, the others 0.19–0.81×. The same-pass form costs the same on
+  any input. Check it after 4.2.
+
+**#353: 25–42 of 156 points out of band, but few causes.** Bernoulli and
+Geometric, fixed by their own rows [decided]; the rest is mostly code paths.
+From shape 20 Gamma, Beta and Poisson densities use Stirling's form
+(NegBinomial from r + k = 20, so there the data decide too), and StudentT's
+leave the vector path above ν = 31: 1.2–4.9× dearer, and
+flat from there on (Gamma at shape 100 and 10,000 cost the same).
+
+**One work figure can replace the crossover table** [DERIVED from the
+captures `2026-12-19T04-26` (I), `T19-01` (K), `T19-21` (M), `12-20T11-42` (Z)
+and `T16-37` (Z at AVX2); superseded bundles, so indicative]. Rule: go parallel
+when count × the row's cost ≥ W. Derived from one run and scored on the other
+two, over 81 rows, both with the 1.25× margin:
+
+| Machine | W | slower than the best choice, mean: table / W | cells over 1.25×: table / W |
+|---|---|---|---|
+| Z, AVX-512 | 50 µs | 2.1% / 0.9% | 2.3% / 0.5% |
+| Z, AVX2 | 40–45 µs | 1.6% / 1.3% | 1.7% / 1.2% |
+| K | 115 µs | 1.5% / 1.0% | 0.8% / 0.2% |
+| I | 90–100 µs | 1.0% / 0.4% | 1.1% / 0.4% |
+| M | 65 µs | 2.3% / 0.7% | 2.9% / 0.3% |
+
+- It needs one cost per row and path, which the header holds already for the
+  helper count, and one W per machine class. A new distribution then needs
+  costs only, which is #353's v3.0.0 constraint.
+- It replaces #307's fixed gate: 4,096 elements of Gamma CDF on Z take 426 µs
+  serially because the gate is 8,192; from there on PARALLEL is 4.4× faster.
+- *Not shown:* the rule below today's gates (4,096; Z 8,192; M 1,536), where
+  nothing forks now, and large-parameter costs under it. A prototype on Z
+  answers both.
+
+**Proposals for step 3** [OPEN, user]:
+1. *Dispatch by work (#353, #307).* Prototype on Z on a child branch: W in
+   place of table and gate, costs by path (Stirling or not). Adopt it if it
+   is no worse than the table in a quiet run, then confirm on K, I and M in
+   step 5. Otherwise keep the table, add rows for the second path, and take
+   the gate from the cost.
+2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
+   outputs inside the timed call too, as the agreed limit says. It moves only
+   large batches: on Z one choice of twelve.
+3. *F11.* Gaussian(0.7, 1.9) costs up to 1.34× the standard one: profile
+   general parameters where the standard ones skip a step.
+
+**Proposals for step 4.4** [OPEN, user]:
+4. *F1* is mainly Z's: 27 of 54 library cells over 1.15×, worst 4.2×. K 1.5×
+   and C 1.6× in a few cells, I 1.97× at 24 bytes only, M 1.25× in one kernel at
+   16,384. No walk is free: backward moves the slow offsets, and a stack block costs a
+   bare loop about 2×. So copy a block through the stack only when the output
+   lies a short way past the input within a page; every other call pays one
+   comparison. The library's own `aligned_allocator` can hand out such pairs
+   (audit, F1), so callers do meet it.
+5. *F9* reaches ordinary callers: a `std::vector<double>` is only 16-byte
+   aligned. Output off a 32-byte boundary: Z 1.32×, K 1.38×, C 1.39×, I 1.75×
+   on Gaussian LogPDF; M nothing. The input's alignment costs 3% at most there. With F2's loop, make the first block short
+   so that later blocks start aligned; needs 4.3's position-independent bits.
+6. *The page-spacing test* need not run by itself: proposal 4 keys on the
+   offset, not the page, and blocks of 1,024 remove the sizes where spacing
+   mattered most. Time all 32 spacings before and after 4.4 instead.
+
+**Owed:** the trial capture on Z (any evening); the slow-cell test on K before
+its sitting (its slow cells are K's alone); the prototype in proposal 1.
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 
