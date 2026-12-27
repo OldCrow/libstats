@@ -36,7 +36,7 @@ jobs:
         cat /proc/cpuinfo | grep -E "(model name|flags)" | head -20
         echo ""
         echo "=== AVX-512 Feature Check ==="
-        if cat /proc/cpuinfo | grep -q "avx512f"; then
+        if grep -q "avx512f" /proc/cpuinfo; then
           echo "✅ AVX-512F support detected"
           echo "AVX512_SUPPORTED=true" >> "$GITHUB_ENV"
         else
