@@ -185,8 +185,8 @@ two, over 81 rows, both with the 1.25× margin:
 **Proposals for step 3** [OPEN, user]:
 1. *Dispatch by work (#353, #307): prototyped and timed on Z* [user,
    2026-12-26; adoption OPEN], branch `proto/dispatch-by-work`, result below.
-   Recommended: adopt it with W measured again, on Z 35 µs in place of 50, and
-   confirm on K, I and M in step 5. Otherwise keep the table, add rows for the
+   Recommended: adopt it with Z at 50 µs, as built, and set K's, I's and M's W
+   in step 5 with longer gaps timed too. Otherwise keep the table, add rows for the
    second path, and take the gate from the cost.
 2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
    outputs inside the timed call too, as the agreed limit says. It moves only
@@ -230,16 +230,29 @@ Slower than the best path, mean / cells over 1.25×:
   better on the profiled parameters.
 - The cause is the figure. All 62 cells over 1.25× stayed VECTORIZED too long,
   none went PARALLEL too early. 50 µs came from the old captures.
-- *Which figure* [OPEN, user]. 28 to 35 µs all pass the rule; these were
-  scored after the run was read, and no build has run at any of them. 35 keeps
-  #348's 1.25× margin: PARALLEL gains that much in 64% of the cells of
-  35–40 µs, in 17% of those of 31–35 and 13% of those of 28–31. Below 28,
-  some 512-element CDFs lose 1.33–1.40×.
-- *Not measured here:* waking after a long idle gap (this run's is 2 ms), which
-  costs Windows more and argues against the low end; and the 25 µs per helper,
-  since each cell ran one helper count. The gap test decides first [user,
-  2026-12-27]: `scripts/dispatch_gap_run.py` on the branch (`533026ba`), about an
-  hour on a quiet Z, its rule in `scripts/dispatch_gap_judge.py`.
+- *That run saw only the cheapest wake.* It left the pool idle for 2 ms. There
+  28 to 35 µs pass the rule. The gap test (valid,
+  `docs/bench-evidence/2026-12-27-Z-dispatch-gap/`) let it rest about 6 and
+  60 ms, and by its rule, set before the run, 28, 30, 35 and 40 µs fail and
+  50 and 70 pass. Mean slowdown against the best path:
+
+  | W | idle 2 ms (rescored) | about 6 ms | about 60 ms, busy | about 60 ms, asleep |
+  |---|---|---|---|---|
+  | 35 µs | 0.8% | 1.8% | 4.5% | 4.0% |
+  | 40 µs | 1.4% | 0.6% | 2.1% | 2.0% |
+  | 50 µs | 2.0% | 0.8% | 0.9% | 1.0% |
+
+- *The two runs agree once the pool's rest is counted.* In one session the
+  first program repeated its result; PARALLEL breaks even at about 30 µs of
+  work after 2 ms, 42 after 6, 46 after 20 and 50 after 60.
+- *Which figure* [OPEN, user]. Recommended 50 µs: it is the only figure
+  timed as a build, it passes the gap rule, and it costs about 2% at worst in the mean. The
+  earlier rule compared it with a table from the same 2 ms cells, which would
+  fork as early as 35 µs and so lose after a longer rest too [inferred].
+- *The 2 ms gap reaches further than this prototype.* `strategy_profile` and
+  the A/B time at 2 ms too, so every derived threshold assumes the cheapest wake,
+  on Z at least. Before step 5, time the gaps on K, I and M [proposal, OPEN].
+- *Not measured:* the 25 µs per helper, since each cell ran one helper count.
 - CDFs at 512 and 1,024 elements lose up to 1.17× in PARALLEL even at 40–60 µs
   of work: a piece is at least 256 (`kMinPiece`), so few can be shared. No W cures that.
 - K's, I's and M's W come from the same old captures, so take each again from

@@ -1,0 +1,47 @@
+3 rounds, 474 cells, and 48 under 1,024 elements
+noise, VECTORIZED against itself: busy2 median 1.002 worst 1.06, busy20 median 1.006 worst 1.09, sleep20 median 1.017 worst 1.17
+gain's spread over the rounds: median 1.047
+
+gap      work us  cells  helpers  median gain  worst  best  lose >1.10x  gain >=1.25x
+busy2       29.0     26        1         0.89   0.85  1.11          77%            0%
+busy2       32.5     26        1         0.91   0.84  1.09          58%            0%
+busy2       37.5     26        1         0.95   0.74  1.16          19%            0%
+busy2       45.0     26        1         1.01   0.89  1.18           4%            0%
+busy2       55.0     27        2         1.16   0.86  1.32           7%            4%
+busy2       75.0     27        3         1.40   1.03  1.53           0%           81%
+busy20      29.0     26        1         0.83   0.77  1.03          96%            0%
+busy20      32.5     26        1         0.84   0.78  1.04          92%            0%
+busy20      37.5     26        1         0.88   0.69  1.09          92%            0%
+busy20      45.0     26        1         0.93   0.83  1.21          23%            0%
+busy20      55.0     27        2         1.03   0.78  1.32          15%            4%
+busy20      75.0     27        3         1.23   0.93  1.33           0%           41%
+sleep20     29.0     26        1         0.79   0.64  1.07          85%            0%
+sleep20     32.5     26        1         0.84   0.69  1.14          81%            0%
+sleep20     37.5     26        1         0.87   0.71  1.11          58%            0%
+sleep20     45.0     26        1         0.94   0.77  1.14          27%            0%
+sleep20     55.0     27        2         1.09   0.90  1.32           4%           15%
+sleep20     75.0     27        3         1.29   0.92  1.47           0%           63%
+
+figure                          busy2                      busy20                     sleep20   survives
+ 28 us         band 0.89, lose 67% NO      band 0.83, lose 94% NO      band 0.79, lose 83% NO   NO
+ 30 us         band 0.91, lose 38% NO      band 0.84, lose 92% NO      band 0.84, lose 69% NO   NO
+ 35 us         band 0.95, lose 12% NO      band 0.88, lose 58% NO      band 0.87, lose 42% NO   NO
+ 40 us             band 1.01, lose 6%      band 0.93, lose 19% NO      band 0.94, lose 15% NO   NO
+ 50 us             band 1.16, lose 4%          band 1.03, lose 7%          band 1.09, lose 2%   yes
+ 70 us             band 1.40, lose 0%          band 1.23, lose 0%          band 1.29, lose 0%   yes
+
+worst cells
+  0.64  sleep20   29.0 us  Cauchy profiled CDF n=2231 helpers=1 noise 1.01
+  0.68  sleep20   29.0 us  Geometric profiled PDF n=1033 helpers=1 noise 1.05
+  0.68  sleep20   29.0 us  LogNormal profiled LogPDF n=20000 helpers=1 noise 1.01
+  0.69  sleep20   32.5 us  LogNormal profiled LogPDF n=22414 helpers=1 noise 1.04
+  0.69  busy20    37.5 us  Geometric profiled PDF n=1335 helpers=1 noise 1.00
+  0.70  sleep20   32.5 us  Cauchy profiled PDF n=18787 helpers=1 noise 1.01
+  0.70  sleep20   29.0 us  Cauchy profiled PDF n=16764 helpers=1 noise 1.01
+  0.70  sleep20   29.0 us  FisherF profiled PDF n=1120 helpers=1 noise 1.01
+  0.71  sleep20   37.5 us  LogNormal profiled LogPDF n=25863 helpers=1 noise 1.01
+  0.72  sleep20   32.5 us  LogNormal profiled PDF n=15259 helpers=1 noise 1.01
+  0.74  sleep20   32.5 us  Bernoulli profiled PDF n=2227 helpers=1 noise 1.00
+  0.74  busy2     37.5 us  Geometric profiled PDF n=1335 helpers=1 noise 1.00
+
+under 1,024 elements, not counted: 27 cells woke a helper, median gain 0.89, worst 0.71

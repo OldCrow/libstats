@@ -1,0 +1,20 @@
+sizes stand for 29, 32.5, 37.5, 45, 55 and 75 us of work, so 40 and 45 cannot be told apart
+gap      figure  mean slowdown  over 1.10x  over 1.25x
+busy2      28 us          5.4%        25%         1%
+busy2      30 us          3.5%        13%         1%
+busy2      35 us          1.8%         5%         1%
+busy2      40 us          0.6%         3%         0%
+busy2      50 us          0.8%         3%         0%
+busy2      70 us          3.1%        15%         1%
+busy20     28 us         11.0%        53%         6%
+busy20     30 us          7.7%        37%         4%
+busy20     35 us          4.5%        22%         1%
+busy20     40 us          2.1%         6%         1%
+busy20     50 us          0.9%         3%         1%
+busy20     70 us          1.0%         1%         1%
+sleep20    28 us         11.1%        42%        16%
+sleep20    30 us          7.0%        28%         8%
+sleep20    35 us          4.0%        16%         2%
+sleep20    40 us          2.0%         8%         1%
+sleep20    50 us          1.0%         4%         0%
+sleep20    70 us          2.9%        11%         3%
