@@ -1,0 +1,9 @@
+2026-12-27 13:14:01 machine Z at 9eb6c027
+2026-12-27 13:16:09 built dispatch_gap_bench.exe in 123 s
+2026-12-27 13:16:29   gate cpu 3.13, 3.07: quiet
+2026-12-27 13:41:44   pass 1: exit 0, 580 rows, 1516 s
+2026-12-27 13:42:04   gate cpu 3.09, 3.43: quiet
+2026-12-27 14:07:18   pass 2: exit 0, 580 rows, 1514 s
+2026-12-27 14:07:38   gate cpu 2.95, 4.47: quiet
+2026-12-27 14:32:53   pass 3: exit 0, 580 rows, 1514 s
+2026-12-27 14:32:53 RESULT: complete

@@ -1,0 +1,9 @@
+cells per gap {'busy2': 131, 'busy20': 131, 'busy60': 131, 'sleep20': 131}
+mean slowdown %, p95, worst; mean us lost per call. T = lowest work sent PARALLEL
+T= 41.0: busy2   0.1 p95 1.00 max 1.07  0.03us | busy20   3.1 p95 1.15 max 1.28  1.35us | busy60   6.9 p95 1.19 max 1.27  3.47us | sleep20   5.3 p95 1.21 max 1.42  4.20us | mean 3.8
+T= 43.5: busy2   4.8 p95 1.30 max 1.50  1.57us | busy20   2.2 p95 1.14 max 1.23  0.99us | busy60   5.0 p95 1.17 max 1.27  2.68us | sleep20   3.4 p95 1.16 max 1.28  3.11us | mean 3.8
+T= 46.0: busy2  10.1 p95 1.31 max 1.50  3.36us | busy20   1.5 p95 1.09 max 1.23  0.72us | busy60   3.4 p95 1.14 max 1.24  1.98us | sleep20   2.8 p95 1.14 max 1.26  3.02us | mean 4.5
+T= 48.5: busy2  15.8 p95 1.33 max 1.50  5.42us | busy20   1.3 p95 1.10 max 1.23  0.62us | busy60   2.3 p95 1.12 max 1.24  1.50us | sleep20   2.6 p95 1.14 max 1.28  3.40us | mean 5.5
+T= 53.0: busy2  21.6 p95 1.35 max 1.56  7.58us | busy20   1.7 p95 1.14 max 1.25  0.93us | busy60   1.5 p95 1.11 max 1.24  1.01us | sleep20   2.4 p95 1.15 max 1.28  3.75us | mean 6.8
+T=   99: busy2  27.6 p95 1.39 max 1.58  9.99us | busy20   3.1 p95 1.14 max 1.38  1.82us | busy60   1.6 p95 1.10 max 1.38  1.25us | sleep20   4.4 p95 1.23 max 1.33  6.01us | mean 9.2
+50's own band: {'busy2': (1.34, '0% lose'), 'busy20': (1.09, '11% lose'), 'busy60': (1.02, '15% lose'), 'sleep20': (1.09, '7% lose')}

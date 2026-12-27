@@ -183,11 +183,10 @@ two, over 81 rows, both with the 1.25× margin:
   answers both.
 
 **Proposals for step 3** [OPEN, user]:
-1. *Dispatch by work (#353, #307): prototyped and timed on Z* [user,
-   2026-12-26; adoption OPEN], branch `proto/dispatch-by-work`, result below.
-   Recommended: adopt it with Z at 50 µs, as built, and set K's, I's and M's W
-   in step 5 with longer gaps timed too. Otherwise keep the table, add rows for the
-   second path, and take the gate from the cost.
+1. *Dispatch by work (#353, #307): adopted, with Z at 40 µs* [DECIDED, user,
+   2026-12-27], branch `proto/dispatch-by-work`; its PR into dev is the next
+   step. K's, I's and M's W are provisional, from the old captures: set them in
+   step 5 with longer gaps timed too.
 2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
    outputs inside the timed call too, as the agreed limit says. It moves only
    large batches: on Z one choice of twelve.
@@ -245,10 +244,22 @@ Slower than the best path, mean / cells over 1.25×:
 - *The two runs agree once the pool's rest is counted.* In one session the
   first program repeated its result; PARALLEL breaks even at about 30 µs of
   work after 2 ms, 42 after 6, 46 after 20 and 50 after 60.
-- *Which figure* [OPEN, user]. Recommended 50 µs: it is the only figure
-  timed as a build, it passes the gap rule, and it costs about 2% at worst in the mean. The
-  earlier rule compared it with a table from the same 2 ms cells, which would
-  fork as early as 35 µs and so lose after a longer rest too [inferred].
+- *40, 45 and 50 µs compared after true gaps* (valid,
+  `docs/bench-evidence/2026-12-27-Z-dispatch-figure/`). By its rule, set before
+  the run, 50 µs stays. Mean slowdown, cells of 41–53 µs only, so not
+  comparable with the table above:
+
+  | W | 2 ms | 20 ms | 60 ms | 20 ms, asleep |
+  |---|---|---|---|---|
+  | 40 µs | 0.1% | 3.1% | 6.9% | 5.3% |
+  | 45 µs | 10.1% | 1.5% | 3.4% | 2.8% |
+  | 50 µs | 21.6% | 1.7% | 1.5% | 2.4% |
+
+- *Which figure* [DECIDED, user, 2026-12-27]: 40 µs, against the rule and for
+  a reason found after the run. 50 stayed by default and would fail the rule's
+  first test itself. 40 has the mildest worst gap, and it loses where calls are
+  rare: 3.5 µs a call, 60 ms apart, against 50's 7.6 µs a call, 2 ms apart.
+  Gaps under 2 ms are not timed.
 - *The 2 ms gap reaches further than this prototype.* `strategy_profile` and
   the A/B time at 2 ms too, so every derived threshold assumes the cheapest wake,
   on Z at least. Before step 5, time the gaps on K, I and M [proposal, OPEN].
