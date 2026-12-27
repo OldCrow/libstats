@@ -131,6 +131,9 @@ class PoissonDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<PoissonDistribution> (v2.0.0)
     static constexpr detail::DistributionType kDistributionType = detail::DistributionType::POISSON;
+
+    /// PROTOTYPE: the cost row and path of a batch at these parameters.
+    [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
     static constexpr bool kIsDiscrete = true;
 
    public:

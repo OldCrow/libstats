@@ -58,6 +58,9 @@ class BinomialDistribution : public DistributionBase {
     // Dispatch metadata — replaces DistributionTraits<BinomialDistribution> (v2.0.0)
     static constexpr detail::DistributionType kDistributionType =
         detail::DistributionType::BINOMIAL;
+
+    /// PROTOTYPE: the cost row and path of a batch at these parameters.
+    [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
     static constexpr bool kIsDiscrete = true;
 
    public:

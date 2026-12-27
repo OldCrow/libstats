@@ -120,8 +120,14 @@ class DispatchUtils {
         auto strategy = Strategy::SCALAR;
 
         if (hint.strategy == PerformanceHint::PreferredStrategy::AUTO) {
-            strategy =
-                dispatcher.selectStrategy(count, Distribution::kDistributionType, op_type, system);
+            // The key reads the parameters under the distribution's lock, so not for a batch that
+            // no cost could send to PARALLEL.
+            const CostKey key = count < arch::simd::SIMDPolicy::getMinThreshold()
+                                    ? CostKey{Distribution::kDistributionType}
+                                    : costKeyOf(dist, op_type);
+            strategy = dispatchByWork()
+                           ? dispatcher.selectByWork(count, key, op_type, system)
+                           : dispatcher.selectStrategy(count, key.row, op_type, system);
         } else {
             strategy = mapHintToStrategy(hint.strategy, count);
         }
@@ -217,7 +223,7 @@ class DispatchUtils {
                 // forks, and most PARALLEL lambdas then ran a serial per-element scalar loop:
                 // slower than VECTORIZED and never SIMD, though AUTO selects PARALLEL from 64
                 // elements on some rows. There the batch path is the better serial path.
-                if (count < arch::get_min_elements_for_parallel()) {
+                if (!dispatchByWork() && count < arch::get_min_elements_for_parallel()) {
                     batch_func(dist, values.data(), results.data(), count);
                     break;
                 }

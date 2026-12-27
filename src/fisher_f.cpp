@@ -962,6 +962,12 @@ void FDistribution::cdfKernel(const double* values, double* results, std::size_t
     }
 }
 
+/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey FDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, getD1() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE &&
+                                   getD2() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE};
+}
+
 void FDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                    const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -994,8 +1000,7 @@ void FDistribution::getProbability(std::span<const double> values, std::span<dou
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     pdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
                 });
@@ -1034,8 +1039,7 @@ void FDistribution::getLogProbability(std::span<const double> values, std::span<
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     logPdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, c);
                 });
@@ -1077,8 +1081,7 @@ void FDistribution::getCumulativeProbability(std::span<const double> values,
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     cdfKernel(vals.data() + start, res.data() + start, len, a, b, d1, d2, pfx);
                 });

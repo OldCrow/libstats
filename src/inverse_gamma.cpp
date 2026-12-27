@@ -724,6 +724,11 @@ void InverseGammaDistribution::getLogProbability(std::span<const double> values,
     }
 }
 
+/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey InverseGammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
+}
+
 void InverseGammaDistribution::getProbability(std::span<const double> values,
                                               std::span<double> results,
                                               const detail::PerformanceHint& hint) const {
@@ -806,8 +811,7 @@ void InverseGammaDistribution::getCumulativeProbability(std::span<const double> 
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     cdfKernel(vals.data() + start, res.data() + start, len, a, b);
                 });

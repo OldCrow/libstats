@@ -550,6 +550,11 @@ double StudentTDistribution::getEntropy() const {
 // 13–14. SMART AUTO-DISPATCH AND EXPLICIT STRATEGY BATCH OPERATIONS
 //==============================================================================
 
+/// PROTOTYPE: which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey StudentTDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, !simdLogIsAccurate(-detail::HALF * (getNu() + detail::ONE))};
+}
+
 void StudentTDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                           const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -577,8 +582,7 @@ void StudentTDistribution::getProbability(std::span<const double> values, std::s
                 inv_nu = dist.invNu_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(dist, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lnc, nhnpo, inv_nu);
@@ -617,7 +621,7 @@ void StudentTDistribution::getLogProbability(std::span<const double> values,
             });
             ParallelUtils::parallelForSlices(
                 count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, lnc, nhnpo, inv_nu);
@@ -652,8 +656,7 @@ void StudentTDistribution::getCumulativeProbability(std::span<const double> valu
             // Slices of the batch kernel; this lambda was a serial loop (#176).
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_nu);
