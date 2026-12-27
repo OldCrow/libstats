@@ -183,7 +183,8 @@ two, over 81 rows, both with the 1.25× margin:
   answers both.
 
 **Proposals for step 3** [OPEN, user]:
-1. *Dispatch by work (#353, #307).* Prototype on Z on a child branch: W in
+1. *Dispatch by work (#353, #307): prototype built* [user, 2026-12-26;
+   adoption OPEN], branch `proto/dispatch-by-work`, state below. The plan was: prototype on Z on a child branch: W in
    place of table and gate, costs by path (Stirling or not). Adopt it if it
    is no worse than the table in a quiet run, then confirm on K, I and M in
    step 5. Otherwise keep the table, add rows for the second path, and take
@@ -209,6 +210,18 @@ two, over 81 rows, both with the 1.25× margin:
 6. *The page-spacing test* need not run by itself: proposal 4 keys on the
    offset, not the page, and blocks of 1,024 remove the sizes where spacing
    mattered most. Time all 32 spacings before and after 4.4 instead.
+
+**The prototype** [2026-12-26]. AUTO, the gate and the helper count follow
+count × cost; seven rows have a second cost for large parameters; Binomial(1)
+and NegBinomial(1) take Bernoulli's and Geometric's. The 145 correctness tests
+pass on Z (clang-cl); not built on another compiler yet. Next: the quiet run on
+Z, about 3.5 h, from the branch's worktree:
+`python scripts\dispatch_model_run.py --machine Z --out ..\dispatch-by-work-Z`.
+It scores work against a table derived from its own other rounds, because the
+captures in the table above are biased: above 16,384 elements they repeated
+one input set, Zen 4 learned it, and the branchy CDFs' VECTORIZED read up to 4×
+too fast (Bernoulli CDF 5.3 ns, 1.4 at 20,480). That hurts the table more than
+W, so the quiet run decides, not that comparison.
 
 **Owed:** the trial capture on Z (any evening); the slow-cell test on K before
 its sitting (its slow cells are K's alone); the prototype in proposal 1.
