@@ -27,7 +27,7 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Step 1 is done; step 2 is under way.
+`docs/SIMD_THREADING_AUDIT.md`. Steps 1 and 2 are done; step 3 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -35,14 +35,13 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | Step | Z | K | I | M | C (optional) |
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
-| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | **next** | done 2026-12-25 |
+| 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
-Step 3 waits for the probes on M, and step 4 for step 3.
-Until every machine has run its probes, rows record results only; what follows
-from them (F1, F2, F4, F9, F10 and the rest) is decided then, on all the data
-together [user, 2026-12-26].
+Step 4 waits for step 3. Every machine has run its probes, so step 3 can start.
+What follows from the rows (F1, F2, F4, F9, F10 and the rest) is decided now, on
+all the data together [OPEN; user, 2026-12-26].
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -51,15 +50,14 @@ together [user, 2026-12-26].
    "Sweep runbook" table there. The probes can start.
    `corvus::limit_target` is not used in the library: it is process-wide
    and not thread-safe.
-2. **Probes** (placement audit §4), on the machines the audit names
-   [user, 2026-12-24]: P1 and per-element cost across parameters (#353) on
+2. **Probes [done on all five machines, 2026-12-26]** (placement
+   audit §4), on the machines the audit names [user, 2026-12-24]: P1 and per-element cost across parameters (#353) on
    every machine; P2 on K, then I and M, with Z as the control; P3 on Z,
    with K for contrast; P4 on Z and I; P5 and P7 on Z. C may repeat
    whatever K runs, here and in later steps; its runs are optional and
    nothing waits for them. The programs and the "Probe runbook" (end of
-   this file) are ready; Z, K, C and I have run them (rows there). M has not
-   started: it starts from the branch tip, which holds
-   the bench fixes below and the same `src/` as Z's run.
+   this file) are ready; all five have run them (rows there), on the
+   same `src/`.
    P6 (F7) belongs to #359, v3.1.0.
 3. **Settle the dispatch design, before any capture:** #353, the fixed
    element gate (#307), and what the bench charges for (F8, F11). The
@@ -1380,7 +1378,7 @@ correctness tests and 0 warnings on each; `simd_verification` 70 of 70
 (AVX-512). corvus came from an export of the tag; CI run 51646436123, all
 15 jobs green, is the first build through the pin itself.
 
-### Probe runbook [OPEN; Z, K, I, M; C optional]
+### Probe runbook [runs done, 2026-12-26; what follows from them OPEN]
 
 "Way ahead", step 2. One command per machine builds
 `tools/bench/probes/placement_probe` (Release), checks it, runs the
@@ -1419,7 +1417,7 @@ path. **Such a fix is part of the setup, not a failed run or a finding.**
 | **K** | P1, P2, P3, #353 | load 2.0 | 70 min |
 | **C** (optional) | as K | load 2.0 | 70 min |
 | **I** | P1, P2, P4, #353 | load 0.30, governor `schedutil` | 150 min (measured) |
-| **M** | P1, P2, #353 | CPU 15% | 50 min |
+| **M** | P1, P2, #353 | CPU 15% | 41 min (measured) |
 | **Z** | P1, P2, P3, P4, P5, P7, #353 | CPU 8% | 160 min (measured, in two runs) |
 
 Z's estimate was 60 minutes, so the other times may be low too.
@@ -1526,7 +1524,7 @@ point counts above 2× or below half the cost its row charges.
 | K | 2026-12-25 | `feb6675b` | `pages`: F1 holds for the library, 1.48×. `alias`: F1 holds, library 1.68×, bare forward loops 1.89×; F9 matters, 1.46× (bare backward loop 1.64×) ‡ | F2 holds, 1.48× (11 cells); no block of 1,024 loses more than 3% | same pass 1.37–9.40× faster than separate, 1.20–9.91× than guarded | – | – | – | 40 |
 | C (optional) | 2026-12-25 | `dd5615ea` | `pages`: F1 holds for the library, 1.57×. `alias`: F1 holds, library 1.35×, bare forward loops 1.91×; F9 matters, 1.38× (bare forward loop 1.61×) § | F2 holds, 1.50× (4 cells) §; no block of 1,024 loses more than 2% | same pass 1.29–9.49× faster than separate, 1.22–9.97× than guarded | – | – | – | 42 § |
 | I | 2026-12-26 | `dd5615ea` | `pages`: F1 does not show for the library, 1.00×; bare loops 1.28×. `alias`: F1 holds, library 1.97×, bare forward loops 5.34×, both at 24 bytes, which `pages` does not time; F9 matters, 1.76× (bare backward loop 1.80×) | F2 holds, 1.61× (10 cells); no block of 1,024 loses more than 1% | – | does not show | – | – | 40 |
-| M | | | | | – | – | – | – | |
+| M | 2026-12-26 | `2bf89708` | `pages`: F1 holds for the library, 1.25×, in one kernel at 16,384 elements only (see below). `alias`: F1 does not show, 1.00×; F9 does not matter, 1.00× (bare buffered loop 1.01×) | F2 holds, 1.13× (1 cell); blocks lose in 1, 0.90× | – | – | – | – | 25 |
 | Z | 2026-12-25 | `d3776c62` | `pages` (`d9de371b`): F1 holds for the library, 4.22×. `alias`: bare forward loops 1.19×, library 1.00× (void, see below). F9 matters, 1.34× (bare backward loop 1.76×) † | F2 holds, 1.20× (2 cells); blocks lose in 2, 0.88× | same pass 1.42–2.34× faster than separate, 1.26–2.88× than guarded | does not show | does not show † | holds, 4 of 12 cells † | 29 (`5039bdba`) |
 
 † More than a tenth of the mode's cells were unsteady in the run and again in
@@ -1580,7 +1578,8 @@ design the tests.
   some passes only, most clearly from 16,384 elements up, where the two buffers
   fill or exceed K's 256 KB L2: a cache effect is possible, not tested. Test:
   time all 32 spacings one by one, where `pages` keeps only the slowest, at 1,024
-  and 16,384 elements. If 4.4 works in blocks of 1,024, that size decides. I can
+  and 16,384 elements. Run it on M too [user, 2026-12-26], in steps that suit its
+  16 KiB pages. If 4.4 works in blocks of 1,024, that size decides. I can
   look for the cause at 1,024 only (Linux shows physical addresses), since it
   does not show the effect from 16,384 up [DERIVED, 2026-12-26]; its answer may
   not carry over to K.
@@ -1606,6 +1605,23 @@ steady, no clock pin stood down. Evidence:
 - *K's slow cells are not here* either: 0 of 1,620 in `pages`' controls. K alone
   has them. I does not show K's and C's page-spacing effect at 16,384 elements up,
   so it can look for a cause at 1,024 only; the larger sizes need C or K.
+
+**M: what it shows** [DERIVED, 2026-12-26]. All four modes steady; no reading on
+an efficiency core. Evidence: `docs/bench-evidence/2026-12-26-M-probes/`.
+- *F1:* only Gaussian LogPDF, only at 16,384 elements, 128–1,024 bytes past the
+  input. K and C are also slow at that size, 16–64 bytes past; I is not. Each
+  buffer then fills M's 128 KiB L1 data cache, so a cache effect is likelier than
+  an address collision [not tested]. At 1,024 elements, the block size of 4.4,
+  nothing is slow.
+- *F2:* the one gain (Gaussian LogPDF at 512,000) and the one loss (at 102,400)
+  hold in every pass. Blocks of 1,024 cost Exponential and Gaussian LogPDF 6–11%
+  from 4,096 to 102,400 elements.
+- *#353, for step 3:* a row can be wrong at its own parameters. The tables are
+  profiled on other inputs than the distribution's own: at the row's parameters,
+  own inputs cost Uniform CDF 0.19× (K, C 0.24×, I 0.36×) and TruncatedNormal
+  LogPDF 0.45× (K, C about 0.5×, I 0.72×). Cost by parameter alone does not fix
+  that. Large-parameter Beta densities cost only 1.2× their row here, 2.1–3.2×
+  elsewhere.
 
 **C: run beside I, for the slow cells and the page spacing** [user, 2026-12-25;
 this replaces "decide after I and M"]. What it shows [DERIVED]:
