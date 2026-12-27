@@ -118,6 +118,8 @@ set_target_properties(placement_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
 # PROTOTYPE (proto/dispatch-by-work): AUTO by work against AUTO by table. Not in the default build.
 add_libstats_tool(dispatch_model_bench bench/dispatch_model_bench.cpp)
 set_target_properties(dispatch_model_bench PROPERTIES EXCLUDE_FROM_ALL TRUE)
+add_libstats_tool(dispatch_gap_bench bench/dispatch_gap_bench.cpp)
+set_target_properties(dispatch_gap_bench PROPERTIES EXCLUDE_FROM_ALL TRUE)
 
 # Issue #33 opt-in dev tools -- gated separately since these are research/experiment tools, not part
 # of the standard tool set built by every developer.

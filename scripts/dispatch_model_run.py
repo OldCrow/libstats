@@ -31,20 +31,20 @@ GROUPS = [
 ]
 
 
-def build(out, jobs, env, logfile, log):
+def build(out, jobs, env, logfile, log, target="dispatch_model_bench"):
     configure = ["cmake", "-S", str(pr.REPO), "-B", str(out), "-G", "Ninja",
                  "-DCMAKE_BUILD_TYPE=Release", "-DLIBSTATS_BUILD_TESTS=OFF",
                  "-DLIBSTATS_BUILD_EXAMPLES=OFF", "-DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON"]
     if pr.WINDOWS:
         configure += ["-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl"]
-    make = ["cmake", "--build", str(out), "--target", "dispatch_model_bench", "--parallel", str(jobs)]
+    make = ["cmake", "--build", str(out), "--target", target, "--parallel", str(jobs)]
     start = time.monotonic()
     with logfile.open("w", encoding="utf-8") as f:
         for command in (configure, make):
             if subprocess.run(command, env=env, stdout=f, stderr=subprocess.STDOUT,
                               check=False).returncode:
                 raise pr.Fatal(f"build failed: {logfile}")
-    exe = out / "tools" / ("dispatch_model_bench.exe" if pr.WINDOWS else "dispatch_model_bench")
+    exe = out / "tools" / (f"{target}.exe" if pr.WINDOWS else target)
     if not exe.exists():
         raise pr.Fatal(f"no program at {exe}")
     log(f"built {exe.name} in {time.monotonic() - start:.0f} s")
