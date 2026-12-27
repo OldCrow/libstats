@@ -11,10 +11,16 @@ One difference the forced arms cannot show: by table, PARALLEL sizes its helpers
 cost, not the path's. Where the two rules wake different numbers of helpers, the table rule is
 scored on its own AUTO time.
 
-Adopt when work is no worse than the table on the profiled parameters, in the mean and in the share
-of cells over 1.25x, both over all sizes and from 8,192 elements, where today's gate holds neither
-rule back (PLAN.md, proposal 1; written before the quiet run). The other parameters and the sizes
-below the gate show what is gained; they do not decide.
+The compiled table is not the fair opponent. Its bundle repeated one input set above 16,384
+elements, which Zen 4 learned (Bernoulli CDF 5.3 ns, 1.4 at 20,480; the audit's M3), so the
+crossovers of the branchy CDFs are late. The FRESH TABLE is: for each round, the sustained crossover
+at the 1.25x margin of every profiled row, derived from the other rounds and scored on this one,
+without the element gate. Work is scored on the same round with its compiled costs and figure, which
+come from the old bundle, so any remaining bias is against it.
+
+Adopt when work is no worse than the FRESH TABLE on the profiled parameters, in the mean and in the
+share of cells over 1.25x, over all sizes and from 8,192 elements (PLAN.md, proposal 1; written
+before the quiet run). The other parameters show what is gained; they do not decide.
 
 usage: dispatch_model_judge.py run_1.csv [run_2.csv ...]
 """
@@ -24,12 +30,57 @@ import sys
 from collections import defaultdict
 
 
+MARGIN = 1.25
+
+
+def fresh_table(rounds):
+    """The decision: work against a table derived from the other rounds of the same run."""
+    print("\nFRESH TABLE against work, each round scored on rounds it was not derived from")
+    scores = defaultdict(list)
+    for held in range(len(rounds)):
+        train = [r for i, r in enumerate(rounds) if i != held]
+        test = rounds[held]
+        sizes = defaultdict(list)
+        for case, params, op, n in {k[0] for k in test}:
+            if params == "profiled" and n >= 512:
+                sizes[case, params, op].append(n)
+        for row, ns in sizes.items():
+            crossover = float("inf")
+            for n in sorted(ns, reverse=True):
+                v, p = (st.median(r[(*row, n), arm][0] for r in train)
+                        for arm in ("vectorized", "parallel"))
+                if p * MARGIN > v:
+                    break
+                crossover = n
+            for n in ns:
+                cell = (*row, n)
+                v, p = test[cell, "vectorized"][0], test[cell, "parallel"][0]
+                forks = test[cell, "parallel"][1] > 0
+                best = min(v, p) if forks else v
+                for rule, parallel in (("fresh table", n >= crossover),
+                                       ("work", test[cell, "auto-work"][1] > 0)):
+                    scores[rule].append((n, (p if parallel and forks else v) / best))
+    verdict = True
+    for title, low in (("all sizes", 512), ("from 8,192", 8192)):
+        result = {}
+        for rule in ("fresh table", "work"):
+            s = [x for n, x in scores[rule] if n >= low]
+            result[rule] = (st.mean(s), sum(x > MARGIN for x in s) / len(s))
+            print(f"  {title:10} {rule:11} mean {result[rule][0]:.4f}  over 1.25x "
+                  f"{100 * result[rule][1]:.2f}%  worst {max(s):.2f}  ({len(s)} scores)")
+        verdict &= all(w <= f for w, f in zip(result["work"], result["fresh table"]))
+    print(f"  VERDICT: {'ADOPT' if verdict else 'work is worse somewhere: the user decides'}")
+
+
 def main(paths):
     ns, helpers = defaultdict(list), defaultdict(list)
+    rounds = []
     for path in paths:
+        rounds.append({})
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
                 key = (r["case"], r["params"], r["op"], int(r["n"])), r["arm"]
+                rounds[-1][key] = float(r["ns"]), int(r["helpers"])
                 ns[key].append(float(r["ns"]))
                 helpers[key].append(int(r["helpers"]))
     cells = sorted({k[0] for k in ns})
@@ -83,6 +134,9 @@ def main(paths):
     table("OTHER PARAMETERS", own)
     for name, inside in gate.items():
         table(f"  other, {name}", [c for c in own if inside(c[3])])
+
+    if len(rounds) > 1:
+        fresh_table(rounds)
 
     small = [c for c in cells if c[3] == 128]
     if small:
