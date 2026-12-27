@@ -37,7 +37,9 @@ Strategy PerformanceDispatcher::selectByWork(size_t batch_size, const CostKey& k
     if (batch_size < arch::simd::SIMDPolicy::getMinThreshold())
         return Strategy::SCALAR;
     const double cost = getPathCostNs(simd_level_, key, op_type);
-    if (static_cast<double>(batch_size) * cost < kParallelWorkNs(simd_level_))
+    const double other = workFigureOverrideNs();
+    const double figure = other > 0.0 ? other : kParallelWorkNs(simd_level_);
+    if (static_cast<double>(batch_size) * cost < figure)
         return Strategy::VECTORIZED;
     return selectMultiThreadedStrategy(key.row, system);
 }

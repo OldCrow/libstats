@@ -29,7 +29,10 @@ class DispatchByWork : public ::testing::Test {
         before_ = detail::dispatchByWork();
         detail::setDispatchByWork(true);
     }
-    void TearDown() override { detail::setDispatchByWork(before_); }
+    void TearDown() override {
+        detail::setDispatchByWork(before_);
+        detail::setWorkFigureOverrideNs(0.0);
+    }
     bool before_ = true;
 };
 
@@ -133,6 +136,25 @@ TEST_F(DispatchByWork, ChoosesParallelFromTheWorkFigure) {
         EXPECT_EQ(dispatcher.selectByWork(n - 2, key, OperationType::LOG_PDF, system),
                   detail::Strategy::VECTORIZED);
     }
+}
+
+TEST_F(DispatchByWork, TheOverrideMovesTheWorkFigure) {
+    const detail::PerformanceDispatcher dispatcher;
+    const auto& system = detail::SystemCapabilities::current();
+    if (kLevel == arch::simd::SIMDPolicy::Level::None)
+        GTEST_SKIP() << "no SIMD: every batch is SCALAR";
+    const detail::CostKey key{DistributionType::GAMMA, false};
+    const double cost = detail::getPathCostNs(kLevel, key, OperationType::LOG_PDF);
+    const auto n =
+        static_cast<std::size_t>(std::ceil(0.9 * detail::kParallelWorkNs(kLevel) / cost));
+    const auto choice = [&] {
+        return dispatcher.selectByWork(n, key, OperationType::LOG_PDF, system);
+    };
+    EXPECT_EQ(choice(), detail::Strategy::VECTORIZED);
+    detail::setWorkFigureOverrideNs(0.8 * detail::kParallelWorkNs(kLevel));
+    EXPECT_EQ(choice(), detail::Strategy::PARALLEL);
+    detail::setWorkFigureOverrideNs(0.0);
+    EXPECT_EQ(choice(), detail::Strategy::VECTORIZED);
 }
 
 TEST_F(DispatchByWork, DearBatchBelowTheElementGateWakesHelpers) {

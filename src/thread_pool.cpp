@@ -449,12 +449,19 @@ std::atomic<bool>& dispatchByWorkFlag() noexcept {
     }();
     return flag;
 }
+std::atomic<double> workFigureOverride{0.0};
 }  // namespace
 bool dispatchByWork() noexcept {
     return dispatchByWorkFlag().load(std::memory_order_relaxed);
 }
 void setDispatchByWork(bool on) noexcept {
     dispatchByWorkFlag().store(on, std::memory_order_relaxed);
+}
+double workFigureOverrideNs() noexcept {
+    return workFigureOverride.load(std::memory_order_relaxed);
+}
+void setWorkFigureOverrideNs(double ns) noexcept {
+    workFigureOverride.store(ns, std::memory_order_relaxed);
 }
 }  // namespace detail
 

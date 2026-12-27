@@ -4,6 +4,8 @@
 Each pass waits for the machine's quiet gate; then scripts/dispatch_gap_judge.py scores them. Run it
 from a clean checkout of the branch, with --out outside it:
   python scripts/dispatch_gap_run.py --machine Z --out ../dispatch-gap-Z [--smoke]
+With --figures it compares 40, 45 and 50 us after true gaps (about 70 minutes) and
+scripts/dispatch_figure_judge.py scores that.
 Everything worth keeping is in <out>/results. Exit code: 0 complete, 1 setup error, 2 incomplete.
 """
 import argparse
@@ -28,6 +30,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--wait-min", type=float, default=60)
     parser.add_argument("--smoke", action="store_true", help="one short pass, no gate, no record")
+    parser.add_argument("--figures", action="store_true", help="compare 40, 45 and 50 us")
     args = parser.parse_args()
     if args.smoke:
         args.passes = 1
@@ -62,7 +65,8 @@ def main():
             log(f"  pass {number + 1}: the gate did not settle: skipped")
             complete = False
             continue
-        command = [str(exe), "--round", str(number)] + (["--cycles", "2"] if args.smoke else [])
+        command = [str(exe), "--round", str(number)] + (["--cycles", "1"] if args.smoke else [])
+        command += ["--figures"] if args.figures else []
         path = results / f"run_{number + 1}.csv"
         start = time.monotonic()
         code = dm.run(command, env, path, logs / f"{number + 1}.txt", log)
@@ -77,7 +81,8 @@ def main():
     facts["finished"] = f"{datetime.now():%Y-%m-%d %H:%M}"
     facts["complete"] = complete
     (results / "machine.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
-    judge = subprocess.run([sys.executable, str(pr.REPO / "scripts/dispatch_gap_judge.py"), *csvs],
+    script = "dispatch_figure_judge.py" if args.figures else "dispatch_gap_judge.py"
+    judge = subprocess.run([sys.executable, str(pr.REPO / "scripts" / script), *csvs],
                            capture_output=True, text=True, encoding="utf-8", check=False)
     (results / "judge.txt").write_text(judge.stdout, encoding="utf-8", newline="\n")
     if judge.returncode != 0:
