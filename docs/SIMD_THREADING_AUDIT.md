@@ -60,7 +60,7 @@ Correctness:
 - [ ] **S1** `vector_pow*`: NaN for negative bases, missing special cases, tiers disagree
 - [ ] **S2** `logSumExpArray`: NaN gives −4606 on the SIMD path, is skipped on the scalar path
 - [ ] **S3** Nested `parallelFor` / `parallelReduce` / `parallelStatOperation` / `parallelBatchFit` deadlock
-- [ ] **S4** SCALAR and span-of-one differ from VECTORIZED (kernel tails and small-n fallback are libm)
+- [x] **S4** SCALAR and span-of-one differ from VECTORIZED (kernel tails and small-n fallback are libm). Fixed for batches in step 4.3; scalar methods, `FORCE_SCALAR` and `MINIMIZE_LATENCY` may still differ in the last bits, by decision
 - [ ] **S5** Default Windows build: illegal instruction below the build tier, no diagnostic
 - [ ] **S6** AVX-512 gate is F+DQ; the object needs VL+BW. Direct-call guards test less than dispatch does
 - [ ] **S7** `vector_pow_elementwise_avx` re-reads `base` after the store (in-place wrong)
