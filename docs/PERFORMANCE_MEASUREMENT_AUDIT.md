@@ -87,6 +87,9 @@ changed.
   three with `-mtune=znver4`, none by default. AVX-512 constants that only some
   lanes need now pass through `held` (`src/simd_avx512.cpp`), which keeps them
   in a register; every constant of the batch kernels does.
+  The eighth sat in a vector loop that clang had made of a kernel's scalar tail.
+  A tail is shorter than a vector, so that loop never ran; the kernels now hide
+  the tail's index, and no compiler vectorizes it.
 - **Fix as first proposed.** Test once whether any lane
   is special and skip the block, as corvus v1.2.1 does. Do the same in `exp`
   and the SSE2 kernels. Then look at the distributions' own masked loads of

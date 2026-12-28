@@ -165,8 +165,14 @@ inline void forEach(std::size_t n, const Body& body) {
     std::size_t i = 0;
     for (; i + Vec::W <= n; i += Vec::W)
         body(Vec{}, i);
-    for (; i < n; ++i)
+    for (; i < n; ++i) {
+        // Hides i, so that no compiler vectorizes the tail: it is shorter than a vector, so the
+        // vector loop never runs, yet clang adds one with constants under masks (M1).
+#if defined(__GNUC__) || defined(__clang__)
+        __asm__("" : "+r"(i));
+#endif
         body(ScalarVec{}, i);
+    }
 }
 
 template <class V>
