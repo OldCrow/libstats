@@ -544,14 +544,10 @@ std::istream& operator>>(std::istream& is, RayleighDistribution& d) {
 //   results += log_norm_const_           [scalar_add(−2·log(σ))]
 // PDF: append vector_exp.
 //
-// CDF (5 steps, no temp buffer):
-//   results = x²                         [vector_multiply(values, values)]
-//   results = −x²/(2σ²)                  [scalar_multiply(neg_half_inv_sigma2_)]
-//   results = exp(−x²/(2σ²))             [vector_exp]
-//   results = −exp(...)                  [scalar_multiply(−1)]
-//   results = 1 − exp(−x²/(2σ²))         [scalar_add(1)]
-// Contrast with Weibull CDF which also needs 8 steps even though k=2 is
-// a special case, because the generic pipeline works on log(x/λ), not x².
+// CDF (no temp buffer):
+//   results = −x/(2σ²)                   [scalar_multiply(neg_half_inv_sigma2_)]
+//   results = −x²/(2σ²)                  [vector_multiply(values)]
+//   results = −expm1(−x²/(2σ²))          [vector_expm1, then the sign]
 //==============================================================================
 
 void RayleighDistribution::getProbabilityBatchUnsafeImpl(
@@ -566,21 +562,6 @@ void RayleighDistribution::getProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] =
-                std::exp(std::log(x) + cached_log_norm_const + cached_neg_half_inv_sigma2 * x * x);
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().log_plus_square(results, values, results, count,
                                            cached_neg_half_inv_sigma2, cached_log_norm_const,
@@ -602,20 +583,6 @@ void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] = detail::NEGATIVE_INFINITY;
-                continue;
-            }
-            results[i] = std::log(x) + cached_log_norm_const + cached_neg_half_inv_sigma2 * x * x;
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().log_plus_square(results, values, results, count,
                                            cached_neg_half_inv_sigma2, cached_log_norm_const,
@@ -625,39 +592,17 @@ void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
 void RayleighDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count,
     double cached_neg_half_inv_sigma2) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] = -std::expm1(cached_neg_half_inv_sigma2 * x * x);
-        }
-        return;
-    }
-
-    // Step 1: results = x²
-    arch::simd::VectorOps::vector_multiply(values, values, results, count);
-    // Step 2: results = −x²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_half_inv_sigma2, results, count);
-    // Step 3: results = exp(−x²/(2σ²))
-    arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 4: results = −exp(...)
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    // Step 5: results = 1 − exp(−x²/(2σ²))
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-
-    // Fixup: x ≤ 0 is outside support; CDF = 0. Lanes below ½, where 1 − exp(−x²/2σ²) cancels
-    // (to exactly 0 below x²/2σ² = ε/2), are redone as −expm1 (no vector expm1).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
-        else if (results[i] < detail::HALF)
-            results[i] = -std::expm1(cached_neg_half_inv_sigma2 * values[i] * values[i]);
-    }
+    // −expm1((c·x)·x), c = −1/(2σ²): 1 − exp cancels below ½. The product is taken in the scalar
+    // method's order; x² first would be subnormal, and lose digits, at an x of 1e-160.
+    // Outside the support expm1 gets 1, an ordinary argument, and the last step is settled.
+    constexpr double kFirst = std::numeric_limits<double>::denorm_min();
+    constexpr double kLast = std::numeric_limits<double>::infinity();
+    arch::simd::VectorOps::scalar_multiply(values, cached_neg_half_inv_sigma2, results, count);
+    arch::simd::VectorOps::vector_multiply(results, values, results, count);
+    detail::batchKernels().settle(results, values, results, count, {kFirst, kLast, detail::ONE});
+    arch::simd::VectorOps::vector_expm1(results, results, count);
+    detail::batchKernels().shift_scale(results, values, results, count, -detail::ZERO_DOUBLE,
+                                       detail::NEG_ONE, {kFirst, kLast, detail::ZERO_DOUBLE});
 }
 
 //==============================================================================

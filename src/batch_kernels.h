@@ -95,6 +95,10 @@ struct BatchKernels {
     // gamma_series does.
     bool (*beta_series)(const double* x, double* r, std::size_t n, double a, double b, double x0,
                         double y0);
+    // The same with either series, out of its range, replaced by lu - u or lv - v; lu = log(x / x0)
+    // and lv = log((1 - x) / y0), with u and v beta_series' arguments.
+    void (*beta_far)(const double* x, const double* lu, const double* lv, double* r, std::size_t n,
+                     double a, double b, double x0, double y0);
     // ((series + k) - lx) - l1mx, with lx = log(x) and l1mx = log(1 - x)
     void (*beta_finish)(const double* series, const double* lx, const double* l1mx, double* r,
                         std::size_t n, double k);

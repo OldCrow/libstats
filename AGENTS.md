@@ -110,8 +110,8 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
 - **One parameter state per batch holds for every strategy but SCALAR.**
   The VECTORIZED and PARALLEL lambdas take one snapshot;
   `executeStrategy`'s SCALAR case calls the locking scalar method per
-  element, so under a concurrent setter a SCALAR batch (forced, or AUTO's
-  choice for small counts) can mix states. Decided per-element for v2.x;
+  element, so under a concurrent setter a SCALAR batch (`FORCE_SCALAR`, or
+  `MINIMIZE_LATENCY` for a few elements) can mix states. Decided per-element for v2.x;
   one state under every strategy is a v3 design input.
 
 ## SIMD kernel conventions

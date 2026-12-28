@@ -1602,21 +1602,6 @@ std::istream& operator>>(std::istream& is, TruncatedNormalDistribution& d) {
 void TruncatedNormalDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mu, double a, double b,
     double sigma, double log_pdf_norm) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < a || x > b) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            const double xi = tn_standardize(x, mu, sigma);
-            results[i] = std::exp(log_pdf_norm - detail::HALF * (xi * xi));
-        }
-        return;
-    }
-
     if (std::fabs(mu) <= kPlainStandardizeMu) {
         detail::batchKernels().standard_square(values, results, count, mu, sigma, -detail::HALF,
                                                log_pdf_norm, {a, b, detail::ZERO_DOUBLE});
@@ -1633,21 +1618,6 @@ void TruncatedNormalDistribution::getProbabilityBatchUnsafeImpl(
 void TruncatedNormalDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mu, double a, double b,
     double sigma, double log_pdf_norm) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < a || x > b) {
-                results[i] = detail::NEGATIVE_INFINITY;
-                continue;
-            }
-            const double xi = tn_standardize(x, mu, sigma);
-            results[i] = log_pdf_norm - detail::HALF * (xi * xi);
-        }
-        return;
-    }
-
     if (std::fabs(mu) <= kPlainStandardizeMu) {
         detail::batchKernels().standard_square(values, results, count, mu, sigma, -detail::HALF,
                                                log_pdf_norm, {a, b, detail::NEGATIVE_INFINITY});
@@ -1663,12 +1633,10 @@ void TruncatedNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mu, double sigma, double a,
     double b, double alpha, double beta, double q_alpha, double phi_alpha, double erf_alpha,
     double inv_z, double half_inv_z, double inv_sigma_sqrt2) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
     // Same-tail windows (α ≥ 0 or β ≤ 0): every lane needs the erfc-domain
     // regime split — the vector_erf chain below would be pure cancellation.
     // Run the regime-split scalar kernel per lane (see section banner).
-    if (!use_simd || alpha >= detail::ZERO_DOUBLE || beta <= detail::ZERO_DOUBLE) {
+    if (alpha >= detail::ZERO_DOUBLE || beta <= detail::ZERO_DOUBLE) {
         for (std::size_t i = 0; i < count; ++i) {
             results[i] = truncnorm_cdf_scalar(values[i], mu, sigma, a, b, alpha, q_alpha, phi_alpha,
                                               erf_alpha, inv_z, half_inv_z);

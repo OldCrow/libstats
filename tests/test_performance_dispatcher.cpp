@@ -39,12 +39,10 @@ TEST_F(PerformanceDispatcherTest, BasicStrategySelection) {
     PerformanceDispatcher dispatcher;
     const SystemCapabilities& system = SystemCapabilities::current();
 
-    // Very small batches should prefer scalar.
-    // Use batch_size=3 which is below the minimum SIMD threshold on all
-    // architectures (NEON and SSE2 have the lowest at 4).
+    // A batch of a few elements runs the batch kernel too, so that its bits are a long batch's.
     auto strategy_small =
         dispatcher.selectStrategy(3, DistributionType::GAUSSIAN, OperationType::PDF, system);
-    EXPECT_EQ(strategy_small, Strategy::SCALAR);
+    EXPECT_EQ(strategy_small, Strategy::VECTORIZED);
 
     // Very large batches prefer parallel when the dispatch table has a finite
     // threshold for this architecture/distribution/operation. Guard the assertion
@@ -78,7 +76,7 @@ TEST_F(PerformanceDispatcherTest, DistributionSpecificThresholds) {
     if (system.physical_cores() > 1) {
         // Gamma with same batch size might choose parallel while uniform chooses SIMD
         // This is probabilistic based on thresholds, so we test the concept
-        EXPECT_TRUE(uniform_medium == Strategy::SCALAR || uniform_medium == Strategy::VECTORIZED);
+        EXPECT_EQ(uniform_medium, Strategy::VECTORIZED);
     }
 }
 
@@ -108,12 +106,12 @@ TEST_F(PerformanceDispatcherTest, EdgeCases) {
     // Zero batch size (should handle gracefully)
     auto zero_strategy =
         dispatcher.selectStrategy(0, DistributionType::GAUSSIAN, OperationType::PDF, system);
-    EXPECT_EQ(zero_strategy, Strategy::SCALAR);
+    EXPECT_EQ(zero_strategy, Strategy::VECTORIZED);
 
     // Single element
     auto single_strategy =
         dispatcher.selectStrategy(1, DistributionType::GAMMA, OperationType::CDF, system);
-    EXPECT_EQ(single_strategy, Strategy::SCALAR);
+    EXPECT_EQ(single_strategy, Strategy::VECTORIZED);
 
     // Extremely large batch size
     constexpr size_t huge_batch_size = SIZE_MAX / 2;

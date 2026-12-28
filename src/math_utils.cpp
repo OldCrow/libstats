@@ -36,21 +36,50 @@ static int expansion_iteration_cap(double shape) noexcept {
     return static_cast<int>(std::min(1e6, 1000.0 + 20.0 * std::sqrt(std::fabs(shape))));
 }
 
-// The prefactors below switch to Stirling's form at this shape; under it the direct form keeps its
-// pre-v2.5.0 bits. It is not the more accurate of the two there: it loses about
-// min(a, b)·ln(max(a, b))·ε, 10-50 ulp in Gamma at shapes 8-19 and up to ~1e3 ulp in Beta with one
-// huge shape, against 2-8 ulp just above 20, so values jump by up to ~200 ulp across the switch
-// (M1 seam hunt, 2026-10-12). Within the accuracy contract; moving the switch is deferred to the
-// corvus kernels (#266).
+// The discrete log-pmfs below switch to Stirling's form at this shape. The Gamma and Beta density
+// prefactors switch where the direct form would lose about 16 ε (STIRLING_GAMMA_DENSITY_SHAPE,
+// beta_density_uses_stirling), which is earlier (#314).
 constexpr double kStirlingPrefactorShape = detail::STIRLING_PREFACTOR_SHAPE;
 
 // Stirling remainder c(z) = lgamma(z) − [(z − ½)·log(z) − z + ½·log(2π)], truncated after its
-// 1/z⁹ term (the next is < 2e-17 at z = 20).
+// 1/z⁹ term (the next is < 2e-17 at z = 20). For z ≥ 20.
 static double stirling_remainder(double z) noexcept {
     const double r = detail::ONE / z;
     const double r2 = r * r;
     return r * (1.0 / 12.0 -
                 r2 * (1.0 / 360.0 - r2 * (1.0 / 1260.0 - r2 * (1.0 / 1680.0 - r2 / 1188.0))));
+}
+
+// c(z) for any z > 0. Below 20 the same series through 1/z¹⁷ from z = 8, where the next term is
+// 1e-17; below, z is first raised by c(z) = c(z + 1) + (z + ½)·log1p(1/z) − 1. That difference is
+// atanh(s)/s − 1 = s²/3 + s⁴/5 + … with s = 1/(2z + 1), which does not cancel; s ≤ ⅓ from z = 1, so
+// the terms fall ninefold. Below 1 the direct form keeps an absolute ε, enough beside the ½·log z
+// it is added to.
+static double stirling_remainder_any(double z) noexcept {
+    double raised = detail::ZERO_DOUBLE;
+    for (; z < 8.0; z += detail::ONE) {
+        if (z < detail::ONE) {
+            raised += (z + detail::HALF) * std::log1p(detail::ONE / z) - detail::ONE;
+            continue;
+        }
+        const double s = detail::ONE / (detail::TWO * z + detail::ONE);
+        const double s2 = s * s;
+        raised += s2 * atanh_series_tail(s2);
+    }
+    if (z >= kStirlingPrefactorShape)
+        return stirling_remainder(z);
+    const double r = detail::ONE / z;
+    const double r2 = r * r;
+    double c = 43867.0 / 244188.0;
+    c = c * r2 - 3617.0 / 122400.0;
+    c = c * r2 + 1.0 / 156.0;
+    c = c * r2 - 691.0 / 360360.0;
+    c = c * r2 + 1.0 / 1188.0;
+    c = c * r2 - 1.0 / 1680.0;
+    c = c * r2 + 1.0 / 1260.0;
+    c = c * r2 - 1.0 / 360.0;
+    c = c * r2 + 1.0 / 12.0;
+    return raised + c * r;
 }
 
 // log1p(t) − t without the cancellation of the direct difference near t = 0, where both terms
@@ -71,7 +100,7 @@ static double log1pmx(double t) noexcept {
 // the median). The shape-only part ½·log(a/2π) − c(a) is log_gamma_prefactor_constant(a), which
 // batch callers hoist.
 double log_gamma_prefactor_constant(double a) noexcept {
-    return detail::HALF * (std::log(a) - detail::LN_2PI) - stirling_remainder(a);
+    return detail::HALF * (std::log(a) - detail::LN_2PI) - stirling_remainder_any(a);
 }
 
 // log1p(t) − t for t = (x − m)/m, m > 0: the series below |t| = ½; beyond, log1p(t) is formed as
@@ -82,25 +111,40 @@ static double log1pmx_ratio(double t, double x, double m) noexcept {
     return std::fabs(t) < LOG1PMX_SERIES_LIMIT ? log1pmx_series(t) : std::log(x / m) - t;
 }
 
+// log(x/m) − u for u = (x − m)/m beyond the series. A subnormal x has lost bits that the caller's
+// log_x may still hold (Fisher-F's y = d1·x/d2, #317), so there the log is log_x − log m.
+static double log_ratio_minus(double u, double x, double log_x, double m) noexcept {
+    return (x >= std::numeric_limits<double>::min() ? std::log(x / m) : log_x - std::log(m)) - u;
+}
+
 double log_gamma_prefactor(double a, double x, double shape_constant) noexcept {
     return a * log1pmx_ratio((x - a) / a, x, a) + shape_constant;
 }
 
 double log_gamma_prefactor(double a, double x) noexcept {
-    if (a < kStirlingPrefactorShape)
+    if (a < STIRLING_GAMMA_DENSITY_SHAPE)
         return -x + a * std::log(x) - lgamma(a);
     return log_gamma_prefactor(a, x, log_gamma_prefactor_constant(a));
 }
 
-// The constant beta_i's four-argument overload takes: −log B(a, b) in the direct form, and in
-// Stirling's form (both shapes from 20) its shape-only part ½·log(ab / (2π(a + b))) + c(a + b) −
-// c(a) − c(b). Both are symmetric in a and b, as the I_{1−x}(b, a) reflection needs.
+// Whether a + b overflows, tested on the operands (AGENTS.md, "Overflow-guard rule").
+static bool beta_shape_sum_overflows(double a, double b) noexcept {
+    return a > std::numeric_limits<double>::max() - b;
+}
+
+// log_beta_prefactor's constant: −log B(a, b) in the direct form, and in Stirling's form
+// (beta_density_uses_stirling) its shape-only part ½·log(ab / (2π(a + b))) + c(a + b) −
+// c(a) − c(b). Both are symmetric in a and b.
 double beta_prefactor_constant(double a, double b) noexcept {
-    if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
+    if (!beta_density_uses_stirling(a, b))
         return -lbeta(a, b);
+    if (beta_shape_sum_overflows(a, b))  // the remainders are far below ε there
+        return detail::HALF *
+               (std::log(a) + std::log(b) - std::log(detail::HALF * a + detail::HALF * b) -
+                detail::LN2 - detail::LN_2PI);
     const double sum = a + b;
     return detail::HALF * (std::log(a) + std::log(b) - std::log(sum) - detail::LN_2PI) +
-           stirling_remainder(sum) - stirling_remainder(a) - stirling_remainder(b);
+           stirling_remainder_any(sum) - stirling_remainder_any(a) - stirling_remainder_any(b);
 }
 
 // log x and log(1 − x) from x and omx = 1 − x, each held to relative ε. The smaller of the two is
@@ -123,7 +167,7 @@ static void pair_logs(double x, double omx, double& log_x, double& log_omx) noex
 
 // log of the incomplete-beta prefactor x^a·(1 − x)^b / B(a, b) (#166), with the same
 // cancellation as the gamma one: lgamma(a + b) − lgamma(a) − lgamma(b) + a·log(x) + b·log(1 − x)
-// carries terms of size (a + b)·log 2, 3e-11 relative at a = b = 1e4. For a, b ≥ 20, Stirling
+// carries terms of size (a + b)·log 2, 3e-11 relative at a = b = 1e4. Stirling
 // gives a·(log1p(u) − u) + b·(log1p(v) − v) + ½·log(ab / (2π(a + b))) + c(a + b) − c(a) − c(b),
 // with x₀ = a/(a + b), u = (x − x₀)/x₀ and v = (x₀ − x)/(1 − x₀); the linear terms a·u + b·v
 // cancel exactly, and x₀ is the stationary point, so its rounding enters only at second order.
@@ -139,8 +183,12 @@ static void pair_logs(double x, double omx, double& log_x, double& log_omx) noex
 // x − x₀ from the smaller of x and 1 − x.
 double log_beta_prefactor_logs(double x, double omx, double a, double b, double log_x,
                                double log_omx, double shape_constant) noexcept {
-    if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
+    if (!beta_density_uses_stirling(a, b))
         return shape_constant + a * log_x + b * log_omx;
+    if (beta_shape_sum_overflows(a, b))  // all but the constant is proportional to the shapes
+        return detail::TWO * log_beta_prefactor_logs(x, omx, detail::HALF * a, detail::HALF * b,
+                                                     log_x, log_omx, detail::ZERO_DOUBLE) +
+               shape_constant;
     const double sum = a + b;
     const double min_shape = std::min(a, b);
     const double bv = sum - a;
@@ -178,12 +226,15 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         // x = 1 the rounded v has lost 1 − x as u loses x near 0, log1p(−x) of a rounded x next to
         // 1 loses it too (beta_i_pair: 2e7·ε at (2.6e8, 50) from F's y), and the difference of
         // two logs of small quantities cancels terms of size log(a + b) (520·ε at (3e8, 20)).
-        const double lv = std::fabs(v) < LOG1PMX_SERIES_LIMIT
-                              ? log1pmx_series(v)
-                              : (x <= omx ? std::log1p(-x) - std::log(one_minus_x0)
-                                          : std::log(omx / one_minus_x0)) -
-                                    v;
-        return a * log1pmx_ratio(u, x, x0) + b * lv + linear + shape_constant;
+        const double lv =
+            std::fabs(v) < LOG1PMX_SERIES_LIMIT
+                ? log1pmx_series(v)
+                : (x <= omx ? std::log1p(-x) - std::log(one_minus_x0)
+                            : log_ratio_minus(detail::ZERO_DOUBLE, omx, log_omx, one_minus_x0)) -
+                      v;
+        const double lu = std::fabs(u) < LOG1PMX_SERIES_LIMIT ? log1pmx_series(u)
+                                                              : log_ratio_minus(u, x, log_x, x0);
+        return a * lu + b * lv + linear + shape_constant;
     }
     // Shape ratios beyond (a + b)²·ε > min(a, b) (~1e8 at min 20): the complement of the small
     // quotient rounds far from the stationary point, and the pair above would cost more than ε
@@ -206,7 +257,7 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         one_minus_x0 = detail::ONE - x0;
         d = x - x0;
         num = detail::fma_portable(-sum, x0, a) - sum_err * x0;
-        lu_far = std::log(x / x0);
+        lu_far = log_ratio_minus(detail::ZERO_DOUBLE, x, log_x, x0);
         lv_far = log_omx - std::log1p(-x0);
     } else {
         one_minus_x0 = b / sum;
@@ -214,7 +265,7 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         d = one_minus_x0 - omx;
         num = sum_err * one_minus_x0 - detail::fma_portable(-sum, one_minus_x0, b);
         lu_far = log_x - std::log1p(-one_minus_x0);
-        lv_far = std::log(omx / one_minus_x0);
+        lv_far = log_ratio_minus(detail::ZERO_DOUBLE, omx, log_omx, one_minus_x0);
     }
     // The ratio of the two small quantities is logged as one, not as a difference of two logs of
     // size log(a + b): that cancellation cost 7e-13 at (8e85, 50).
@@ -292,7 +343,14 @@ double deviance(double x, double m) noexcept {
         const double t = d / m;
         return m * ((detail::ONE + t) * log1pmx(t) + t * t);
     }
+    if (std::max(x, m) > std::numeric_limits<double>::max() / 4.0)  // the sum's order may overflow
+        return x * log_ratio(x, m) + (m - x);
     return x * log_ratio(x, m) + m - x;
+}
+
+// deviance(x, n·p) for p below DBL_MIN, where n·p has lost bits or p/x overflows: the logs apart.
+double deviance_at_tiny_mean(double x, double n, double p) noexcept {
+    return x * (log_ratio(x, n) - std::log(p)) + n * p - x;
 }
 
 // Error-free transforms for the binomial means, every fusion spelled out (AGENTS.md
@@ -340,10 +398,25 @@ double binomial_log_pmf_with(double xa, double xb, double pa, LgammaXa1&& lgamma
         return xb * std::log1p(-pa);
     if (xb == detail::ZERO_DOUBLE)
         return xa * std::log(pa);
+    if (xa > std::numeric_limits<double>::max() - xb) {
+        // xa + xb overflows (#315). The deviances are proportional to the counts, so they are taken
+        // at half of each; the Stirling errors of such counts are far below ε.
+        const double ha = detail::HALF * xa;
+        const double hb = detail::HALF * xb;
+        const double shape = detail::HALF * (log_ratio3(ha + hb, ha, hb) - detail::LN_2PI);
+        return detail::TWO * (binomial_log_pmf_with(ha, hb, pa, lgamma_xa1, lgamma_n1) - shape) +
+               shape - detail::HALF * detail::LN2;
+    }
     const DoubleDouble n = two_sum(xa, xb);
     if (n.hi < kStirlingPrefactorShape)
         return lgamma_n1() - lgamma_xa1() - detail::lgamma(xb + detail::ONE) + xa * std::log(pa) +
                xb * std::log1p(-pa);
+
+    // A subnormal pa makes the mean n·pa lose bits and xa/(n·pa) overflow; Mb is then n itself.
+    if (pa < std::numeric_limits<double>::min())
+        return stirling_error(n.hi) - stirling_error_with(xa, lgamma_xa1) - stirling_error(xb) +
+               detail::HALF * (log_ratio3(n.hi, xa, xb) - detail::LN_2PI) -
+               deviance_at_tiny_mean(xa, n.hi, pa) - deviance(xb, n.hi);
 
     // The means Ma = n·pa and Mb = n − Ma as double-doubles, so Ma + Mb = xa + xb to ~ε²·n. Then
     //   log pmf = c(n) − c(xa) − c(xb) + ½·log(n/(2π·xa·xb)) − D(xa, Ma) − D(xb, Mb)
@@ -1384,6 +1457,27 @@ double inv_survival_normal(double s) noexcept {
     return detail::SQRT_2 * erfc_inv(detail::TWO * s);
 }
 
+// BGRAT's p_n for b = ½ (its eq. 9.3), a table because they depend on b alone.
+constexpr int kBgratTerms = 30;
+constexpr std::array<double, kBgratTerms> kBgratHalfP = [] {
+    constexpr double b = 0.5;
+    std::array<double, kBgratTerms> odd_factorial{};  // (2k + 1)!
+    odd_factorial[0] = 1.0;
+    for (std::size_t k = 1; k < odd_factorial.size(); ++k) {
+        const double two_k = 2.0 * static_cast<double>(k);
+        odd_factorial[k] = odd_factorial[k - 1] * two_k * (two_k + 1.0);
+    }
+    std::array<double, kBgratTerms> p{};
+    p[0] = 1.0;
+    for (std::size_t n = 1; n < p.size(); ++n) {
+        for (std::size_t m = 1; m < n; ++m)
+            p[n] +=
+                (static_cast<double>(m) * b - static_cast<double>(n)) * p[n - m] / odd_factorial[m];
+        p[n] = p[n] / static_cast<double>(n) + (b - 1.0) / odd_factorial[n];
+    }
+    return p;
+}();
+
 // I_x(a, ½) for large a and x near 1 (#159): DiDonato & Morris's BGRAT expansion (ACM TOMS 708,
 // eq. 9 to 9.6), I_x(a, b) = Γ(a + b)/(Γ(a)·T^b) · Σ p_n·J_n with T = a + (b − 1)/2,
 // u = −T·log x, J_0 = Q(b, u) and J_n scaled by the gamma prefactor h = u^b·e^{−u}/Γ(b) so that an
@@ -1391,40 +1485,28 @@ double inv_survival_normal(double s) noexcept {
 // accumulates ~1e-12; this needs a handful. Written for b = ½, where Q(½, u) = erfc(√u).
 static double beta_i_large_a_half(double a, double log_x) noexcept {
     constexpr double b = 0.5;
-    constexpr int kTerms = 30;
     const double T = a + (b - detail::ONE) * detail::HALF;
     const double u = -T * log_x;
     // lead = Γ(a + ½)/(Γ(a)·√T), with lbeta(a, ½) + ½·log T written out in Stirling's form so
-    // that its two ½·log(a)-sized halves never meet (a ≥ 20 here): the remainder is O(1/a),
+    // that its two ½·log(a)-sized halves never meet (a ≥ 8 here): the remainder is O(1/a),
     // and lead is 1 − 3/(8a) + … to a rounding of its own size at every a up to 1e308 (B2).
     const double log_lead = (a - detail::HALF) * std::log1p(detail::HALF / a) - detail::HALF -
-                            stirling_remainder(a) + stirling_remainder(a + detail::HALF) -
+                            stirling_remainder_any(a) + stirling_remainder_any(a + detail::HALF) -
                             detail::HALF * std::log1p(-0.75 / (a + detail::HALF));
     const double lead = std::exp(log_lead);
     const double h = std::sqrt(u / detail::PI) * std::exp(-u);
     const double lx2 = detail::HALF * log_x * detail::HALF * log_x;
     const double t4 = 4.0 * T * T;
 
-    double odd_factorial[kTerms + 1];  // (2k + 1)!
-    odd_factorial[0] = detail::ONE;
-    for (int k = 1; k <= kTerms; ++k)
-        odd_factorial[k] = odd_factorial[k - 1] * (2.0 * k) * (2.0 * k + 1.0);
-
-    double p[kTerms];
-    p[0] = detail::ONE;
     double J = std::erfc(std::sqrt(u));
     double sum = J;
     double lxp = detail::ONE;
     double b2n = b;
-    for (int n = 1; n < kTerms; ++n) {
-        p[n] = detail::ZERO_DOUBLE;
-        for (int m = 1; m < n; ++m)
-            p[n] += (m * b - n) * p[n - m] / odd_factorial[m];
-        p[n] = p[n] / n + (b - detail::ONE) / odd_factorial[n];
+    for (std::size_t n = 1; n < kBgratHalfP.size(); ++n) {
         J = (b2n * (b2n + detail::ONE) * J + (u + b2n + detail::ONE) * lxp * h) / t4;
         lxp *= lx2;
         b2n += detail::TWO;
-        const double r = p[n] * J;
+        const double r = kBgratHalfP[n] * J;
         sum += r;
         if (std::abs(r) <= std::numeric_limits<double>::epsilon() * std::abs(sum))
             break;
@@ -1433,6 +1515,9 @@ static double beta_i_large_a_half(double a, double log_x) noexcept {
 }
 
 namespace {
+// ν/2 from which the tail side runs on BGRAT while x ≥ ½ (#314).
+constexpr double kTTailExpansionShape = 8.0;
+
 // Both tails of Student's t at |t|: tail = P(T < −|t|) = ½·I_x(ν/2, ½) and central =
 // P(|T| < |t|) = I_y(½, ν/2), with x = ν/(ν + t²) and y = 1 − x (#159). x and y come from u = t²/ν
 // or 1/u, whichever is below 1, and their logs from log1p, so neither is formed by subtraction:
@@ -1446,7 +1531,8 @@ struct TTails {
     double log_t_pdf;
 };
 
-TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
+// Without with_pdf, log_t_pdf is left 0 where the tail does not need it.
+TTails t_tails(double abs_t, double df, double lbeta_a_half, bool with_pdf) noexcept {
     const double a = detail::HALF * df;
     const double u = abs_t * abs_t / df;  // t²/ν; +inf past |t| ~ 1e154, which x takes as 0
     double x, y, log_x, log_y;
@@ -1481,6 +1567,17 @@ TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
         r.central = -std::expm1(a_log_x);
         return r;
     }
+    // BGRAT converges at every u, so there the tail side starts where the tail is the smaller half:
+    // a·u = 0.23 is |t| = 0.68, the normal quartile. The continued fraction's switch, below, formed
+    // tails down to 0.04 as ½ − ½·central, which magnified the central side's error up to 20 times
+    // (#314: 66 ulp).
+    const bool expansion =
+        a >= kTTailExpansionShape && x >= detail::HALF && (a + detail::ONE) * u > 0.23;
+    if (expansion && !with_pdf) {
+        r.tail = detail::HALF * beta_i_large_a_half(a, log_x);
+        r.central = detail::ONE - detail::TWO * r.tail;
+        return r;
+    }
     if (a >= kStirlingPrefactorShape && u < detail::ONE) {
         // ½·log y − lbeta(a, ½) holds −½·log ν against +½·log a inside lbeta's Stirling form;
         // their difference is K(a) = −½·log 2π + a·log1pmx(1/2a) − c(a) + c(a + ½), free of
@@ -1494,15 +1591,16 @@ TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
         r.log_t_pdf = a * log_x + detail::HALF * log_y - lbeta_a_half;
     }
     const double prefactor = std::exp(r.log_t_pdf);
-    // The tail side is x < (a + 1)/(a + 2.5), i.e. (a + 1)·u > 1.5, decided on u: from
-    // ν ≈ 4e17 both x and the bound round to 1 and the comparison on x sent every |t| to the
-    // central continued fraction, which is wrong and slow at y ≈ 0 (B2).
-    if ((a + detail::ONE) * u > 1.5) {
-        // BGRAT where the continued fraction is slow (large a, x near 1); its domain follows
-        // Boost's use of it (a ≥ 15, x ≥ 0.3). Its argument −T·log x = T·log1p(t²/ν) carries
-        // the O(1/ν) departure from the normal tail exactly, and the J_n corrections fall as
-        // (t²/2ν)²ⁿ, so from ν ~ 1e11 the sum is its first term, ½·erfc(√u)·lead, to ε.
-        if (a >= kStirlingPrefactorShape && x >= detail::HALF)
+    // The continued fraction's tail side is x < (a + 1)/(a + 2.5), i.e. (a + 1)·u > 1.5, decided
+    // on u: from ν ≈ 4e17 both x and the bound round to 1 and the comparison on x sent every |t|
+    // to the central continued fraction, which is wrong and slow at y ≈ 0 (B2).
+    if (expansion || (a + detail::ONE) * u > 1.5) {
+        // BGRAT also spares the continued fraction where it is slow (large a, x near 1). From
+        // a = 8 the J_n fall fast enough for it to hold 5 ulp near the body. Its argument
+        // −T·log x = T·log1p(t²/ν) carries the O(1/ν) departure from the normal tail exactly, and
+        // the J_n corrections fall as (t²/2ν)²ⁿ, so from ν ~ 1e11 the sum is its first term,
+        // ½·erfc(√u)·lead, to ε.
+        if (expansion)
             r.tail = detail::HALF * beta_i_large_a_half(a, log_x);
         else if (a >= kStirlingPrefactorShape && prefactor == detail::ZERO_DOUBLE)
             r.tail = detail::ZERO_DOUBLE;  // tail ≤ prefactor/a with x < ½: underflows too
@@ -1526,7 +1624,7 @@ double t_cdf(double t, double df, double lbeta_a_half) noexcept {
         return (t > detail::ZERO_DOUBLE) ? detail::ONE : detail::ZERO_DOUBLE;
     if (t == detail::ZERO_DOUBLE)
         return detail::HALF;
-    const double tail = t_tails(std::fabs(t), df, lbeta_a_half).tail;
+    const double tail = t_tails(std::fabs(t), df, lbeta_a_half, false).tail;
     return t < detail::ZERO_DOUBLE ? tail : detail::ONE - tail;
 }
 
@@ -1555,7 +1653,7 @@ double inverse_t_cdf(double p, double df) noexcept {
     const double q = p < detail::HALF ? p : detail::ONE - p;  // exact for p ≥ ½
     // The answer exceeds the double range when even |t| = DBL_MAX leaves more than q in the tail.
     const double lbeta_a_half = lbeta(detail::HALF * df, detail::HALF);
-    if (t_tails(std::numeric_limits<double>::max(), df, lbeta_a_half).tail >= q)
+    if (t_tails(std::numeric_limits<double>::max(), df, lbeta_a_half, false).tail >= q)
         return sign * std::numeric_limits<double>::infinity();
 
     // |t_q| > |z_q| at every ν: T is a normal scale mixture whose scale has mean below 1, and
@@ -1576,7 +1674,7 @@ double inverse_t_cdf(double p, double df) noexcept {
     const bool central = q > 0.25;
     const double log_target = central ? std::log(detail::ONE - detail::TWO * q) : std::log(q);
     return sign * std::exp(solve_concave(s, lo, hi, central, [&](double ss, double& slope) {
-               const TTails r = t_tails(std::exp(ss), df, lbeta_a_half);
+               const TTails r = t_tails(std::exp(ss), df, lbeta_a_half, true);
                const double log_mass = central ? std::log(r.central) : std::log(r.tail);
                slope = std::exp(r.log_t_pdf - log_mass) * (central ? detail::TWO : detail::ONE);
                return log_mass - log_target;

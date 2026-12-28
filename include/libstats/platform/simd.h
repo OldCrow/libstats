@@ -639,8 +639,8 @@ class VectorOps {
     /// @param results Output vector (cos(values))
     /// @param size Number of elements
     /// @note Two-step range reduction + 7-term Horner Taylor polynomial.
-    ///       Max error ≈ 1×10⁻¹⁰ for |y| ≤ π/2 after reduction. Scalar tail
-    ///       delegates to std::cos for exact IEEE 754 semantics.
+    ///       Max error ≈ 1×10⁻¹⁰ for |y| ≤ π/2 after reduction. Every
+    ///       element takes the vector code, the rest of the batch included.
     static void vector_cos(const double* values, double* results, std::size_t size) noexcept;
 
     /// Vectorized sine computation
@@ -649,8 +649,8 @@ class VectorOps {
     /// @param size Number of elements
     /// @note Clean-room quadrant-reduction kernel (issue #95), same family as
     ///       vector_cos. Sub-ULP on FMA tiers (AVX2/AVX-512/NEON), slightly
-    ///       worse on the plain-arithmetic tiers (SSE2/AVX) for |x| <= 2^23;
-    ///       scalar tail delegates to std::sin for exact IEEE 754 semantics.
+    ///       worse on the plain-arithmetic tiers (SSE2/AVX) for |x| <= 2^23.
+    ///       Every element takes the vector code, as in vector_cos.
     static void vector_sin(const double* values, double* results, std::size_t size) noexcept;
 
     /// Check if SIMD should be used for given size
@@ -731,8 +731,10 @@ class VectorOps {
     // DispatchTable: populated once at startup by makeDispatchTable().
     // To add a new SIMD tier: edit makeDispatchTable() in simd_dispatch.cpp only.
     // To add a new op: add one pointer here, set it in makeDispatchTable(), add
-    // a 2-line public method that calls shouldUseSIMD then getDispatchTable().op().
+    // a public method that calls getDispatchTable().op(), through forWholeVectors if the tier's
+    // tail does not give the vector code's bits.
     struct DispatchTable {
+        std::size_t width;  // doubles per vector
         double (*dot_product)(const double*, const double*, std::size_t) noexcept;
         void (*vector_add)(const double*, const double*, double*, std::size_t) noexcept;
         void (*vector_subtract)(const double*, const double*, double*, std::size_t) noexcept;

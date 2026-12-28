@@ -28,7 +28,7 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is in dev. Step 4.2 is on `v3/dispatched-kernels`; 4.3 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 and 4.2 are in dev. Step 4.3 is on `v3/small-batches`; 4.4 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -313,8 +313,9 @@ K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
 - *One small loss:* InverseGamma under AUTO at 4 elements costs 1.05–1.15×,
   because it now takes the scalar path there, as every other distribution does.
 
-**Next.** PR into dev and its CI, the first run on NEON, AppleClang and CI's
-GCC. The costs in `dispatch_thresholds.h` describe the old kernels until step 5.
+**Merged** as `079dc1cc` (#367) [2026-12-28]. One late fix: no compiler may
+vectorize a kernel's scalar tail, which cost large-shape Gamma at 15 and 31
+elements; 4.3 won it back. The costs in `dispatch_thresholds.h` describe the old kernels until step 5.
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
@@ -446,6 +447,29 @@ their 4.4 check.
    Beta 1.15× faster, about what 4.1 cost it, and large-shape Gamma 1.04×.
    Kernels for Poisson, Binomial and NegativeBinomial, which would win back 1.3×
    at large counts, are v3.1.0 (#368); their costs must then be captured again.
+
+**State** [2026-12-28]. All seven items are written and checked on Z
+(`docs/bench-evidence/2026-12-28-Z-batch-agreement/`):
+- *Batch agreement holds* on all five tiers of Z, under MSVC and under GCC
+  15.2. NEON has not run.
+- *The gate rows that got worse, and why.* Items 1–2: 9 PDF and LogPDF rows,
+  all tail elements that libm used to compute and the vector code now does.
+  Item 6: far-tail PDFs only, where an ulp of the log is |ln f| ulp of the
+  PDF; their log densities improved. Item 7: two survival values at 4 ulp.
+- *#314, Student-t CDF*: the cause was local. Tails down to 0.04 were formed as
+  ½ − ½·central. The tail's own expansion now starts at |t| = 0.68, from
+  ν = 16: 55 to 2.8 ulp on the grid.
+- *Restated tests*: `Issue110` asked a scalar call and a short batch for the
+  same bits, which decision 1 no longer promises. It now asks short and long
+  batches. The dispatch test follows the densities' new switch.
+- *Cost of item 6*: Gamma 3.6–4.4 ns per element near the mode, as planned, and
+  up to 9 over a wide range; Beta 10–14.
+- *Slower than 1.05× from 8 elements up, outside item 6*
+  [accepted, user, 2026-12-28; #370 to win it back, patch milestone]:
+  Exponential CDF at 1,000 or more, 1.35× on evenly spread inputs but 0.75× on
+  its own samples; Student-t CDF at ν = 16–40, up to 1.29×.
+- *Not fixed, found on the way*: Beta's moments at extreme shapes, the
+  variance from about 1e103 (#369, patch milestone).
 
 ### 4.4 check runbook [OPEN; programs to write on Z]
 

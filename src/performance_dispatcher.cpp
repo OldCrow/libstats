@@ -15,27 +15,20 @@ PerformanceDispatcher::PerformanceDispatcher()
 Strategy PerformanceDispatcher::selectStrategy(size_t batch_size, DistributionType dist_type,
                                                OperationType op_type,
                                                const SystemCapabilities& system) const {
-    // 1. Below SIMD threshold → SCALAR
-    const size_t simd_min = arch::simd::SIMDPolicy::getMinThreshold();
-    if (batch_size < simd_min) {
-        return Strategy::SCALAR;
-    }
-
-    // 2. Below parallel threshold → VECTORIZED
+    // Below the parallel threshold → VECTORIZED, however small the batch: its elements then have
+    // the bits they have in a long one, and one parameter state.
     const size_t parallel_threshold = getParallelThreshold(simd_level_, dist_type, op_type);
     if (batch_size < parallel_threshold) {
         return Strategy::VECTORIZED;
     }
 
-    // 3. At or above parallel threshold → the multi-threaded strategy (PARALLEL)
+    // At or above it → the multi-threaded strategy (PARALLEL)
     return selectMultiThreadedStrategy(dist_type, system);
 }
 
 Strategy PerformanceDispatcher::selectByWork(size_t batch_size, const CostKey& key,
                                              OperationType op_type,
                                              const SystemCapabilities& system) const {
-    if (batch_size < arch::simd::SIMDPolicy::getMinThreshold())
-        return Strategy::SCALAR;
     const double cost = getPathCostNs(simd_level_, key, op_type);
     const double other = workFigureOverrideNs();
     const double figure = other > 0.0 ? other : kParallelWorkNs(simd_level_);

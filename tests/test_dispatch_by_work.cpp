@@ -88,16 +88,27 @@ TEST_F(DispatchByWork, ParametersPickTheCostPath) {
     const auto pdf = OperationType::PDF;
     const auto cdf = OperationType::CDF;
     using T = DistributionType;
-    expectKey(GammaDistribution::create(19.9, 1.0).unwrap(), pdf, T::GAMMA, false, "gamma 19.9");
-    expectKey(GammaDistribution::create(20.0, 1.0).unwrap(), pdf, T::GAMMA, true, "gamma 20");
-    expectKey(BetaDistribution::create(50.0, 19.0).unwrap(), pdf, T::BETA, false, "beta 50,19");
-    expectKey(BetaDistribution::create(50.0, 20.0).unwrap(), pdf, T::BETA, true, "beta 50,20");
+    // Gamma's and Beta's densities change kernel at the Stirling switch, their CDFs at 20 (#314).
+    expectKey(GammaDistribution::create(7.9, 1.0).unwrap(), pdf, T::GAMMA, false, "gamma 7.9");
+    expectKey(GammaDistribution::create(8.0, 1.0).unwrap(), pdf, T::GAMMA, true, "gamma 8");
+    expectKey(GammaDistribution::create(19.9, 1.0).unwrap(), cdf, T::GAMMA, false, "gamma 19.9");
+    expectKey(GammaDistribution::create(20.0, 1.0).unwrap(), cdf, T::GAMMA, true, "gamma 20");
+    expectKey(BetaDistribution::create(50.0, 4.0).unwrap(), pdf, T::BETA, false, "beta 50,4");
+    expectKey(BetaDistribution::create(50.0, 5.0).unwrap(), pdf, T::BETA, true, "beta 50,5");
+    expectKey(BetaDistribution::create(50.0, 19.0).unwrap(), cdf, T::BETA, false, "beta 50,19");
+    expectKey(BetaDistribution::create(50.0, 20.0).unwrap(), cdf, T::BETA, true, "beta 50,20");
     expectKey(PoissonDistribution::create(19.5).unwrap(), pdf, T::POISSON, false, "poisson 19.5");
     expectKey(PoissonDistribution::create(20.0).unwrap(), pdf, T::POISSON, true, "poisson 20");
     expectKey(StudentTDistribution::create(31.0).unwrap(), pdf, T::STUDENT_T, false, "t 31");
     expectKey(StudentTDistribution::create(31.5).unwrap(), pdf, T::STUDENT_T, true, "t 31.5");
-    expectKey(FDistribution::create(40.0, 39.0).unwrap(), pdf, T::FISHER_F, false, "f 40,39");
-    expectKey(FDistribution::create(40.0, 40.0).unwrap(), pdf, T::FISHER_F, true, "f 40,40");
+    expectKey(FDistribution::create(12.0, 10.0).unwrap(), pdf, T::FISHER_F, false, "f 12,10");
+    expectKey(FDistribution::create(20.0, 16.0).unwrap(), pdf, T::FISHER_F, true, "f 20,16");
+    expectKey(FDistribution::create(40.0, 39.0).unwrap(), cdf, T::FISHER_F, false, "f 40,39");
+    expectKey(FDistribution::create(40.0, 40.0).unwrap(), cdf, T::FISHER_F, true, "f 40,40");
+    expectKey(InverseGammaDistribution::create(8.0, 2.0).unwrap(), pdf, T::INVERSE_GAMMA, true,
+              "inverse gamma 8");
+    expectKey(InverseGammaDistribution::create(8.0, 2.0).unwrap(), cdf, T::INVERSE_GAMMA, false,
+              "inverse gamma 8 cdf");
     expectKey(InverseGammaDistribution::create(20.0, 2.0).unwrap(), cdf, T::INVERSE_GAMMA, true,
               "inverse gamma 20");
     expectKey(BinomialDistribution::create(1, 0.5).unwrap(), cdf, T::BERNOULLI, false, "n 1 cdf");
@@ -124,8 +135,6 @@ TEST_F(DispatchByWork, EveryRowAndPathHasACost) {
 TEST_F(DispatchByWork, ChoosesParallelFromTheWorkFigure) {
     const detail::PerformanceDispatcher dispatcher;
     const auto& system = detail::SystemCapabilities::current();
-    if (kLevel == arch::simd::SIMDPolicy::Level::None)
-        GTEST_SKIP() << "no SIMD: every batch is SCALAR";
     for (const bool large : {false, true}) {
         const detail::CostKey key{DistributionType::GAMMA, large};
         const double cost = detail::getPathCostNs(kLevel, key, OperationType::LOG_PDF);
@@ -141,8 +150,6 @@ TEST_F(DispatchByWork, ChoosesParallelFromTheWorkFigure) {
 TEST_F(DispatchByWork, TheOverrideMovesTheWorkFigure) {
     const detail::PerformanceDispatcher dispatcher;
     const auto& system = detail::SystemCapabilities::current();
-    if (kLevel == arch::simd::SIMDPolicy::Level::None)
-        GTEST_SKIP() << "no SIMD: every batch is SCALAR";
     const detail::CostKey key{DistributionType::GAMMA, false};
     const double cost = detail::getPathCostNs(kLevel, key, OperationType::LOG_PDF);
     const auto n =

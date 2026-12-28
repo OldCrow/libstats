@@ -51,9 +51,21 @@ and `getHazard` are scalar methods.
 A batch call under `VECTORIZED` or `PARALLEL` takes one
 parameter snapshot and evaluates every element on it, so a concurrent setter
 cannot mix two states into one result span. `SCALAR` is the exception: it
-calls the locking scalar method per element, so a forced `SCALAR` batch, or
-AUTO's choice of `SCALAR` for counts below the SIMD minimum, can mix states
-under a concurrent setter. Per-element is the v2.x behaviour.
+calls the locking scalar method per element, so it can mix states under a
+concurrent setter. Only `FORCE_SCALAR`, and `MINIMIZE_LATENCY` for a few
+elements, choose it; `AUTO` never does. Per-element is the v2.x behaviour.
+
+## One result per element
+
+A batch call gives an element the same bits whatever the batch's length, the
+element's place in it and the strategy (`AUTO`, `FORCE_VECTORIZED`,
+`FORCE_PARALLEL` or `MAXIMIZE_THROUGHPUT`), on one machine and build. The
+elements after the last whole vector run through the vector code too, padded,
+and so does a batch of one. `test_batch_agreement` guards this.
+
+The scalar methods call the C library, so their last bits may differ from a
+batch's. So may those of `FORCE_SCALAR`, and of `MINIMIZE_LATENCY` for up to 8
+elements (4 on SSE2 and NEON), which run the scalar methods.
 
 ## Aliasing
 
@@ -112,7 +124,7 @@ Available preferences:
 | `FORCE_SCALAR` | Use scalar loop |
 | `FORCE_VECTORIZED` | Use SIMD/vectorized path |
 | `FORCE_PARALLEL` | Use standard parallel path |
-| `MINIMIZE_LATENCY` | Prefer low overhead for small batches |
+| `MINIMIZE_LATENCY` | Scalar loop up to 8 elements (4 on SSE2 and NEON), `FORCE_VECTORIZED` above |
 | `MAXIMIZE_THROUGHPUT` | The dispatcher's multi-threaded choice: `PARALLEL` on every platform since v3.0.0 |
 
 `WORK_STEALING` and `WorkStealingPool` were removed in v3.0.0 (until then `AUTO` and `MAXIMIZE_THROUGHPUT` chose them on hyper-threaded macOS).
@@ -305,7 +317,7 @@ dist.getProbability(std::span<const double>(values),
 
 - Call `stats::initialize_performance_systems()` for optimal batch performance.
 - Use the default hint unless profiling shows a reason to override it.
-- Use `MINIMIZE_LATENCY` for small batches in latency-sensitive code.
+- Use `MINIMIZE_LATENCY` for batches of one or two elements in latency-sensitive code, if their last bits need not match a longer batch's.
 - Use `MAXIMIZE_THROUGHPUT` to take the platform's multi-threaded strategy for large batches.
 - Pre-size output vectors and reuse them across calls.
 - Profile in Release builds only.

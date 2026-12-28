@@ -768,28 +768,12 @@ std::istream& operator>>(std::istream& is, ExponentialDistribution& distribution
 //             fixup: x < 0 → 0
 //
 // See GaussianDistribution::getProbabilityBatchUnsafeImpl for the in-place
-// workspace convention and SIMDPolicy threshold rationale.
+// workspace convention.
 //==============================================================================
 
 void ExponentialDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, size_t count, double cached_lambda,
     double cached_neg_lambda) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (cached_lambda == detail::ONE) {  // exactly, as isUnitRate_
-                results[i] = std::exp(-x);
-            } else {
-                results[i] = cached_lambda * std::exp(cached_neg_lambda * x);
-            }
-        }
-        return;
-    }
-
     // Outside the support exp gets 0, an ordinary argument, and the product is settled. Adding
     // −0 changes nothing.
     detail::batchKernels().affine(
@@ -804,22 +788,6 @@ void ExponentialDistribution::getProbabilityBatchUnsafeImpl(
 void ExponentialDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, size_t count, double cached_log_lambda,
     double cached_neg_lambda) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::NEGATIVE_INFINITY;
-            } else if (cached_log_lambda == detail::ZERO_DOUBLE) {  // λ = 1 exactly
-                results[i] = -x;
-            } else {
-                results[i] = cached_log_lambda + cached_neg_lambda * x;
-            }
-        }
-        return;
-    }
-
     detail::batchKernels().affine(
         values, values, results, count, cached_neg_lambda, cached_log_lambda,
         {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
@@ -827,38 +795,15 @@ void ExponentialDistribution::getLogProbabilityBatchUnsafeImpl(
 
 void ExponentialDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, size_t count, double cached_neg_lambda) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (cached_neg_lambda == detail::NEG_ONE) {  // exactly, as isUnitRate_
-                results[i] = -std::expm1(-x);
-            } else {
-                results[i] = -std::expm1(cached_neg_lambda * x);
-            }
-        }
-        return;
-    }
-
-    // Step 1: results = cached_neg_lambda * x  (= -λx)
-    arch::simd::VectorOps::scalar_multiply(values, cached_neg_lambda, results, count);
-    // Step 2: results = exp(-λx)
-    arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 3: results = -(exp(-λx))  then  results = 1 - exp(-λx)
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-    // Fixup: x < 0 is outside support; CDF = 0. Lanes below ½, where 1 − exp(−λx) cancels (to
-    // exactly 0 below λx = ε/2), are redone as −expm1(−λx) (no vector expm1).
-    for (size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::ZERO_DOUBLE;
-        } else if (results[i] < detail::HALF) {
-            results[i] = -std::expm1(cached_neg_lambda * values[i]);
-        }
-    }
+    // −expm1(−λx): 1 − exp(−λx) cancels below ½. Outside the support expm1 gets 1, an ordinary
+    // argument, and the last step is settled. Adding −0 changes nothing.
+    detail::batchKernels().affine(
+        values, values, results, count, cached_neg_lambda, -detail::ZERO_DOUBLE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ONE});
+    arch::simd::VectorOps::vector_expm1(results, results, count);
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, detail::NEG_ONE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 //==============================================================================

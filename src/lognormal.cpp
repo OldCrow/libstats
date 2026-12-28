@@ -698,22 +698,6 @@ void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else {
-                const double lx = std::log(x);
-                const double z = lx - cached_mu;
-                results[i] = std::exp(cached_neg_inv_2sigma2 * z * z - lx + cached_log_norm_const);
-            }
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().lognormal_log_density(results, values, results, count, -cached_mu,
                                                  cached_neg_inv_2sigma2, cached_log_norm_const,
@@ -735,22 +719,6 @@ void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::NEGATIVE_INFINITY;
-            } else {
-                const double lx = std::log(x);
-                const double z = lx - cached_mu;
-                results[i] = cached_neg_inv_2sigma2 * z * z - lx + cached_log_norm_const;
-            }
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().lognormal_log_density(results, values, results, count, -cached_mu,
                                                  cached_neg_inv_2sigma2, cached_log_norm_const,
@@ -769,23 +737,6 @@ void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else {
-                // erf argument: (log(x) − μ) / (σ√2) = (log(x) − μ) * inv_sigma_sqrt2
-                const double z = (std::log(x) - cached_mu) * cached_inv_sigma_sqrt2;
-                // z already carries the 1/sqrt(2) factor via cached_inv_sigma_sqrt2.
-                results[i] = detail::normal_cdf_from_erf_arg(z);
-            }
-        }
-        return;
-    }
-
     alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
     // Step 1: temp = log(x)

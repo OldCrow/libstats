@@ -6,6 +6,7 @@
 //   makeDispatchTable(), add a 2-line public method in the section below.
 
 #include "batch_kernels.h"
+#include "batch_scratch.h"
 #include "libstats/core/math_constants.h"
 #include "libstats/core/statistical_constants.h"
 #include "libstats/platform/cpu_detection.h"
@@ -27,6 +28,8 @@ namespace stats {
 namespace simd {
 namespace ops {
 
+using stats::detail::batch_scratch::forWholeVectors;
+
 namespace {
 // erf on every x86 tier is corvus (v3.0.0): 1.3x (AVX2) to 2.7x (AVX-512) faster than the retired
 // musl-derived tier kernels (docs/bench-evidence/). corvus picks its tier from its own CPUID;
@@ -35,6 +38,15 @@ namespace {
 [[maybe_unused]] void vector_erf_corvus(const double* values, double* results,
                                         std::size_t size) noexcept {
     corvus::erf(std::span<const double>{values, size}, std::span<double>{results, size});
+}
+
+// Copies n > 0 elements into a block and repeats the last up to a multiple of width, for the
+// reason forWholeVectors gives. Returns the padded count.
+std::size_t copyPadded(const double* from, double* to, std::size_t n, std::size_t width) noexcept {
+    const std::size_t padded = (n + width - 1) & ~(width - 1);
+    std::copy_n(from, n, to);
+    std::fill(to + n, to + padded, from[n - 1]);
+    return padded;
 }
 }  // namespace
 
@@ -52,6 +64,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
     DispatchTable t{};
 
     // Tier: Fallback (always available) — populated first as the safe default.
+    t.width = 1;
     t.dot_product = dot_product_fallback;
     t.vector_add = vector_add_fallback;
     t.vector_subtract = vector_subtract_fallback;
@@ -68,6 +81,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
 
 #ifdef LIBSTATS_HAS_NEON
     if (stats::arch::supports_neon()) {
+        t.width = 2;
         t.dot_product = dot_product_neon;
         t.vector_add = vector_add_neon;
         t.vector_subtract = vector_subtract_neon;
@@ -90,6 +104,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
     // overwriting means we always land on the highest available tier.
 #ifdef LIBSTATS_HAS_SSE2
     if (stats::arch::supports_sse2()) {
+        t.width = 2;
         t.dot_product = dot_product_sse2;
         t.vector_add = vector_add_sse2;
         t.vector_subtract = vector_subtract_sse2;
@@ -108,6 +123,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
 
 #ifdef LIBSTATS_HAS_AVX
     if (stats::arch::supports_avx()) {
+        t.width = 4;
         t.dot_product = dot_product_avx;
         t.vector_add = vector_add_avx;
         t.vector_subtract = vector_subtract_avx;
@@ -126,6 +142,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
 #ifdef LIBSTATS_HAS_AVX2
     // FMA is a separate CPUID bit from AVX2; simd_avx2.cpp assumes both.
     if (stats::arch::simd_gates::avx2Tier()) {
+        t.width = 4;
         t.dot_product = dot_product_avx2;
         t.vector_add = vector_add_avx2;
         t.vector_subtract = vector_subtract_avx2;
@@ -145,6 +162,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
     // simd_avx512.cpp uses AVX-512DQ intrinsics (_mm512_cvtepi64_pd, _mm512_andnot_pd, ...),
     // so F alone is not enough to run these kernels without SIGILL.
     if (stats::arch::simd_gates::avx512Tier()) {
+        t.width = 8;
         t.dot_product = dot_product_avx512;
         t.vector_add = vector_add_avx512;
         t.vector_subtract = vector_subtract_avx512;
@@ -170,9 +188,12 @@ const VectorOps::DispatchTable& VectorOps::getDispatchTable() noexcept {
 }
 
 //==============================================================================
-// Public interface — each method: size check + one dispatch table call.
+// Public interface — each method: one dispatch table call, at any size. Where the tier's tail would
+// call libm, forWholeVectors keeps the rest of the batch in the vector code. The arithmetic
+// operations round the same either way, and pow has no vector form.
 //==============================================================================
 
+// Not elementwise: a short sum keeps its scalar order.
 double VectorOps::dot_product(const double* a, const double* b, std::size_t size) noexcept {
     if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
         return dot_product_fallback(a, b, size);
@@ -181,49 +202,37 @@ double VectorOps::dot_product(const double* a, const double* b, std::size_t size
 
 void VectorOps::vector_add(const double* a, const double* b, double* result,
                            std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_add_fallback(a, b, result, size);
     getDispatchTable().vector_add(a, b, result, size);
 }
 
 void VectorOps::vector_subtract(const double* a, const double* b, double* result,
                                 std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_subtract_fallback(a, b, result, size);
     getDispatchTable().vector_subtract(a, b, result, size);
 }
 
 void VectorOps::vector_multiply(const double* a, const double* b, double* result,
                                 std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_multiply_fallback(a, b, result, size);
     getDispatchTable().vector_multiply(a, b, result, size);
 }
 
 void VectorOps::scalar_multiply(const double* a, double scalar, double* result,
                                 std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return scalar_multiply_fallback(a, scalar, result, size);
     getDispatchTable().scalar_multiply(a, scalar, result, size);
 }
 
 void VectorOps::scalar_add(const double* a, double scalar, double* result,
                            std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return scalar_add_fallback(a, scalar, result, size);
     getDispatchTable().scalar_add(a, scalar, result, size);
 }
 
 void VectorOps::vector_exp(const double* values, double* results, std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_exp_fallback(values, results, size);
-    getDispatchTable().vector_exp(values, results, size);
+    const DispatchTable& table = getDispatchTable();
+    forWholeVectors(table.width, values, results, size, table.vector_exp);
 }
 
 void VectorOps::vector_log(const double* values, double* results, std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_log_fallback(values, results, size);
-    getDispatchTable().vector_log(values, results, size);
+    const DispatchTable& table = getDispatchTable();
+    forWholeVectors(table.width, values, results, size, table.vector_log);
 }
 
 // log1p(x) = log(u) − ((u − 1) − x)/u, u = 1 + x: u − 1 is exact for u in [½, 2], and the
@@ -234,16 +243,20 @@ void VectorOps::vector_log(const double* values, double* results, std::size_t si
 // breaks) does a second pass hand it to std::log1p.
 void VectorOps::vector_log1p(const double* values, double* results, std::size_t size) noexcept {
     constexpr std::size_t kBlock = 256;
+    const std::size_t width = getDispatchTable().width;
     alignas(64) double x[kBlock];
     alignas(64) double u[kBlock];
     alignas(64) double log_u[kBlock];
     for (std::size_t start = 0; start < size; start += kBlock) {
         const std::size_t n = std::min(kBlock, size - start);
-        std::copy(values + start, values + start + n, x);
+        const std::size_t padded = copyPadded(values + start, x, n, width);
         double* out = results + start;
-        scalar_add(x, 1.0, u, n);
-        vector_log(u, log_u, n);
-        if (stats::detail::batchKernels().log1p_finish(log_u, u, x, out, n)) [[likely]]
+        scalar_add(x, 1.0, u, padded);
+        vector_log(u, log_u, padded);
+        const bool ordinary =
+            stats::detail::batchKernels().log1p_finish(log_u, u, x, log_u, padded);
+        std::copy_n(log_u, n, out);
+        if (ordinary) [[likely]]
             continue;
         for (std::size_t i = 0; i < n; ++i) {
             const double xi = x[i];
@@ -261,14 +274,17 @@ void VectorOps::vector_log1p(const double* values, double* results, std::size_t 
 // std::expm1.
 void VectorOps::vector_expm1(const double* values, double* results, std::size_t size) noexcept {
     constexpr std::size_t kBlock = 256;
+    const std::size_t width = getDispatchTable().width;
     alignas(64) double x[kBlock];
     alignas(64) double e[kBlock];
     for (std::size_t start = 0; start < size; start += kBlock) {
         const std::size_t n = std::min(kBlock, size - start);
-        std::copy(values + start, values + start + n, x);
+        const std::size_t padded = copyPadded(values + start, x, n, width);
         double* out = results + start;
-        vector_exp(x, e, n);
-        if (stats::detail::batchKernels().expm1_finish(e, x, out, n, 1.0)) [[likely]]
+        vector_exp(x, e, padded);
+        const bool ordinary = stats::detail::batchKernels().expm1_finish(e, x, e, padded, 1.0);
+        std::copy_n(e, n, out);
+        if (ordinary) [[likely]]
             continue;
         for (std::size_t i = 0; i < n; ++i) {
             const double xi = x[i];
@@ -280,34 +296,31 @@ void VectorOps::vector_expm1(const double* values, double* results, std::size_t 
 
 void VectorOps::vector_pow(const double* base, double exponent, double* results,
                            std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_pow_fallback(base, exponent, results, size);
     getDispatchTable().vector_pow(base, exponent, results, size);
 }
 
 void VectorOps::vector_pow_elementwise(const double* base, const double* exponent, double* results,
                                        std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_pow_elementwise_fallback(base, exponent, results, size);
     getDispatchTable().vector_pow_elementwise(base, exponent, results, size);
 }
 
 void VectorOps::vector_erf(const double* values, double* results, std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_erf_fallback(values, results, size);
-    getDispatchTable().vector_erf(values, results, size);
+#ifdef LIBSTATS_HAS_NEON
+    const DispatchTable& table = getDispatchTable();
+    forWholeVectors(table.width, values, results, size, table.vector_erf);
+#else
+    getDispatchTable().vector_erf(values, results, size);  // corvus: one result at any place
+#endif
 }
 
 void VectorOps::vector_cos(const double* values, double* results, std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_cos_fallback(values, results, size);
-    getDispatchTable().vector_cos(values, results, size);
+    const DispatchTable& table = getDispatchTable();
+    forWholeVectors(table.width, values, results, size, table.vector_cos);
 }
 
 void VectorOps::vector_sin(const double* values, double* results, std::size_t size) noexcept {
-    if (!arch::simd::SIMDPolicy::shouldUseSIMD(size))
-        return vector_sin_fallback(values, results, size);
-    getDispatchTable().vector_sin(values, results, size);
+    const DispatchTable& table = getDispatchTable();
+    forWholeVectors(table.width, values, results, size, table.vector_sin);
 }
 
 //========== Runtime Information Functions ==========

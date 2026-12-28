@@ -783,8 +783,8 @@ void differential(const Row<D>& row) {
                         << ": PARALLEL below the fork threshold is not the batch path";
                 }
                 // Above it the multithreaded strategies run the batch kernel over slices (#191),
-                // so they too return its bits. AUTO may still choose SCALAR or VECTORIZED.
-                if (n >= fork && std::string(batchHints()[h].name) != "AUTO") {
+                // so they too return its bits, and so does AUTO at every size.
+                if (n >= fork || std::string(batchHints()[h].name) == "AUTO") {
                     EXPECT_TRUE(isVec)
                         << row.name << " " << kOpNames[op] << " n=" << n << " "
                         << batchHints()[h].name << ": not the batch kernel's bits (#191)";

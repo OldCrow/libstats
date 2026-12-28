@@ -8,6 +8,7 @@
 #include "safety.h"
 #include "statistical_constants.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -165,9 +166,9 @@ namespace detail {
 [[nodiscard]] double lbeta(double a, double b) noexcept;
 
 /**
- * @brief The shape-only constant beta_i(x, a, b, log_beta_prefix) takes
+ * @brief The shape-only constant log_beta_prefactor takes
  *
- * −log B(a, b) when either shape is below STIRLING_PREFACTOR_SHAPE; from there the Stirling form's
+ * −log B(a, b) unless beta_density_uses_stirling(a, b); then the Stirling form's
  * ½·log(ab / (2π(a + b))) + c(a + b) − c(a) − c(b), c the Stirling remainder (#166). Symmetric in
  * a and b.
  */
@@ -176,7 +177,7 @@ namespace detail {
 /**
  * @brief log of x^a·(1 − x)^b / B(a, b), the incomplete-beta prefactor (#166)
  *
- * Direct below STIRLING_PREFACTOR_SHAPE in either shape; from there in Stirling's form,
+ * Direct unless beta_density_uses_stirling(a, b); then in Stirling's form,
  * a·(log1p(u) − u) + b·(log1p(v) − v) + shape_constant with x₀ = a/(a + b),
  * u = (x − x₀)/x₀ and v = (x₀ − x)/(1 − x₀), which avoids the lgamma(a + b) − lgamma(a) −
  * lgamma(b) cancellation. shape_constant = beta_prefactor_constant(a, b). The Beta density is this
@@ -190,8 +191,8 @@ namespace detail {
  *
  * For a caller that forms 1 − x and both logs more exactly than from x alone: Fisher-F's
  * y = r/(1 + r) and ȳ = 1/(1 + r), with logs by log1p of the smaller argument. The Stirling
- * branch reads x − x₀ from the smaller of x and omx. Below STIRLING_PREFACTOR_SHAPE in either
- * shape it is shape_constant + a·log_x + b·log_omx.
+ * branch reads x − x₀ from the smaller of x and omx. The direct form is shape_constant +
+ * a·log_x + b·log_omx.
  */
 [[nodiscard]] double log_beta_prefactor_logs(double x, double omx, double a, double b, double log_x,
                                              double log_omx, double shape_constant) noexcept;
@@ -246,16 +247,39 @@ namespace detail {
 [[nodiscard]] double gamma_p_inv(double a, double p) noexcept;
 
 /**
- * @brief The shape from which log_gamma_prefactor, the incomplete beta prefactor and the discrete
- * log-pmfs switch to Stirling's form. Callers that branch on the same switch (the Gamma density)
- * use this constant, so both sides change bits at the same shape.
+ * @brief The shape from which the discrete log-pmfs, and the incomplete-gamma corrections of the
+ * Gamma CDF, take Stirling's form. The densities switch earlier: the two entries below.
  */
 inline constexpr double STIRLING_PREFACTOR_SHAPE = 20.0;
 
 /**
+ * @brief The shape from which log_gamma_prefactor and the Gamma density take Stirling's form (#314)
+ *
+ * The direct form a·log x − lgamma(a) loses about a·log(a)·ε, 53 ulp of the density at shape 19.
+ * From 8 it is not used, so at most about 15 ulp are lost.
+ */
+inline constexpr double STIRLING_GAMMA_DENSITY_SHAPE = 8.0;
+
+/**
+ * @brief Whether the Beta(a, b) density, and Fisher-F's, take Stirling's form (#314)
+ *
+ * min(a, b)·log(max(a, b)) ≥ 16: the direct form loses about that many ε. One huge shape is enough
+ * (Beta(19, 1e15) lost 280 ulp). The first two tests settle most shapes without the logarithm.
+ */
+[[nodiscard]] inline bool beta_density_uses_stirling(double a, double b) noexcept {
+    const double lo = std::min(a, b);
+    const double hi = std::max(a, b);
+    if (lo >= 8.0)  // 8·log 8 = 16.6
+        return true;
+    if (lo * (hi - 1.0) < 16.0)  // log(hi) ≤ hi − 1
+        return false;
+    return lo * std::log(hi) >= 16.0;
+}
+
+/**
  * @brief log of x^a·e^{−x}/Γ(a), the incomplete-gamma prefactor and x times the Gamma(a, 1) density
  *
- * Direct below a = STIRLING_PREFACTOR_SHAPE; from there in Stirling's form,
+ * Direct below a = STIRLING_GAMMA_DENSITY_SHAPE; from there in Stirling's form,
  * a·(log1p(t) − t) + ½·log(a/2π) − c(a) with t = (x − a)/a, which avoids the a·log x − lgamma(a)
  * cancellation (#166).
  */
@@ -264,18 +288,8 @@ inline constexpr double STIRLING_PREFACTOR_SHAPE = 20.0;
 /// |t| bound below which log1pmx_series holds its accuracy.
 inline constexpr double LOG1PMX_SERIES_LIMIT = 0.5;
 
-/**
- * @brief log1p(t) − t for |t| < ½, without the cancellation of the direct difference
- *
- * 2·atanh(s) − t with s = t/(2 + t): 2s − t = −t·s exactly, so log1p(t) − t =
- * −t·s + 2s³·(1/3 + s²/5 + s⁴/7 + …). |s| ≤ ⅓ there, so the odd series' terms fall at least
- * ninefold and seventeen terms reach s³⁴/35 < 4e-18 relative: one division and a fixed polynomial,
- * 1.7 ulp worst case (the direct log1p(t) − t is 7 ulp on [¼, ½)). Branch-free, so batch loops
- * vectorize it; the scalar log1pmx and the Gamma batch density share it.
- */
-[[nodiscard]] inline double log1pmx_series(double t) noexcept {
-    const double s = t / (2.0 + t);
-    const double s2 = s * s;
+/// (atanh(s)/s − 1)/s² = 1/3 + s²/5 + s⁴/7 + … from s2 = s², for |s| ≤ ⅓: seventeen terms.
+[[nodiscard]] inline double atanh_series_tail(double s2) noexcept {
     // 1/(2k + 1) for k = 17 down to 1, in Horner order, written out: MSVC does not vectorize a
     // caller's loop around an inner loop (C5002, reason 1106), so a coefficient loop here kept the
     // Beta and Gamma Stirling batches scalar there.
@@ -296,19 +310,34 @@ inline constexpr double LOG1PMX_SERIES_LIMIT = 0.5;
     poly = poly * s2 + (1.0 / 7);
     poly = poly * s2 + (1.0 / 5);
     poly = poly * s2 + (1.0 / 3);
-    return -t * s + 2.0 * s * s2 * poly;
+    return poly;
+}
+
+/**
+ * @brief log1p(t) − t for |t| < ½, without the cancellation of the direct difference
+ *
+ * 2·atanh(s) − t with s = t/(2 + t): 2s − t = −t·s exactly, so log1p(t) − t =
+ * −t·s + 2s³·(1/3 + s²/5 + s⁴/7 + …). |s| ≤ ⅓ there, so the odd series' terms fall at least
+ * ninefold and seventeen terms reach s³⁴/35 < 4e-18 relative: one division and a fixed polynomial,
+ * 1.7 ulp worst case (the direct log1p(t) − t is 7 ulp on [¼, ½)). Branch-free, so batch loops
+ * vectorize it; the scalar log1pmx and the Gamma batch density share it.
+ */
+[[nodiscard]] inline double log1pmx_series(double t) noexcept {
+    const double s = t / (2.0 + t);
+    const double s2 = s * s;
+    return -t * s + 2.0 * s * s2 * atanh_series_tail(s2);
 }
 
 /**
  * @brief ½·log(a/2π) − c(a), the shape-only part of log_gamma_prefactor's Stirling form
  *
- * For a ≥ STIRLING_PREFACTOR_SHAPE; batch callers hoist it out of their loops.
+ * For a ≥ STIRLING_GAMMA_DENSITY_SHAPE; batch callers hoist it out of their loops.
  */
 [[nodiscard]] double log_gamma_prefactor_constant(double a) noexcept;
 
 /**
  * @brief log_gamma_prefactor(a, x) in Stirling's form with the hoisted
- * shape_constant = log_gamma_prefactor_constant(a); for a ≥ STIRLING_PREFACTOR_SHAPE
+ * shape_constant = log_gamma_prefactor_constant(a); for a ≥ STIRLING_GAMMA_DENSITY_SHAPE
  */
 [[nodiscard]] double log_gamma_prefactor(double a, double x, double shape_constant) noexcept;
 

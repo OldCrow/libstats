@@ -40,6 +40,18 @@ constexpr double kLogRatioDirect = 1e300;
     return std::log1p((x - scale) / scale);
 }
 
+// From α = 2^53, where α + 1 = α, log f = log α − log x − α·log(x/s). The cached form
+// log α + α·log s − (α + 1)·log x subtracts terms of size α·|log s| that overflow at a huge α
+// (Pareto(3, DBL_MAX) was NaN at x = 3, #315), and holds no digit of the density well before.
+constexpr double kHugeAlpha = 0x1p53;
+
+[[nodiscard]] inline double paretoLogDensityHugeAlpha(double x, double scale,
+                                                      double alpha) noexcept {
+    if (x < scale || x == std::numeric_limits<double>::infinity())
+        return detail::NEGATIVE_INFINITY;
+    return (std::log(alpha) - std::log(x)) - alpha * paretoLogRatio(x, scale);
+}
+
 [[nodiscard]] inline double paretoCdf(double x, double scale, double alpha) noexcept {
     return -std::expm1(-alpha * paretoLogRatio(x, scale));
 }
@@ -286,6 +298,8 @@ double ParetoDistribution::getProbability(double x) const {
     });
     if (x < scale)
         return detail::ZERO_DOUBLE;
+    if (-neg_ap1 >= kHugeAlpha)
+        return std::exp(paretoLogDensityHugeAlpha(x, scale, -neg_ap1));
     return std::exp(lnc + neg_ap1 * std::log(x));
 }
 
@@ -298,6 +312,8 @@ double ParetoDistribution::getLogProbability(double x) const {
     });
     if (x < scale)
         return detail::NEGATIVE_INFINITY;
+    if (-neg_ap1 >= kHugeAlpha)
+        return paretoLogDensityHugeAlpha(x, scale, -neg_ap1);
     return lnc + neg_ap1 * std::log(x);
 }
 
@@ -664,20 +680,12 @@ std::istream& operator>>(std::istream& is, ParetoDistribution& d) {
 void ParetoDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_scale,
     double cached_neg_alpha_p1, double cached_log_norm_const) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < cached_scale) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else {
-                results[i] = std::exp(cached_log_norm_const + cached_neg_alpha_p1 * std::log(x));
-            }
-        }
+    if (-cached_neg_alpha_p1 >= kHugeAlpha) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] =
+                std::exp(paretoLogDensityHugeAlpha(values[i], cached_scale, -cached_neg_alpha_p1));
         return;
     }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().affine(
         results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
@@ -691,20 +699,11 @@ void ParetoDistribution::getProbabilityBatchUnsafeImpl(
 void ParetoDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_scale,
     double cached_neg_alpha_p1, double cached_log_norm_const) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < cached_scale) {
-                results[i] = detail::NEGATIVE_INFINITY;
-            } else {
-                results[i] = cached_log_norm_const + cached_neg_alpha_p1 * std::log(x);
-            }
-        }
+    if (-cached_neg_alpha_p1 >= kHugeAlpha) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = paretoLogDensityHugeAlpha(values[i], cached_scale, -cached_neg_alpha_p1);
         return;
     }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().affine(
         results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
@@ -714,18 +713,6 @@ void ParetoDistribution::getLogProbabilityBatchUnsafeImpl(
 void ParetoDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_scale,
     [[maybe_unused]] double cached_log_scale, double cached_neg_alpha) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        const double cached_alpha = -cached_neg_alpha;  // alpha is stored as negAlpha_
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            results[i] =
-                (x < cached_scale) ? detail::ZERO_DOUBLE : paretoCdf(x, cached_scale, cached_alpha);
-        }
-        return;
-    }
-
     // paretoCdf's form, −expm1(−α·log1p((x − x_m)/x_m)), on vector_log1p and vector_expm1:
     // 1 − (x_m/x)^α from log(x) − log(x_m) cancelled near the scale (3e-4 relative at a CDF of
     // 1e-6), and no subtraction follows either primitive here.

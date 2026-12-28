@@ -1432,47 +1432,39 @@ TEST(ContractGates, Issue251_GammaCdfDoesNotStepDownAtDblMin) {
 // #110: the tail-branched normal CDF lived in three shapes with two argument conventions. The
 // LogNormal scalar method formed (log x - mu) / sigma and scaled by 1/sqrt(2) inside
 // normal_cdf, on corvus's erfc; its batch path formed (log x - mu) * 1/(sigma sqrt 2) and
-// called the C library's. So a batch too short for SIMD, which runs the batch's scalar loop,
-// disagreed with the scalar method in 10% of values (6006 of 60000 on the Ivy Bridge AVX
-// tier). Both now call detail::normal_cdf_from_erf_arg on the same argument. Three elements
-// is below the SIMD threshold on every tier.
+// called the C library's. So a batch too short for SIMD, which ran the batch's scalar loop,
+// disagreed with the scalar method in 10% of values, and with a longer batch. Since v3.0.0 a
+// batch of any length runs the same vector code: three elements must give the long batch's bits,
+// and the scalar method, on the C library, stays within a few ulp (times |ln F| in the tail).
 //==============================================================================
 
-TEST(ContractGates, Issue110_NormalCdfScalarAndShortBatchAgreeBitForBit) {
-    using PS = detail::PerformanceHint::PreferredStrategy;
-    detail::PerformanceHint hint;
-    hint.strategy = PS::FORCE_VECTORIZED;
-    const auto sameBits = [](double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; };
-
-    std::mt19937_64 gen(110);
-    std::uniform_real_distribution<double> positive(1e-6, 30.0);
-    std::uniform_real_distribution<double> real(-12.0, 15.0);
-    const LogNormalDistribution lognormal(0.3, 1.2);
-    const GaussianDistribution gaussian(1.5, 2.5);
-    const GaussianDistribution standard(0.0, 1.0);
-
-    int lognormal_differ = 0;
-    int gaussian_differ = 0;
-    for (int rep = 0; rep < 5000; ++rep) {
-        std::array<double, 3> x{};
-        std::array<double, 3> out{};
+TEST(ContractGates, Issue110_NormalCdfShortBatchGivesLongBatchBits) {
+    const auto check = [](const auto& d, double lo, double hi, const char* who) {
+        std::mt19937_64 gen(110);
+        std::uniform_real_distribution<double> draw(lo, hi);
+        std::vector<double> x(15000), whole(x.size()), parts(x.size());
         for (double& v : x)
-            v = positive(gen);
-        lognormal.getCumulativeProbability(std::span<const double>(x), std::span<double>(out),
-                                           hint);
-        for (std::size_t i = 0; i < x.size(); ++i)
-            lognormal_differ += sameBits(out[i], lognormal.getCumulativeProbability(x[i])) ? 0 : 1;
-
-        for (double& v : x)
-            v = real(gen);
-        for (const GaussianDistribution* g : {&gaussian, &standard}) {
-            g->getCumulativeProbability(std::span<const double>(x), std::span<double>(out), hint);
-            for (std::size_t i = 0; i < x.size(); ++i)
-                gaussian_differ += sameBits(out[i], g->getCumulativeProbability(x[i])) ? 0 : 1;
+            v = draw(gen);
+        const detail::PerformanceHint hint{
+            detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+        d.getCumulativeProbability(std::span<const double>(x), std::span<double>(whole), hint);
+        int differ = 0;
+        double worst = 0.0;
+        for (std::size_t i = 0; i < x.size(); i += 3) {
+            d.getCumulativeProbability(std::span<const double>(x).subspan(i, 3),
+                                       std::span<double>(parts).subspan(i, 3), hint);
         }
-    }
-    EXPECT_EQ(lognormal_differ, 0) << "of 15000";
-    EXPECT_EQ(gaussian_differ, 0) << "of 30000";
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            differ += std::memcmp(&parts[i], &whole[i], sizeof(double)) == 0 ? 0 : 1;
+            const double scalar = d.getCumulativeProbability(x[i]);
+            worst = std::max(worst, relErr(parts[i], scalar) / std::max(1.0, -std::log(scalar)));
+        }
+        EXPECT_EQ(differ, 0) << who << ", of " << x.size();
+        EXPECT_LT(worst, 4.0 * std::numeric_limits<double>::epsilon()) << who;
+    };
+    check(LogNormalDistribution(0.3, 1.2), 1e-6, 30.0, "LogNormal");
+    check(GaussianDistribution(1.5, 2.5), -12.0, 15.0, "Gaussian");
+    check(GaussianDistribution(0.0, 1.0), -12.0, 15.0, "standard Gaussian");
 }
 
 //==============================================================================
@@ -3098,4 +3090,259 @@ TEST(ContractGates, Issue316_CauchyQuantileFiniteAtSubnormalP) {
     EXPECT_LT(rel(unit.getQuantile(2e-10), -0x1.7b7477dbad022p+30), 5e-16);
     EXPECT_LT(rel(unit.getQuantile(1e-9), -0x1.2f905fe2f0ce7p+28), 5e-16);
     EXPECT_GT(unit.getQuantile(1.0 - 0x1p-53), 1e15);
+}
+
+// #317: Fisher-F log densities where d1*x/d2 is subnormal or 0. Unfixed: -inf for the first row,
+// 427.855 for 427.793 in the second (6% in the pdf). References: mpmath, 400 digits.
+TEST(ContractGates, Issue317_FisherFDensityAtSubnormalX) {
+    struct Row {
+        double d1, d2, x, logpdf;
+    };
+    for (const Row& r :
+         {Row{46.88016945207626, 735048.2662425734, 5e-324, -16681.202756758187524},
+          Row{0.8443500319947927, 0.06989846634632846, 5e-324, 427.79297027258715144},
+          Row{0.8443500319947927, 0.06989846634632846, 1.83e-322, 425.70649168747878757},
+          Row{21490.01837883249, 9667.288517217046, 5e-324, -7980036.1242343301692},
+          Row{50.0, 60.0, 1.7e308, -21957.78395308834198}}) {
+        const FDistribution f(r.d1, r.d2);
+        EXPECT_LT(relErr(f.getLogProbability(r.x), r.logpdf), 1e-15) << r.d1 << " " << r.x;
+        expectAllStrategies(f, r.x, r.logpdf, 1e-15, kLogPdfBatch, "F logpdf");
+    }
+    expectAllStrategies(FDistribution(0.8443500319947927, 0.06989846634632846), 5e-324,
+                        6.1394064535826018775e185, 1e-13, kPdfBatch, "F pdf");
+}
+
+// #315: densities at parameters whose product or sum overflows. Unfixed: NaN, and for Gumbel -inf.
+// References: mpmath, 400 digits, Stirling's series for lgamma beyond 1e100.
+TEST(ContractGates, Issue315_DensityParameterOverflow) {
+    constexpr double kMax = std::numeric_limits<double>::max();
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    const auto check = [](const auto& d, double x, double logpdf, const char* who) {
+        const auto agrees = [](double got, double want) {
+            return got == want || relErr(got, want) < 1e-14;
+        };
+        EXPECT_PRED2(agrees, d.getLogProbability(x), logpdf) << who << " " << x;
+        expectAllStrategies(d, x, logpdf, 1e-14, kLogPdfBatch, who);
+        // exp magnifies the log density's rounding by its size.
+        if (logpdf < -1000.0) {
+            EXPECT_EQ(d.getProbability(x), 0.0) << who << " " << x;
+            expectAllStrategies(d, x, 0.0, 0.0, kPdfBatch, who);
+        } else {
+            EXPECT_LT(relErr(d.getProbability(x), std::exp(logpdf)), 1e-12) << who << " " << x;
+            expectAllStrategies(d, x, std::exp(logpdf), 1e-12, kPdfBatch, who);
+        }
+    };
+    const ParetoDistribution pareto(3.0, kMax);
+    check(pareto, 3.0, 708.68410060471588704, "Pareto");
+    check(pareto, 3.0000000000000004, -2.6611204127129592565e292, "Pareto");
+    check(pareto, 2.9999999999999996, -kInf, "Pareto");
+    check(pareto, kInf, -kInf, "Pareto");
+    EXPECT_TRUE(std::isnan(pareto.getLogProbability(std::nan(""))));
+
+    const WeibullDistribution weibull(kMax, 1.0);
+    check(weibull, 1e300, -kInf, "Weibull");
+    check(weibull, 1.0, 708.78271289338399673, "Weibull");
+    check(weibull, 0.5, -1.24606592794178366e308, "Weibull");
+    check(weibull, 0.0, -kInf, "Weibull");
+    check(weibull, kInf, -kInf, "Weibull");
+
+    check(BetaDistribution(1e300, kMax), 0.5, -1.2460657348014054861e308, "Beta");
+    check(BetaDistribution(kMax, kMax), 0.5, 355.01213868432724359, "Beta");
+    check(BetaDistribution(kMax, kMax), 0.50000000000000011, -8.8633114604817801577e276, "Beta");
+
+    const NegativeBinomialDistribution tiny_p(1e10, 5e-324);
+    check(tiny_p, 1.0, -7444400719190.7867722, "NegativeBinomial");
+    check(tiny_p, 1e10, -7430537775615.3921545, "NegativeBinomial");
+    check(tiny_p, 1e20, -7204142209949.3657697, "NegativeBinomial");
+    const NegativeBinomialDistribution huge_r(kMax, 0.5);
+    check(huge_r, 1.0, -1.24606592794178366e308, "NegativeBinomial");
+    check(huge_r, kMax, -356.15686857017664376, "NegativeBinomial");
+    check(NegativeBinomialDistribution(9e307, 0.5), 9e307, -355.81093618673876761,
+          "NegativeBinomial");
+    check(NegativeBinomialDistribution(9e307, 0.3), kMax, -7.1152140101851928794e305,
+          "NegativeBinomial");
+
+    check(GumbelDistribution(1e300, kMax), -kMax, -711.50099473140130195, "Gumbel");
+    check(GumbelDistribution(-kMax, kMax), kMax, -711.91804817662060942, "Gumbel");
+    // The same z feeds the CDF, exp(-exp(-z)) with z = -1 - 5.6e-9 (0 unfixed).
+    expectAllStrategies(GumbelDistribution(1e300, kMax), -kMax, 0.065988034847511132, 1e-14,
+                        kCdfBatch, "Gumbel cdf");
+}
+
+// #314: densities near the mode at shapes where the direct form cancelled. Unfixed: 53 ulp for
+// Gamma just below shape 20, 280 for Beta(19, 1e15), 122 for Beta(5, 1e10). (a, b, x, pdf); the
+// references are mpmath at 60 digits.
+TEST(ContractGates, Issue314_DensitiesBelowShape20) {
+    struct Row {
+        double a, b, x, pdf;
+    };
+    // The pdf is the exp of the log density, whose own rounding exp magnifies by its size.
+    const auto tol = [](double pdf) {
+        return (10.0 + std::fabs(std::log(pdf))) * std::numeric_limits<double>::epsilon();
+    };
+    for (const Row& r : {Row{8.0, 1.0, 3.2, 0.027789259206343495648},
+                         Row{8.0, 1.0, 5.6, 0.12671748767904207543},
+                         Row{8.0, 1.0, 8.0, 0.13958653195059692615},
+                         Row{8.0, 1.0, 10.4, 0.079458475221851312458},
+                         Row{8.0, 1.0, 13.6, 0.021180532195222583978},
+                         Row{8.5, 1.0, 3.4000000000000004, 0.023030139217102732523},
+                         Row{8.5, 1.0, 5.949999999999999, 0.11957241467251859296},
+                         Row{8.5, 1.0, 8.5, 0.13550170833832165525},
+                         Row{8.5, 1.0, 11.05, 0.075695312117281914116},
+                         Row{8.5, 1.0, 14.45, 0.018891198596360092922},
+                         Row{12.25, 1.0, 4.9, 0.0058766203768810736144},
+                         Row{12.25, 1.0, 8.575, 0.080774348422667528917},
+                         Row{12.25, 1.0, 12.25, 0.11321091285293069214},
+                         Row{12.25, 1.0, 15.925, 0.054918514916086260179},
+                         Row{12.25, 1.0, 20.825, 0.0083630265481101014876},
+                         Row{19.0, 1.0, 7.6000000000000005, 0.00055932673482369033638},
+                         Row{19.0, 1.0, 13.299999999999999, 0.044347782391005644858},
+                         Row{19.0, 1.0, 19.0, 0.091123132468412291392},
+                         Row{19.0, 1.0, 24.7, 0.034287074840932003437},
+                         Row{19.0, 1.0, 32.3, 0.0021458166768867404069},
+                         Row{19.9, 1.0, 7.96, 0.00041122070850039842476},
+                         Row{19.9, 1.0, 13.929999999999998, 0.041186609319506269115},
+                         Row{19.9, 1.0, 19.9, 0.089056377785961485524},
+                         Row{19.9, 1.0, 25.869999999999997, 0.032393384695508166588},
+                         Row{19.9, 1.0, 33.83, 0.0018006425483820750573},
+                         Row{20.5, 1.0, 8.200000000000001, 0.00033516588611734018071},
+                         Row{20.5, 1.0, 14.35, 0.039227505727609255065},
+                         Row{20.5, 1.0, 20.5, 0.087754187698439653571},
+                         Row{20.5, 1.0, 26.650000000000002, 0.03120700976022163589},
+                         Row{20.5, 1.0, 34.85, 0.0016028615169632695414}}) {
+        const GammaDistribution g(r.a, r.b);
+        EXPECT_LT(relErr(g.getProbability(r.x), r.pdf), tol(r.pdf))
+            << "Gamma " << r.a << " " << r.x;
+        expectAllStrategies(g, r.x, r.pdf, tol(r.pdf), kPdfBatch, "Gamma pdf");
+        const ChiSquaredDistribution c(2.0 * r.a);
+        EXPECT_LT(relErr(c.getProbability(2.0 * r.x), 0.5 * r.pdf), tol(r.pdf))
+            << "ChiSquared " << r.a;
+    }
+    for (const Row& r :
+         {Row{8.0, 8.0, 0.3, 0.92720038090679986275},
+          Row{8.0, 8.0, 0.5, 3.14208984375},
+          Row{8.0, 8.0, 0.7, 0.92720038090680054901},
+          Row{5.0, 40.0, 0.06666666666666667, 7.2756580746675424585},
+          Row{5.0, 40.0, 0.1111111111111111, 8.3730679488399782337},
+          Row{5.0, 40.0, 0.15555555555555553, 4.3512833465784353176},
+          Row{40.0, 5.0, 0.9333333333333333, 7.2756580746675406194},
+          Row{40.0, 5.0, 0.8888888888888888, 8.3730679488399745735},
+          Row{40.0, 5.0, 0.8444444444444444, 4.3512833465784328454},
+          Row{12.0, 15.0, 0.26666666666666666, 0.73102289203464302288},
+          Row{12.0, 15.0, 0.4444444444444444, 4.1326838783026034494},
+          Row{12.0, 15.0, 0.6222222222222221, 0.75642409856441444519},
+          Row{19.0, 19.0, 0.3, 0.21183715631934189358},
+          Row{19.0, 19.0, 0.5, 4.8862421841477043927},
+          Row{19.0, 19.0, 0.7, 0.21183715631934229675},
+          Row{2.0, 1000000.0, 1.1999976000048e-06, 361433.73378845611555},
+          Row{2.0, 1000000.0, 1.999996000008e-06, 270671.37848528569179},
+          Row{2.0, 1000000.0, 2.7999944000111998e-06, 170268.76788437779577},
+          Row{1000000.0, 2.0, 0.9999988000024, 361433.73379149381253},
+          Row{1000000.0, 2.0, 0.999998000004, 270671.37848163489223},
+          Row{1000000.0, 2.0, 0.9999972000056, 170268.76788510486764},
+          Row{5.0, 10000000000.0, 2.9999999985e-10, 1680313558.0035177994},
+          Row{5.0, 10000000000.0, 4.9999999975e-10, 1754673698.9945123519},
+          Row{5.0, 10000000000.0, 6.9999999965e-10, 912261917.05769372819},
+          Row{19.0, 1000000.0, 1.1399783404115322e-05, 18492.07918169443966},
+          Row{19.0, 1000000.0, 1.899963900685887e-05, 91125.729489879115877},
+          Row{19.0, 1000000.0, 2.6599494609602418e-05, 19466.969834542769535},
+          Row{19.0, 1000000000000000.0, 1.1399999999999783e-14, 18492226750871.016334},
+          Row{19.0, 1000000000000000.0, 1.8999999999999638e-14, 91123132468414.89221},
+          Row{19.0, 1000000000000000.0, 2.659999999999949e-14, 19466829291115.823219},
+          Row{0.5, 1e+20, 3e-21, 76309057876818596045.0},
+          Row{0.5, 1e+20, 5e-21, 48394144903828672614.0},
+          Row{0.5, 1e+20, 6.999999999999999e-21, 33486511469016704969.0}}) {
+        const BetaDistribution b(r.a, r.b);
+        EXPECT_LT(relErr(b.getProbability(r.x), r.pdf), tol(r.pdf))
+            << "Beta " << r.a << " " << r.b << " " << r.x;
+        expectAllStrategies(b, r.x, r.pdf, tol(r.pdf), kPdfBatch, "Beta pdf");
+    }
+    for (const Row& r : {Row{20.0, 30.0, 0.6, 0.76169666862830385621},
+                         Row{20.0, 30.0, 1.0, 0.96694763216918277626},
+                         Row{20.0, 30.0, 1.5, 0.38966655731201171875},
+                         Row{38.0, 2000000.0, 0.6, 0.35135911743003839839},
+                         Row{38.0, 2000000.0, 1.0, 1.7313230694060581547},
+                         Row{38.0, 2000000.0, 1.5, 0.19153264134894788363},
+                         Row{6.0, 1000000.0, 0.6, 0.80335134352917392363},
+                         Row{6.0, 1000000.0, 1.0, 0.6721234065982958602},
+                         Row{6.0, 1000000.0, 1.5, 0.33743551676900326045}}) {
+        const FDistribution f(r.a, r.b);
+        EXPECT_LT(relErr(f.getProbability(r.x), r.pdf), tol(r.pdf))
+            << "F " << r.a << " " << r.b << " " << r.x;
+        expectAllStrategies(f, r.x, r.pdf, tol(r.pdf), kPdfBatch, "F pdf");
+    }
+}
+
+// #314: Student-t tails between the quartile and |t| = 1.73 were ½ − ½·P(|T| < |t|), up to 66 ulp
+// off. (nu, t, F(t)); the references are mpmath at 50 digits.
+TEST(ContractGates, Issue314_StudentTTailNearTheBody) {
+    struct Row {
+        double nu, t, cdf;
+    };
+    constexpr double kTol = 8.0 * std::numeric_limits<double>::epsilon();
+    for (const Row& r : {Row{16.0, -0.7, 0.24699024429710892768},
+                         Row{16.0, -1.05, 0.1546599269208981182},
+                         Row{16.0, -1.3, 0.10600891072551836052},
+                         Row{16.0, -1.5, 0.076543825892440355432},
+                         Row{16.0, -1.62, 0.062385710322631180787},
+                         Row{16.0, -1.71, 0.053291883903919983401},
+                         Row{17.39, -0.7, 0.24659315992074953176},
+                         Row{17.39, -1.05, 0.15404592852418561309},
+                         Row{17.39, -1.3, 0.105284384697992957},
+                         Row{17.39, -1.5, 0.075775444101536504942},
+                         Row{17.39, -1.62, 0.061611781034600673968},
+                         Row{17.39, -1.71, 0.052523597773041808403},
+                         Row{28.28, -0.7, 0.2448230834434971917},
+                         Row{28.28, -1.05, 0.15130432386544435225},
+                         Row{28.28, -1.3, 0.10204868724616817602},
+                         Row{28.28, -1.5, 0.072348416942723031221},
+                         Row{28.28, -1.62, 0.058165797875657185705},
+                         Row{28.28, -1.71, 0.049108831733414155768},
+                         Row{38.0, -0.7, 0.244095458848581338},
+                         Row{38.0, -1.05, 0.15017511427945553058},
+                         Row{38.0, -1.3, 0.1007157134455687394},
+                         Row{38.0, -1.5, 0.070938894992173435317},
+                         Row{38.0, -1.62, 0.056751389309276643954},
+                         Row{38.0, -1.71, 0.047710309734618542001},
+                         Row{60.0, -0.7, 0.2433163324927562514},
+                         Row{60.0, -1.05, 0.14896451286911600849},
+                         Row{60.0, -1.3, 0.099286503741662473885},
+                         Row{60.0, -1.5, 0.069429177159089888002},
+                         Row{60.0, -1.62, 0.055238450186064271737},
+                         Row{60.0, -1.71, 0.046216498521299793873},
+                         Row{113.0, -0.7, 0.24268297103489205057},
+                         Row{113.0, -1.05, 0.14797926677908144416},
+                         Row{113.0, -1.3, 0.098123229166994077458},
+                         Row{113.0, -1.5, 0.068201621670636979852},
+                         Row{113.0, -1.62, 0.054009881101930766625},
+                         Row{113.0, -1.71, 0.045005169841100313881},
+                         Row{252.4, -0.7, 0.24228599353652861351},
+                         Row{252.4, -1.05, 0.1473612109425360498},
+                         Row{252.4, -1.3, 0.097393443913997577974},
+                         Row{252.4, -1.5, 0.067432101126200528311},
+                         Row{252.4, -1.62, 0.05324048857784103366},
+                         Row{252.4, -1.71, 0.044247388235595038854},
+                         Row{2000.0, -0.7, 0.24200435847065617443},
+                         Row{2000.0, -1.05, 0.14692248489839174477},
+                         Row{2000.0, -1.3, 0.096875384239857914848},
+                         Row{2000.0, -1.5, 0.066886118200377288107},
+                         Row{2000.0, -1.62, 0.052694963589241489295},
+                         Row{2000.0, -1.71, 0.04371048803421483816},
+                         Row{955800.0, -0.7, 0.24196373740846430273},
+                         Row{955800.0, -1.05, 0.14685918911638139988},
+                         Row{955800.0, -1.3, 0.096800641332785900517},
+                         Row{955800.0, -1.5, 0.066807366417986405185},
+                         Row{955800.0, -1.62, 0.052616303404477177634},
+                         Row{955800.0, -1.71, 0.043633098801777504118},
+                         Row{10000000000.0, -0.7, 0.24196365223121504993},
+                         Row{10000000000.0, -1.05, 0.14685905638858327427},
+                         Row{10000000000.0, -1.3, 0.096800484600592224701},
+                         Row{10000000000.0, -1.5, 0.066807201284643022976},
+                         Row{10000000000.0, -1.62, 0.052616138470017988982},
+                         Row{10000000000.0, -1.71, 0.043632936539542414461}}) {
+        const StudentTDistribution d(r.nu);
+        EXPECT_LT(relErr(d.getCumulativeProbability(r.t), r.cdf), kTol) << r.nu << " " << r.t;
+        EXPECT_LT(relErr(d.getSurvival(-r.t), r.cdf), kTol) << r.nu << " " << -r.t;
+        expectAllStrategies(d, r.t, r.cdf, kTol, kCdfBatch, "Student-t cdf");
+    }
 }

@@ -248,12 +248,13 @@ VoidResult GammaDistribution::trySetParameters(double alpha, double beta) noexce
 //==========================================================================
 
 namespace {
-// Below this shape the direct log density is kept bit for bit; from it, log_gamma_prefactor is
-// in Stirling's form.
-constexpr double kStirlingDensityShape = detail::STIRLING_PREFACTOR_SHAPE;
+// From this shape the log density takes log_gamma_prefactor's Stirling form.
+constexpr double kStirlingDensityShape = detail::STIRLING_GAMMA_DENSITY_SHAPE;
+// From this one the CDF and survival carry the rounding of the product βx.
+constexpr double kRateProductShape = detail::STIRLING_PREFACTOR_SHAPE;
 
 // The shape-only constant gammaLogDensity takes: α·log β − lgamma(α) for the direct form, and
-// from α = 20 the Stirling form's ½·log(α/2π) − c(α). Batch loops compute it once.
+// from α = 8 the Stirling form's ½·log(α/2π) − c(α). Batch loops compute it once.
 [[nodiscard]] inline double gammaDensityConstant(double alpha, double alpha_log_beta,
                                                  double log_gamma_alpha) noexcept {
     return alpha < kStirlingDensityShape ? alpha_log_beta - log_gamma_alpha
@@ -267,7 +268,7 @@ constexpr double kStirlingDensityShape = detail::STIRLING_PREFACTOR_SHAPE;
 // fma(β, x, −y) for a normal y and is carried to second order in e/y; the third-order term is
 // α·(e/y)³/3 ≤ α·ε³/24, 4e-29 at α = 1e20. The first-order carry alone left α·(e/y)²/2 ≤
 // α·ε²/8: 6e-17 at α = 1e16 but 6e-13 at 1e20, 60 ulp of Gamma(1e20, 1.1)'s log density near
-// its mode (Fix7C). Applied from STIRLING_PREFACTOR_SHAPE, as the Stirling log density is; below
+// its mode (Fix7C). Applied from kStirlingDensityShape, with the Stirling log density; below
 // it the amplification is at most ~α·ε. A dyadic rate (ChiSquared's ½) gives e = 0 and leaves
 // every result bit for bit.
 // InverseGamma's reciprocalArgumentCorrection is coupled to this: it corrects the rounding of
@@ -320,7 +321,7 @@ constexpr double kStirlingDensityShape = detail::STIRLING_PREFACTOR_SHAPE;
                                             double y) noexcept {
     // p > 0, not p >= DBL_MIN: a subnormal p still carries ~47 bits at 1e-309, and skipping the
     // correction there left P at fl(βx), 1.9e-7 off at Gamma(1e16, 3) (M1 survival sweep).
-    if (alpha < kStirlingDensityShape || !(p > detail::ZERO_DOUBLE) ||
+    if (alpha < kRateProductShape || !(p > detail::ZERO_DOUBLE) ||
         !(y <= std::numeric_limits<double>::max()))
         return p;
     const double e = detail::fma_portable(beta, x, -y);
@@ -358,7 +359,7 @@ constexpr double kStirlingDensityShape = detail::STIRLING_PREFACTOR_SHAPE;
 [[nodiscard]] inline double gammaQAtRateProduct(double alpha, double beta, double x,
                                                 double y) noexcept {
     const double q = detail::gamma_q(alpha, y);
-    if (alpha < kStirlingDensityShape || !(q > detail::ZERO_DOUBLE) ||
+    if (alpha < kRateProductShape || !(q > detail::ZERO_DOUBLE) ||
         !(y <= std::numeric_limits<double>::max()))
         return q;
     const double e = detail::fma_portable(beta, x, -y);
@@ -402,12 +403,12 @@ constexpr double kEntropyStirlingShape = 100.0;
     return detail::HALF * (detail::LN_2PI + detail::ONE + std::log(alpha)) + tail;
 }
 
-// log of the Gamma(α, rate β) density at a finite x > 0. From α = 20 it is log P(α, βx) − log x,
+// log of the Gamma(α, rate β) density at a finite x > 0. From α = 8 it is log P(α, βx) − log x,
 // with P = (βx)^α·e^{−βx}/Γ(α) in Stirling form: the direct α·log β − lgamma(α) + (α − 1)·log x −
 // βx cancels terms of size α·log α, 2e-11 relative at α = 1e4. density_constant is
 // gammaDensityConstant(α, …).
 // log1p(t) − t for t = βx/α − 1 where the product βx overflows (DH3: Gamma(100, 1e300).pdf(1e300)
-// formed (inf − α)/α and log(inf) − inf, NaN; the direct form below α = 20 is −inf there
+// formed (inf − α)/α and log(inf) − inf, NaN; the direct form below α = 8 is −inf there
 // already). The ratio is taken as β·(x/α), which overflows only where βx/α does; then
 // α·(log1p(t) − t) < −βx/2 < −DBL_MAX and the log-density is −inf.
 [[nodiscard]] inline double log1pmxOverflowedRate(double x, double alpha, double beta) noexcept {
@@ -444,7 +445,7 @@ constexpr double kEntropyStirlingShape = 100.0;
         detail::log_gamma_prefactor(alpha, y, density_constant) - std::log(x), alpha, beta, x, y);
 }
 
-// gammaLogDensity's Stirling branch (α ≥ 20) over a batch: α·log1pmx(t) + C − log x with
+// gammaLogDensity's Stirling branch (α ≥ 8) over a batch: α·log1pmx(t) + C − log x with
 // t = (βx − α)/α and C = gammaDensityConstant(α, …), in the scalar path's order. The
 // branch-free log1pmx_series covers |t| < ½ and vectorizes; the few elements beyond take
 // log(βx/α) − t as the scalar path does (log1p(t) from the ratio, not from the rounded t, which
@@ -458,10 +459,7 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
     constexpr std::size_t kBlock = 256;
     alignas(64) double log_x[kBlock];
     std::size_t far_index[kBlock];
-    for (std::size_t start = 0; start < count; start += kBlock) {
-        const std::size_t n = std::min(kBlock, count - start);
-        const double* xb = x + start;
-        double* ob = out + start;
+    const auto block = [&](const double* xb, double* ob, std::size_t n) {
         arch::simd::VectorOps::vector_log(xb, log_x, n);
         // y = fl(βx) must stay rounded: withRateProductRounding below adds the product's rounding
         // back, and a fused β·x − α would count it twice (−1.5e-7 at Gamma(1e16, 3), CI 08d48aa).
@@ -474,8 +472,8 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         for (std::size_t i = 0; !all_near && i < n; ++i) {
             const double y = beta * xb[i];  // rounded: see above
             const double t = (y - alpha) / alpha;
-            if (std::fabs(t) >= detail::LOG1PMX_SERIES_LIMIT)
-                far_index[n_far++] = i;
+            far_index[n_far] = i;  // no branch: it mispredicts where many lanes are far
+            n_far += static_cast<std::size_t>(!(std::fabs(t) < detail::LOG1PMX_SERIES_LIMIT));
         }
         for (std::size_t k = 0; k < n_far; ++k) {
             const std::size_t i = far_index[k];
@@ -501,7 +499,11 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
             if (xb[i] > detail::ZERO_DOUBLE && y / alpha < std::numeric_limits<double>::min())
                 ob[i] = stirlingLogDensityFromLogs(xb[i], alpha, beta, density_constant);
         }
-    }
+    };
+    const std::size_t width = arch::simd::SIMDPolicy::getOptimalBlockSize();
+    for (std::size_t start = 0; start < count; start += kBlock)
+        detail::batch_scratch::forWholeVectors(width, x + start, out + start,
+                                               std::min(kBlock, count - start), block);
 }
 }  // namespace
 double GammaDistribution::getProbability(double x) const {
@@ -947,8 +949,11 @@ Result<GammaDistribution> GammaDistribution::createFromMoments(double mean,
 //==========================================================================
 
 /// Which cost a batch pays at these parameters (dispatch_thresholds.h).
-detail::CostKey GammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
-    return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
+detail::CostKey GammaDistribution::costKey(detail::OperationType op) const noexcept {
+    // The CDF kernels still change at shape 20, the densities at the Stirling switch.
+    const double shape =
+        op == detail::OperationType::CDF ? kRateProductShape : kStirlingDensityShape;
+    return {kDistributionType, getAlpha() >= shape};
 }
 
 void GammaDistribution::getProbability(std::span<const double> values, std::span<double> results,
@@ -1208,35 +1213,13 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
                                                       std::size_t count, double alpha, double beta,
                                                       double log_gamma_alpha, double alpha_log_beta,
                                                       double alpha_minus_one) const noexcept {
-    // The SIMD pipeline forms the direct log density below α = 20; from there, where the direct
+    // The SIMD pipeline forms the direct log density below α = 8; from there, where the direct
     // form cancels (see gammaLogDensity), it is the Stirling form (stirlingLogDensityBatch).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
     // EDGE-4 helper: write the correct PDF(0) value consistent with scalar path.
     // For alpha < 1: PDF(0) = +inf. For alpha = 1: PDF(0) = beta. For alpha > 1: PDF(0) = 0.
     const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
                            : alpha_minus_one == 0.0 ? beta
                                                     : detail::ZERO_DOUBLE;
-
-    if (!use_simd) {
-        const double density_constant =
-            gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha);
-        for (std::size_t i = 0; i < count; ++i) {
-            if (!std::isfinite(values[i])) {
-                // #103: pdf(±inf) = 0, NaN propagates — the formula is NaN at
-                // +inf for alpha >= 1 (0*log(inf) / inf - inf), matching scalar.
-                results[i] = std::isnan(values[i]) ? values[i] : detail::ZERO_DOUBLE;
-            } else if (values[i] < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (values[i] == detail::ZERO_DOUBLE) {
-                results[i] = at_zero;
-            } else {
-                results[i] = std::exp(
-                    gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one));
-            }
-        }
-        return;
-    }
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space pipeline.
@@ -1265,35 +1248,13 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
                                                          double beta, double log_gamma_alpha,
                                                          double alpha_log_beta,
                                                          double alpha_minus_one) const noexcept {
-    // The SIMD pipeline forms the direct log density below α = 20; from there, where the direct
+    // The SIMD pipeline forms the direct log density below α = 8; from there, where the direct
     // form cancels (see gammaLogDensity), it is the Stirling form (stirlingLogDensityBatch).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
     // logpdf(0) is the limit, as on the scalar path (#161): +inf for alpha < 1, log(beta) for
     // alpha = 1 (alpha_log_beta is exactly log(beta) there), -inf for alpha > 1.
     const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
                            : alpha_minus_one == 0.0 ? alpha_log_beta
                                                     : detail::NEGATIVE_INFINITY;
-
-    if (!use_simd) {
-        const double density_constant =
-            gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha);
-        for (std::size_t i = 0; i < count; ++i) {
-            if (!std::isfinite(values[i])) {
-                // #103: logpdf(±inf) = -inf, NaN propagates — the formula is
-                // NaN at +inf for alpha >= 1, matching the scalar guard.
-                results[i] = std::isnan(values[i]) ? values[i] : detail::NEGATIVE_INFINITY;
-            } else if (values[i] < detail::ZERO_DOUBLE) {
-                results[i] = detail::NEGATIVE_INFINITY;
-            } else if (values[i] == detail::ZERO_DOUBLE) {
-                results[i] = at_zero;
-            } else {
-                results[i] =
-                    gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one);
-            }
-        }
-        return;
-    }
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space computation; no exp step needed.
@@ -1319,29 +1280,7 @@ void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* va
                                                                 double* results, std::size_t count,
                                                                 double alpha,
                                                                 double beta) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or unsupported SIMD.
-        // MC-1/MC-2: use the same log-space detail::gamma_p implementation as the
-        // scalar CDF. The old private regularizedIncompleteGamma divided by
-        // std::tgamma(alpha), overflowing for alpha > ~172 and diverging from scalar.
-        for (std::size_t i = 0; i < count; ++i) {
-            if (std::isnan(values[i])) {
-                results[i] = values[i];
-            } else if (values[i] <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (values[i] == std::numeric_limits<double>::infinity()) {
-                results[i] = detail::ONE;  // gamma_p(alpha, +inf) is NaN (#103)
-            } else {
-                results[i] = gammaCdfCore(alpha, beta, values[i]);
-            }
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation. beta * values is formed a
+    // beta * values is formed a
     // block at a time into scaled_values (a stack buffer, not a per-call allocation; see
     // batch_scratch.h); a product rounds the same on the SIMD and scalar paths.
 
