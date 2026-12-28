@@ -3091,3 +3091,80 @@ TEST(ContractGates, Issue316_CauchyQuantileFiniteAtSubnormalP) {
     EXPECT_LT(rel(unit.getQuantile(1e-9), -0x1.2f905fe2f0ce7p+28), 5e-16);
     EXPECT_GT(unit.getQuantile(1.0 - 0x1p-53), 1e15);
 }
+
+// #317: Fisher-F log densities where d1*x/d2 is subnormal or 0. Unfixed: -inf for the first row,
+// 427.855 for 427.793 in the second (6% in the pdf). References: mpmath, 400 digits.
+TEST(ContractGates, Issue317_FisherFDensityAtSubnormalX) {
+    struct Row {
+        double d1, d2, x, logpdf;
+    };
+    for (const Row& r :
+         {Row{46.88016945207626, 735048.2662425734, 5e-324, -16681.202756758187524},
+          Row{0.8443500319947927, 0.06989846634632846, 5e-324, 427.79297027258715144},
+          Row{0.8443500319947927, 0.06989846634632846, 1.83e-322, 425.70649168747878757},
+          Row{21490.01837883249, 9667.288517217046, 5e-324, -7980036.1242343301692},
+          Row{50.0, 60.0, 1.7e308, -21957.78395308834198}}) {
+        const FDistribution f(r.d1, r.d2);
+        EXPECT_LT(relErr(f.getLogProbability(r.x), r.logpdf), 1e-15) << r.d1 << " " << r.x;
+        expectAllStrategies(f, r.x, r.logpdf, 1e-15, kLogPdfBatch, "F logpdf");
+    }
+    expectAllStrategies(FDistribution(0.8443500319947927, 0.06989846634632846), 5e-324,
+                        6.1394064535826018775e185, 1e-13, kPdfBatch, "F pdf");
+}
+
+// #315: densities at parameters whose product or sum overflows. Unfixed: NaN, and for Gumbel -inf.
+// References: mpmath, 400 digits, Stirling's series for lgamma beyond 1e100.
+TEST(ContractGates, Issue315_DensityParameterOverflow) {
+    constexpr double kMax = std::numeric_limits<double>::max();
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    const auto check = [](const auto& d, double x, double logpdf, const char* who) {
+        const auto agrees = [](double got, double want) {
+            return got == want || relErr(got, want) < 1e-14;
+        };
+        EXPECT_PRED2(agrees, d.getLogProbability(x), logpdf) << who << " " << x;
+        expectAllStrategies(d, x, logpdf, 1e-14, kLogPdfBatch, who);
+        // exp magnifies the log density's rounding by its size.
+        if (logpdf < -1000.0) {
+            EXPECT_EQ(d.getProbability(x), 0.0) << who << " " << x;
+            expectAllStrategies(d, x, 0.0, 0.0, kPdfBatch, who);
+        } else {
+            EXPECT_LT(relErr(d.getProbability(x), std::exp(logpdf)), 1e-12) << who << " " << x;
+            expectAllStrategies(d, x, std::exp(logpdf), 1e-12, kPdfBatch, who);
+        }
+    };
+    const ParetoDistribution pareto(3.0, kMax);
+    check(pareto, 3.0, 708.68410060471588704, "Pareto");
+    check(pareto, 3.0000000000000004, -2.6611204127129592565e292, "Pareto");
+    check(pareto, 2.9999999999999996, -kInf, "Pareto");
+    check(pareto, kInf, -kInf, "Pareto");
+    EXPECT_TRUE(std::isnan(pareto.getLogProbability(std::nan(""))));
+
+    const WeibullDistribution weibull(kMax, 1.0);
+    check(weibull, 1e300, -kInf, "Weibull");
+    check(weibull, 1.0, 708.78271289338399673, "Weibull");
+    check(weibull, 0.5, -1.24606592794178366e308, "Weibull");
+    check(weibull, 0.0, -kInf, "Weibull");
+    check(weibull, kInf, -kInf, "Weibull");
+
+    check(BetaDistribution(1e300, kMax), 0.5, -1.2460657348014054861e308, "Beta");
+    check(BetaDistribution(kMax, kMax), 0.5, 355.01213868432724359, "Beta");
+    check(BetaDistribution(kMax, kMax), 0.50000000000000011, -8.8633114604817801577e276, "Beta");
+
+    const NegativeBinomialDistribution tiny_p(1e10, 5e-324);
+    check(tiny_p, 1.0, -7444400719190.7867722, "NegativeBinomial");
+    check(tiny_p, 1e10, -7430537775615.3921545, "NegativeBinomial");
+    check(tiny_p, 1e20, -7204142209949.3657697, "NegativeBinomial");
+    const NegativeBinomialDistribution huge_r(kMax, 0.5);
+    check(huge_r, 1.0, -1.24606592794178366e308, "NegativeBinomial");
+    check(huge_r, kMax, -356.15686857017664376, "NegativeBinomial");
+    check(NegativeBinomialDistribution(9e307, 0.5), 9e307, -355.81093618673876761,
+          "NegativeBinomial");
+    check(NegativeBinomialDistribution(9e307, 0.3), kMax, -7.1152140101851928794e305,
+          "NegativeBinomial");
+
+    check(GumbelDistribution(1e300, kMax), -kMax, -711.50099473140130195, "Gumbel");
+    check(GumbelDistribution(-kMax, kMax), kMax, -711.91804817662060942, "Gumbel");
+    // The same z feeds the CDF, exp(-exp(-z)) with z = -1 - 5.6e-9 (0 unfixed).
+    expectAllStrategies(GumbelDistribution(1e300, kMax), -kMax, 0.065988034847511132, 1e-14,
+                        kCdfBatch, "Gumbel cdf");
+}

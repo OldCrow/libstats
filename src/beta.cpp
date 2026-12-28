@@ -303,10 +303,16 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
     alignas(64) double log_x[kBlock];
     alignas(64) double log_1mx[kBlock];
     std::size_t far_index[kBlock];
+    const double shape_constant = detail::beta_prefactor_constant(a, b);
+    if (a > std::numeric_limits<double>::max() - b) {  // a + b overflows (#315)
+        for (std::size_t i = 0; i < count; ++i)
+            out[i] = detail::log_beta_prefactor(x[i], a, b, shape_constant) - std::log(x[i]) -
+                     std::log1p(-x[i]);
+        return;
+    }
     const double sum = a + b;
     const double x0 = a / sum;
     const double one_minus_x0 = b / sum;
-    const double shape_constant = detail::beta_prefactor_constant(a, b);
     const double log_one_minus_x0 = std::log(one_minus_x0);
     const auto block = [&](const double* xb, double* ob, std::size_t n) {
         arch::simd::VectorOps::vector_log(xb, log_x, n);

@@ -82,6 +82,12 @@ static double log1pmx_ratio(double t, double x, double m) noexcept {
     return std::fabs(t) < LOG1PMX_SERIES_LIMIT ? log1pmx_series(t) : std::log(x / m) - t;
 }
 
+// log(x/m) − u for u = (x − m)/m beyond the series. A subnormal x has lost bits that the caller's
+// log_x may still hold (Fisher-F's y = d1·x/d2, #317), so there the log is log_x − log m.
+static double log_ratio_minus(double u, double x, double log_x, double m) noexcept {
+    return (x >= std::numeric_limits<double>::min() ? std::log(x / m) : log_x - std::log(m)) - u;
+}
+
 double log_gamma_prefactor(double a, double x, double shape_constant) noexcept {
     return a * log1pmx_ratio((x - a) / a, x, a) + shape_constant;
 }
@@ -92,12 +98,21 @@ double log_gamma_prefactor(double a, double x) noexcept {
     return log_gamma_prefactor(a, x, log_gamma_prefactor_constant(a));
 }
 
+// Whether a + b overflows, tested on the operands (AGENTS.md, "Overflow-guard rule").
+static bool beta_shape_sum_overflows(double a, double b) noexcept {
+    return a > std::numeric_limits<double>::max() - b;
+}
+
 // The constant beta_i's four-argument overload takes: −log B(a, b) in the direct form, and in
 // Stirling's form (both shapes from 20) its shape-only part ½·log(ab / (2π(a + b))) + c(a + b) −
 // c(a) − c(b). Both are symmetric in a and b, as the I_{1−x}(b, a) reflection needs.
 double beta_prefactor_constant(double a, double b) noexcept {
     if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
         return -lbeta(a, b);
+    if (beta_shape_sum_overflows(a, b))  // the remainders are far below ε there
+        return detail::HALF *
+               (std::log(a) + std::log(b) - std::log(detail::HALF * a + detail::HALF * b) -
+                detail::LN2 - detail::LN_2PI);
     const double sum = a + b;
     return detail::HALF * (std::log(a) + std::log(b) - std::log(sum) - detail::LN_2PI) +
            stirling_remainder(sum) - stirling_remainder(a) - stirling_remainder(b);
@@ -141,6 +156,10 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
                                double log_omx, double shape_constant) noexcept {
     if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
         return shape_constant + a * log_x + b * log_omx;
+    if (beta_shape_sum_overflows(a, b))  // all but the constant is proportional to the shapes
+        return detail::TWO * log_beta_prefactor_logs(x, omx, detail::HALF * a, detail::HALF * b,
+                                                     log_x, log_omx, detail::ZERO_DOUBLE) +
+               shape_constant;
     const double sum = a + b;
     const double min_shape = std::min(a, b);
     const double bv = sum - a;
@@ -178,12 +197,15 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         // x = 1 the rounded v has lost 1 − x as u loses x near 0, log1p(−x) of a rounded x next to
         // 1 loses it too (beta_i_pair: 2e7·ε at (2.6e8, 50) from F's y), and the difference of
         // two logs of small quantities cancels terms of size log(a + b) (520·ε at (3e8, 20)).
-        const double lv = std::fabs(v) < LOG1PMX_SERIES_LIMIT
-                              ? log1pmx_series(v)
-                              : (x <= omx ? std::log1p(-x) - std::log(one_minus_x0)
-                                          : std::log(omx / one_minus_x0)) -
-                                    v;
-        return a * log1pmx_ratio(u, x, x0) + b * lv + linear + shape_constant;
+        const double lv =
+            std::fabs(v) < LOG1PMX_SERIES_LIMIT
+                ? log1pmx_series(v)
+                : (x <= omx ? std::log1p(-x) - std::log(one_minus_x0)
+                            : log_ratio_minus(detail::ZERO_DOUBLE, omx, log_omx, one_minus_x0)) -
+                      v;
+        const double lu = std::fabs(u) < LOG1PMX_SERIES_LIMIT ? log1pmx_series(u)
+                                                              : log_ratio_minus(u, x, log_x, x0);
+        return a * lu + b * lv + linear + shape_constant;
     }
     // Shape ratios beyond (a + b)²·ε > min(a, b) (~1e8 at min 20): the complement of the small
     // quotient rounds far from the stationary point, and the pair above would cost more than ε
@@ -206,7 +228,7 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         one_minus_x0 = detail::ONE - x0;
         d = x - x0;
         num = detail::fma_portable(-sum, x0, a) - sum_err * x0;
-        lu_far = std::log(x / x0);
+        lu_far = log_ratio_minus(detail::ZERO_DOUBLE, x, log_x, x0);
         lv_far = log_omx - std::log1p(-x0);
     } else {
         one_minus_x0 = b / sum;
@@ -214,7 +236,7 @@ double log_beta_prefactor_logs(double x, double omx, double a, double b, double 
         d = one_minus_x0 - omx;
         num = sum_err * one_minus_x0 - detail::fma_portable(-sum, one_minus_x0, b);
         lu_far = log_x - std::log1p(-one_minus_x0);
-        lv_far = std::log(omx / one_minus_x0);
+        lv_far = log_ratio_minus(detail::ZERO_DOUBLE, omx, log_omx, one_minus_x0);
     }
     // The ratio of the two small quantities is logged as one, not as a difference of two logs of
     // size log(a + b): that cancellation cost 7e-13 at (8e85, 50).
@@ -292,7 +314,14 @@ double deviance(double x, double m) noexcept {
         const double t = d / m;
         return m * ((detail::ONE + t) * log1pmx(t) + t * t);
     }
+    if (std::max(x, m) > std::numeric_limits<double>::max() / 4.0)  // the sum's order may overflow
+        return x * log_ratio(x, m) + (m - x);
     return x * log_ratio(x, m) + m - x;
+}
+
+// deviance(x, n·p) for p below DBL_MIN, where n·p has lost bits or p/x overflows: the logs apart.
+double deviance_at_tiny_mean(double x, double n, double p) noexcept {
+    return x * (log_ratio(x, n) - std::log(p)) + n * p - x;
 }
 
 // Error-free transforms for the binomial means, every fusion spelled out (AGENTS.md
@@ -340,10 +369,25 @@ double binomial_log_pmf_with(double xa, double xb, double pa, LgammaXa1&& lgamma
         return xb * std::log1p(-pa);
     if (xb == detail::ZERO_DOUBLE)
         return xa * std::log(pa);
+    if (xa > std::numeric_limits<double>::max() - xb) {
+        // xa + xb overflows (#315). The deviances are proportional to the counts, so they are taken
+        // at half of each; the Stirling errors of such counts are far below ε.
+        const double ha = detail::HALF * xa;
+        const double hb = detail::HALF * xb;
+        const double shape = detail::HALF * (log_ratio3(ha + hb, ha, hb) - detail::LN_2PI);
+        return detail::TWO * (binomial_log_pmf_with(ha, hb, pa, lgamma_xa1, lgamma_n1) - shape) +
+               shape - detail::HALF * detail::LN2;
+    }
     const DoubleDouble n = two_sum(xa, xb);
     if (n.hi < kStirlingPrefactorShape)
         return lgamma_n1() - lgamma_xa1() - detail::lgamma(xb + detail::ONE) + xa * std::log(pa) +
                xb * std::log1p(-pa);
+
+    // A subnormal pa makes the mean n·pa lose bits and xa/(n·pa) overflow; Mb is then n itself.
+    if (pa < std::numeric_limits<double>::min())
+        return stirling_error(n.hi) - stirling_error_with(xa, lgamma_xa1) - stirling_error(xb) +
+               detail::HALF * (log_ratio3(n.hi, xa, xb) - detail::LN_2PI) -
+               deviance_at_tiny_mean(xa, n.hi, pa) - deviance(xb, n.hi);
 
     // The means Ma = n·pa and Mb = n − Ma as double-doubles, so Ma + Mb = xa + xb to ~ε²·n. Then
     //   log pmf = c(n) − c(xa) − c(xb) + ½·log(n/(2π·xa·xb)) − D(xa, Ma) − D(xb, Mb)

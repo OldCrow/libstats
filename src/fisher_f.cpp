@@ -335,8 +335,9 @@ double FDistribution::logPdfImpl(double x, double a, double b, double d1, double
     // ȳ = 1/(1 + r) taken by log1p on whichever side of r = 1 keeps the argument small. The form
     // a·log d1 + b·log d2 − (a + b)·log(d1·x + d2) cancelled terms of size (a + b)·log d2, 1e-9 at
     // d2 = 1e6, and returned −inf once d1·x + d2 overflowed.
+    // Below DBL_MIN r keeps only a few bits, or none (#317), so its log comes from the three logs.
     const double r = d1 * x / d2;
-    const double log_r = (r > detail::ZERO_DOUBLE && std::isfinite(r))
+    const double log_r = (r >= std::numeric_limits<double>::min() && std::isfinite(r))
                              ? std::log(r)
                              : std::log(d1) + std::log(x) - std::log(d2);
     double y, ybar, log_y, log_ybar;

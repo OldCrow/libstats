@@ -47,6 +47,22 @@ constexpr detail::SupportRange densityRange(double out) noexcept {
     return {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::max(), out};
 }
 
+// From k = 2^53, where k − 1 = k, log f = log k − log x + (t − e^t) with t = k·log(x/λ). The cached
+// form's terms k·log λ and (k − 1)·log x overflow against each other at a huge k (Weibull(DBL_MAX,
+// 1) was NaN at 1e300, #315), and hold no digit of the density well before.
+constexpr double kHugeShape = 0x1p53;
+
+[[nodiscard]] inline double weibullLogDensityHugeShape(double x, double shape,
+                                                       double log_scale) noexcept {
+    if (x <= 0.0 || x == std::numeric_limits<double>::infinity())
+        return -std::numeric_limits<double>::infinity();
+    const double log_x = std::log(x);
+    const double t = shape * (log_x - log_scale);
+    if (t > 1000.0)  // e^t overflows, and t itself may
+        return -std::numeric_limits<double>::infinity();
+    return (std::log(shape) - log_x) + (t - std::exp(t));
+}
+
 // CDF at x > 0: −expm1(−(x/λ)^k). The form 1 − exp(−(x/λ)^k) cancelled in the lower tail, to
 // exactly 0 below (x/λ)^k = ε/2 (CDF(4.6e-14) = 0 for k = 1.5, λ = 1, not 1e-20) and 8e-4
 // relative at 1e-15.
@@ -337,6 +353,8 @@ double WeibullDistribution::getProbability(double x) const {
     });
     if (x == detail::ZERO_DOUBLE)
         return std::exp(logDensityAtZero(km1, lnc));
+    if (k >= kHugeShape)
+        return std::exp(weibullLogDensityHugeShape(x, k, ls));
     const double log_x = std::log(x);
     const double z = log_x - ls;
     return std::exp(lnc + km1 * log_x - std::exp(k * z));
@@ -355,6 +373,8 @@ double WeibullDistribution::getLogProbability(double x) const {
     });
     if (x == detail::ZERO_DOUBLE)
         return logDensityAtZero(km1, lnc);
+    if (k >= kHugeShape)
+        return weibullLogDensityHugeShape(x, k, ls);
     const double log_x = std::log(x);
     const double z = log_x - ls;
     const double power = std::exp(k * z);
@@ -843,6 +863,12 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_shape,
     double cached_log_scale, double cached_shape_minus1,
     double cached_log_norm_const) const noexcept {
+    if (cached_shape >= kHugeShape) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] =
+                std::exp(weibullLogDensityHugeShape(values[i], cached_shape, cached_log_scale));
+        return;
+    }
     // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
     // allocates (batch_scratch.h); each chunk takes this same path.
     if (count > detail::batch_scratch::kChunkCapacity) {
@@ -879,6 +905,11 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_shape,
     double cached_log_scale, double cached_shape_minus1,
     double cached_log_norm_const) const noexcept {
+    if (cached_shape >= kHugeShape) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = weibullLogDensityHugeShape(values[i], cached_shape, cached_log_scale);
+        return;
+    }
     // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
     // allocates (batch_scratch.h); each chunk takes this same path.
     if (count > detail::batch_scratch::kChunkCapacity) {

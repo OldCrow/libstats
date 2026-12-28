@@ -33,6 +33,20 @@ namespace {
 // because −z − e^(−z) would form inf − inf at z = ±inf.
 //------------------------------------------------------------------------------
 
+/// z = (x − μ)/β. Where x − μ overflows, or could, it is taken at half scale: with β as large, z is
+/// of ordinary size (Gumbel(1e300, DBL_MAX) at −DBL_MAX was −inf, #315). Halving is exact there, so
+/// a difference that does not overflow gives the same bits either way.
+[[nodiscard]] inline double gumbelZ(double x, double mu, double inv_beta) noexcept {
+    constexpr double kHalfMax = std::numeric_limits<double>::max() / 2.0;
+    if (std::fabs(x) < kHalfMax && std::fabs(mu) < kHalfMax)
+        return (x - mu) * inv_beta;
+    return (detail::HALF * x - detail::HALF * mu) * inv_beta * detail::TWO;
+}
+
+/// Below this |μ|, half an ulp of DBL_MAX, x − μ cannot overflow for a finite x. The batch kernels
+/// form it directly; from here a batch takes gumbelZ per element.
+constexpr double kHugeLocation = 0x1p970;
+
 /// LogPDF for a finite z, without the −log β term (added by the caller).
 /// As z → −∞, e^(−z) overflows to +inf and the result collapses to −inf, which
 /// is the correct limit; no intermediate NaN can appear because −z stays finite.
@@ -265,7 +279,7 @@ double GumbelDistribution::getProbability(double x) const {
         ib = inv_beta_;
         nlb = neg_log_beta_;
     });
-    return std::exp(gumbelLogKernel((x - m) * ib) + nlb);
+    return std::exp(gumbelLogKernel(gumbelZ(x, m, ib)) + nlb);
 }
 
 double GumbelDistribution::getLogProbability(double x) const {
@@ -280,7 +294,7 @@ double GumbelDistribution::getLogProbability(double x) const {
         ib = inv_beta_;
         nlb = neg_log_beta_;
     });
-    return gumbelLogKernel((x - m) * ib) + nlb;
+    return gumbelLogKernel(gumbelZ(x, m, ib)) + nlb;
 }
 
 double GumbelDistribution::getCumulativeProbability(double x) const {
@@ -294,7 +308,7 @@ double GumbelDistribution::getCumulativeProbability(double x) const {
         m = mu_;
         ib = inv_beta_;
     });
-    return gumbelCdfKernel((x - m) * ib);
+    return gumbelCdfKernel(gumbelZ(x, m, ib));
 }
 
 double GumbelDistribution::getSurvival(double x) const {
@@ -309,7 +323,7 @@ double GumbelDistribution::getSurvival(double x) const {
         m = mu_;
         ib = inv_beta_;
     });
-    return -std::expm1(-std::exp(-(x - m) * ib));
+    return -std::expm1(-std::exp(-gumbelZ(x, m, ib)));
 }
 
 double GumbelDistribution::getQuantile(double p) const {
@@ -622,6 +636,12 @@ std::istream& operator>>(std::istream& is, GumbelDistribution& dist) {
 void GumbelDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_beta, double cached_neg_log_beta) const noexcept {
+    if (std::fabs(cached_mu) >= kHugeLocation) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = gumbelLogKernel(gumbelZ(values[i], cached_mu, cached_inv_beta)) +
+                         cached_neg_log_beta;
+        return;
+    }
     // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
     // allocates (batch_scratch.h); each chunk takes this same path.
     if (count > detail::batch_scratch::kChunkCapacity) {
@@ -662,6 +682,11 @@ void GumbelDistribution::getProbabilityBatchUnsafeImpl(const double* values, dou
 void GumbelDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_inv_beta) const noexcept {
+    if (std::fabs(cached_mu) >= kHugeLocation) {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = gumbelCdfKernel(gumbelZ(values[i], cached_mu, cached_inv_beta));
+        return;
+    }
     // Longer calls run a chunk at a time, so the temporary below fits on the stack and no call
     // allocates (batch_scratch.h); each chunk takes this same path.
     if (count > detail::batch_scratch::kChunkCapacity) {
