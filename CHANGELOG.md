@@ -37,6 +37,12 @@ and only its special-function calls were re-pointed at corvus.
   GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- Floating-point contraction is off for all of libstats (it was off in three
+  files). Results no longer depend on whether the compiler fused `a*b + c`,
+  so many change in their last bits; ill-conditioned densities, where the
+  last bits are amplified, move by more, in both directions. On the same
+  Zen 4 machine a `LIBSTATS_PORTABLE` build now returns the same values as a
+  native one, except Gaussian `fit` (#283) and the sign of a returned NaN.
 - CI: pull requests into `dev/**` branches run the full workflow; new floor
   legs (`macos-15` with Xcode 16.0, MSVC on `windows-2022`) each assert the
   compiler they are named for; the scripts compile and self-test under

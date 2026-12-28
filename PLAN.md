@@ -28,7 +28,7 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is on `v3/fp-contract-off`; 4.2 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -65,8 +65,10 @@ What follows from the probes' rows is decided in "What the probes decide", below
    the legs", 4). The bench changes it calls for (proposals 2 and 3) are
    [to do], before the freeze.
 4. **Library changes, in this order.**
-   1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
-      path at n >= 257, the one place native and portable still differ.
+   1. FP contraction off project-wide [done, 2026-12-27, on
+      `v3/fp-contract-off`]. Native and portable now agree but for Gaussian
+      `fit` (4.6); Beta SCALAR differs only in the sign of a NaN. Costs and
+      accuracy: `docs/bench-evidence/2026-12-27-Z-fp-contraction/`.
    2. In-file loops into dispatched kernels (F5, and F3 with it), tested
       as bit-identical against 4.1. InverseGamma's serial passes go into
       its slices here (#321, #178). The kernels settle the edges in the
@@ -74,6 +76,10 @@ What follows from the probes' rows is decided in "What the probes decide", below
       Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
       same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
       relying on the compiler may slow I down (its GCC 13.3 not checked).
+      Compare bits with that folder's `bitcheck.cpp`. Where a loop lost speed
+      or accuracy in 4.1 (large-count Poisson 1.3×, Binomial, NegBinomial and
+      large-shape Beta 1.15×), consider spelling the fusion. The
+      order, the design and what is open: "Step 4.2 plan", below.
       Branch around the rare-case constants in `vector_log_avx512`, and check
       the `exp` and SSE2 kernels for the same loads (measurement audit, M1).
    3. SIMD tails and small batches through the vector code (S4; changes
@@ -226,6 +232,66 @@ two, over 81 rows, both with the 1.25× margin:
    runbook" times all 32 spacings before and after 4.4. Blocks of 1,024 do not
    remove the effect: at that size Z is still 3.5–4.2× slow, K 1.7×, and C up
    to 4.3× in single passes; I and M are not (`pages`).
+
+### Step 4.2 plan [OPEN, user: the three decisions at its end]
+
+**What there is** (all 27 distributions read, 2026-12-27). About 100 loops:
+
+| Group | Where | In 4.2 |
+|---|---|---|
+| Whole kernel is a cheap loop | Uniform, Discrete, Cauchy PDF, Beta(1, 1) CDF | move |
+| Arithmetic steps, then a pass that fixes the support | Exponential, HalfNormal, TruncatedNormal, Pareto, Rayleigh, LogNormal, Weibull | move; no second pass |
+| Same, for ±inf and NaN only | Laplace, Logistic, Gumbel, VonMises | move; no second pass |
+| Stirling series | Gamma, Beta, so ChiSquared, Erlang | move the series; far elements stay gathered |
+| Serial passes round a delegate | InverseGamma densities | into its slices (#321, #178) |
+| A few elements to a scalar function | StudentT, Cauchy LogPDF, Weibull and Gamma at 0, normal left tails | leave, behind one test per block |
+| Scalar per element | Binomial, NegBinomial, Poisson, FisherF, most CDFs | leave: nothing to dispatch |
+
+Native against portable shows where it pays (Z, VECTORIZED, 8,192 elements):
+Discrete 6.6–8.3×, Uniform 2.7–5.2×, Gamma(150) 2.7–3.0×, Laplace 1.8–2.3×,
+TruncatedNormal, Rayleigh and InverseGamma 1.5–2.0×, Beta(120, 80) 1.5×.
+
+**Design** [proposed]. Each kernel is written once, over a small wrapper of
+vector operations (load, store, add, multiply, compare, select), and compiled
+in every tier's file.
+- *Tried on two kernels* (`docs/bench-evidence/2026-12-27-Z-kernel-prototype/`):
+  SSE2, AVX, AVX2 and AVX-512, GCC 15.2 and Clang 23, no masked store, no
+  masked constant, no branch per element; 0.11–0.13 ns per element from AVX up
+  and 0.22–0.34 for SSE2. NEON not tried.
+- *Edge values come in as run-time parameters*, so the compiler cannot turn
+  them into masked loads of constants. Otherwise every new kernel repeats M1.
+- *The support is settled in an arithmetic step that runs anyway*: the final
+  multiply or add selects the edge value. Where `exp` comes last (Pareto,
+  Rayleigh, LogNormal and Weibull PDF), select −∞ as its argument: `exp` gives
+  exactly +0 [measured on AVX-512; read in the source for SSE2 and AVX]. NEON's
+  `exp` calls the scalar function past ±704, so there it must first settle
+  that range in the vector code, or M loses on inputs out of support.
+- *Bits stay those of 4.1*, NaN sign aside.
+
+**Order.** One branch from dev after 4.1; a commit per item, each checked with
+`bitcheck.cpp` native, capped at AVX2, AVX and SSE2, and portable.
+1. M1: branch round the rare constants in `exp` and `log`, AVX-512 and SSE2.
+   Guard: no masked load of a constant in those objects.
+2. The wrapper, with Uniform: Uniform CDF must time alike on random and sorted
+   inputs (#361). Stop here if a tier loses.
+3. The arithmetic groups, then Discrete and Cauchy.
+4. The Stirling series.
+5. InverseGamma.
+
+**Done when** bits match 4.1 on every tier; a portable build is within 1.05× of
+a native one on Z; no row is slower than 4.1 by more than 1.05×; CI is green.
+K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
+`scripts/sweep_ab.sh` for that.
+
+**To decide** [OPEN, user]:
+1. *Kernels once over a wrapper* (recommended), or by hand per tier: about 20
+   kernels × 5 tiers, and AGENTS.md's rule that a change to one copy goes to all.
+2. *Spelled fusions wait for 4.3* (recommended), so that 4.2 changes no bits.
+   They could win back what 4.1 cost Beta and Gamma. Poisson, Binomial and
+   NegBinomial would need their own kernel first.
+3. *Exponential and Rayleigh CDF call scalar `expm1` for every result under ½.*
+   `vector_expm1` could replace it, but changes bits: put it in 4.3
+   (recommended) or leave it.
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
@@ -383,7 +449,7 @@ Cauchy LogPDF (StudentT's).
   compile those loops for SSE2.
 - **FP contraction off project-wide, as in corvus [user, 2026-12-21].**
   Portable against native changes 1,704 of 4,887 output hashes, all but
-  136 from contraction. With it off, only Beta SCALAR at n >= 257 differs.
+  136 from contraction. Done in step 4.1.
 - **S12**: more than one processor group, and macOS, run unplaced.
 - **Report-only, not rechecked**: S8, S9, S10, S14–S17.
 

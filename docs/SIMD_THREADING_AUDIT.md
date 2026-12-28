@@ -380,8 +380,8 @@ named in §6 (`kernels/FINDINGS.md`, K1–K12).
 - **`dot_product` tails are FMA-contracted in some TUs and not others.**
   Tail is `vfmadd231sd` in the SSE2 and fallback objects, not in the AVX
   object: n = 3 gives `…d01` against `…d00`. CONFIRMED (disassembly and
-  probe, K9). Library: spell the fusion or scope `-ffp-contract=off`, per
-  the AGENTS.md contraction rule.
+  probe, K9). Library: fixed in v3.0.0, contraction is off
+  project-wide.
 - **`FeaturesSingleton::get` can detect twice.**
   `src/cpu_detection.cpp:83-109`: a thread that read `ptr == nullptr`
   before the winner stored it can then win the `initializing` flag (the

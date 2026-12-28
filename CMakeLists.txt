@@ -260,6 +260,20 @@ else()
 endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CompilerFlags.cmake")
+# FP contraction off for everything libstats compiles (AGENTS.md, "FP-contraction rule"): a fused
+# multiply-add appears only where the source spells one, so results do not depend on the compiler's
+# default (GCC `fast`, Clang `on`) or on whether a file is built for an FMA target. Error-free
+# transforms need it: a contracted β·x − α counted fl(βx)'s rounding twice, −1.5e-7 at
+# Gamma(1e16, 3) on AArch64 (CI on 08d48aa). cl.exe does not contract by default and has no switch.
+# Directory scope, after corvus (which sets its own) and before every libstats target, so that
+# tests, tools and examples compile the headers' inline functions as the library does. The option
+# follows CMAKE_CXX_FLAGS on the command line, so it wins over a parent project's setting.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND MSVC)
+    add_compile_options("/clang:-ffp-contract=off")
+elseif(NOT MSVC)
+    add_compile_options("-ffp-contract=off")
+endif()
+
 # cmake/CodeLayout.cmake — x86-64 branch padding and loop alignment for libstats' own targets, so
 # kernel costs do not depend on link placement (JCC erratum).
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CodeLayout.cmake")
@@ -490,28 +504,6 @@ set(LIBSTATS_DISTRIBUTIONS_SOURCES
     src/binomial_analysis.cpp # Binomial-specific analysis
     src/discrete_analysis.cpp # Discrete-uniform-specific analysis
 )
-
-# FP-contraction rule (AGENTS.md): Gamma and InverseGamma carry the rounding of y = fl(βx)
-# (fl(β·(1/x))) as an exact fma residual, which holds only if y stays rounded wherever it is
-# used. A contracted β·x − α uses the exact product and the correction is then added twice:
-# −1.5e-7 at Gamma(1e16, 3) on AArch64 (CI on 08d48aa). Splitting the statement protects
-# Clang's per-expression `on`; GCC's `fast` fuses across statements, so contraction is off for
-# these two files. cl.exe does not contract by default; clang-cl takes the flag via /clang:.
-# portable_fma.cpp is the third: its error-free transforms (#311) need every product rounded.
-set(_libstats_no_contract_sources src/gamma.cpp src/inverse_gamma.cpp src/portable_fma.cpp)
-if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # cl.exe: /fp:precise does not contract unless /fp:contract is given.
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND WIN32)
-    set_source_files_properties(
-        ${_libstats_no_contract_sources}
-        PROPERTIES COMPILE_OPTIONS "/clang:-ffp-contract=off"
-    )
-else()
-    set_source_files_properties(
-        ${_libstats_no_contract_sources}
-        PROPERTIES COMPILE_OPTIONS "-ffp-contract=off"
-    )
-endif()
 
 # SIMD sources are added separately by the SIMD detection system These compile with specific
 # architecture flags and are platform-dependent

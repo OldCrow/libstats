@@ -1,7 +1,7 @@
-// Regression guards for docs/SIMD_THREADING_AUDIT.md S1, S2, S3 and S7. Each case failed before
-// its fix. They test the contract at the edges the earlier tests left out: IEEE special values,
-// negative bases, sizes on both sides of the SIMD minimum and of the vector width, in-place calls,
-// and parallel calls made from a pool worker.
+// Regression guards for docs/SIMD_THREADING_AUDIT.md S1, S2, S3 and S7, and for the build's
+// FP-contraction setting. Each case failed before its fix. They test the contract at the edges the
+// earlier tests left out: IEEE special values, negative bases, sizes on both sides of the SIMD
+// minimum and of the vector width, in-place calls, and parallel calls made from a pool worker.
 
 #include "libstats/core/log_space_ops.h"
 #include "libstats/platform/simd.h"
@@ -158,6 +158,24 @@ TEST(AuditRegressions, NestedParallelReduceHasTheSameBits) {
         4096);
     for (std::size_t k = 0; k < inside.size(); ++k)
         EXPECT_TRUE(sameValue(inside[k], outside)) << "k=" << k;
+}
+
+// The build turns FP contraction off (CMakeLists.txt), so an unspelled a*b + c rounds twice: with
+// p = fl(x*x), x*x - p is exactly 0, and 2^-60 where the compiler fused it. Checked in this file
+// and inside the library, whose dot_product tail is a plain sum += a*b. It can fail only where the
+// target has FMA: AArch64, clang-cl with /arch:AVX2 or above, CI's fma-contraction leg.
+TEST(AuditRegressions, UnspelledMultiplyAddIsNotFused) {
+    volatile double input = 1.0 + 0x1p-30;
+    volatile double stored = input * input;
+    const double p = stored;
+    // Read again: GCC does not fuse a product that it also uses elsewhere.
+    const double x = input;
+    const double y = input;
+    EXPECT_EQ(x * y - p, 0.0) << "tests compile with FP contraction on";
+
+    const double a[2] = {-p, x};
+    const double b[2] = {1.0, x};
+    EXPECT_EQ(VectorOps::dot_product(a, b, 2), 0.0) << "libstats compiled with FP contraction on";
 }
 
 }  // namespace

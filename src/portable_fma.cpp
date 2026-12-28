@@ -1,5 +1,5 @@
-// src/portable_fma.cpp -- see portable_fma.h. Compiled with floating-point contraction off
-// (CMakeLists.txt): every product below must stay a rounded product.
+// src/portable_fma.cpp -- see portable_fma.h. Every product below must stay a rounded
+// product, which the build's contraction setting (off, CMakeLists.txt) guarantees.
 
 #include "portable_fma.h"
 

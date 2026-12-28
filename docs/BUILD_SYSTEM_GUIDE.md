@@ -225,17 +225,25 @@ Per-file kernel flags come from `cmake/SIMDApplication.cmake`.
 
 ## Floating-point contraction
 
-`src/gamma.cpp` and `src/inverse_gamma.cpp` compile with contraction off
-(`-ffp-contract=off`; `/clang:-ffp-contract=off` under clang-cl; cl.exe
-does not contract by default). Their rate-product corrections carry the
-rounding of fl(βx) as an exact fma residual, which a contracted `β·x − α`
-would count twice. Every other file takes the compiler default (GCC
-`fast`, AppleClang and clang-cl `on`, MSVC off); clang-cl's FMAs are
-visible in its Beta and Gamma batch code (2026-10-05). The contracted
-`β·x − α` double-counted fl(βx) on AArch64 (CI on 08d48aa). The rule for
-new error-free transforms is in `AGENTS.md`, "FP-contraction rule"; CI's
-`fma-contraction` leg (clang-17, `-mfma -ffp-contract=on`) runs the
-correctness suite under contraction on Linux (`docs/CI_CD_GUIDE.md`).
+Every libstats target, tests, tools and examples included, compiles with
+contraction off (`-ffp-contract=off`; `/clang:-ffp-contract=off` under
+clang-cl; cl.exe does not contract by default). `CMakeLists.txt` sets it at
+directory scope after corvus, which sets its own, and it follows
+`CMAKE_CXX_FLAGS`, so it wins over a parent project's flag. Fused
+multiply-adds therefore appear only where the source spells them. Before
+v3.0.0 only Gamma, InverseGamma and `portable_fma.cpp` had it: elsewhere the
+compiler decided (GCC `fast`, AppleClang and clang-cl `on`), and results
+depended on it.
+
+The rule began with Gamma's rate-product correction, which carries the
+rounding of fl(βx) as an exact fma residual; a contracted `β·x − α` counted it
+twice on AArch64 (CI on 08d48aa). The rule is in `AGENTS.md`, "FP-contraction
+rule"; CI's `fma-contraction` leg passes `-mfma -ffp-contract=on` as a parent
+project would and checks that the correctness suite still passes
+(`docs/CI_CD_GUIDE.md`).
+
+A program that uses libstats compiles the headers' inline functions with its
+own flags, which this setting does not reach.
 
 The three compensated sequences in `src/simd_neon.cpp` are safe under
 contraction (#84, audited 2026-08-16): every fusion is an explicit

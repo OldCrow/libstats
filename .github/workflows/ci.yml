@@ -166,7 +166,7 @@ jobs:
       run: |
         set -euo pipefail
         clang++ --version
-        clang++ --version | head -1 | grep -qE 'Apple clang version 16\.'
+        [[ "$(clang++ --version)" == 'Apple clang version 16.'* ]]
     - name: Assert the floor compiler (MSVC)
       if: runner.os == 'Windows' && matrix.compiler.name == 'msvc'
       shell: bash
@@ -470,13 +470,12 @@ jobs:
       run: ctest --test-dir build-tsan --output-on-failure -LE "timing|benchmark" --parallel 2
 
   # ---------------------------------------------------------------------------
-  # FMA contraction (Linux, clang-17, -mfma -ffp-contract=on). The x86 legs build
-  # the generic sources without FMA, so a contracted a*b + c is only ever seen on
-  # the macOS runner (AArch64, where AppleClang contracts by default) — that
-  # is where 08d48aa's Gamma batch double-counted its rate-product rounding.
-  # This leg reproduces AppleClang-AArch64 and clang-cl-with-FMA contraction on
-  # Linux, so the defect class fails here too, with a readable log. Correctness
-  # run only; tools and examples off for time.
+  # FMA contraction (Linux, clang-17, -mfma -ffp-contract=on). libstats compiles
+  # with contraction off, and that must hold when a parent project asks for it
+  # and the target has FMA. If the setting is lost,
+  # test_audit_regressions fails here (UnspelledMultiplyAddIsNotFused).
+  # The other x86 legs build the generic sources without FMA and cannot see it.
+  # Correctness run only; tools and examples off for time.
   # ---------------------------------------------------------------------------
   fma-contraction:
     name: FMA contraction (Linux, clang-17)

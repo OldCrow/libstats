@@ -462,13 +462,9 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         const double* xb = x + start;
         double* ob = out + start;
         arch::simd::VectorOps::vector_log(xb, log_x, n);
-        // y = fl(βx) in its own statement, as the scalar path forms it: written inline,
-        // (β·x − α) contracts to fma(β, x, −α) under -ffp-contract=on (AppleClang on AArch64,
-        // clang-cl with FMA), which uses the exact product, and withRateProductRounding below
-        // then adds the product's rounding a second time (−1.5e-7 at Gamma(1e16, 3), CI 08d48aa).
-        // Contraction is per expression there, so a separate statement keeps y rounded. GCC's
-        // `fast` contracts across statements, so this file is also built with
-        // -ffp-contract=off (CMakeLists.txt, the FP-contraction rule in AGENTS.md).
+        // y = fl(βx) must stay rounded: withRateProductRounding below adds the product's rounding
+        // back, and a fused β·x − α would count it twice (−1.5e-7 at Gamma(1e16, 3), CI 08d48aa).
+        // The build has contraction off (CMakeLists.txt, the FP-contraction rule in AGENTS.md).
         for (std::size_t i = 0; i < n; ++i) {
             const double y = beta * xb[i];
             ob[i] = detail::log1pmx_series((y - alpha) / alpha);
@@ -478,7 +474,7 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         // the whole batch at alpha = 20 (Kaby Lake, 2026-10-04).
         std::size_t n_far = 0;
         for (std::size_t i = 0; i < n; ++i) {
-            const double y = beta * xb[i];  // separate statement: see above
+            const double y = beta * xb[i];  // rounded: see above
             const double t = (y - alpha) / alpha;
             if (std::fabs(t) >= detail::LOG1PMX_SERIES_LIMIT)
                 far_index[n_far++] = i;
@@ -499,7 +495,7 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         // βx/α below DBL_MIN (all among the lanes past the series): gammaLogDensity's form.
         for (std::size_t k = 0; k < n_far; ++k) {
             const std::size_t i = far_index[k];
-            const double y = beta * xb[i];  // separate statement: see above
+            const double y = beta * xb[i];  // rounded: see above
             if (xb[i] > detail::ZERO_DOUBLE && y / alpha < std::numeric_limits<double>::min())
                 ob[i] = stirlingLogDensityFromLogs(xb[i], alpha, beta, density_constant);
         }

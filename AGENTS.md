@@ -133,13 +133,15 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
 
 ### FP-contraction rule
 
-**A new error-free transform (Kahan/Neumaier, TwoSum/Fast2Sum, `fma(a,b,-a*b)`
-residuals) must spell every intended fusion explicitly, or scope
-`-ffp-contract=off` to that file**, because GCC, AppleClang and clang-cl
-contract by default and an unspelled contraction silently breaks the exactness
-the transform's proof assumes. Only `src/gamma.cpp` and `src/inverse_gamma.cpp`
-set it. Defaults, history and the NEON audit: `docs/BUILD_SYSTEM_GUIDE.md`,
-"Floating-point contraction".
+**Every libstats target compiles with `-ffp-contract=off`, so a fused
+multiply-add exists only where the source spells one** (`std::fma`,
+`detail::fma_portable`, an FMA intrinsic). Left to their defaults, GCC,
+AppleClang and clang-cl fuse where they like: results then depend on the
+compiler and target, and an error-free transform (TwoSum, Fast2Sum, an
+`fma(a,b,-a*b)` residual) loses the exactness its proof assumes. Do not turn
+it back on for a file; where a kernel needs the speed, spell the fusion.
+History and the NEON audit: `docs/BUILD_SYSTEM_GUIDE.md`, "Floating-point
+contraction".
 
 ### Overflow-guard rule
 
