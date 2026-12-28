@@ -27,10 +27,14 @@ is unchanged. VECTORIZED loses most in Poisson(400) densities, 1.25–1.32×; Bi
 Beta(120.5, 80.5) densities 1.12–1.17×; Student-t(300), Gamma(150) and Von Mises CDFs 1.05–1.08×.
 Portable against native is 1.07× in the median and 8.2× at worst (`speed_native_portable.txt`).
 
-**Open.** `speed.cpp`'s first VECTORIZED row, Gaussian(0, 1) PDF, takes 10.4–11.2 ns per element in the
-native program, before and after alike, and 0.90 in the portable one. The buffers have the same
-addresses in both, and native programs built from slightly changed sources take 0.90, so F1's page
-offset is not the cause. Cause not found.
+**Gaussian PDF, 12× slow in one program: cause found.** `speed.cpp`'s first VECTORIZED row takes
+10.4–11.2 ns per element in the native program, before and after alike, and 0.90 in others. It is M1 of
+`docs/PERFORMANCE_MEASUREMENT_AUDIT.md`, in `vector_exp_avx512`: `+inf` is a masked load from memory on
+every vector, and it is slow for as long as its page is unmapped. `page_touch.py` starts the program
+suspended, reads one byte of each `.rdata` page from outside and lets it run: 0.90 ns, same file, same
+addresses. In both copies tried, the first run without that read took 10.4 and 10.5 ns, and every run
+after the first read was fast, presumably because the page then stays in memory. So a **fresh process**
+can be slow, which the audit had not seen.
 
 **Guard.** `AuditRegressions.UnspelledMultiplyAddIsNotFused` fails without the setting under clang-cl
 (AVX-512), and under GCC 15.2 and Clang 23 with `-mfma` (WSL2); it passes with it. Under GCC the test's

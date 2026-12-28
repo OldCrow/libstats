@@ -71,7 +71,9 @@ changed.
   distributions. Ten one-distribution programs were fast, fresh and trimmed,
   because there the constants share a page the program reads. No batch was slow
   in a fresh process here. So no recorded figure is known to be wrong, but any
-  relink can expose it.
+  relink can expose it. **It did, 2026-12-27:** Gaussian PDF took 10.4 ns for
+  0.90 in a fresh process, through `exp`
+  (`docs/bench-evidence/2026-12-27-Z-fp-contraction/`).
 - **Fix (the user's decision; no result changes).** Test once whether any lane
   is special and skip the block, as corvus v1.2.1 does. Do the same in `exp`
   and the SSE2 kernels. Then look at the distributions' own masked loads of
