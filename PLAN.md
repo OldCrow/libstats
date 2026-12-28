@@ -85,6 +85,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
       fusions where 4.1 lost speed or accuracy: large-shape Beta (1.15×) and
       Gamma; large-count Poisson (1.3×), Binomial and NegBinomial need their
       own kernel first. Then the density fixes #314, #315 and #317 (change bits).
+      Order, evidence and decisions: "Step 4.3 plan", below.
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
       runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
       short so that the output is aligned (F9), and a block copied through the
@@ -105,7 +106,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
   whatever its position, the batch's length or the strategy. Only the
-  scalar methods and FORCE_SCALAR may differ, in the last bits. AUTO stops
+  scalar methods, FORCE_SCALAR and (4.3, decision 1) MINIMIZE_LATENCY may
+  differ, in the last bits. AUTO stops
   choosing SCALAR for small batches, so those no longer mix parameter
   states.
 - **Accuracy after each change of bits [user, 2026-12-24].** On Z, the row
@@ -379,6 +381,71 @@ Slower than the best path, mean / cells over 1.25×:
 
 **Owed:** the trial capture on Z (any evening); the slow-cell test on K, in its
 4.4 check (its slow cells are K's alone).
+
+### Step 4.3 plan [DECIDED, user, 2026-12-28]
+
+Unlike 4.2 this changes results. New branch from dev once 4.2 is merged.
+Numbers below are from Z (AVX-512), an indicative run, not a quiet one.
+
+**What is wrong now.**
+- *An element's bits depend on the batch round it.* 49 of 93 rows (31
+  parameter sets × 3 operations) give other bits in batches of 1, 3 or 13 than
+  in one of 4,096: up to 81% of the elements (Beta(120.5, 80.5) PDF), at most
+  9e-13 relative (Beta LogPDF, near a zero of the log). Two causes: the kernels'
+  tails call libm, and so does every batch below the SIMD minimum (8, or 4 on
+  SSE2 and NEON).
+- *Exponential and Rayleigh CDFs* take 1.9–4.3 ns per element, because they
+  call scalar `expm1` below ½. `vector_expm1` takes 1.5 ns at any argument.
+- *#315 and #317* reproduce on Z as filed (one instance of each shape tried).
+- *#314.* The direct density form loses about min(a, b)·ln(max(a, b)) ε. A
+  Stirling form whose remainder is shifted up to z ≥ 20 loses far less.
+  Model in Python, exact `log1p(t) − t`, worst error in ε near the mode:
+
+  | Shapes | direct | Stirling, shifted |
+  |---|---|---|
+  | Gamma 5 / 8 / 12 / 19 | 6 / 13 / 30 / 52 | 0.2 / 0.3 / 0.8 / 0.9 |
+  | Beta (5, 5) / (12, 15) / (19, 19) | 6 / 20 / 25 | 2.2 / 2.8 / 1.0 |
+  | Beta (2, 1e6) / (5, 1e10) / (19, 1e15) | 19 / 122 / 682 | 5.0 / 4.3 / 3.2 |
+
+**Order.** A commit per item; the row gate and the off-grid sweep where marked.
+1. *Tails.* `VectorOps` pads the last n mod W elements into a stack vector,
+   repeating an ordinary element, and runs the tier's kernel once more. One
+   place in `simd_dispatch.cpp`, not one per kernel. In-place calls stay legal.
+2. *Small batches.* The SIMD minimum goes from `VectorOps`, from the
+   `use_simd` branches in 11 distribution files, and from AUTO, spans of one
+   included. Guard: every row, lengths 1–33 at several offsets, against one
+   long batch; it must fail on 4.2's code. **Gate.**
+3. *`vector_expm1`* in the two CDFs. Only their rows may move.
+4. *#317*: `log r` from `log d1 + log x − log d2` wherever r is below the
+   normal range, not only where it is 0.
+5. *#315*: Pareto, Weibull, Beta, NegativeBinomial, Gumbel. Follow the
+   overflow-guard rule in AGENTS.md. A test per case.
+6. *#314, densities*: Gamma, Beta and those built on them. **Gate.**
+7. *#314, Student-t CDF* (up to 66 ulp): find the cause first. If it is not a
+   local fix, it leaves v3.0.0 and the issue says so.
+
+**Cost of item 2.** A batch of 1–8 then costs one full vector call. By the
+8-element time today: against one scalar call 3.9× in the median (+54 ns, at
+most +127); against four, +6 ns; against eight, 0.6×.
+
+**Done when** the guard passes on every tier Z can run; no gate row is worse
+without a reason written here; from 8 elements up no row is slower by more than
+1.05× but those item 6 slows by decision; CI is green. K, I and M repeat it in
+their 4.4 check.
+
+**Decided** [user, 2026-12-28]:
+1. *`MINIMIZE_LATENCY` keeps its scalar path* at up to 8 elements (4 on SSE2
+   and NEON). It joins FORCE_SCALAR as allowed to differ in the last bits; this
+   amends S4's decision. Document it in the parallel guide.
+2. *The densities switch to Stirling at min(a, b)·ln(max(a, b)) ≥ 16*, shape 8
+   for Gamma, in place of 20: at most about 15 ε near the mode. Accepted cost:
+   where it newly applies, Gamma PDF goes from about 1.5 to 4.5 ns per element
+   and Beta PDF from about 2.5 to 13. Lower was refused because the common small
+   shapes would pay too.
+3. *No spelled fusions and no discrete kernels in 4.3.* 4.2 made large-shape
+   Beta 1.15× faster, about what 4.1 cost it, and large-shape Gamma 1.04×.
+   Kernels for Poisson, Binomial and NegativeBinomial, which would win back 1.3×
+   at large counts, are v3.1.0 (#368); their costs must then be captured again.
 
 ### 4.4 check runbook [OPEN; programs to write on Z]
 
