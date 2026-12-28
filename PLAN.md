@@ -29,7 +29,7 @@ of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
-4.3 are in dev. Step 4.4 is on `v3/one-pass-batches`: items 1 and 2 done, item 3 next.
+4.3 are in dev. Step 4.4 is on `v3/one-pass-batches`: items 1 to 3 done; next, the machines' check.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -39,7 +39,7 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | waits for 4.4 | after Z | after Z | after Z | after Z |
+| 4.4 check ("4.4 check runbook") | **next**, once PR 372 is merged | after Z | after Z | after Z | after Z |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -286,8 +286,7 @@ in every tier's file.
 
 **Done when** bits match 4.1 on every tier; a portable build is within 1.05× of
 a native one on Z; no row is slower than 4.1 by more than 1.05×; CI is green.
-K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
-`scripts/sweep_ab.sh` for that.
+K, I and M compare bits and time it in their 4.4 check.
 
 **Decided** [user, 2026-12-27]:
 1. *Kernels are written once over the wrapper*, not by hand per tier: by hand
@@ -533,34 +532,109 @@ the suite pass; no row is over 1.05× slower on Z; the check is read.
    needs them, by the two limits in item 4.
 3. F1: no copy through the stack. The case is documented for callers.
 
-**State, 2026-12-28:** items 1 and 2 are done on Z, on
-`v3/one-pass-batches`; NEON has not run. Every converted row gained,
+**State, 2026-12-28:** items 1 to 3 are done on Z, on
+`v3/one-pass-batches`; the suite passes on NEON in CI (`macos-latest`). Every converted row gained,
 Gaussian LogPDF 2.4–4.3× (AVX2 1.7–3.2×); no bit moved on five x86 tiers; suites pass (native,
-GCC). Evidence: `docs/bench-evidence/2026-12-28-Z-one-pass/`. Next: item 3.
+GCC). Evidence: `docs/bench-evidence/2026-12-28-Z-one-pass/`. Item 3 measures
+F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `spacings`,
+in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
-### 4.4 check runbook [OPEN; programs to write on Z]
+### 4.4 check runbook [OPEN; programs written on Z, 2026-12-28; no machine has run]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
-shows what step 4.4 gains, and catches a loss before `src/` is frozen.
+shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
+whether blocks (F2) or a short first block (F9) are built. **It starts once PR 372
+is merged into dev with its CI green.** Until the machines have run, `src/` and
+`include/` do not change.
 
-**To write first, on Z**, and smoke there and under WSL2:
-- `pages` with all 32 spacings printed, not only the slowest, at 1,024 and
-  16,384 elements.
-- A run script that builds two commits, the last before 4.4 and the last of
-  4.4, and times them in turns: `pages`, `alias` (F9) and `blocking` (F2).
-- The slow-cell test (K; "K: two tests owed", probe runbook).
+| Machine | Bits (3) | Timing (5), estimate | 4.2 timing (6), estimate |
+|---|---|---|---|
+| **Z** | done, five tiers | 45 min | done in 4.2 |
+| **K**, **C** (optional) | `AVX2` | 70 min, slow-cell test included | 20 min |
+| **I** | `AVX` | 45 min | 20 min |
+| **M** | `NEON` | 45 min | 20 min |
+
+The times come from the cells' lengths, not from a run; the probes took up to
+2.7 times theirs. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
+run on macOS: a small fix to `scripts/step44_*.py` or `tools/bench/probes/` there is
+setup, not a finding, by the rules at the top of the "Probe runbook".
 
 1. **Prepare and update the branch** as in the "Probe runbook", steps 1 and 2.
-2. **Smoke**, then **run**. The commands come with the script.
-3. **Read.** The limits, set before any run:
-   - F2: no cell loses more than 10%, and K gains at 102,400 and 512,000.
-   - F9: output off a 32-byte boundary costs at most 1.10×.
-   - F1, if the copy was adopted: proposal 4's three limits.
-   - On K, the slow-cell test says how long a slow spell lasts. If it can fill a
-     0.25 s cell, settle longer cells or a better retake rule before step 5.
-4. **Record and push**: the evidence folder and your column in "Where each
-   machine stands". A limit not met is a finding: stop, and the user decides.
+   Check the start point: `git merge-base --is-ancestor e639c2f6 HEAD && echo ok`.
+2. **Do not run steps 3 and 5 at the same time**: step 3 builds and loads every core.
+3. **Compare bits** (K, I, M). Needs no quiet machine and no key. Two pairs: step
+   4.2, not yet compared on these machines, and step 4.4. Use the machine's tier from
+   the table. The second run includes the correctness suite, with 4.3's guards.
+
+   ```bash
+   scripts/sweep_ab.sh --old 1b5d45f8 --new 079dc1cc --isa AVX2 --skip-tests --out ~/libstats-bits-42
+   scripts/sweep_ab.sh --old ce9a9429 --new HEAD --isa AVX2 --out ~/libstats-bits-44
+   ```
+
+   Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
+   (Step 4.3 changed results on purpose, so no pair may span it.)
+4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
+   `RESULT: complete (smoke: no record)`. On Z write `python` for `python3`.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --out ~/libstats-step44-smoke --smoke
+   ```
+
+5. **Run**, and leave the machine alone until it ends. It builds the library at
+   `ce9a9429` and at the checkout, both with the checkout's probe, and times them in
+   turns, five passes behind the quiet gate.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --out ~/libstats-step44
+   ```
+
+   After an interruption or `RESULT: incomplete`, start again with a new `--out`.
+6. **Time step 4.2** (K, I, M), which was timed on Z only: against 4.1, no row
+   slower by more than 1.05×. Read the ratios: the report's own line flags 10%.
+   This spans 4.3 and 4.4 too; a slower row is traced before it is blamed on one.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --old 1b5d45f8 --only blocking,align --passes 3 --out ~/libstats-step42
+   ```
+
+7. **Read `results/report.md`** of each. The limits were set before any run:
+   - *New against old*: no cell loses more than 10%.
+   - *F2*: blocks are built only if they gain over 1.10× on K or I at 102,400 or
+     512,000 elements. The last column is an estimate without the cost of one public
+     call per block; a row over the limit in that column only goes to the user.
+   - *F9*: the short first block is built only if on K or I it brings a row from over
+     1.10× to 1.10× or less and costs no row more than 3%.
+   - *F1* has no limit any more: the library does not work around it. The 32 spacings
+     are for the record, and for K's owed test ("K: two tests owed").
+   - *Slow cells* (K, C): if a slow spell can fill a 0.25 s cell, settle longer cells
+     or a better retake rule before step 5.
+   - *Is the run steady?* As in the "Probe runbook", step 5: more than a tenth of a
+     mode's cells unsteady means repeat that mode with `--only` and a new `--out`.
+8. **Record and push**: the evidence folder, the row below and your column in "Where
+   each machine stands". A limit not met is a finding: stop, and the user decides.
+
+   ```bash
+   git pull --rebase
+   D=docs/bench-evidence/$(date +%F)-K-step44
+   mkdir -p $D/logs
+   cp ~/libstats-step44/results/{*.csv,machine.json,report.md} $D/
+   cp ~/libstats-step44/results/logs/{run,*_[0-9]}.txt $D/logs/
+   cp ~/libstats-step42/results/report.md $D/report-step42.md
+   cp ~/libstats-bits-42/summary.txt $D/bits-42.txt
+   cp ~/libstats-bits-44/summary.txt $D/bits-44.txt
+   # now fill in the row and the column in PLAN.md
+   git add $D PLAN.md
+   git commit -m "bench-evidence: step 4.4 check on K"
+   git push
+   ```
+
+   Z has no `step42` or `bits` files. Once the push is confirmed, `git worktree remove
+   --force` the `old` and `new` folders of both `~/libstats-bits-*`; the rest of the
+   work folders can go too.
+
+| Machine | Date | Commit | Bits 4.2, 4.4 | New against old: worst | F2: best gain | F9: cured, hurt | 4.2: worst | Slow cells |
+|---|---|---|---|---|---|---|---|---|
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 
