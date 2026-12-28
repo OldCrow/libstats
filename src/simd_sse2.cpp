@@ -174,7 +174,13 @@ void VectorOps::vector_exp_sse2(const double* values, double* results, std::size
     const __m128d ln2_inv = _mm_set1_pd(1.4426950408889634073599246810019);
     const __m128d ln2_hi = _mm_set1_pd(0.693147180369123816490e+00);
     const __m128d ln2_lo = _mm_set1_pd(1.90821492927058770002e-10);
-    const __m128d exp_max = _mm_set1_pd(709.782712893383996732223);
+    // No edge is patched afterwards: a blend with a constant compiles to a masked load, which
+    // runs about 12x slower for as long as the constant's page is unmapped
+    // (docs/PERFORMANCE_MEASUREMENT_AUDIT.md, M1). Instead, exp_max lies just past the last x
+    // whose exp is finite (709.7827128933840), so that every x above that, +inf included,
+    // overflows to +inf in the 2^n scaling. _mm_min_pd and _mm_max_pd return their second
+    // operand when either is NaN, so with x second a NaN passes through.
+    const __m128d exp_max = _mm_set1_pd(710.0);
     // exp_min sits below the true underflow-to-zero threshold (exp(x) rounds to 0
     // for x < -745.1332...), so clamped lanes still produce 0 via the two-step 2^n
     // scaling below. The old -708.0 clamp pinned every x < -708 to ~3.3e-308
@@ -182,7 +188,6 @@ void VectorOps::vector_exp_sse2(const double* values, double* results, std::size
     const __m128d exp_min = _mm_set1_pd(-746.0);
     const __m128d half = _mm_set1_pd(0.5);
     const __m128d one = _mm_set1_pd(1.0);
-    const __m128d pos_inf = _mm_set1_pd(std::numeric_limits<double>::infinity());
     // Magic-number rounding constant: 2^52 + 2^51 = 6755399441055744; adding it to x
     // rounds x (as double) to integer in the binade [2^51, 2^52], then subtracting it back
     // yields round(x) without SSE4.1 _mm_round_pd.
@@ -203,9 +208,8 @@ void VectorOps::vector_exp_sse2(const double* values, double* results, std::size
     const std::size_t simd_end = (size / W) * W;
 
     for (std::size_t i = 0; i < simd_end; i += W) {
-        __m128d x_orig = _mm_loadu_pd(&values[i]);
-        __m128d x = _mm_min_pd(x_orig, exp_max);
-        x = _mm_max_pd(x, exp_min);
+        __m128d x = _mm_min_pd(exp_max, _mm_loadu_pd(&values[i]));
+        x = _mm_max_pd(exp_min, x);
 
         // Range reduction: n = round(x / ln2) via magic-number trick
         __m128d n_float = _mm_add_pd(_mm_mul_pd(x, ln2_inv), magic);
@@ -252,12 +256,6 @@ void VectorOps::vector_exp_sse2(const double* values, double* results, std::size
         __m128d scale2 = _mm_castsi128_pd(e2);
 
         __m128d result = _mm_mul_pd(_mm_mul_pd(poly, scale1), scale2);
-        // Match std::exp at the non-finite/overflow edges (SSE2 has no blendv):
-        // x > exp_max (incl. +inf) -> +inf, NaN -> NaN. Underflow/-inf already
-        // flush to +0 via exp_min + two-step scaling. Keeps the SIMD body
-        // consistent with the scalar remainder loop below (std::exp).
-        result = SSE2_BLEND(_mm_cmpgt_pd(x_orig, exp_max), pos_inf, result);
-        result = SSE2_BLEND(_mm_cmpunord_pd(x_orig, x_orig), x_orig, result);
         _mm_storeu_pd(&results[i], result);
     }
 
@@ -295,11 +293,6 @@ void VectorOps::vector_log_sse2(const double* values, double* results, std::size
 
     for (std::size_t i = 0; i < simd_end; i += W) {
         __m128d x = _mm_loadu_pd(&values[i]);
-
-        // Special-case detection (on the original, unscaled x)
-        __m128d is_zero = _mm_cmpeq_pd(x, zero);
-        __m128d is_negative = _mm_cmplt_pd(x, zero);
-        __m128d is_inf = _mm_cmpeq_pd(x, pos_inf);
 
         // Scale subnormal inputs by 2^54 before bit-level exponent/mantissa
         // extraction below: subnormals have no implicit leading mantissa bit, so
@@ -358,11 +351,16 @@ void VectorOps::vector_log_sse2(const double* values, double* results, std::size
         __m128d result = _mm_add_pd(_mm_mul_pd(e, ln2_hi), log_m);
         result = _mm_add_pd(result, _mm_mul_pd(e, ln2_lo));
 
-        // Special-case overrides
-        result = SSE2_BLEND(is_zero, neg_inf, result);
-        result = SSE2_BLEND(is_inf, pos_inf, result);
-        result = SSE2_BLEND(is_negative, nan_val, result);
-        result = SSE2_BLEND(_mm_cmpunord_pd(x, x), x, result);
+        // Special cases (x not in (0, +inf)) behind a branch: with AVX-512VL enabled the
+        // blends compile to masked loads of their constants, which are slow while the
+        // constants' page is unmapped (docs/PERFORMANCE_MEASUREMENT_AUDIT.md, M1).
+        const __m128d ordinary = _mm_and_pd(_mm_cmpgt_pd(x, zero), _mm_cmplt_pd(x, pos_inf));
+        if (_mm_movemask_pd(ordinary) != 3) [[unlikely]] {
+            result = SSE2_BLEND(_mm_cmpeq_pd(x, zero), neg_inf, result);
+            result = SSE2_BLEND(_mm_cmpeq_pd(x, pos_inf), pos_inf, result);
+            result = SSE2_BLEND(_mm_cmplt_pd(x, zero), nan_val, result);
+            result = SSE2_BLEND(_mm_cmpunord_pd(x, x), x, result);
+        }
 
         _mm_storeu_pd(&results[i], result);
     }

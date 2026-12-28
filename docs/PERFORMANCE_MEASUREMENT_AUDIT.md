@@ -74,7 +74,14 @@ changed.
   relink can expose it. **It did, 2026-12-27:** Gaussian PDF took 10.4 ns for
   0.90 in a fresh process, through `exp`
   (`docs/bench-evidence/2026-12-27-Z-fp-contraction/`).
-- **Fix (the user's decision; no result changes).** Test once whether any lane
+- **Fixed 2026-12-28**, with no result changed, and without the branch proposed
+  below. AVX-512 `exp` clamps its input, so the ordinary path gives the edge
+  values; `log` settles all four with one `vfixupimmpd`. SSE2 `log` keeps its
+  blends behind a branch. `exp` in a fresh process: 10.4 → 0.59 ns. The
+  distributions' own masked loads went with their loops: `src/batch_kernels.h`
+  takes edge values as parameters. `test_no_masked_constants` fails on the old
+  object with the three loads above.
+- **Fix as first proposed.** Test once whether any lane
   is special and skip the block, as corvus v1.2.1 does. Do the same in `exp`
   and the SSE2 kernels. Then look at the distributions' own masked loads of
   -inf (Exponential, Uniform, HalfNormal, TruncatedNormal, Discrete, Gumbel,
@@ -273,7 +280,8 @@ F1 and F2, and `exp`'s underflow path. The kernels with parameters
 
 Before the recapture ("Way ahead", steps 3 and 4):
 
-- [ ] M1: branch around the rare constants; add the trim guard [library; user's decision]
+- [x] M1: no kernel loads a constant under a mask; the guard reads the object file
+  (`test_no_masked_constants`), not a trimmed process
 - [x] M2: draw Gaussian inputs from N(0,1)
 - [x] M3: fresh inputs at every size (F8's charging is still a step 3 decision)
 - [x] M5: retake and flag PARALLEL cells; compare rows from medians and minima
