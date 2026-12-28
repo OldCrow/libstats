@@ -29,7 +29,7 @@ of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
-4.3 are in dev. Step 4.4 is on `v3/one-pass-batches`: items 1 to 3 done; next, the machines' check.
+4.3 and items 1 to 3 of step 4.4 are in dev; next, the machines' 4.4 check.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -39,7 +39,7 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | **next**, once PR 372 is merged | after Z | after Z | after Z | after Z |
+| 4.4 check ("4.4 check runbook") | **next**, on the user's GO | after Z | after Z | after Z | after Z |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -532,8 +532,8 @@ the suite pass; no row is over 1.05× slower on Z; the check is read.
    needs them, by the two limits in item 4.
 3. F1: no copy through the stack. The case is documented for callers.
 
-**State, 2026-12-28:** items 1 to 3 are done on Z, on
-`v3/one-pass-batches`; the suite passes on NEON in CI (`macos-latest`). Every converted row gained,
+**State, 2026-12-28:** items 1 to 3 are done on Z and in dev
+(#372, `d4edd9c9`); the suite passes on NEON in CI. Every converted row gained,
 Gaussian LogPDF 2.4–4.3× (AVX2 1.7–3.2×); no bit moved on five x86 tiers; suites pass (native,
 GCC). Evidence: `docs/bench-evidence/2026-12-28-Z-one-pass/`. Item 3 measures
 F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `spacings`,
@@ -544,8 +544,8 @@ Gaussian LogPDF's dispatch cost is stale until step 5.
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
 shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
-whether blocks (F2) or a short first block (F9) are built. **It starts once PR 372
-is merged into dev with its CI green.** Until the machines have run, `src/` and
+whether blocks (F2) or a short first block (F9) are built. **It can start: PR 372
+is merged into dev (`d4edd9c9`), its CI green.** Until the machines have run, `src/` and
 `include/` do not change.
 
 | Machine | Bits (3) | Timing (5), estimate | 4.2 timing (6), estimate |
