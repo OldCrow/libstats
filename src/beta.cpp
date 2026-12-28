@@ -1,5 +1,6 @@
 #include "libstats/distributions/beta.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
@@ -312,18 +313,15 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
         const double* xb = x + start;
         double* ob = out + start;
         arch::simd::VectorOps::vector_log(xb, log_x, n);
-        for (std::size_t i = 0; i < n; ++i)
-            log_1mx[i] = -xb[i];
+        arch::simd::VectorOps::scalar_multiply(xb, detail::NEG_ONE, log_1mx, n);
         arch::simd::VectorOps::vector_log1p(log_1mx, log_1mx, n);
-        for (std::size_t i = 0; i < n; ++i)
-            ob[i] = a * detail::log1pmx_series((xb[i] - x0) / x0) +
-                    b * detail::log1pmx_series((x0 - xb[i]) / one_minus_x0);
+        const bool all_near = detail::batchKernels().beta_series(xb, ob, n, a, b, x0, one_minus_x0);
         // Beyond the series, log(1 + u) and log(1 + v) from x itself, as log_beta_prefactor
         // forms them (the rounded u, v ≈ −1 have lost x, or 1 − x). Gathered first, as in Gamma's
         // batch: a guarded log in one loop is called for every
         // lane (log is pure on Darwin, so the compiler hoists it), 2x the batch at Beta(25, 25).
         std::size_t n_far = 0;
-        for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; !all_near && i < n; ++i) {
             const double u = (xb[i] - x0) / x0;
             const double v = (x0 - xb[i]) / one_minus_x0;
             if (std::fabs(u) >= detail::LOG1PMX_SERIES_LIMIT ||
@@ -342,8 +340,7 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
                                   : (std::log1p(-xb[i]) - log_one_minus_x0) - v;
             ob[i] = a * lu + b * lv;
         }
-        for (std::size_t i = 0; i < n; ++i)
-            ob[i] = ob[i] + shape_constant - log_x[i] - log_1mx[i];
+        detail::batchKernels().beta_finish(ob, log_x, log_1mx, ob, n, shape_constant);
     }
 }
 
@@ -995,13 +992,13 @@ void BetaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doubl
     // PDF: exponentiate
     arch::simd::VectorOps::vector_exp(results, results, count);
 
-    // Fixup: x <= 0 or x >= 1 (NaN/Inf from log(0) or log of negative)
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= 0.0 || values[i] >= 1.0) {
-            results[i] = std::exp(
-                betaLogDensityOutside(values[i], log_norm_const, alpha_minus_one, beta_minus_one));
-        }
-    }
+    // At 0 and 1, the limits by shape; NaN goes through the formula.
+    const double at_0 = std::exp(betaLogDensityOutside(detail::ZERO_DOUBLE, log_norm_const,
+                                                       alpha_minus_one, beta_minus_one));
+    const double at_1 = std::exp(
+        betaLogDensityOutside(detail::ONE, log_norm_const, alpha_minus_one, beta_minus_one));
+    detail::batchKernels().settle_ends(results, values, results, count, at_0, at_1,
+                                       {detail::ZERO_DOUBLE, detail::ONE, detail::ZERO_DOUBLE});
 }
 
 void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, double* results,
@@ -1052,13 +1049,14 @@ void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, do
         });
     }
 
-    // Fixup: x <= 0 or x >= 1
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= 0.0 || values[i] >= 1.0) {
-            results[i] =
-                betaLogDensityOutside(values[i], log_norm_const, alpha_minus_one, beta_minus_one);
-        }
-    }
+    // At 0 and 1, the limits by shape; NaN goes through the formula.
+    const double at_0 =
+        betaLogDensityOutside(detail::ZERO_DOUBLE, log_norm_const, alpha_minus_one, beta_minus_one);
+    const double at_1 =
+        betaLogDensityOutside(detail::ONE, log_norm_const, alpha_minus_one, beta_minus_one);
+    detail::batchKernels().settle_ends(
+        results, values, results, count, at_0, at_1,
+        {detail::ZERO_DOUBLE, detail::ONE, detail::NEGATIVE_INFINITY});
 }
 
 void BetaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* values,
@@ -1067,12 +1065,9 @@ void BetaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* val
                                                                double beta) const noexcept {
     // Clamp x into [0, 1] (NaN passes through), then corvus evaluates
     // I_x(alpha, beta) in place: I_0 = 0 and I_1 = 1 are its specials.
-    for (std::size_t i = 0; i < count; ++i) {
-        const double x = values[i];
-        results[i] = (x <= detail::ZERO_DOUBLE) ? detail::ZERO_DOUBLE
-                     : (x >= detail::ONE)       ? detail::ONE
-                                                : x;
-    }
+    detail::batchKernels().linear_cdf(values, results, count, detail::ZERO_DOUBLE, detail::ONE,
+                                      std::numeric_limits<double>::denorm_min(), detail::ONE,
+                                      detail::ONE);
     detail::vector_beta_i(std::span<const double>{results, count}, alpha, beta,
                           std::span<double>{results, count});
 }
