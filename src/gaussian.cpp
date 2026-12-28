@@ -1,5 +1,6 @@
 #include "libstats/distributions/gaussian.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"         // CPU feature queries (lightweight)
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/common/platform_constants_fwd.h"    // Parallel thresholds (lightweight)
@@ -951,86 +952,43 @@ void GaussianDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
                                                          double norm_constant,
                                                          double neg_half_inv_var,
                                                          bool is_standard_normal) const noexcept {
-    // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
-
-    if (is_standard_normal) {
-        // Standard normal: exp(-0.5 * x²) / sqrt(2π)
-        // Step 1: results = x²
-        arch::simd::VectorOps::vector_multiply(values, values, results, count);
-        // Step 2: results = -0.5 * x²
-        arch::simd::VectorOps::scalar_multiply(results, detail::NEG_HALF, results, count);
-        // Step 3: results = exp(-0.5 * x²)
-        arch::simd::VectorOps::vector_exp(results, results, count);
-        // Step 4: results = exp(-0.5 * x²) / sqrt(2π)
-        arch::simd::VectorOps::scalar_multiply(results, detail::INV_SQRT_2PI, results, count);
-    } else {
-        // General case: exp(-0.5 * ((x-μ)/σ)²) / (σ√(2π))
-        // Step 1: results = x - μ (difference from mean)
-        arch::simd::VectorOps::scalar_add(values, -mean, results, count);
-        // Step 2: results = (x - μ)²
-        arch::simd::VectorOps::vector_multiply(results, results, results, count);
-        // Step 3: results = -0.5 * (x - μ)² / σ²
-        arch::simd::VectorOps::scalar_multiply(results, neg_half_inv_var, results, count);
-        // Step 4: results = exp(-0.5 * (x - μ)² / σ²)
-        arch::simd::VectorOps::vector_exp(results, results, count);
-        // Step 5: results = exp(-0.5 * (x - μ)² / σ²) / (σ√(2π))
-        arch::simd::VectorOps::scalar_multiply(results, norm_constant, results, count);
-    }
+    // exp(c·(x − μ)²)·n. The standard normal's shift of −0 changes nothing.
+    const double shift = is_standard_normal ? -detail::ZERO_DOUBLE : -mean;
+    const double c = is_standard_normal ? detail::NEG_HALF : neg_half_inv_var;
+    const double n = is_standard_normal ? detail::INV_SQRT_2PI : norm_constant;
+    detail::batchKernels().shift_square_affine(values, results, count, shift, c,
+                                               -detail::ZERO_DOUBLE);
+    arch::simd::VectorOps::vector_exp(results, results, count);
+    arch::simd::VectorOps::scalar_multiply(results, n, results, count);
 }
 
 void GaussianDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mean, double log_std,
     double neg_half_inv_var, bool is_standard_normal) const noexcept {
-    // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
-
+    // −½·ln(2π) − ln(σ) + c·(x − μ)², in one pass over the output: four passes cost 2–4× as much.
     if (is_standard_normal) {
-        // Standard normal: -0.5 * ln(2π) - 0.5 * x²
-        // Step 1: results = x²
-        arch::simd::VectorOps::vector_multiply(values, values, results, count);
-        // Step 2: results = -0.5 * x²
-        arch::simd::VectorOps::scalar_multiply(results, detail::NEG_HALF, results, count);
-        // Step 3: results = -0.5 * ln(2π) - 0.5 * x²
-        arch::simd::VectorOps::scalar_add(results, detail::NEG_HALF_LN_2PI, results, count);
+        detail::batchKernels().shift_square_affine(values, results, count, -detail::ZERO_DOUBLE,
+                                                   detail::NEG_HALF, detail::NEG_HALF_LN_2PI);
     } else {
-        // General case: -0.5 * ln(2π) - ln(σ) - 0.5 * ((x-μ)/σ)²
-        // Step 1: results = x - μ (difference from mean)
-        arch::simd::VectorOps::scalar_add(values, -mean, results, count);
-        // Step 2: results = (x - μ)²
-        arch::simd::VectorOps::vector_multiply(results, results, results, count);
-        // Step 3: results = -0.5 * (x - μ)² / σ²
-        arch::simd::VectorOps::scalar_multiply(results, neg_half_inv_var, results, count);
-        // Step 4: results = -0.5 * ln(2π) - ln(σ) - 0.5 * (x - μ)² / σ²
-        const double log_norm_constant = detail::NEG_HALF_LN_2PI - log_std;
-        arch::simd::VectorOps::scalar_add(results, log_norm_constant, results, count);
+        detail::batchKernels().shift_square_affine(values, results, count, -mean, neg_half_inv_var,
+                                                   detail::NEG_HALF_LN_2PI - log_std);
     }
 }
 
 void GaussianDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mean, double sigma_sqrt2,
     bool is_standard_normal) const noexcept {
-    // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
-
+    // w = (x − μ)/(σ√2)
     if (is_standard_normal) {
-        // Standard normal case: normalized = values * INV_SQRT_2
-        // Step 1: results = values * INV_SQRT_2 (normalized values)
         arch::simd::VectorOps::scalar_multiply(values, detail::INV_SQRT_2, results, count);
     } else {
-        // General case: normalized = (values - mean) / sigma_sqrt2
-        // Step 1: results = values - mean
-        arch::simd::VectorOps::scalar_add(values, -mean, results, count);
-        // Step 2: results = (values - mean) / sigma_sqrt2
-        const double reciprocal_sigma_sqrt2 = detail::ONE / sigma_sqrt2;
-        arch::simd::VectorOps::scalar_multiply(results, reciprocal_sigma_sqrt2, results, count);
+        detail::batchKernels().shift_scale(values, values, results, count, -mean,
+                                           detail::ONE / sigma_sqrt2, detail::kAnywhere);
     }
-
-    // vector_erf is in-place safe: AVX loads each chunk before storing it,
-    // and the SSE2/scalar fallback uses std::erf element-by-element.
-    // No temporary allocation needed.
     arch::simd::VectorOps::vector_erf(results, results, count);
-
-    // Final: results = 0.5 * (1 + erf(normalized))
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-    arch::simd::VectorOps::scalar_multiply(results, detail::HALF, results, count);
+    // ½·(1 + erf(w))
+    detail::batchKernels().shift_scale(results, values, results, count, detail::ONE, detail::HALF,
+                                       detail::kAnywhere);
 
     // Per-lane tail fixup (#49 pattern): no vectorized erfc exists yet (see
     // src/lognormal.cpp's identical fixup for the full rationale and the

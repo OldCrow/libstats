@@ -59,6 +59,11 @@ These are part of the normal development workflow and are expected to be used re
   and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".
 - `probe_analyze.py` — turns one machine's probe results into a report with a
   verdict per probe; `probe_run.py` calls it.
+- `step44_run.py` — builds the library at two commits, each with this checkout's
+  probe, and times them in turns; on K and C it also runs the slow-cell test. Linux,
+  macOS and Windows; `--smoke` checks the plumbing. `PLAN.md`, "4.4 check runbook".
+- `step44_analyze.py` — turns that run into a report held to the plan's limits;
+  `step44_run.py` calls it.
 - `PROFILING_METHOD.md` — the binding threshold-measurement method doc.
 - `gen_neon_erf_table.py` — regenerates `src/neon_erf_data.inc`, the
   1537-entry precomputed erf table used by `vector_erf_neon`. Re-run if the

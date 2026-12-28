@@ -934,16 +934,13 @@ std::istream& operator>>(std::istream& is, BetaDistribution& dist) {
 // vector_log for log(x), betaLog1mx for log(1-x), + one aligned temp.
 // Scalar fixup for x <= 0 or x >= 1 (delegates to single-value method).
 //
-// LogPDF (7 steps):
-//   Step 1: temp    = log(x)                  [vector_log(values, temp)]
-//   Step 2: temp    = (α-1)*log(x)             [scalar_multiply]
-//   Steps 3-4: results = log(1-x)              [betaLog1mx: 1-x and vector_log up to
-//                                               |β-1| = 16, vector_log1p(-x) beyond]
-//   Step 5: results = (β-1)*log(1-x)           [scalar_multiply]
-//   Step 6: results = (α-1)log(x)+(β-1)log(1-x) [vector_add(temp, results)]
-//   Step 7: results += log_norm_const          [scalar_add]
+// LogPDF:
+//   temp    = log(x)                                     [vector_log]
+//   results = log(1-x)                                   [betaLog1mx: 1-x and vector_log up to
+//                                                         |β-1| = 16, vector_log1p(-x) beyond]
+//   results = ((α-1)·temp + (β-1)·results) + log_norm    [weighted_sum]
 //
-// PDF: steps 1-7 then vector_exp.
+// PDF: the same, then vector_exp.
 // CDF architecture: detail::beta_i (regularized incomplete beta) is evaluated
 //   per element via a continued-fraction algorithm. The convergence rate varies
 //   with (x, alpha, beta): some inputs converge in a few iterations, others
@@ -965,9 +962,9 @@ namespace {
 void betaLog1mx(const double* values, double* results, std::size_t count,
                 double beta_minus_one) noexcept {
     if (std::fabs(beta_minus_one) <= 16.0) {
-        arch::simd::VectorOps::scalar_add(values, -detail::ONE, results, count);        // x-1
-        arch::simd::VectorOps::scalar_multiply(results, -detail::ONE, results, count);  // 1-x
-        arch::simd::VectorOps::vector_log(results, results, count);                     // log(1-x)
+        detail::batchKernels().shift_scale(values, values, results, count, -detail::ONE,
+                                           -detail::ONE, detail::kAnywhere);  // 1-x
+        arch::simd::VectorOps::vector_log(results, results, count);           // log(1-x)
     } else {
         arch::simd::VectorOps::scalar_multiply(values, -detail::ONE, results, count);  // -x
         arch::simd::VectorOps::vector_log1p(results, results, count);                  // log1p(-x)
@@ -993,19 +990,11 @@ void BetaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doubl
             const double* v = values + off;
             double* r = results + off;
 
-            // Step 1-2: temp = (α-1)*log(x)
+            // ((α−1)·log(x) + (β−1)·log(1−x)) + log_norm_const
             arch::simd::VectorOps::vector_log(v, temp, n);
-            arch::simd::VectorOps::scalar_multiply(temp, alpha_minus_one, temp, n);
-
-            // Step 3-6: results = (β-1)*log(1-x)
             betaLog1mx(v, r, n, beta_minus_one);
-            arch::simd::VectorOps::scalar_multiply(r, beta_minus_one, r, n);
-
-            // Step 7: results = (α-1)*log(x) + (β-1)*log(1-x)
-            arch::simd::VectorOps::vector_add(temp, r, r, n);
-
-            // Step 8: results += log_norm_const
-            arch::simd::VectorOps::scalar_add(r, log_norm_const, r, n);
+            detail::batchKernels().weighted_sum(temp, r, r, n, alpha_minus_one, beta_minus_one,
+                                                log_norm_const);
         });
     }
 
@@ -1039,17 +1028,11 @@ void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, do
             const double* v = values + off;
             double* r = results + off;
 
-            // Step 1-2: temp = (α-1)*log(x)
+            // ((α−1)·log(x) + (β−1)·log(1−x)) + log_norm_const
             arch::simd::VectorOps::vector_log(v, temp, n);
-            arch::simd::VectorOps::scalar_multiply(temp, alpha_minus_one, temp, n);
-
-            // Step 3-6: results = (β-1)*log(1-x)
             betaLog1mx(v, r, n, beta_minus_one);
-            arch::simd::VectorOps::scalar_multiply(r, beta_minus_one, r, n);
-
-            // Step 7-8: full LogPDF
-            arch::simd::VectorOps::vector_add(temp, r, r, n);
-            arch::simd::VectorOps::scalar_add(r, log_norm_const, r, n);
+            detail::batchKernels().weighted_sum(temp, r, r, n, alpha_minus_one, beta_minus_one,
+                                                log_norm_const);
         });
     }
 

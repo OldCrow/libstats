@@ -241,9 +241,8 @@ PDF/LogPDF evaluate log f = −2κ·sin²(t/2) − log(2π·I₀(κ)·e^−κ), 
 without the κ·cos t − log I₀(κ) cancellation. The scaled normaliser
 I₀(κ)·e^−κ comes from a trapezoid rule on its periodic integral up to κ = 1000
 and from the Hankel series above (`src/von_mises.cpp`, `updateCacheUnsafe`).
-The batch kernel is `scalar_add(−μ)`, `scalar_multiply(½)`, `vector_sin`,
-`vector_multiply` (square), `scalar_multiply(−2κ)`,
-`scalar_add(−log scaled normaliser)`. The Bessel helpers in `bessel.h` still
+The batch kernel is `shift_scale(−μ, ½)`, `vector_sin`, then
+`square_affine(−2κ, −log scaled normaliser)`. The Bessel helpers in `bessel.h` still
 serve the circular moments. Per-ISA figures are in the generated blocks of
 `docs/ACCURACY_CHARACTERIZATION.md`; the AVX-512, AVX2 and NEON blocks give
 identical von Mises rows (pdf max_rel 1.724e-12, logpdf 7.312e-15).

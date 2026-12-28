@@ -68,6 +68,11 @@ Fields: **Where**, **Mechanism**, **Affects**, **Change**, **Tables**
 
 ### F1. A caller's input and output can alias at 4 KiB and the library does nothing about it
 
+**Closed by documentation** [user, 2026-12-28]: a copy through the stack failed
+its test on Z (`docs/bench-evidence/2026-12-28-Z-one-pass/`). Callers are told
+in `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`, "Where the output lies relative
+to the input".
+
 - **Where.** Every first pass that reads `values` and writes `results`:
   e.g. `src/laplace.cpp:604`, `src/gaussian.cpp:954-1100`,
   `src/exponential.cpp:790-870`, the in-file loops of

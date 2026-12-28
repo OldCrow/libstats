@@ -23,6 +23,12 @@
 //                  its output between batches (F8)?
 //   params    #353 Per-element VECTORIZED cost across parameters, against the parameters and
 //                  inputs the dispatch tables are derived from.
+//   spacings  4.4  Every one of 32 page spacings timed by itself, where pages keeps the slowest: is
+//                  the same spacing slow in each pass? On the system's own page size.
+//   align     4.4  What does an output 8 or 16 bytes off a 32-byte boundary cost, and does a short
+//                  first call, after which the output is aligned, win it back (F9)?
+//   slowcells 4.4  How long does a slow spell last on K? One bare loop, timed without a break
+//                  and in cells of 0.12, 0.25 and 0.4 s, on one pair of buffers and on fresh ones.
 //   self-test      Checks the probe itself: every variant of a loop returns the same bits, and
 //                  buffers land where the mode says. Times nothing.
 //
@@ -61,6 +67,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -77,6 +84,10 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#ifndef _WIN32
+    #include <unistd.h>
+#endif
 
 namespace {
 
@@ -438,6 +449,160 @@ void runBlocking(Probe& p) {
         }
 }
 
+std::size_t systemPage() {
+#ifdef _WIN32
+    SYSTEM_INFO info;
+    GetSystemInfo(&info);
+    return info.dwPageSize;
+#else
+    return static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
+#endif
+}
+
+void runSpacings(Probe& p) {
+    const auto budget = shortBudget(0.12);
+    const std::size_t page = systemPage();
+    for (const std::size_t n : {std::size_t{1024}, std::size_t{16384}})
+        for (const auto& [c, op] : {std::pair{gaussian(), "LogPDF"}, std::pair{laplace(), "LogPDF"},
+                                    std::pair{uniform(), "CDF"}}) {
+            const std::size_t bytes = n * sizeof(double);
+            const std::size_t first_out = (bytes + page - 1) / page * page + page;
+            // One block for every gap and spacing, so that they differ in nothing else. The input
+            // starts a system page.
+            const auto b = std::make_shared<Buffers>(
+                (first_out + (PageSweep::kSpacings + 2) * page + bytes + page) / sizeof(double), 0,
+                0);
+            const auto at = reinterpret_cast<std::uintptr_t>(b->in().data());
+            double* const in = b->in().data() + (page - at % page) % page / sizeof(double);
+            std::mt19937 gen(42);
+            fillFromQuantiles(c, {in, n}, gen);
+            const auto f = c.op(op);
+            for (const std::size_t gap : {std::size_t{32}, std::size_t{64}, std::size_t{96},
+                                          std::size_t{128}, kPage / 2 + 64}) {
+                std::vector<Probe::Arm> arms;
+                for (std::size_t s = 0; s < PageSweep::kSpacings; ++s) {
+                    double* const out = in + (first_out + s * page + gap) / sizeof(double);
+                    arms.push_back({"library", static_cast<long>(s), [b, f, in, out, n, budget] {
+                                        return bench_timing::timeCell(
+                                            [&] { f({in, n}, {out, n}, kVectorized); }, budget);
+                                    }});
+                }
+                p.compare(c.name, "gap" + std::to_string(gap), op, n, std::move(arms));
+            }
+        }
+}
+
+/// Elements before the first 32-byte boundary at or after p.
+std::size_t alignedHead(const double* p) {
+    return (32 - reinterpret_cast<std::uintptr_t>(p) % 32) % 32 / sizeof(double);
+}
+
+void runAlign(Probe& p) {
+    const auto budget = shortBudget(0.4);
+    const std::vector<std::pair<Case, std::string>> cases = {
+        {gaussian(), "PDF"},
+        {gaussian(), "LogPDF"},
+        {gaussian(), "CDF"},
+        {exponential(), "PDF"},
+        {exponential(), "LogPDF"},
+        {laplace(), "LogPDF"},
+        {uniform(), "PDF"},
+        {uniform(), "CDF"},
+        {lognormal(), "LogPDF"},
+        {makeCase("HalfNormal", "1.7", stats::HalfNormalDistribution::create(1.7)), "LogPDF"},
+        {makeCase("Logistic", "0.4;1.3", stats::LogisticDistribution::create(0.4, 1.3)), "LogPDF"},
+        {makeCase("StudentT", "5", stats::StudentTDistribution::create(5.0)), "LogPDF"},
+    };
+    for (const auto& [c, op] : cases)
+        for (const std::size_t n : {std::size_t{4096}, std::size_t{16384}, std::size_t{102400}}) {
+            const auto f = c.op(op);
+            std::vector<Probe::Arm> arms;
+            for (const long off : {0L, 8L, 16L}) {
+                const auto b =
+                    std::make_shared<Buffers>(n, 0, kPage / 2 + static_cast<std::size_t>(off));
+                std::mt19937 gen(42);
+                fillFromQuantiles(c, b->in(), gen);
+                arms.push_back({"whole", off, [b, f, budget] {
+                                    return bench_timing::timeCell(
+                                        [&] { f(b->in(), b->out(), kVectorized); }, budget);
+                                }});
+                if (off == 0)
+                    continue;
+                arms.push_back({"head", off, [b, f, budget] {
+                                    return bench_timing::timeCell(
+                                        [&] {
+                                            const std::size_t h = alignedHead(b->out().data());
+                                            f(b->in().first(h), b->out().first(h), kVectorized);
+                                            f(b->in().subspan(h), b->out().subspan(h), kVectorized);
+                                        },
+                                        budget);
+                                }});
+            }
+            p.compare(c.name, c.params, op, n, std::move(arms));
+        }
+}
+
+/// Rows of "trace": one block of about 1 ms each; x is its start in microseconds from the row
+/// group's start. Rows of "fixed" and "fresh": one cell each; x is its start in milliseconds.
+void runSlowCells(Probe& p) {
+    using Clock = std::chrono::steady_clock;
+    constexpr std::size_t n = 1024;
+    // 1 by default; a smoke run's shorter cells shrink everything alike.
+    const double scale = bench_timing::cellBudgetFromEnv().timed_s / 0.25;
+    const probe::Loops* const l = supportedLoops().back();
+    const std::string name = std::string("loop-") + l->tier;
+    const auto since = [](Clock::time_point t) {
+        return std::chrono::duration<double>(Clock::now() - t).count();
+    };
+    const auto fresh = [&] {
+        auto b = std::make_shared<Buffers>(n, 0, kPage / 2);
+        std::iota(b->in().begin(), b->in().end(), 0.0);
+        return b;
+    };
+    const auto fixed = fresh();
+    const auto call = [&](const Buffers& b) { l->forward(b.in().data(), b.out().data(), n); };
+
+    const auto warm = Clock::now();
+    while (since(warm) < 0.5 * scale)
+        call(*fixed);
+    std::size_t calls = 1;
+    for (double took = 0.0; took < 0.001;) {
+        calls *= 2;
+        const auto t = Clock::now();
+        for (std::size_t i = 0; i < calls; ++i)
+            call(*fixed);
+        took = since(t);
+    }
+    struct Block {
+        double at, ns;
+    };
+    std::vector<Block> trace;
+    trace.reserve(200000);
+    for (const auto start = Clock::now(); since(start) < 60.0 * scale;) {
+        const double at = since(start);
+        for (std::size_t i = 0; i < calls; ++i)
+            call(*fixed);
+        trace.push_back({at, (since(start) - at) * 1e9 / static_cast<double>(calls)});
+    }
+    for (const Block& b : trace)
+        std::printf("slowcells,%s,block,add,%zu,trace,%.0f,%.5f,%.5f,0,0\n", name.c_str(), n,
+                    b.at * 1e6, b.ns / n, b.ns / n);
+
+    for (const double seconds : {0.12, 0.25, 0.4})
+        for (const bool renew : {false, true}) {
+            bench_timing::CellBudget budget;
+            budget.warmup_s = 0.0;
+            budget.timed_s = seconds * scale;
+            for (const auto start = Clock::now(); since(start) < 30.0 * scale;) {
+                const auto b = renew ? fresh() : fixed;
+                const long at = std::lround(since(start) * 1e3);
+                p.compare(name, "cell" + std::to_string(std::lround(seconds * 1000)), "add", n,
+                          {{renew ? "fresh" : "fixed", at,
+                            [&] { return bench_timing::timeCell([&] { call(*b); }, budget); }}});
+            }
+        }
+}
+
 /// 32 inputs of 1,024 elements, used in turn, so that the branch predictor cannot learn one.
 struct FixupInputs {
     static constexpr std::size_t kN = 1024;
@@ -781,6 +946,15 @@ int selfTest() {
                   tier + ": edge variants agree bit for bit, " + kind);
         }
     }
+    bool heads = true;
+    for (const std::size_t off :
+         {std::size_t{0}, std::size_t{8}, std::size_t{16}, std::size_t{24}}) {
+        const Buffers b(n, 0, kPage / 2 + off);
+        const std::size_t h = alignedHead(b.out().data());
+        heads = heads && h == (32 - off) % 32 / sizeof(double) &&
+                reinterpret_cast<std::uintptr_t>(b.out().data() + h) % 32 == 0;
+    }
+    check(heads, "the short first call ends on a 32-byte boundary");
     return failures == 0 ? 0 : 1;
 }
 
@@ -788,9 +962,10 @@ int selfTest() {
 
 int main(int argc, char** argv) {
     const std::vector<std::pair<std::string, void (*)(Probe&)>> modes = {
-        {"alias", runAlias},         {"pages", runPages},     {"blocking", runBlocking},
-        {"fixup", runFixup},         {"scratch", runScratch}, {"pool", runPool},
-        {"ownership", runOwnership}, {"params", runParams}};
+        {"alias", runAlias},         {"pages", runPages},        {"blocking", runBlocking},
+        {"fixup", runFixup},         {"scratch", runScratch},    {"pool", runPool},
+        {"ownership", runOwnership}, {"params", runParams},      {"spacings", runSpacings},
+        {"align", runAlign},         {"slowcells", runSlowCells}};
     const std::string mode = argc > 1 ? argv[1] : "";
     const int round = argc > 3 && std::string(argv[2]) == "--round" ? std::atoi(argv[3]) : 0;
     std::fprintf(stderr, "placement_probe %s round %d, tier %s\n", mode.c_str(), round,
@@ -805,6 +980,6 @@ int main(int argc, char** argv) {
         }
     std::fprintf(stderr,
                  "usage: placement_probe alias|pages|blocking|fixup|scratch|pool|ownership|"
-                 "params|self-test [--round N]\n");
+                 "params|spacings|align|slowcells|self-test [--round N]\n");
     return 1;
 }

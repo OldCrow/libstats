@@ -263,6 +263,29 @@ void squareAffineKernel(const double* y, const double* x, double* r, std::size_t
     });
 }
 
+void shiftSquareAffineKernel(const double* x, double* r, std::size_t n, double shift, double c,
+                             double k) {
+    forEach(n, [=]<class V>(V, std::size_t i) {
+        const auto z = V::add(V::load(x + i), V::set(shift));
+        V::store(r + i, V::add(V::mul(V::mul(z, z), V::set(c)), V::set(k)));
+    });
+}
+
+void scaleSquareKernel(const double* x, double* r, std::size_t n, double c, SupportRange s) {
+    forEach(n, [=]<class V>(V, std::size_t i) {
+        const auto v = V::load(x + i);
+        V::store(r + i, settle<V>(v, V::mul(V::mul(v, V::set(c)), v), s));
+    });
+}
+
+void weightedSumKernel(const double* p, const double* q, double* r, std::size_t n, double a,
+                       double b, double k) {
+    forEach(n, [=]<class V>(V, std::size_t i) {
+        const auto t = V::add(V::mul(V::load(p + i), V::set(a)), V::mul(V::load(q + i), V::set(b)));
+        V::store(r + i, V::add(t, V::set(k)));
+    });
+}
+
 void standardSquareKernel(const double* x, double* r, std::size_t n, double mu, double sigma,
                           double c, double k, SupportRange s) {
     forEach(n, [=]<class V>(V, std::size_t i) {
@@ -536,6 +559,9 @@ const BatchKernels LIBSTATS_BATCH_KERNELS_TABLE = {
     .shift_scale = shiftScaleKernel,
     .shift_divide = shiftDivideKernel,
     .square_affine = squareAffineKernel,
+    .shift_square_affine = shiftSquareAffineKernel,
+    .scale_square = scaleSquareKernel,
+    .weighted_sum = weightedSumKernel,
     .standard_square = standardSquareKernel,
     .abs_affine = absAffineKernel,
     .log_plus_square = logPlusSquareKernel,

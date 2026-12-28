@@ -739,18 +739,11 @@ void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     }
     alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
 
-    // Step 1: temp = log(x)
+    // temp = w = (log(x) − μ)/(σ√2), kept for the tail fixup below; results = ½·(1 + erf(w))
     arch::simd::VectorOps::vector_log(values, temp, count);
-    // Step 2: temp = log(x) − μ
-    arch::simd::VectorOps::scalar_add(temp, -cached_mu, temp, count);
-    // Step 2b: temp = (log(x) − μ) / (σ√2)  — this is the erf argument w,
-    // kept around (rather than overwritten in place) so the per-lane
-    // tail fixup below can see it.
-    arch::simd::VectorOps::scalar_multiply(temp, cached_inv_sigma_sqrt2, temp, count);
-    // Step 3: results = erf(w)
+    detail::batchKernels().shift_scale(temp, values, temp, count, -cached_mu,
+                                       cached_inv_sigma_sqrt2, detail::kAnywhere);
     arch::simd::VectorOps::vector_erf(temp, results, count);
-    // Step 4: results = 1 + erf(w)
-    // Step 5: results = 0.5·(1 + erf(w))
     detail::batchKernels().shift_scale(
         results, values, results, count, detail::ONE, detail::HALF,
         {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::infinity(),

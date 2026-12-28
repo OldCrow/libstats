@@ -107,6 +107,9 @@ TEST(BatchKernels, SupportEdges) {
         expectScalarBits("square_affine", x, y,
                          [&](const BatchKernels& k, const double* a, const double* b, double* r,
                              std::size_t n) { k.square_affine(a, b, r, n, -0.5, 0.1, s); });
+        expectScalarBits("scale_square", x, x,
+                         [&](const BatchKernels& k, const double* a, const double*, double* r,
+                             std::size_t n) { k.scale_square(a, r, n, -0.7, s); });
         expectScalarBits(
             "standard_square", x, x,
             [&](const BatchKernels& k, const double* a, const double*, double* r, std::size_t n) {
@@ -140,6 +143,12 @@ TEST(BatchKernels, SupportEdges) {
     expectScalarBits("abs_affine", x, x,
                      [](const BatchKernels& k, const double* a, const double*, double* r,
                         std::size_t n) { k.abs_affine(a, r, n, -0.4, -1.1, -0.7); });
+    expectScalarBits("shift_square_affine", x, x,
+                     [](const BatchKernels& k, const double* a, const double*, double* r,
+                        std::size_t n) { k.shift_square_affine(a, r, n, -0.4, -0.3, -0.9); });
+    expectScalarBits("weighted_sum", x, y,
+                     [](const BatchKernels& k, const double* a, const double* b, double* r,
+                        std::size_t n) { k.weighted_sum(a, b, r, n, 1.5, -2.0, 0.3); });
     expectScalarBits("logistic_cdf", x, y,
                      [](const BatchKernels& k, const double* a, const double* b, double* r,
                         std::size_t n) { k.logistic_cdf(a, b, r, n); });

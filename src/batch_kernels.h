@@ -58,6 +58,14 @@ struct BatchKernels {
     // (y * y) * c + k
     void (*square_affine)(const double* y, const double* x, double* r, std::size_t n, double c,
                           double k, SupportRange s);
+    // z = x + shift; (z * z) * c + k. -0 as the shift or as k changes nothing.
+    void (*shift_square_affine)(const double* x, double* r, std::size_t n, double shift, double c,
+                                double k);
+    // (x * c) * x
+    void (*scale_square)(const double* x, double* r, std::size_t n, double c, SupportRange s);
+    // (p * a + q * b) + k
+    void (*weighted_sum)(const double* p, const double* q, double* r, std::size_t n, double a,
+                         double b, double k);
     // z = (x - mu) / sigma; (z * z) * c + k
     void (*standard_square)(const double* x, double* r, std::size_t n, double mu, double sigma,
                             double c, double k, SupportRange s);

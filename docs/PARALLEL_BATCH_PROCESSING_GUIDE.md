@@ -216,6 +216,32 @@ dist.getLogProbability(values, results);
 
 The function does not allocate output memory. This keeps batch paths predictable and avoids hidden allocations in hot loops.
 
+### Where the output lies relative to the input
+
+A batch runs slower when the output starts a short way past the input, counted
+within a 4 KiB page: when `(results - values) mod 4096` bytes is small but not
+zero. The processor takes each load for one that must wait for an earlier
+store. Results do not change, only the time.
+
+| Processor | Slow distance past the input | Worst case measured |
+|---|---|---|
+| Zen 4 | 64 to 256 bytes, for about one pair of pages in 16 | 4.2× |
+| Kaby Lake, Coffee Lake | 16 to 96 bytes, in a few cheap kernels | 1.5–1.6× |
+| Ivy Bridge | 24 bytes | 2.0× |
+| Apple M1 | one kernel at one size (Gaussian LogPDF, 16,384 elements) | 1.25× |
+
+Measured in December 2026, before the Gaussian densities went to one pass.
+Cheap kernels such as Laplace and Gaussian LogPDF or Uniform CDF suffer most;
+one that costs several nanoseconds per element hides it. Allocators do hand out
+such pairs: two `aligned_allocator` vectors often lie a small multiple of 64
+bytes apart. Where the time matters, start the output half a page (2,048 bytes)
+from the input within the page, for instance by allocating 512 elements more
+than needed and choosing the start.
+
+The library does not work around this. Copying each block through the stack
+removed the worst cases but slowed ordinary ones
+(`docs/bench-evidence/2026-12-28-Z-one-pass/`).
+
 ## Error handling
 
 Batch operations throw `std::invalid_argument` when:

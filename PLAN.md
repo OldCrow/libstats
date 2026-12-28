@@ -28,7 +28,8 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 and 4.2 are in dev. Step 4.3 is on `v3/small-batches`; 4.4 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
+4.3 are in dev. Step 4.4 is on `v3/one-pass-batches`: items 1 to 3 done; next, the machines' check.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -38,7 +39,7 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 and 4.2 are 
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | waits for 4.4 | after Z | after Z | after Z | after Z |
+| 4.4 check ("4.4 check runbook") | **next**, once PR 372 is merged | after Z | after Z | after Z | after Z |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -90,7 +91,9 @@ What follows from the probes' rows is decided in "What the probes decide", below
       runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
       short so that the output is aligned (F9), and a block copied through the
       stack when the output lies just past the input (F1), if its test passes:
-      proposals 4 to 6. Then every machine runs the "4.4 check runbook".
+      proposals 4 to 6. *Changed, 2026-12-28:* one pass for the cheap steps
+      first; F2 and F9 only if K or I still needs them; F1 documented, no copy
+      ("Step 4.4 plan"). Then every machine runs the "4.4 check runbook".
       F4, F6 and F10 are dropped.
    5. `LIBSTATS_PORTABLE` on by default.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
@@ -283,8 +286,7 @@ in every tier's file.
 
 **Done when** bits match 4.1 on every tier; a portable build is within 1.05× of
 a native one on Z; no row is slower than 4.1 by more than 1.05×; CI is green.
-K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
-`scripts/sweep_ab.sh` for that.
+K, I and M compare bits and time it in their 4.4 check.
 
 **Decided** [user, 2026-12-27]:
 1. *Kernels are written once over the wrapper*, not by hand per tier: by hand
@@ -451,7 +453,7 @@ their 4.4 check.
 **State** [2026-12-28]. All seven items are written and checked on Z
 (`docs/bench-evidence/2026-12-28-Z-batch-agreement/`):
 - *Batch agreement holds* on all five tiers of Z, under MSVC and under GCC
-  15.2. NEON has not run.
+  15.2, and in CI on NEON. Merged into dev by #371 (`ce9a9429`).
 - *The gate rows that got worse, and why.* Items 1–2: 9 PDF and LogPDF rows,
   all tail elements that libm used to compute and the vector code now does.
   Item 6: far-tail PDFs only, where an ulp of the log is |ln f| ulp of the
@@ -471,28 +473,168 @@ their 4.4 check.
 - *Not fixed, found on the way*: Beta's moments at extreme shapes, the
   variance from about 1e103 (#369, patch milestone).
 
-### 4.4 check runbook [OPEN; programs to write on Z]
+### Step 4.4 plan [DECIDED, user, 2026-12-28]
+
+**Steps 4.2 and 4.3 removed most of what 4.4 was to cure** [DERIVED, Z,
+2026-12-28; scratch prototypes on one pinned core, not a quiet run, so
+indicative]. The probes timed loops that made one pass over the output per
+operation. Most are one pass now; Gaussian LogPDF, the worst row for F2 and F9
+on K, C and I, still makes four.
+
+- *F2, blocks of 1,024.* No gain left on Z: 1.00× in the mean over 73–75 rows
+  at each of 4,096, 16,384, 102,400 and 512,000 elements, and 1.00–1.02× slower
+  on the AVX2 tier. The original `blocking` probe agrees: Exponential LogPDF
+  gained 1.11–1.20× and now loses. K, C, I and M have not been timed since 4.2.
+- *F9, output 8 bytes off.* 1.04–1.05× in the mean on Z (AVX-512); over 1.10× in 8 of 64
+  rows, worst Gaussian LogPDF at 1.39×. A short first block brings that row to
+  1.08–1.11× and helps Laplace, Logistic and Gaussian densities by 6–11%, but
+  costs Exponential LogPDF another 1.12–1.16×: 1% in the mean from 4,096
+  elements up. Below that it loses in the mean, up to 2.2× at 8–64.
+- *Gaussian LogPDF in one pass*, same bits on 4,096 values: 2.4–5.2× faster
+  from 256 elements up. Blocks then gain nothing, and an output 8 bytes off
+  costs 1.03–1.24× from 1,024 up (at 512,000 up to 1.41×, one run).
+- *F1, the copy through the stack: fails its test.* Six kernels, 32 page
+  spacings, output 64, 128 and 1,024 bytes past the input. It removes the
+  extremes (Laplace LogPDF 4.6× to 1.8×), but at 64 bytes, the slowest offset,
+  a spacing above 1.15× remains in 4 of 6 kernels (limit 2). At 128 bytes it is
+  no faster in the mean in 4 of 6 (limit 1). Blocks of 256 are worse. Limit 3
+  was not tested.
+
+**If blocks are built after all, not in `executeStrategy`:** its VECTORIZED
+lambda takes the parameter snapshot, so a loop there would take one per block
+and break "one parameter state per batch". The loop needs one kernel per
+operation, made after the snapshot and shared by VECTORIZED and PARALLEL: 68
+call sites.
+
+**Order, a commit per item:**
+1. *One pass for the cheap steps left*, through `src/batch_kernels.inc`, same
+   operations in the same order: Gaussian (all three), StudentT densities,
+   TruncatedNormal (all three), Logistic LogPDF, LogNormal CDF, Beta densities below shape
+   20, then Gumbel, Rayleigh CDF and VonMises if they gain. Only Gaussian
+   LogPDF's gain is measured; the others also call `log`, `exp` or `erf`, so
+   expect far less. A row that gains nothing keeps its code.
+2. *F1 documented* for callers, in the parallel batch guide: which offsets are
+   slow, and that half a page apart is clear.
+3. *The programs of the "4.4 check runbook"*, plus an arm with a short first
+   block, which no probe has.
+4. *The check on K, I and M* (C optional), on item 1's commit. It decides the rest:
+   - blocks, only if they gain over 1.10× on K or I at 102,400 or 512,000;
+   - the short first block, only if on K or I it brings a row from over 1.10×
+     to 1.10× or less and costs no row more than 3%.
+   Neither: 4.4 is finished. Otherwise build it, and those machines check again.
+
+**Done when:** `batch_bits` shows no changed bit on any tier; 4.3's guards and
+the suite pass; no row is over 1.05× slower on Z; the check is read.
+
+**Decided** [user, 2026-12-28]; replaces proposals 4 and 5 of 2026-12-27:
+1. Item 1 comes before any block loop.
+2. Blocks (F2) and the short first block (F9) are built only if K or I still
+   needs them, by the two limits in item 4.
+3. F1: no copy through the stack. The case is documented for callers.
+
+**State, 2026-12-28:** items 1 to 3 are done on Z, on
+`v3/one-pass-batches`; the suite passes on NEON in CI (`macos-latest`). Every converted row gained,
+Gaussian LogPDF 2.4–4.3× (AVX2 1.7–3.2×); no bit moved on five x86 tiers; suites pass (native,
+GCC). Evidence: `docs/bench-evidence/2026-12-28-Z-one-pass/`. Item 3 measures
+F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `spacings`,
+in place of `pages`. Next: item 4.
+Gaussian LogPDF's dispatch cost is stale until step 5.
+
+### 4.4 check runbook [OPEN; programs written on Z, 2026-12-28; no machine has run]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
-shows what step 4.4 gains, and catches a loss before `src/` is frozen.
+shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
+whether blocks (F2) or a short first block (F9) are built. **It starts once PR 372
+is merged into dev with its CI green.** Until the machines have run, `src/` and
+`include/` do not change.
 
-**To write first, on Z**, and smoke there and under WSL2:
-- `pages` with all 32 spacings printed, not only the slowest, at 1,024 and
-  16,384 elements.
-- A run script that builds two commits, the last before 4.4 and the last of
-  4.4, and times them in turns: `pages`, `alias` (F9) and `blocking` (F2).
-- The slow-cell test (K; "K: two tests owed", probe runbook).
+| Machine | Bits (3) | Timing (5), estimate | 4.2 timing (6), estimate |
+|---|---|---|---|
+| **Z** | done, five tiers | 45 min | done in 4.2 |
+| **K**, **C** (optional) | `AVX2` | 70 min, slow-cell test included | 20 min |
+| **I** | `AVX` | 45 min | 20 min |
+| **M** | `NEON` | 45 min | 20 min |
+
+The times come from the cells' lengths, not from a run; the probes took up to
+2.7 times theirs. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
+run on macOS: a small fix to `scripts/step44_*.py` or `tools/bench/probes/` there is
+setup, not a finding, by the rules at the top of the "Probe runbook".
 
 1. **Prepare and update the branch** as in the "Probe runbook", steps 1 and 2.
-2. **Smoke**, then **run**. The commands come with the script.
-3. **Read.** The limits, set before any run:
-   - F2: no cell loses more than 10%, and K gains at 102,400 and 512,000.
-   - F9: output off a 32-byte boundary costs at most 1.10×.
-   - F1, if the copy was adopted: proposal 4's three limits.
-   - On K, the slow-cell test says how long a slow spell lasts. If it can fill a
-     0.25 s cell, settle longer cells or a better retake rule before step 5.
-4. **Record and push**: the evidence folder and your column in "Where each
-   machine stands". A limit not met is a finding: stop, and the user decides.
+   Check the start point: `git merge-base --is-ancestor e639c2f6 HEAD && echo ok`.
+2. **Do not run steps 3 and 5 at the same time**: step 3 builds and loads every core.
+3. **Compare bits** (K, I, M). Needs no quiet machine and no key. Two pairs: step
+   4.2, not yet compared on these machines, and step 4.4. Use the machine's tier from
+   the table. The second run includes the correctness suite, with 4.3's guards.
+
+   ```bash
+   scripts/sweep_ab.sh --old 1b5d45f8 --new 079dc1cc --isa AVX2 --skip-tests --out ~/libstats-bits-42
+   scripts/sweep_ab.sh --old ce9a9429 --new HEAD --isa AVX2 --out ~/libstats-bits-44
+   ```
+
+   Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
+   (Step 4.3 changed results on purpose, so no pair may span it.)
+4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
+   `RESULT: complete (smoke: no record)`. On Z write `python` for `python3`.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --out ~/libstats-step44-smoke --smoke
+   ```
+
+5. **Run**, and leave the machine alone until it ends. It builds the library at
+   `ce9a9429` and at the checkout, both with the checkout's probe, and times them in
+   turns, five passes behind the quiet gate.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --out ~/libstats-step44
+   ```
+
+   After an interruption or `RESULT: incomplete`, start again with a new `--out`.
+6. **Time step 4.2** (K, I, M), which was timed on Z only: against 4.1, no row
+   slower by more than 1.05×. Read the ratios: the report's own line flags 10%.
+   This spans 4.3 and 4.4 too; a slower row is traced before it is blamed on one.
+
+   ```bash
+   python3 scripts/step44_run.py --machine K --old 1b5d45f8 --only blocking,align --passes 3 --out ~/libstats-step42
+   ```
+
+7. **Read `results/report.md`** of each. The limits were set before any run:
+   - *New against old*: no cell loses more than 10%.
+   - *F2*: blocks are built only if they gain over 1.10× on K or I at 102,400 or
+     512,000 elements. The last column is an estimate without the cost of one public
+     call per block; a row over the limit in that column only goes to the user.
+   - *F9*: the short first block is built only if on K or I it brings a row from over
+     1.10× to 1.10× or less and costs no row more than 3%.
+   - *F1* has no limit any more: the library does not work around it. The 32 spacings
+     are for the record, and for K's owed test ("K: two tests owed").
+   - *Slow cells* (K, C): if a slow spell can fill a 0.25 s cell, settle longer cells
+     or a better retake rule before step 5.
+   - *Is the run steady?* As in the "Probe runbook", step 5: more than a tenth of a
+     mode's cells unsteady means repeat that mode with `--only` and a new `--out`.
+8. **Record and push**: the evidence folder, the row below and your column in "Where
+   each machine stands". A limit not met is a finding: stop, and the user decides.
+
+   ```bash
+   git pull --rebase
+   D=docs/bench-evidence/$(date +%F)-K-step44
+   mkdir -p $D/logs
+   cp ~/libstats-step44/results/{*.csv,machine.json,report.md} $D/
+   cp ~/libstats-step44/results/logs/{run,*_[0-9]}.txt $D/logs/
+   cp ~/libstats-step42/results/report.md $D/report-step42.md
+   cp ~/libstats-bits-42/summary.txt $D/bits-42.txt
+   cp ~/libstats-bits-44/summary.txt $D/bits-44.txt
+   # now fill in the row and the column in PLAN.md
+   git add $D PLAN.md
+   git commit -m "bench-evidence: step 4.4 check on K"
+   git push
+   ```
+
+   Z has no `step42` or `bits` files. Once the push is confirmed, `git worktree remove
+   --force` the `old` and `new` folders of both `~/libstats-bits-*`; the rest of the
+   work folders can go too.
+
+| Machine | Date | Commit | Bits 4.2, 4.4 | New against old: worst | F2: best gain | F9: cured, hurt | 4.2: worst | Slow cells |
+|---|---|---|---|---|---|---|---|---|
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 
