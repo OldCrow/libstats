@@ -166,7 +166,7 @@ jobs:
       run: |
         set -euo pipefail
         clang++ --version
-        clang++ --version | head -1 | grep -qE 'Apple clang version 16\.'
+        [[ "$(clang++ --version)" == 'Apple clang version 16.'* ]]
     - name: Assert the floor compiler (MSVC)
       if: runner.os == 'Windows' && matrix.compiler.name == 'msvc'
       shell: bash
