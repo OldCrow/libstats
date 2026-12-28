@@ -330,14 +330,8 @@ class RayleighDistribution : public DistributionBase {
     /**
      * @brief CDF batch pipeline.
      *
-     * Five steps, no temp buffer:
-     *   Step 1: results = x²                        [vector_multiply(values, values)]
-     *   Step 2: results = −x²/(2σ²)                [scalar_multiply(neg_half_inv_sigma2_)]
-     *   Step 3: results = exp(−x²/(2σ²))            [vector_exp]
-     *   Step 4: results = −exp(...)                 [scalar_multiply(−1)]
-     *   Step 5: results = 1 − exp(−x²/(2σ²))        [scalar_add(1)]
-     *
-     * Scalar fixup: x ≤ 0 → 0.
+     * −expm1(−x²/(2σ²)), with no temp buffer; 1 − exp(−x²/(2σ²)) would cancel near 0.
+     * x ≤ 0 → 0.
      */
     void getCumulativeProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                  std::size_t count,

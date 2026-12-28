@@ -795,22 +795,15 @@ void ExponentialDistribution::getLogProbabilityBatchUnsafeImpl(
 
 void ExponentialDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, size_t count, double cached_neg_lambda) const noexcept {
-    // Step 1: results = cached_neg_lambda * x  (= -λx)
-    arch::simd::VectorOps::scalar_multiply(values, cached_neg_lambda, results, count);
-    // Step 2: results = exp(-λx)
-    arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 3: results = -(exp(-λx))  then  results = 1 - exp(-λx)
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-    // Fixup: x < 0 is outside support; CDF = 0. Lanes below ½, where 1 − exp(−λx) cancels (to
-    // exactly 0 below λx = ε/2), are redone as −expm1(−λx) (no vector expm1).
-    for (size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::ZERO_DOUBLE;
-        } else if (results[i] < detail::HALF) {
-            results[i] = -std::expm1(cached_neg_lambda * values[i]);
-        }
-    }
+    // −expm1(−λx): 1 − exp(−λx) cancels below ½. Outside the support expm1 gets 1, an ordinary
+    // argument, and the last step is settled. Adding −0 changes nothing.
+    detail::batchKernels().affine(
+        values, values, results, count, cached_neg_lambda, -detail::ZERO_DOUBLE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ONE});
+    arch::simd::VectorOps::vector_expm1(results, results, count);
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, detail::NEG_ONE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 //==============================================================================
