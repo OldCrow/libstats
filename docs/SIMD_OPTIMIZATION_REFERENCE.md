@@ -43,6 +43,10 @@ Resolved work from v1.4.0 through v2.5.0:
   costs are provisional, taken from the dispatcher bundles captured before
   the pool change, and the crossover tables predate it too: the release
   capture replaces both.
+- v3.0.0 dispatch by work: `AUTO` compares count × cost per element with
+  `kParallelWorkNs` instead of reading the crossover tables, which now serve
+  only `LIBSTATS_DISPATCH=table` (#307, #353;
+  `PARALLEL_BATCH_PROCESSING_GUIDE.md`, "Strategy selection").
 
 Which `simd_*.cpp` files compile for each tier, and how
 `LIBSTATS_MAX_SIMD_TIER` caps them, is in `cmake/SIMDDetection.cmake`

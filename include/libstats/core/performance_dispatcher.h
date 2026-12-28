@@ -25,6 +25,7 @@ class SIMDPolicy;
 namespace stats {
 namespace detail {
 enum class OperationType;
+struct CostKey;
 }  // namespace detail
 }  // namespace stats
 
@@ -123,6 +124,10 @@ class PerformanceDispatcher {
      */
     Strategy selectStrategy(size_t batch_size, DistributionType dist_type, OperationType op_type,
                             const SystemCapabilities& system) const;
+
+    /// PARALLEL from count x cost >= kParallelWorkNs, at the cost of the key's path.
+    Strategy selectByWork(size_t batch_size, const CostKey& key, OperationType op_type,
+                          const SystemCapabilities& system) const;
 
     /**
      * @brief Select the multi-threaded strategy

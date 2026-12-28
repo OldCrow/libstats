@@ -145,6 +145,9 @@ class FDistribution : public DistributionBase {
     // Dispatch metadata
     static constexpr detail::DistributionType kDistributionType =
         detail::DistributionType::FISHER_F;
+
+    /// The cost row and path of a batch at these parameters.
+    [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
     static constexpr bool kIsDiscrete = false;
 
    public:

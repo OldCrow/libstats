@@ -98,8 +98,8 @@ TABLES_PRE_V300 = OrderedDict([
 # v3.0.0: the step 7 spaced bundles (gap 2000 us); prev is each table's previous new (used only for the
 # "already overrode" note now that rule 2 is off); kAvx2's direction check is Z's AVX2-capped spaced bundle.
 TABLES_V300 = OrderedDict([
-    ("kAvx512", dict(new="2026-12-14T00-34-17Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a",
-                     prev="2026-11-24T07-53-40Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-164cbce",
+    ("kAvx512", dict(new="2026-12-20T11-42-15Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-377477cd",
+                     prev="2026-12-14T00-34-17Z_windows-x86_64_dev-v3.0.0-corvus-adoption_sha-850e05a",
                      fork=8192, fork_zone=8192, confirm=None, machine="Z (Zen 4, clang-cl)",
                      date="2026-12-16", head="v3.0.0 step 7 head from the spaced bundle (gap 2000 us)",
                      rules="PLAN.md step 7: margin 1.25, no rule 2 or decision sets")),

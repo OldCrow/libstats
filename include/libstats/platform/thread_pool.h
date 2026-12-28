@@ -18,6 +18,7 @@
 #include <vector>
 
 // Platform headers needed for template implementations
+#include "dispatch_switch.h"
 #include "simd.h"
 #include "slice_ranges.h"
 
@@ -368,7 +369,9 @@ class ParallelUtils {
             return;
         if (slice == 0)
             slice = 1;
-        if (count < arch::get_min_elements_for_parallel()) {
+        // By work, a batch with a priced row has no fixed element gate: the work floor decides.
+        const bool gated = elementsPerHelper == 0 || !detail::dispatchByWork();
+        if (gated && count < arch::get_min_elements_for_parallel()) {
             task(std::size_t{0}, count);
             return;
         }

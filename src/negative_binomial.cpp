@@ -743,6 +743,14 @@ double NegativeBinomialDistribution::getEntropy() const {
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS
 //==============================================================================
 
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey NegativeBinomialDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    const double r = getR();
+    if (r == detail::ONE)
+        return {detail::DistributionType::GEOMETRIC};
+    return {kDistributionType, r >= detail::STIRLING_PREFACTOR_SHAPE};
+}
+
 void NegativeBinomialDistribution::getProbability(std::span<const double> values,
                                                   std::span<double> results,
                                                   const detail::PerformanceHint& hint) const {
@@ -774,8 +782,7 @@ void NegativeBinomialDistribution::getProbability(std::span<const double> values
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r, sp,
                                               lp, l1mp);
@@ -814,8 +821,7 @@ void NegativeBinomialDistribution::getLogProbability(std::span<const double> val
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, r,
                                                  sp, lp, l1mp);
@@ -852,8 +858,7 @@ void NegativeBinomialDistribution::getCumulativeProbability(
                 sp = d.p_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start,
                                                         len, r, sp);

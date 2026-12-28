@@ -571,6 +571,16 @@ double BinomialDistribution::getEntropy() const {
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS
 //==============================================================================
 
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey BinomialDistribution::costKey(detail::OperationType op) const noexcept {
+    // Below n = 20 the densities cost what Bernoulli's do; only n = 1 has its short CDF.
+    const int n = getN();
+    const bool cdf = op == detail::OperationType::CDF;
+    if (n == 1 || (!cdf && n < 20))
+        return {detail::DistributionType::BERNOULLI};
+    return {kDistributionType};
+}
+
 void BinomialDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                           const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -602,8 +612,7 @@ void BinomialDistribution::getProbability(std::span<const double> values, std::s
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n, sp,
                                               lp, l1mp);
@@ -643,8 +652,7 @@ void BinomialDistribution::getLogProbability(std::span<const double> values,
                 l1mp = d.log1mP_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getLogProbabilityBatchImpl(vals.data() + start, res.data() + start, len, n,
                                                  sp, lp, l1mp);
@@ -680,8 +688,7 @@ void BinomialDistribution::getCumulativeProbability(std::span<const double> valu
                 sp = d.p_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(d, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     d.getCumulativeProbabilityBatchImpl(vals.data() + start, res.data() + start,
                                                         len, n, sp);

@@ -56,7 +56,7 @@ Important v2.x core headers:
 - `core/distribution_base.h` — base class and shared numerical utilities
 - `core/distribution_concepts.h` — C++20 concepts for distribution templates
 - `core/dispatch_utils.h` — span-based auto-dispatch and PerformanceHint routing
-- `core/dispatch_thresholds.h` — architecture-specific calibrated thresholds
+- `core/dispatch_thresholds.h` — per-tier costs, work figures and crossover tables
 - `core/error_handling.h` — `Result<T>`, `VoidResult`, and validation error types
   (the dual error API: `Result<T>` from factories, exceptions from setters).
   `Result<T>` arrived in v1.x as the exception-free error path that the

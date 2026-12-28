@@ -569,6 +569,11 @@ double PoissonDistribution::getMedian() const {
 // 13. SMART AUTO-DISPATCH BATCH METHODS
 //==============================================================================
 
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey PoissonDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, getLambda() >= detail::STIRLING_PREFACTOR_SHAPE};
+}
+
 void PoissonDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                          const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -596,8 +601,7 @@ void PoissonDistribution::getProbability(std::span<const double> values, std::sp
                 enl = dist.expNegLambda_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(dist, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lam, loglam, enl);
@@ -657,7 +661,7 @@ void PoissonDistribution::getLogProbability(std::span<const double> values,
             }
             ParallelUtils::parallelForSlices(
                 count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, cached_lambda, cached_log_lambda);
@@ -712,8 +716,7 @@ void PoissonDistribution::getCumulativeProbability(std::span<const double> value
                 }
             }
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_lambda);

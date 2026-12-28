@@ -713,6 +713,11 @@ double BetaDistribution::getEntropy() const {
 // 13–14. BATCH OPERATIONS
 //==============================================================================
 
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey BetaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, betaStirlingShapes(getAlpha(), getBeta())};
+}
+
 void BetaDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                       const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -741,8 +746,7 @@ void BetaDistribution::getProbability(std::span<const double> values, std::span<
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start, len,
                                                        lnc, am1, bm1);
@@ -778,8 +782,7 @@ void BetaDistribution::getLogProbability(std::span<const double> values, std::sp
             });
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(vals.data() + start, res.data() + start,
                                                           len, lnc, am1, bm1);
@@ -811,8 +814,7 @@ void BetaDistribution::getCumulativeProbability(std::span<const double> values,
             const double a = dist.alpha_, b = dist.beta_;
             lock.unlock();
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(vals.data() + start,
                                                                  res.data() + start, len, a, b);

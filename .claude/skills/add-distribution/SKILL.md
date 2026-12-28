@@ -21,6 +21,9 @@ recently implemented (2026-09-03); for any future distribution (N+1), follow all
    the fifth table, `kNone`, takes a T1/T2/T3 tier value per its header comment, not NEVER).
    For delegation wrappers (e.g. Geometric→NegBinomial, Cauchy→StudentT), the delegate's
    thresholds apply — copy them or leave NEVER and profile after implementation.
+   **Append** a `RowCost` to each cost table there too (`kNeonCost`, `kAvxCost`, `kAvx2Cost`,
+   `kAvx512Cost`): `AUTO` dispatches by count × cost, so a row with no cost never goes parallel.
+   If large parameters take another code path, add a `LargeCost` row and a `costKey(op)`.
 
 4. **Implement** the distribution:
 

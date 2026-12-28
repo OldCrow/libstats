@@ -958,6 +958,11 @@ Result<GammaDistribution> GammaDistribution::createFromMoments(double mean,
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS IMPLEMENTATION
 //==========================================================================
 
+/// Which cost a batch pays at these parameters (dispatch_thresholds.h).
+detail::CostKey GammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
+    return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
+}
+
 void GammaDistribution::getProbability(std::span<const double> values, std::span<double> results,
                                        const detail::PerformanceHint& hint) const {
     detail::DispatchUtils::autoDispatch(
@@ -999,8 +1004,7 @@ void GammaDistribution::getProbability(std::span<const double> values, std::span
             // rather than computing log(x) per element in each task.
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
@@ -1048,8 +1052,7 @@ void GammaDistribution::getLogProbability(std::span<const double> values, std::s
             // Slice so each parallel task runs the SIMD log pipeline.
             constexpr std::size_t CHUNK = 1024;
             ParallelUtils::parallelForSlices(
-                count, CHUNK,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::LOG_PDF),
+                count, CHUNK, detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getLogProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, cached_alpha, cached_beta,
@@ -1086,8 +1089,7 @@ void GammaDistribution::getCumulativeProbability(std::span<const double> values,
                 beta = dist.beta_;
             });
             ParallelUtils::parallelForSlices(
-                count, kBatchSlice,
-                detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
+                count, kBatchSlice, detail::elementsPerHelperOf(dist, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
                     dist.getCumulativeProbabilityBatchUnsafeImpl(
                         vals.data() + start, res.data() + start, len, alpha, beta);

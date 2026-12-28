@@ -83,7 +83,8 @@ with an optional `detail::PerformanceHint`; the strategies are SCALAR,
 VECTORIZED and PARALLEL (WORK_STEALING and its pool were removed in v3.0.0).
 A PARALLEL batch is one job on the global pool (`ParallelUtils::parallelForSlices`):
 the caller and the helpers it wakes claim pieces, and a per-row work floor
-decides how many helpers. A new distribution row needs a cost in every tier's
+decides how many helpers. AUTO goes parallel when count × cost per element
+reaches the tier's `kParallelWorkNs`. A new distribution row needs a cost in every tier's
 table in `dispatch_thresholds.h`. Detail: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`,
 "How a PARALLEL batch runs".
 
