@@ -36,21 +36,50 @@ static int expansion_iteration_cap(double shape) noexcept {
     return static_cast<int>(std::min(1e6, 1000.0 + 20.0 * std::sqrt(std::fabs(shape))));
 }
 
-// The prefactors below switch to Stirling's form at this shape; under it the direct form keeps its
-// pre-v2.5.0 bits. It is not the more accurate of the two there: it loses about
-// min(a, b)·ln(max(a, b))·ε, 10-50 ulp in Gamma at shapes 8-19 and up to ~1e3 ulp in Beta with one
-// huge shape, against 2-8 ulp just above 20, so values jump by up to ~200 ulp across the switch
-// (M1 seam hunt, 2026-10-12). Within the accuracy contract; moving the switch is deferred to the
-// corvus kernels (#266).
+// The discrete log-pmfs below switch to Stirling's form at this shape. The Gamma and Beta density
+// prefactors switch where the direct form would lose about 16 ε (STIRLING_GAMMA_DENSITY_SHAPE,
+// beta_density_uses_stirling), which is earlier (#314).
 constexpr double kStirlingPrefactorShape = detail::STIRLING_PREFACTOR_SHAPE;
 
 // Stirling remainder c(z) = lgamma(z) − [(z − ½)·log(z) − z + ½·log(2π)], truncated after its
-// 1/z⁹ term (the next is < 2e-17 at z = 20).
+// 1/z⁹ term (the next is < 2e-17 at z = 20). For z ≥ 20.
 static double stirling_remainder(double z) noexcept {
     const double r = detail::ONE / z;
     const double r2 = r * r;
     return r * (1.0 / 12.0 -
                 r2 * (1.0 / 360.0 - r2 * (1.0 / 1260.0 - r2 * (1.0 / 1680.0 - r2 / 1188.0))));
+}
+
+// c(z) for any z > 0. Below 20 the same series through 1/z¹⁷ from z = 8, where the next term is
+// 1e-17; below, z is first raised by c(z) = c(z + 1) + (z + ½)·log1p(1/z) − 1. That difference is
+// atanh(s)/s − 1 = s²/3 + s⁴/5 + … with s = 1/(2z + 1), which does not cancel; s ≤ ⅓ from z = 1, so
+// the terms fall ninefold. Below 1 the direct form keeps an absolute ε, enough beside the ½·log z
+// it is added to.
+static double stirling_remainder_any(double z) noexcept {
+    double raised = detail::ZERO_DOUBLE;
+    for (; z < 8.0; z += detail::ONE) {
+        if (z < detail::ONE) {
+            raised += (z + detail::HALF) * std::log1p(detail::ONE / z) - detail::ONE;
+            continue;
+        }
+        const double s = detail::ONE / (detail::TWO * z + detail::ONE);
+        const double s2 = s * s;
+        raised += s2 * atanh_series_tail(s2);
+    }
+    if (z >= kStirlingPrefactorShape)
+        return stirling_remainder(z);
+    const double r = detail::ONE / z;
+    const double r2 = r * r;
+    double c = 43867.0 / 244188.0;
+    c = c * r2 - 3617.0 / 122400.0;
+    c = c * r2 + 1.0 / 156.0;
+    c = c * r2 - 691.0 / 360360.0;
+    c = c * r2 + 1.0 / 1188.0;
+    c = c * r2 - 1.0 / 1680.0;
+    c = c * r2 + 1.0 / 1260.0;
+    c = c * r2 - 1.0 / 360.0;
+    c = c * r2 + 1.0 / 12.0;
+    return raised + c * r;
 }
 
 // log1p(t) − t without the cancellation of the direct difference near t = 0, where both terms
@@ -71,7 +100,7 @@ static double log1pmx(double t) noexcept {
 // the median). The shape-only part ½·log(a/2π) − c(a) is log_gamma_prefactor_constant(a), which
 // batch callers hoist.
 double log_gamma_prefactor_constant(double a) noexcept {
-    return detail::HALF * (std::log(a) - detail::LN_2PI) - stirling_remainder(a);
+    return detail::HALF * (std::log(a) - detail::LN_2PI) - stirling_remainder_any(a);
 }
 
 // log1p(t) − t for t = (x − m)/m, m > 0: the series below |t| = ½; beyond, log1p(t) is formed as
@@ -93,7 +122,7 @@ double log_gamma_prefactor(double a, double x, double shape_constant) noexcept {
 }
 
 double log_gamma_prefactor(double a, double x) noexcept {
-    if (a < kStirlingPrefactorShape)
+    if (a < STIRLING_GAMMA_DENSITY_SHAPE)
         return -x + a * std::log(x) - lgamma(a);
     return log_gamma_prefactor(a, x, log_gamma_prefactor_constant(a));
 }
@@ -103,11 +132,11 @@ static bool beta_shape_sum_overflows(double a, double b) noexcept {
     return a > std::numeric_limits<double>::max() - b;
 }
 
-// The constant beta_i's four-argument overload takes: −log B(a, b) in the direct form, and in
-// Stirling's form (both shapes from 20) its shape-only part ½·log(ab / (2π(a + b))) + c(a + b) −
-// c(a) − c(b). Both are symmetric in a and b, as the I_{1−x}(b, a) reflection needs.
+// log_beta_prefactor's constant: −log B(a, b) in the direct form, and in Stirling's form
+// (beta_density_uses_stirling) its shape-only part ½·log(ab / (2π(a + b))) + c(a + b) −
+// c(a) − c(b). Both are symmetric in a and b.
 double beta_prefactor_constant(double a, double b) noexcept {
-    if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
+    if (!beta_density_uses_stirling(a, b))
         return -lbeta(a, b);
     if (beta_shape_sum_overflows(a, b))  // the remainders are far below ε there
         return detail::HALF *
@@ -115,7 +144,7 @@ double beta_prefactor_constant(double a, double b) noexcept {
                 detail::LN2 - detail::LN_2PI);
     const double sum = a + b;
     return detail::HALF * (std::log(a) + std::log(b) - std::log(sum) - detail::LN_2PI) +
-           stirling_remainder(sum) - stirling_remainder(a) - stirling_remainder(b);
+           stirling_remainder_any(sum) - stirling_remainder_any(a) - stirling_remainder_any(b);
 }
 
 // log x and log(1 − x) from x and omx = 1 − x, each held to relative ε. The smaller of the two is
@@ -138,7 +167,7 @@ static void pair_logs(double x, double omx, double& log_x, double& log_omx) noex
 
 // log of the incomplete-beta prefactor x^a·(1 − x)^b / B(a, b) (#166), with the same
 // cancellation as the gamma one: lgamma(a + b) − lgamma(a) − lgamma(b) + a·log(x) + b·log(1 − x)
-// carries terms of size (a + b)·log 2, 3e-11 relative at a = b = 1e4. For a, b ≥ 20, Stirling
+// carries terms of size (a + b)·log 2, 3e-11 relative at a = b = 1e4. Stirling
 // gives a·(log1p(u) − u) + b·(log1p(v) − v) + ½·log(ab / (2π(a + b))) + c(a + b) − c(a) − c(b),
 // with x₀ = a/(a + b), u = (x − x₀)/x₀ and v = (x₀ − x)/(1 − x₀); the linear terms a·u + b·v
 // cancel exactly, and x₀ is the stationary point, so its rounding enters only at second order.
@@ -154,7 +183,7 @@ static void pair_logs(double x, double omx, double& log_x, double& log_omx) noex
 // x − x₀ from the smaller of x and 1 − x.
 double log_beta_prefactor_logs(double x, double omx, double a, double b, double log_x,
                                double log_omx, double shape_constant) noexcept {
-    if (a < kStirlingPrefactorShape || b < kStirlingPrefactorShape)
+    if (!beta_density_uses_stirling(a, b))
         return shape_constant + a * log_x + b * log_omx;
     if (beta_shape_sum_overflows(a, b))  // all but the constant is proportional to the shapes
         return detail::TWO * log_beta_prefactor_logs(x, omx, detail::HALF * a, detail::HALF * b,

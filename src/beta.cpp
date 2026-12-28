@@ -270,14 +270,13 @@ double BetaDistribution::getMode() const {
 //==============================================================================
 
 namespace {
-// From both shapes 20 the direct log density lnc + (α − 1)·log x + (β − 1)·log(1 − x) cancels
-// terms of size (α + β)·log 2 in lnc = −log B(α, β) against the two logs: 1.8e-11 relative in the
-// pdf, 2.2e-14 at Beta(50, 60) x = 0.4. There it is the Stirling-form incomplete-beta prefactor
-// log[x^α (1 − x)^β / B(α, β)], which has no large terms, less log x and log(1 − x). One large
-// shape alone does not cancel (lnc and the log terms then differ in size), so the switch takes
-// both, as log_beta_prefactor's does.
+// The direct log density lnc + (α − 1)·log x + (β − 1)·log(1 − x) cancels terms of size
+// min(α, β)·log(max(α, β)) in lnc = −log B(α, β) against the two logs: 1.8e-11 relative in the
+// pdf, 2.2e-14 at Beta(50, 60) x = 0.4. Where that is 16 or more (beta_density_uses_stirling) it is
+// the Stirling-form incomplete-beta prefactor log[x^α (1 − x)^β / B(α, β)], which has no large
+// terms, less log x and log(1 − x).
 [[nodiscard]] inline bool betaStirlingShapes(double a, double b) noexcept {
-    return a >= detail::STIRLING_PREFACTOR_SHAPE && b >= detail::STIRLING_PREFACTOR_SHAPE;
+    return detail::beta_density_uses_stirling(a, b);
 }
 
 // log density at x in (0, 1); shape_constant = beta_prefactor_constant(a, b), read only in
@@ -293,16 +292,14 @@ namespace {
     return betaStirlingShapes(a, b) ? detail::beta_prefactor_constant(a, b) : 0.0;
 }
 
-// betaLogDensity's Stirling branch over a batch, in the scalar path's order: a·log1pmx(u) +
-// b·log1pmx(v) + C − log x − log(1 − x), u = (x − x₀)/x₀, v = (x₀ − x)/(1 − x₀), x₀ = a/(a + b).
+// betaLogDensity's Stirling branch over a batch. With p ≤ q the two shapes and y the variable on
+// p's side (x, or 1 − x where β is the smaller shape), it is p·log1pmx(u) + q·log1pmx(v) + C −
+// log x − log(1 − x), u = (y − y₀)/y₀, v = (y₀ − y)/(1 − y₀), y₀ = p/(p + q). Taken from the other
+// side, y₀ next to 1 would hold y − y₀ only to an absolute ε/2, which q multiplies.
 // log1pmx_series covers |u|, |v| < ½ branch-free; beyond, from x itself as the scalar path.
 // Inputs outside (0, 1) come out meaningless; the caller's fixup overwrites them.
 void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count, double a,
                                  double b) noexcept {
-    constexpr std::size_t kBlock = 256;
-    alignas(64) double log_x[kBlock];
-    alignas(64) double log_1mx[kBlock];
-    std::size_t far_index[kBlock];
     const double shape_constant = detail::beta_prefactor_constant(a, b);
     if (a > std::numeric_limits<double>::max() - b) {  // a + b overflows (#315)
         for (std::size_t i = 0; i < count; ++i)
@@ -310,38 +307,65 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
                      std::log1p(-x[i]);
         return;
     }
+    constexpr std::size_t kBlock = 256;
+    alignas(64) double log_x[kBlock];
+    alignas(64) double log_1mx[kBlock];
+    alignas(64) double one_minus_x[kBlock];
+    alignas(64) double far_y[kBlock];
+    alignas(64) double far_lu[kBlock];
+    alignas(64) double far_lv[kBlock];
+    std::size_t far_index[kBlock];
+    const bool mirrored = a > b;
+    const double p = std::min(a, b);
+    const double q = std::max(a, b);
     const double sum = a + b;
-    const double x0 = a / sum;
-    const double one_minus_x0 = b / sum;
-    const double log_one_minus_x0 = std::log(one_minus_x0);
+    const double y0 = p / sum;
+    const double one_minus_y0 = q / sum;
+    const double log_one_minus_y0 = std::log(one_minus_y0);
+    // Inside these both series hold, with room for the rounding of u and v. y₀ ≤ ½.
+    const double near_lo =
+        std::max(y0 * (detail::HALF + 1e-15), y0 - one_minus_y0 * detail::HALF + 1e-15);
+    const double near_hi = std::min(y0 * (1.5 - 1e-15), y0 + one_minus_y0 * detail::HALF - 1e-15);
     const auto block = [&](const double* xb, double* ob, std::size_t n) {
         arch::simd::VectorOps::vector_log(xb, log_x, n);
         arch::simd::VectorOps::scalar_multiply(xb, detail::NEG_ONE, log_1mx, n);
-        arch::simd::VectorOps::vector_log1p(log_1mx, log_1mx, n);
-        const bool all_near = detail::batchKernels().beta_series(xb, ob, n, a, b, x0, one_minus_x0);
-        // Beyond the series, log(1 + u) and log(1 + v) from x itself, as log_beta_prefactor
-        // forms them (the rounded u, v ≈ −1 have lost x, or 1 − x). Gathered first, as in Gamma's
-        // batch: a guarded log in one loop is called for every
-        // lane (log is pure on Darwin, so the compiler hoists it), 2x the batch at Beta(25, 25).
-        std::size_t n_far = 0;
-        for (std::size_t i = 0; !all_near && i < n; ++i) {
-            const double u = (xb[i] - x0) / x0;
-            const double v = (x0 - xb[i]) / one_minus_x0;
-            if (std::fabs(u) >= detail::LOG1PMX_SERIES_LIMIT ||
-                std::fabs(v) >= detail::LOG1PMX_SERIES_LIMIT)
-                far_index[n_far++] = i;
+        const double* y = xb;
+        if (mirrored) {
+            arch::simd::VectorOps::scalar_add(log_1mx, detail::ONE, one_minus_x, n);
+            y = one_minus_x;
         }
-        for (std::size_t k = 0; k < n_far; ++k) {
-            const std::size_t i = far_index[k];
-            const double u = (xb[i] - x0) / x0;
-            const double v = (x0 - xb[i]) / one_minus_x0;
-            const double lu = std::fabs(u) < detail::LOG1PMX_SERIES_LIMIT
-                                  ? detail::log1pmx_series(u)
-                                  : std::log(xb[i] / x0) - u;
-            const double lv = std::fabs(v) < detail::LOG1PMX_SERIES_LIMIT
-                                  ? detail::log1pmx_series(v)
-                                  : (std::log1p(-xb[i]) - log_one_minus_x0) - v;
-            ob[i] = a * lu + b * lv;
+        arch::simd::VectorOps::vector_log1p(log_1mx, log_1mx, n);
+        const bool all_near = detail::batchKernels().beta_series(y, ob, n, p, q, y0, one_minus_y0);
+        // Beyond the series, log(1 + u) = log(y/y₀) and log(1 + v) = log(1 − y) − log(1 − y₀), not
+        // from the rounded u, v ≈ −1, which have lost y, or 1 − y. Those lanes are gathered, so
+        // that they run through vector code too: with one small shape they are many. A lane at the
+        // limit may be gathered though both series cover it: beta_far decides.
+        if (!all_near) {
+            const double* log_1my = mirrored ? log_x : log_1mx;
+            std::size_t n_far = 0;
+            for (std::size_t i = 0; i < n; ++i) {
+                far_index[n_far] = i;
+                far_y[n_far] = y[i];
+                // & and not &&: a branch here mispredicts for every third lane
+                n_far += 1 - (static_cast<std::size_t>(y[i] > near_lo) &
+                              static_cast<std::size_t>(y[i] < near_hi));
+            }
+            bool normal = true;
+            for (std::size_t k = 0; k < n_far; ++k) {
+                normal &= far_y[k] >= std::numeric_limits<double>::min();
+                far_lu[k] = far_y[k] / y0;
+                far_lv[k] = log_1my[far_index[k]] - log_one_minus_y0;
+            }
+            arch::simd::VectorOps::vector_log(far_lu, far_lu, n_far);
+            for (std::size_t k = 0; !normal && k < n_far;
+                 ++k) {  // y/y₀ may be subnormal too, short of bits
+                if (far_y[k] < std::numeric_limits<double>::min())
+                    far_lu[k] = std::log(far_y[k]) - std::log(y0);
+            }
+            detail::batchKernels().beta_far(far_y, far_lu, far_lv, far_y, n_far, p, q, y0,
+                                            one_minus_y0);
+            for (std::size_t k = 0; k < n_far; ++k)
+                ob[far_index[k]] = far_y[k];
         }
         detail::batchKernels().beta_finish(ob, log_x, log_1mx, ob, n, shape_constant);
     };
@@ -718,8 +742,13 @@ double BetaDistribution::getEntropy() const {
 //==============================================================================
 
 /// Which cost a batch pays at these parameters (dispatch_thresholds.h).
-detail::CostKey BetaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
-    return {kDistributionType, betaStirlingShapes(getAlpha(), getBeta())};
+detail::CostKey BetaDistribution::costKey(detail::OperationType op) const noexcept {
+    // The CDF kernels still change at shape 20, the densities at the Stirling switch.
+    const double a = getAlpha();
+    const double b = getBeta();
+    return {kDistributionType, op == detail::OperationType::CDF
+                                   ? std::min(a, b) >= detail::STIRLING_PREFACTOR_SHAPE
+                                   : betaStirlingShapes(a, b)};
 }
 
 void BetaDistribution::getProbability(std::span<const double> values, std::span<double> results,
@@ -950,9 +979,9 @@ void BetaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doubl
                                                      std::size_t count, double log_norm_const,
                                                      double alpha_minus_one,
                                                      double beta_minus_one) const noexcept {
-    // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and from both
-    // shapes 20 the Stirling form replaces the cancelling direct one (betaLogDensity).
-    const double a = alpha_minus_one + detail::ONE;  // exact for shapes >= 1, where it is read
+    // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and at large
+    // shapes the Stirling form replaces the cancelling direct one (betaLogDensity).
+    const double a = alpha_minus_one + detail::ONE;  // exact from shape 1/2, to ε/4 below
     const double b = beta_minus_one + detail::ONE;
 
     if (betaStirlingShapes(a, b)) {
@@ -996,9 +1025,9 @@ void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, do
                                                         std::size_t count, double log_norm_const,
                                                         double alpha_minus_one,
                                                         double beta_minus_one) const noexcept {
-    // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and from both
-    // shapes 20 the Stirling form replaces the cancelling direct one (betaLogDensity).
-    const double a = alpha_minus_one + detail::ONE;  // exact for shapes >= 1, where it is read
+    // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and at large
+    // shapes the Stirling form replaces the cancelling direct one (betaLogDensity).
+    const double a = alpha_minus_one + detail::ONE;  // exact from shape 1/2, to ε/4 below
     const double b = beta_minus_one + detail::ONE;
 
     if (betaStirlingShapes(a, b)) {

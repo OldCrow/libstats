@@ -384,6 +384,13 @@ bool gammaSeriesKernel(const double* x, double* r, std::size_t n, double alpha, 
     return in_range;
 }
 
+// log1p(t) - t from the series, or as l - t beyond its range.
+template <class V>
+inline typename V::R log1pmxEither(typename V::R t, typename V::R l) {
+    const auto near_one = V::lt(V::abs(t), V::set(kLog1pmxSeriesLimit));
+    return V::select(near_one, log1pmxSeries<V>(t), V::sub(l, t));
+}
+
 #if defined(LIBSTATS_BATCH_KERNELS_FMA)
 void gammaFinishKernel(const double* series, const double* lx, const double* x, double* r,
                        std::size_t n, double alpha, double beta, double k) {
@@ -421,6 +428,17 @@ bool betaSeriesKernel(const double* x, double* r, std::size_t n, double a, doubl
                                V::mul(V::set(b), log1pmxSeries<V>(w))));
     });
     return in_range;
+}
+
+void betaFarKernel(const double* x, const double* lu, const double* lv, double* r, std::size_t n,
+                   double a, double b, double x0, double y0) {
+    forEach(n, [=]<class V>(V, std::size_t i) {
+        const auto v = V::load(x + i);
+        const auto u = V::div(V::sub(v, V::set(x0)), V::set(x0));
+        const auto w = V::div(V::sub(V::set(x0), v), V::set(y0));
+        V::store(r + i, V::add(V::mul(V::set(a), log1pmxEither<V>(u, V::load(lu + i))),
+                               V::mul(V::set(b), log1pmxEither<V>(w, V::load(lv + i)))));
+    });
 }
 
 void betaFinishKernel(const double* series, const double* lx, const double* l1mx, double* r,
@@ -482,7 +500,7 @@ bool expm1FinishKernel(const double* e, const double* x, double* r, std::size_t 
 #if defined(LIBSTATS_BATCH_KERNELS_FMA)
 void addReciprocalCorrectionKernel(const double* y, const double* inv_x, const double* x, double* r,
                                    std::size_t n, double alpha, double beta) {
-    const bool stirling = alpha >= 20.0;  // STIRLING_PREFACTOR_SHAPE (math_utils.h)
+    const bool stirling = alpha >= 8.0;  // STIRLING_GAMMA_DENSITY_SHAPE (math_utils.h)
     forEach(n, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto inv = V::load(inv_x + i);
@@ -534,6 +552,7 @@ const BatchKernels LIBSTATS_BATCH_KERNELS_TABLE = {
     .gamma_finish = nullptr,
 #endif
     .beta_series = betaSeriesKernel,
+    .beta_far = betaFarKernel,
     .beta_finish = betaFinishKernel,
     .log1p_finish = log1pFinishKernel,
     .expm1_finish = expm1FinishKernel,

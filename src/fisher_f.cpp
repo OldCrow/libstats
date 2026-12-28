@@ -353,10 +353,11 @@ double FDistribution::logPdfImpl(double x, double a, double b, double d1, double
         log_y = -std::log1p(inv_r);
         log_ybar = log_y - log_r;
     }
-    // From both shapes 20, Beta's Stirling form of log[y^a ȳ^b / B(a, b)]: the direct sum held
-    // terms of size (a + b) log 2 against each other, 5 (d1 + d2) eps absolute, 1.25e-5 at
-    // d1 = d2 = 1e10 (M1 seam hunt). log_pdf_const is beta_prefactor_constant(a, b), which is
-    // -log B(a, b) below 20, where this is the direct sum as before.
+    // At large shapes (beta_density_uses_stirling), Beta's Stirling form of log[y^a ȳ^b / B(a, b)]:
+    // the direct sum held terms of size (a + b) log 2 against each other, 5 (d1 + d2) eps
+    // absolute, 1.25e-5 at d1 = d2 = 1e10 (M1 seam hunt). log_pdf_const is
+    // beta_prefactor_constant(a, b), which is -log B(a, b) at small ones, where this is the direct
+    // sum.
     return detail::log_beta_prefactor_logs(y, ybar, a, b, log_y, log_ybar, log_pdf_const) -
            std::log(x);
 }
@@ -964,9 +965,13 @@ void FDistribution::cdfKernel(const double* values, double* results, std::size_t
 }
 
 /// Which cost a batch pays at these parameters (dispatch_thresholds.h).
-detail::CostKey FDistribution::costKey(detail::OperationType /*op*/) const noexcept {
-    return {kDistributionType, getD1() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE &&
-                                   getD2() >= 2.0 * detail::STIRLING_PREFACTOR_SHAPE};
+detail::CostKey FDistribution::costKey(detail::OperationType op) const noexcept {
+    // The CDF kernels still change at shape 20, the densities at the Stirling switch.
+    const double a = detail::HALF * getD1();
+    const double b = detail::HALF * getD2();
+    return {kDistributionType, op == detail::OperationType::CDF
+                                   ? std::min(a, b) >= detail::STIRLING_PREFACTOR_SHAPE
+                                   : detail::beta_density_uses_stirling(a, b)};
 }
 
 void FDistribution::getProbability(std::span<const double> values, std::span<double> results,

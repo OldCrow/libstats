@@ -181,6 +181,11 @@ TEST(BatchKernels, ReportsElementsOutOfRange) {
                 const bool b2 =
                     batchKernels().beta_series(u.data(), got.data(), n, 50.0, 50.0, 0.5, 0.5);
                 expectSame("beta_series", a2, b2, clean);
+                kBatchKernelsFallback.beta_far(u.data(), x.data(), u.data(), want.data(), n, 3.0,
+                                               7.0, 0.3, 0.7);
+                batchKernels().beta_far(u.data(), x.data(), u.data(), got.data(), n, 3.0, 7.0, 0.3,
+                                        0.7);
+                expectSame("beta_far", true, true, true);
                 const bool a3 =
                     kBatchKernelsFallback.cauchy_density(x.data(), want.data(), n, 100.0, 0.3, 0.1);
                 const bool b3 =

@@ -43,7 +43,7 @@ constexpr int kBisectIterations = 80;
 
 // log f(x) − (what the delegate returns at inv_x = fl(1/x), minus 2·log x). The delegate takes
 // y = fl(β·inv_x); with e = 1 − inv_x·x (log(1/x) − log inv_x to first order), exact by fma.
-// Below α = STIRLING_PREFACTOR_SHAPE it evaluates (α − 1)·log inv_x − y, which takes y only
+// Below α = STIRLING_GAMMA_DENSITY_SHAPE it evaluates (α − 1)·log inv_x − y, which takes y only
 // linearly and uncorrected, so the argument's whole error d = β/x − y counts, exact up to the
 // final division. From there it evaluates log P(α, Y) − log inv_x at Y = β·inv_x, exact, with
 // its own product's rounding e_p = Y − y already carried (gamma.cpp, withRateProductRounding),
@@ -59,7 +59,7 @@ constexpr int kBisectIterations = 80;
     if (!(y >= std::numeric_limits<double>::min()) || !std::isfinite(y))
         return detail::ZERO_DOUBLE;  // the delegate's own edge handling stands
     const double e = detail::fma_portable(-inv_x, x, detail::ONE);
-    if (alpha < detail::STIRLING_PREFACTOR_SHAPE)
+    if (alpha < detail::STIRLING_GAMMA_DENSITY_SHAPE)
         return (alpha - detail::ONE) * e - detail::fma_portable(-y, x, beta) / x;
     const double e_p = detail::fma_portable(beta, inv_x, -y);
     return e * (((alpha - y) - detail::ONE) + e * (detail::HALF * (alpha - detail::ONE) - y) - e_p);
@@ -755,8 +755,11 @@ void InverseGammaDistribution::getLogProbability(std::span<const double> values,
 }
 
 /// Which cost a batch pays at these parameters (dispatch_thresholds.h).
-detail::CostKey InverseGammaDistribution::costKey(detail::OperationType /*op*/) const noexcept {
-    return {kDistributionType, getAlpha() >= detail::STIRLING_PREFACTOR_SHAPE};
+detail::CostKey InverseGammaDistribution::costKey(detail::OperationType op) const noexcept {
+    // The CDF kernels still change at shape 20, the densities at the Stirling switch.
+    return {kDistributionType, getAlpha() >= (op == detail::OperationType::CDF
+                                                  ? detail::STIRLING_PREFACTOR_SHAPE
+                                                  : detail::STIRLING_GAMMA_DENSITY_SHAPE)};
 }
 
 void InverseGammaDistribution::getProbability(std::span<const double> values,
