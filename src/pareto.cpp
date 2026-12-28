@@ -1,5 +1,6 @@
 #include "libstats/distributions/pareto.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -677,20 +678,14 @@ void ParetoDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = log(x)
     arch::simd::VectorOps::vector_log(values, results, count);
-    // Step 2: results = −(α+1)·log(x)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_alpha_p1, results, count);
-    // Step 3: results += log_norm_const
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-    // PDF: exponentiate
+    detail::batchKernels().affine(
+        results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
     arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: x < scale is outside support; PDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < cached_scale)
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().settle(
+        results, values, results, count,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 void ParetoDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -710,18 +705,10 @@ void ParetoDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = log(x)
     arch::simd::VectorOps::vector_log(values, results, count);
-    // Step 2: results = −(α+1)·log(x)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_alpha_p1, results, count);
-    // Step 3: results += log_norm_const
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-
-    // Fixup: x < scale is outside support; LogPDF = −∞.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < cached_scale)
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    detail::batchKernels().affine(
+        results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
 }
 
 void ParetoDistribution::getCumulativeProbabilityBatchUnsafeImpl(
@@ -743,23 +730,25 @@ void ParetoDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     // 1 − (x_m/x)^α from log(x) − log(x_m) cancelled near the scale (3e-4 relative at a CDF of
     // 1e-6), and no subtraction follows either primitive here.
     // Step 1: results = (x − x_m)/x_m, divided as the scalar form divides
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = (values[i] - cached_scale) / cached_scale;
+    // Below the scale log1p gets 1, an ordinary argument, and the last step is settled.
+    detail::batchKernels().shift_divide(
+        values, results, count, -cached_scale, cached_scale,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::ONE});
     // Step 2: results = log1p((x − x_m)/x_m) = log(x/x_m)
     arch::simd::VectorOps::vector_log1p(results, results, count);
     // Step 3: results = −α·log(x/x_m)
     arch::simd::VectorOps::scalar_multiply(results, cached_neg_alpha, results, count);
     // Step 4: results = −expm1(−α·log(x/x_m)) = 1 − (x_m/x)^α
     arch::simd::VectorOps::vector_expm1(results, results, count);
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, detail::NEG_ONE,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 
     // Fixup: x < scale is outside support; CDF = 0. From x = s·1e300 the step-1 ratio can
     // overflow (#216): those lanes take the scalar form, log x − log s.
     const double direct_above = cached_scale * kLogRatioDirect;
     for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < cached_scale)
-            results[i] = detail::ZERO_DOUBLE;
-        else if (values[i] >= direct_above)
+        if (values[i] >= direct_above)
             results[i] = paretoCdf(values[i], cached_scale, -cached_neg_alpha);
     }
 }

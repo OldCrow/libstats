@@ -582,3 +582,7 @@ void VectorOps::vector_sin_sse2(const double* input, double* output, std::size_t
 }  // namespace ops
 }  // namespace simd
 }  // namespace stats
+
+#define LIBSTATS_BATCH_KERNELS_SSE2
+#define LIBSTATS_BATCH_KERNELS_TABLE kBatchKernelsSse2
+#include "batch_kernels.inc"

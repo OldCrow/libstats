@@ -1,5 +1,6 @@
 #include "libstats/distributions/laplace.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/distribution_impl_common.h"
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"
@@ -595,54 +596,19 @@ void LaplaceDistribution::getLogProbabilityBatchUnsafeImpl(const double* values,
                                                            std::size_t count, double cached_mu,
                                                            double cached_neg_inv_b,
                                                            double cached_neg_log2b) const noexcept {
-    using VectorOps = arch::simd::VectorOps;
-
-    // Every step works in `results` (VectorOps is in-place safe): no temporary, so no per-call
-    // allocation (src/batch_scratch.h says why that matters).
-
-    // Step 1: results = x - mu
-    VectorOps::scalar_add(values, -cached_mu, results, count);
-
-    // Step 2: results = |x - mu|  (scalar fabs loop; compilers auto-vectorise this)
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = std::fabs(results[i]);
-
-    // Step 3: results = -|x - mu| / b
-    VectorOps::scalar_multiply(results, cached_neg_inv_b, results, count);
-
-    // Step 4: results += neg_log2b  = -log(2b) - |x-mu|/b = LogPDF
-    VectorOps::scalar_add(results, cached_neg_log2b, results, count);
-
-    // Fixup (re-reads values, as the non-overlap contract permits, #112): NaN propagates,
-    // ±inf → -inf
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i]))
-            results[i] = values[i];
-        else if (!std::isfinite(values[i]))
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    // −∞ at x = ±∞ and NaN at NaN, without a test: both constants are finite, and the slope
+    // is not 0.
+    detail::batchKernels().abs_affine(values, results, count, -cached_mu, cached_neg_inv_b,
+                                      cached_neg_log2b);
 }
 
 void LaplaceDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                         std::size_t count, double cached_mu,
                                                         double cached_neg_inv_b,
                                                         double cached_neg_log2b) const noexcept {
-    using VectorOps = arch::simd::VectorOps;
-
-    // Steps 1-4: compute LogPDF into results
     getLogProbabilityBatchUnsafeImpl(values, results, count, cached_mu, cached_neg_inv_b,
                                      cached_neg_log2b);
-
-    // Step 5: results = exp(LogPDF)
-    VectorOps::vector_exp(results, results, count);
-
-    // Fixup: NaN propagates, ±inf → 0
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i]))
-            results[i] = values[i];
-        else if (!std::isfinite(values[i]))
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    arch::simd::VectorOps::vector_exp(results, results, count);
 }
 
 void LaplaceDistribution::getCumulativeProbabilityBatchUnsafeImpl(

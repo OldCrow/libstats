@@ -1,5 +1,6 @@
 #include "libstats/distributions/logistic.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"
 #include "libstats/core/dispatch_thresholds.h"
@@ -696,41 +697,15 @@ void LogisticDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
     using VectorOps = arch::simd::VectorOps;
-
-    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: tmp = x − μ   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp, count);
-
-    // Step 2: tmp = |x − μ| then tmp = −|z| = −|x − μ|/s
-    for (std::size_t i = 0; i < count; ++i)
-        tmp[i] = std::fabs(tmp[i]);
-    VectorOps::scalar_multiply(tmp, cached_neg_inv_s, tmp, count);
-
-    // Step 3: results = e^(−|z|) ∈ (0, 1]
-    VectorOps::vector_exp(tmp, results, count);
-
-    // Steps 4–5: results = log(1 + e^(−|z|)).  The argument is in (1, 2], so the
-    // plain log is as accurate here as log1p would be (used by the scalar path).
+    alignas(64) double t[detail::batch_scratch::kChunkCapacity];  // −|x − μ|/s
+    detail::batchKernels().abs_affine(values, t, count, -cached_mu, cached_neg_inv_s,
+                                      -detail::ZERO_DOUBLE);
+    VectorOps::vector_exp(t, results, count);
     VectorOps::scalar_add(results, detail::ONE, results, count);
     VectorOps::vector_log(results, results, count);
-
-    // Steps 6–8: results = −|z| − 2·log(1 + e^(−|z|)) − log s
     VectorOps::scalar_multiply(results, detail::NEG_TWO, results, count);
-    VectorOps::vector_add(tmp, results, results, count);
-    VectorOps::scalar_add(results, cached_neg_log_s, results, count);
-
-    // Fixup from the local temp (never from `values`).  After Step 2 tmp holds
-    // −|z|, so it is NaN iff x was NaN and −inf iff x was ±inf (μ finite, s
-    // finite and positive).  Both ±inf inputs therefore land on LogPDF = −inf,
-    // which is what the pipeline already computes — the loop only guarantees it
-    // independently of how a given SIMD tier treats infinities.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(tmp[i]))
-            results[i] = std::numeric_limits<double>::quiet_NaN();
-        else if (!std::isfinite(tmp[i]))
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    VectorOps::vector_add(t, results, results, count);
+    VectorOps::scalar_add(results, cached_neg_log_s, results, count);  // −∞ at x = ±∞
 }
 
 void LogisticDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
@@ -760,33 +735,13 @@ void LogisticDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    using VectorOps = arch::simd::VectorOps;
-
-    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: tmp = z = (x − μ)/s   (the only read of `values`; sign retained)
-    VectorOps::scalar_add(values, -cached_mu, tmp, count);
-    VectorOps::scalar_multiply(tmp, cached_inv_s, tmp, count);
-
-    // Step 2: results = −|z|, then results = e^(−|z|) ∈ (0, 1]
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = -std::fabs(tmp[i]);
-    VectorOps::vector_exp(results, results, count);
-
-    // Step 3: sign-selected sigmoid — 1/(1+e) above the location, e/(1+e) below.
-    // Both branches are monotone to the exact limits and neither forms e^(+|z|).
-    for (std::size_t i = 0; i < count; ++i) {
-        const double z = tmp[i];
-        if (std::isnan(z)) {
-            results[i] = std::numeric_limits<double>::quiet_NaN();
-        } else if (!std::isfinite(z)) {
-            results[i] = (z > detail::ZERO_DOUBLE) ? detail::ONE : detail::ZERO_DOUBLE;
-        } else {
-            const double e = results[i];
-            results[i] = (z >= detail::ZERO_DOUBLE) ? detail::ONE / (detail::ONE + e)
-                                                    : e / (detail::ONE + e);
-        }
-    }
+    alignas(64) double z[detail::batch_scratch::kChunkCapacity];
+    detail::batchKernels().shift_scale(values, values, z, count, -cached_mu, cached_inv_s,
+                                       detail::kAnywhere);
+    detail::batchKernels().abs_affine(z, results, count, -detail::ZERO_DOUBLE, detail::NEG_ONE,
+                                      -detail::ZERO_DOUBLE);
+    arch::simd::VectorOps::vector_exp(results, results, count);
+    detail::batchKernels().logistic_cdf(results, z, results, count);  // 0 and 1 at z = ∓∞
 }
 
 //==============================================================================

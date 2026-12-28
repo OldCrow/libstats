@@ -927,3 +927,8 @@ void VectorOps::vector_sin_neon(const double* input, double* output, std::size_t
 }  // namespace ops
 }  // namespace simd
 }  // namespace stats
+
+#define LIBSTATS_BATCH_KERNELS_NEON
+#define LIBSTATS_BATCH_KERNELS_FMA
+#define LIBSTATS_BATCH_KERNELS_TABLE kBatchKernelsNeon
+#include "batch_kernels.inc"

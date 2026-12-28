@@ -1,5 +1,6 @@
 #include "libstats/distributions/gumbel.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"
 #include "libstats/core/dispatch_thresholds.h"
@@ -631,32 +632,16 @@ void GumbelDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
     using VectorOps = arch::simd::VectorOps;
-
-    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: tmp = z = (x − μ)/β   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp, count);
-    VectorOps::scalar_multiply(tmp, cached_inv_beta, tmp, count);
-
-    // Step 2: results = e^(−z); overflows to +inf for very negative z, which is
-    // exactly what drives LogPDF to −inf in Step 3.
-    VectorOps::scalar_multiply(tmp, detail::NEG_ONE, results, count);
+    alignas(64) double z[detail::batch_scratch::kChunkCapacity];
+    detail::batchKernels().shift_scale(values, values, z, count, -cached_mu, cached_inv_beta,
+                                       detail::kAnywhere);
+    VectorOps::scalar_multiply(z, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);
-
-    // Step 3: results = −e^(−z) − z − log β
-    VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    VectorOps::vector_subtract(results, tmp, results, count);
-    VectorOps::scalar_add(results, cached_neg_log_beta, results, count);
-
-    // Fixup from the local temp (never from `values`).  Required, not defensive:
-    // at z = −inf Step 3 forms (−inf) − (−inf) = NaN, and at z = +inf it forms
-    // (−0) − (+inf) which is fine but is pinned here for determinism.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(tmp[i]))
-            results[i] = std::numeric_limits<double>::quiet_NaN();
-        else if (!std::isfinite(tmp[i]))
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    // At z = −∞ the sum is −∞ + ∞, so the limit is given. z = +∞ and NaN come out right.
+    detail::batchKernels().gumbel_log_density(
+        results, z, results, count, cached_neg_log_beta,
+        {-std::numeric_limits<double>::max(), std::numeric_limits<double>::infinity(),
+         detail::NEGATIVE_INFINITY});
 }
 
 void GumbelDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
@@ -687,29 +672,13 @@ void GumbelDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         return;
     }
     using VectorOps = arch::simd::VectorOps;
-
-    alignas(64) double tmp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: tmp = z = (x − μ)/β   (the only read of `values`)
-    VectorOps::scalar_add(values, -cached_mu, tmp, count);
-    VectorOps::scalar_multiply(tmp, cached_inv_beta, tmp, count);
-
-    // Steps 2–4: the double-exponential chain exp(−exp(−z)).
-    // z ≪ 0 → e^(−z) = +inf → −inf → exp = 0 exactly;
-    // z ≫ 0 → e^(−z) = 0    → −0   → exp = 1 exactly.
-    VectorOps::scalar_multiply(tmp, detail::NEG_ONE, results, count);
+    alignas(64) double z[detail::batch_scratch::kChunkCapacity];
+    detail::batchKernels().shift_scale(values, values, z, count, -cached_mu, cached_inv_beta,
+                                       detail::kAnywhere);
+    VectorOps::scalar_multiply(z, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);
     VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    VectorOps::vector_exp(results, results, count);
-
-    // Fixup from the local temp: pins the ±inf endpoints regardless of how a
-    // given SIMD tier's vector_exp treats infinities.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(tmp[i]))
-            results[i] = std::numeric_limits<double>::quiet_NaN();
-        else if (!std::isfinite(tmp[i]))
-            results[i] = (tmp[i] > detail::ZERO_DOUBLE) ? detail::ONE : detail::ZERO_DOUBLE;
-    }
+    VectorOps::vector_exp(results, results, count);  // 0 at z = −∞, 1 at +∞, NaN at NaN
 }
 
 //==============================================================================

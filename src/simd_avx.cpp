@@ -655,3 +655,7 @@ void VectorOps::vector_sin_avx(const double* input, double* output, std::size_t 
 }  // namespace ops
 }  // namespace simd
 }  // namespace stats
+
+#define LIBSTATS_BATCH_KERNELS_AVX
+#define LIBSTATS_BATCH_KERNELS_TABLE kBatchKernelsAvx
+#include "batch_kernels.inc"

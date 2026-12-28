@@ -534,3 +534,8 @@ void VectorOps::vector_sin_avx512(const double* input, double* output, std::size
 }  // namespace ops
 }  // namespace simd
 }  // namespace stats
+
+#define LIBSTATS_BATCH_KERNELS_AVX512
+#define LIBSTATS_BATCH_KERNELS_FMA
+#define LIBSTATS_BATCH_KERNELS_TABLE kBatchKernelsAvx512
+#include "batch_kernels.inc"

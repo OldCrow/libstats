@@ -1,5 +1,6 @@
 #include "libstats/distributions/uniform.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/math_constants.h"
 #include "libstats/core/parallel_batch_fit.h"
@@ -938,117 +939,27 @@ std::istream& operator>>(std::istream& is, UniformDistribution& distribution) {
 //==============================================================================
 // 18. PRIVATE BATCH IMPLEMENTATION USING VECTOROPS
 //
-// PDF and LogPDF batch kernels remain scalar: the computation is a constant
-// fill guarded by a bounds check, and there is no arithmetic to vectorize
-// without a blend/select primitive in VectorOps.
-//
-// CDF is partially vectorized. The interior (x - a)/(b - a) is a branch-free
-// loop the compiler packs into subtract and divide; a scalar fixup pass then
-// clamps values outside [a, b]. The unit-interval special case collapses to
-// the same formula (a=0, b=1).
+// One pass per operation, bounds included, through the shared kernels (src/batch_kernels.h). The
+// CDF's quotient is uniformCdfInterior's, so every strategy returns the scalar result bit for bit.
 //==============================================================================
 
 void UniformDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                         std::size_t count, double a, double b,
                                                         double inv_width) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it (following centralized SIMDPolicy)
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or when SIMD overhead isn't beneficial
-        // Note: For uniform distribution, computation is extremely simple (just bounds checking)
-        // so SIMD rarely provides benefits, but we use centralized policy for consistency
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            // Use exclusion check (x < a || x > b) for CPU efficiency:
-            // - Short-circuits on first true condition (common for out-of-support values)
-            // - Matches scalar implementation exactly for consistency
-            // NaN fails both comparisons, so classify it explicitly (#102).
-            results[i] = std::isnan(x) ? x : (x < a || x > b) ? detail::ZERO_DOUBLE : inv_width;
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation if possible
-    // Note: For uniform distribution, vectorization typically doesn't provide significant benefits
-    // due to the simple nature of bounds checking, but we implement for consistency
-    // In practice, this will mostly fall back to scalar due to the nature of the operation
-
-    // Use scalar implementation even when SIMD is available because uniform distribution
-    // operations are not amenable to vectorization (primarily branching logic)
-    for (std::size_t i = 0; i < count; ++i) {
-        const double x = values[i];
-        // Use exclusion check (x < a || x > b) for CPU efficiency:
-        // - Short-circuits on first true condition (common for out-of-support values)
-        // - Matches scalar implementation exactly for consistency
-        // NaN fails both comparisons, so classify it explicitly (#102).
-        results[i] = std::isnan(x) ? x : (x < a || x > b) ? detail::ZERO_DOUBLE : inv_width;
-    }
+    detail::batchKernels().constant(values, results, count, inv_width, {a, b, detail::ZERO_DOUBLE});
 }
 
 void UniformDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                            std::size_t count, double a, double b,
                                                            double log_inv_width) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it (following centralized SIMDPolicy)
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or when SIMD overhead isn't beneficial
-        // Note: For uniform distribution, computation is extremely simple (just bounds checking)
-        // so SIMD rarely provides benefits, but we use centralized policy for consistency
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            // Use exclusion check (x < a || x > b) for consistency with scalar and PDF SIMD:
-            // - Matches boundary conditions exactly
-            // - Short-circuits efficiently for out-of-support values
-            // NaN fails both comparisons, so classify it explicitly (#102).
-            results[i] = std::isnan(x)      ? x
-                         : (x < a || x > b) ? detail::NEGATIVE_INFINITY
-                                            : log_inv_width;
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation if possible
-    // Note: For uniform distribution, vectorization typically doesn't provide significant benefits
-    // due to the simple nature of bounds checking, but we implement for consistency
-    // In practice, this will mostly fall back to scalar due to the nature of the operation
-
-    // Use scalar implementation even when SIMD is available because uniform distribution
-    // operations are not amenable to vectorization (primarily branching logic)
-    for (std::size_t i = 0; i < count; ++i) {
-        const double x = values[i];
-        // Use exclusion check (x < a || x > b) for consistency with scalar and PDF SIMD:
-        // - Matches boundary conditions exactly
-        // - Short-circuits efficiently for out-of-support values
-        // NaN fails both comparisons, so classify it explicitly (#102).
-        results[i] = std::isnan(x)      ? x
-                     : (x < a || x > b) ? detail::NEGATIVE_INFINITY
-                                        : log_inv_width;
-    }
+    detail::batchKernels().constant(values, results, count, log_inv_width,
+                                    {a, b, detail::NEGATIVE_INFINITY});
 }
 
 void UniformDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* values,
                                                                   double* results,
                                                                   std::size_t count, double a,
                                                                   double b) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Scalar path for small arrays.
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < a) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (x > b) {
-                results[i] = detail::ONE;
-            } else {
-                results[i] = uniformCdfInterior(x, a, b);
-            }
-        }
-        return;
-    }
-
     const double width = b - a;
     if (!std::isfinite(width)) {
         // b − a overflowed (DH2 S2): the linear form below would give inf·0 at x − a = inf.
@@ -1060,22 +971,7 @@ void UniformDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* 
         }
         return;
     }
-
-    // The interior (x − a)/(b − a) across the full batch, then a scalar pass clamps the
-    // boundary values. The quotient is uniformCdfInterior's, element for element, so every
-    // strategy returns the scalar result bit for bit; the branch-free loop vectorizes to a
-    // packed subtract and divide (VectorOps has no divide-by-scalar).
-    // The unit-interval case (a = 0, b = 1) is handled by the same formula.
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = (values[i] - a) / width;
-    // Clamp fixup: boundaries are 0 below a and 1 above b.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < a) {
-            results[i] = detail::ZERO_DOUBLE;
-        } else if (values[i] > b) {
-            results[i] = detail::ONE;
-        }
-    }
+    detail::batchKernels().linear_cdf(values, results, count, a, width, a, b, detail::ONE);
 }
 
 //==========================================================================
