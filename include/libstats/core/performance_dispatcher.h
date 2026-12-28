@@ -50,7 +50,7 @@ namespace detail {  // Performance utilities
  * @brief Execution strategies for batch operations
  *
  * Names reflect what actually happens:
- *   SCALAR       — element-by-element loop, below the SIMD threshold
+ *   SCALAR       — element-by-element loop, only when asked for
  *   VECTORIZED   — batch path through VectorOps; SIMD-accelerated for
  *                  distributions with a fixed-step VectorOps pipeline
  *                  (Gaussian, Exponential, Gamma, Uniform, Chi-squared,
@@ -66,7 +66,7 @@ namespace detail {  // Performance utilities
  * added in the future, a new enum value should be introduced at that time.
  */
 enum class Strategy {
-    SCALAR,      ///< Element-by-element loop (below SIMD threshold)
+    SCALAR,      ///< Element-by-element loop; AUTO never chooses it
     VECTORIZED,  ///< Batch path through VectorOps
     PARALLEL     ///< Multi-threaded via ParallelUtils::parallelFor
 };
@@ -154,7 +154,7 @@ struct PerformanceHint {
         FORCE_SCALAR,        ///< Force scalar implementation
         FORCE_VECTORIZED,    ///< Force vectorized batch path
         FORCE_PARALLEL,      ///< Force parallel execution
-        MINIMIZE_LATENCY,    ///< Optimize for lowest latency
+        MINIMIZE_LATENCY,    ///< Scalar loop up to 8 elements (4 on SSE2, NEON), else SIMD
         MAXIMIZE_THROUGHPUT  ///< Optimize for highest throughput
     };
 

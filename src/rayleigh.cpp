@@ -566,21 +566,6 @@ void RayleighDistribution::getProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] =
-                std::exp(std::log(x) + cached_log_norm_const + cached_neg_half_inv_sigma2 * x * x);
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().log_plus_square(results, values, results, count,
                                            cached_neg_half_inv_sigma2, cached_log_norm_const,
@@ -602,20 +587,6 @@ void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] = detail::NEGATIVE_INFINITY;
-                continue;
-            }
-            results[i] = std::log(x) + cached_log_norm_const + cached_neg_half_inv_sigma2 * x * x;
-        }
-        return;
-    }
-
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().log_plus_square(results, values, results, count,
                                            cached_neg_half_inv_sigma2, cached_log_norm_const,
@@ -625,20 +596,6 @@ void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
 void RayleighDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count,
     double cached_neg_half_inv_sigma2) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] = -std::expm1(cached_neg_half_inv_sigma2 * x * x);
-        }
-        return;
-    }
-
     // Step 1: results = x²
     arch::simd::VectorOps::vector_multiply(values, values, results, count);
     // Step 2: results = −x²/(2σ²)

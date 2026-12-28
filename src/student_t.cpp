@@ -749,10 +749,7 @@ void StudentTDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
                                                          std::size_t count, double log_norm_const,
                                                          double neg_half_nu_plus_one,
                                                          double inv_nu) const noexcept {
-    const bool use_simd =
-        arch::simd::SIMDPolicy::shouldUseSIMD(count) && simdLogIsAccurate(neg_half_nu_plus_one);
-
-    if (!use_simd) {
+    if (!simdLogIsAccurate(neg_half_nu_plus_one)) {
         for (std::size_t i = 0; i < count; ++i) {
             results[i] = std::exp(log_norm_const +
                                   neg_half_nu_plus_one * log1p_t2_over_nu(values[i], inv_nu));
@@ -787,10 +784,7 @@ void StudentTDistribution::getLogProbabilityBatchUnsafeImpl(const double* values
                                                             double log_norm_const,
                                                             double neg_half_nu_plus_one,
                                                             double inv_nu) const noexcept {
-    const bool use_simd =
-        arch::simd::SIMDPolicy::shouldUseSIMD(count) && simdLogIsAccurate(neg_half_nu_plus_one);
-
-    if (!use_simd) {
+    if (!simdLogIsAccurate(neg_half_nu_plus_one)) {
         for (std::size_t i = 0; i < count; ++i) {
             results[i] =
                 log_norm_const + neg_half_nu_plus_one * log1p_t2_over_nu(values[i], inv_nu);

@@ -527,6 +527,9 @@ create_libstats_gtest(test_portable_fma test_portable_fma.cpp)
 # The batch kernels give the scalar table's bits on the active tier, at every count and position.
 create_libstats_gtest(test_batch_kernels test_batch_kernels.cpp)
 
+# An element's bits do not depend on the batch's length, its place in it or the strategy.
+create_libstats_gtest(test_batch_agreement test_batch_agreement.cpp)
+
 # M1 guard (docs/PERFORMANCE_MEASUREMENT_AUDIT.md): no AVX-512 kernel loads a constant under a mask.
 # It reads the object file, so it needs a disassembler; cl.exe is not a performance build.
 find_package(Python3 COMPONENTS Interpreter QUIET)

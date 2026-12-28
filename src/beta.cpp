@@ -308,10 +308,7 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
     const double one_minus_x0 = b / sum;
     const double shape_constant = detail::beta_prefactor_constant(a, b);
     const double log_one_minus_x0 = std::log(one_minus_x0);
-    for (std::size_t start = 0; start < count; start += kBlock) {
-        const std::size_t n = std::min(kBlock, count - start);
-        const double* xb = x + start;
-        double* ob = out + start;
+    const auto block = [&](const double* xb, double* ob, std::size_t n) {
         arch::simd::VectorOps::vector_log(xb, log_x, n);
         arch::simd::VectorOps::scalar_multiply(xb, detail::NEG_ONE, log_1mx, n);
         arch::simd::VectorOps::vector_log1p(log_1mx, log_1mx, n);
@@ -341,7 +338,11 @@ void stirlingBetaLogDensityBatch(const double* x, double* out, std::size_t count
             ob[i] = a * lu + b * lv;
         }
         detail::batchKernels().beta_finish(ob, log_x, log_1mx, ob, n, shape_constant);
-    }
+    };
+    const std::size_t width = arch::simd::SIMDPolicy::getOptimalBlockSize();
+    for (std::size_t start = 0; start < count; start += kBlock)
+        detail::batch_scratch::forWholeVectors(width, x + start, out + start,
+                                               std::min(kBlock, count - start), block);
 }
 
 // The log-density at x outside (0, 1) from one snapshot: −inf out of support; at x = 0 and x = 1
@@ -945,24 +946,8 @@ void BetaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doubl
                                                      double beta_minus_one) const noexcept {
     // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and from both
     // shapes 20 the Stirling form replaces the cancelling direct one (betaLogDensity).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
     const double a = alpha_minus_one + detail::ONE;  // exact for shapes >= 1, where it is read
     const double b = beta_minus_one + detail::ONE;
-    const double shape_constant = betaShapeConstant(a, b);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= 0.0 || x >= 1.0) {
-                results[i] = std::exp(
-                    betaLogDensityOutside(x, log_norm_const, alpha_minus_one, beta_minus_one));
-            } else {
-                results[i] = std::exp(betaLogDensity(x, a, b, log_norm_const, alpha_minus_one,
-                                                     beta_minus_one, shape_constant));
-            }
-        }
-        return;
-    }
 
     if (betaStirlingShapes(a, b)) {
         stirlingBetaLogDensityBatch(values, results, count, a, b);
@@ -1007,24 +992,8 @@ void BetaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, do
                                                         double beta_minus_one) const noexcept {
     // SIMD at every shape: betaLog1mx forms log(1 − x) accurately for any β − 1, and from both
     // shapes 20 the Stirling form replaces the cancelling direct one (betaLogDensity).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
     const double a = alpha_minus_one + detail::ONE;  // exact for shapes >= 1, where it is read
     const double b = beta_minus_one + detail::ONE;
-    const double shape_constant = betaShapeConstant(a, b);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= 0.0 || x >= 1.0) {
-                results[i] =
-                    betaLogDensityOutside(x, log_norm_const, alpha_minus_one, beta_minus_one);
-            } else {
-                results[i] = betaLogDensity(x, a, b, log_norm_const, alpha_minus_one,
-                                            beta_minus_one, shape_constant);
-            }
-        }
-        return;
-    }
 
     if (betaStirlingShapes(a, b)) {
         stirlingBetaLogDensityBatch(values, results, count, a, b);

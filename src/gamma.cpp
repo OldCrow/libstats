@@ -458,10 +458,7 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
     constexpr std::size_t kBlock = 256;
     alignas(64) double log_x[kBlock];
     std::size_t far_index[kBlock];
-    for (std::size_t start = 0; start < count; start += kBlock) {
-        const std::size_t n = std::min(kBlock, count - start);
-        const double* xb = x + start;
-        double* ob = out + start;
+    const auto block = [&](const double* xb, double* ob, std::size_t n) {
         arch::simd::VectorOps::vector_log(xb, log_x, n);
         // y = fl(βx) must stay rounded: withRateProductRounding below adds the product's rounding
         // back, and a fused β·x − α would count it twice (−1.5e-7 at Gamma(1e16, 3), CI 08d48aa).
@@ -501,7 +498,11 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
             if (xb[i] > detail::ZERO_DOUBLE && y / alpha < std::numeric_limits<double>::min())
                 ob[i] = stirlingLogDensityFromLogs(xb[i], alpha, beta, density_constant);
         }
-    }
+    };
+    const std::size_t width = arch::simd::SIMDPolicy::getOptimalBlockSize();
+    for (std::size_t start = 0; start < count; start += kBlock)
+        detail::batch_scratch::forWholeVectors(width, x + start, out + start,
+                                               std::min(kBlock, count - start), block);
 }
 }  // namespace
 double GammaDistribution::getProbability(double x) const {
@@ -1210,33 +1211,11 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
                                                       double alpha_minus_one) const noexcept {
     // The SIMD pipeline forms the direct log density below α = 20; from there, where the direct
     // form cancels (see gammaLogDensity), it is the Stirling form (stirlingLogDensityBatch).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
     // EDGE-4 helper: write the correct PDF(0) value consistent with scalar path.
     // For alpha < 1: PDF(0) = +inf. For alpha = 1: PDF(0) = beta. For alpha > 1: PDF(0) = 0.
     const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
                            : alpha_minus_one == 0.0 ? beta
                                                     : detail::ZERO_DOUBLE;
-
-    if (!use_simd) {
-        const double density_constant =
-            gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha);
-        for (std::size_t i = 0; i < count; ++i) {
-            if (!std::isfinite(values[i])) {
-                // #103: pdf(±inf) = 0, NaN propagates — the formula is NaN at
-                // +inf for alpha >= 1 (0*log(inf) / inf - inf), matching scalar.
-                results[i] = std::isnan(values[i]) ? values[i] : detail::ZERO_DOUBLE;
-            } else if (values[i] < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (values[i] == detail::ZERO_DOUBLE) {
-                results[i] = at_zero;
-            } else {
-                results[i] = std::exp(
-                    gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one));
-            }
-        }
-        return;
-    }
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space pipeline.
@@ -1267,33 +1246,11 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
                                                          double alpha_minus_one) const noexcept {
     // The SIMD pipeline forms the direct log density below α = 20; from there, where the direct
     // form cancels (see gammaLogDensity), it is the Stirling form (stirlingLogDensityBatch).
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
     // logpdf(0) is the limit, as on the scalar path (#161): +inf for alpha < 1, log(beta) for
     // alpha = 1 (alpha_log_beta is exactly log(beta) there), -inf for alpha > 1.
     const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
                            : alpha_minus_one == 0.0 ? alpha_log_beta
                                                     : detail::NEGATIVE_INFINITY;
-
-    if (!use_simd) {
-        const double density_constant =
-            gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha);
-        for (std::size_t i = 0; i < count; ++i) {
-            if (!std::isfinite(values[i])) {
-                // #103: logpdf(±inf) = -inf, NaN propagates — the formula is
-                // NaN at +inf for alpha >= 1, matching the scalar guard.
-                results[i] = std::isnan(values[i]) ? values[i] : detail::NEGATIVE_INFINITY;
-            } else if (values[i] < detail::ZERO_DOUBLE) {
-                results[i] = detail::NEGATIVE_INFINITY;
-            } else if (values[i] == detail::ZERO_DOUBLE) {
-                results[i] = at_zero;
-            } else {
-                results[i] =
-                    gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one);
-            }
-        }
-        return;
-    }
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space computation; no exp step needed.
@@ -1319,29 +1276,7 @@ void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* va
                                                                 double* results, std::size_t count,
                                                                 double alpha,
                                                                 double beta) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or unsupported SIMD.
-        // MC-1/MC-2: use the same log-space detail::gamma_p implementation as the
-        // scalar CDF. The old private regularizedIncompleteGamma divided by
-        // std::tgamma(alpha), overflowing for alpha > ~172 and diverging from scalar.
-        for (std::size_t i = 0; i < count; ++i) {
-            if (std::isnan(values[i])) {
-                results[i] = values[i];
-            } else if (values[i] <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-            } else if (values[i] == std::numeric_limits<double>::infinity()) {
-                results[i] = detail::ONE;  // gamma_p(alpha, +inf) is NaN (#103)
-            } else {
-                results[i] = gammaCdfCore(alpha, beta, values[i]);
-            }
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation. beta * values is formed a
+    // beta * values is formed a
     // block at a time into scaled_values (a stack buffer, not a per-call allocation; see
     // batch_scratch.h); a product rounds the same on the SIMD and scalar paths.
 

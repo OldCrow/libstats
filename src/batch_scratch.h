@@ -8,13 +8,13 @@
 // allocator:
 //
 // - forEachChunk: a fixed stack buffer and the kernel's steps applied a chunk at a time. Every
-//   step is elementwise, so this changes no value: chunks are multiples of every vector width and
-//   the last chunk absorbs the remainder, so each element takes the same SIMD-body or scalar-tail
-//   path as in one unchunked call, and no chunk falls below the SIMD minimum unless the whole call
-//   does (VectorOps runs a scalar fallback there).
+//   step is elementwise, so this changes no value.
 // - ThreadScratch: for a kernel that hands the whole transformed span to another distribution's
 //   batch call, where chunking would change the delegate's dispatch (a PARALLEL split, for one).
 //   A per-thread buffer, grown to the largest count the thread has seen and reused.
+//
+// And forWholeVectors, for a kernel that must see whole vectors only.
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -36,6 +36,31 @@ inline void forEachChunk(std::size_t count, F f) {
         f(off, n);
         off += n;
     }
+}
+
+/// Doubles in the widest vector (AVX-512).
+inline constexpr std::size_t kMaxVectorWidth = 8;
+
+/// Calls kernel(in, out, n) with n a multiple of width (1, 2, 4 or 8) only: once for the whole
+/// vectors of x and once more for the rest, padded to a vector by repeating its last element. So
+/// each element takes the vector code, and its bits do not depend on where in the batch it stands.
+/// The padding repeats an element of the batch, because a constant could take a rare path of the
+/// kernel. The kernel must be elementwise; out may be x if the kernel allows that.
+template <class Kernel>
+inline void forWholeVectors(std::size_t width, const double* x, double* out, std::size_t count,
+                            const Kernel& kernel) {
+    const std::size_t rest = count & (width - 1);
+    const std::size_t whole = count - rest;
+    if (whole != 0)
+        kernel(x, out, whole);
+    if (rest == 0)
+        return;
+    alignas(64) double in[kMaxVectorWidth];
+    alignas(64) double result[kMaxVectorWidth];
+    for (std::size_t i = 0; i < width; ++i)
+        in[i] = x[whole + std::min(i, rest - 1)];
+    kernel(static_cast<const double*>(in), static_cast<double*>(result), width);
+    std::copy_n(result, rest, out + whole);
 }
 
 /// A per-thread reusable buffer of at least n doubles, valid for the object's lifetime. A nested

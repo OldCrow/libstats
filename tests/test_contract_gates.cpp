@@ -1432,47 +1432,39 @@ TEST(ContractGates, Issue251_GammaCdfDoesNotStepDownAtDblMin) {
 // #110: the tail-branched normal CDF lived in three shapes with two argument conventions. The
 // LogNormal scalar method formed (log x - mu) / sigma and scaled by 1/sqrt(2) inside
 // normal_cdf, on corvus's erfc; its batch path formed (log x - mu) * 1/(sigma sqrt 2) and
-// called the C library's. So a batch too short for SIMD, which runs the batch's scalar loop,
-// disagreed with the scalar method in 10% of values (6006 of 60000 on the Ivy Bridge AVX
-// tier). Both now call detail::normal_cdf_from_erf_arg on the same argument. Three elements
-// is below the SIMD threshold on every tier.
+// called the C library's. So a batch too short for SIMD, which ran the batch's scalar loop,
+// disagreed with the scalar method in 10% of values, and with a longer batch. Since v3.0.0 a
+// batch of any length runs the same vector code: three elements must give the long batch's bits,
+// and the scalar method, on the C library, stays within a few ulp (times |ln F| in the tail).
 //==============================================================================
 
-TEST(ContractGates, Issue110_NormalCdfScalarAndShortBatchAgreeBitForBit) {
-    using PS = detail::PerformanceHint::PreferredStrategy;
-    detail::PerformanceHint hint;
-    hint.strategy = PS::FORCE_VECTORIZED;
-    const auto sameBits = [](double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; };
-
-    std::mt19937_64 gen(110);
-    std::uniform_real_distribution<double> positive(1e-6, 30.0);
-    std::uniform_real_distribution<double> real(-12.0, 15.0);
-    const LogNormalDistribution lognormal(0.3, 1.2);
-    const GaussianDistribution gaussian(1.5, 2.5);
-    const GaussianDistribution standard(0.0, 1.0);
-
-    int lognormal_differ = 0;
-    int gaussian_differ = 0;
-    for (int rep = 0; rep < 5000; ++rep) {
-        std::array<double, 3> x{};
-        std::array<double, 3> out{};
+TEST(ContractGates, Issue110_NormalCdfShortBatchGivesLongBatchBits) {
+    const auto check = [](const auto& d, double lo, double hi, const char* who) {
+        std::mt19937_64 gen(110);
+        std::uniform_real_distribution<double> draw(lo, hi);
+        std::vector<double> x(15000), whole(x.size()), parts(x.size());
         for (double& v : x)
-            v = positive(gen);
-        lognormal.getCumulativeProbability(std::span<const double>(x), std::span<double>(out),
-                                           hint);
-        for (std::size_t i = 0; i < x.size(); ++i)
-            lognormal_differ += sameBits(out[i], lognormal.getCumulativeProbability(x[i])) ? 0 : 1;
-
-        for (double& v : x)
-            v = real(gen);
-        for (const GaussianDistribution* g : {&gaussian, &standard}) {
-            g->getCumulativeProbability(std::span<const double>(x), std::span<double>(out), hint);
-            for (std::size_t i = 0; i < x.size(); ++i)
-                gaussian_differ += sameBits(out[i], g->getCumulativeProbability(x[i])) ? 0 : 1;
+            v = draw(gen);
+        const detail::PerformanceHint hint{
+            detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+        d.getCumulativeProbability(std::span<const double>(x), std::span<double>(whole), hint);
+        int differ = 0;
+        double worst = 0.0;
+        for (std::size_t i = 0; i < x.size(); i += 3) {
+            d.getCumulativeProbability(std::span<const double>(x).subspan(i, 3),
+                                       std::span<double>(parts).subspan(i, 3), hint);
         }
-    }
-    EXPECT_EQ(lognormal_differ, 0) << "of 15000";
-    EXPECT_EQ(gaussian_differ, 0) << "of 30000";
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            differ += std::memcmp(&parts[i], &whole[i], sizeof(double)) == 0 ? 0 : 1;
+            const double scalar = d.getCumulativeProbability(x[i]);
+            worst = std::max(worst, relErr(parts[i], scalar) / std::max(1.0, -std::log(scalar)));
+        }
+        EXPECT_EQ(differ, 0) << who << ", of " << x.size();
+        EXPECT_LT(worst, 4.0 * std::numeric_limits<double>::epsilon()) << who;
+    };
+    check(LogNormalDistribution(0.3, 1.2), 1e-6, 30.0, "LogNormal");
+    check(GaussianDistribution(1.5, 2.5), -12.0, 15.0, "Gaussian");
+    check(GaussianDistribution(0.0, 1.0), -12.0, 15.0, "standard Gaussian");
 }
 
 //==============================================================================

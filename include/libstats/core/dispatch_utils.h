@@ -102,12 +102,6 @@ class DispatchUtils {
         if (count == 0)
             return;
 
-        // Handle single-value case efficiently
-        if (count == 1) {
-            results[0] = scalar_func(dist, values[0]);
-            return;
-        }
-
         // Get global dispatcher and system capabilities.
         // A process-wide static is correct here: PerformanceDispatcher stores only
         // simd_level_ (fixed at runtime, identical on all threads) and selectStrategy()
@@ -121,13 +115,16 @@ class DispatchUtils {
 
         if (hint.strategy == PerformanceHint::PreferredStrategy::AUTO) {
             // The key reads the parameters under the distribution's lock, so not for a batch that
-            // no cost could send to PARALLEL.
-            const CostKey key = count < arch::simd::SIMDPolicy::getMinThreshold()
-                                    ? CostKey{Distribution::kDistributionType}
-                                    : costKeyOf(dist, op_type);
-            strategy = dispatchByWork()
-                           ? dispatcher.selectByWork(count, key, op_type, system)
-                           : dispatcher.selectStrategy(count, key.row, op_type, system);
+            // no cost could send to PARALLEL. Never SCALAR: a batch of any size gives an element
+            // the same bits.
+            if (count < kNeverParallel) {
+                strategy = Strategy::VECTORIZED;
+            } else {
+                const CostKey key = costKeyOf(dist, op_type);
+                strategy = dispatchByWork()
+                               ? dispatcher.selectByWork(count, key, op_type, system)
+                               : dispatcher.selectStrategy(count, key.row, op_type, system);
+            }
         } else {
             strategy = mapHintToStrategy(hint.strategy, count);
         }
@@ -164,6 +161,9 @@ class DispatchUtils {
     }
 
    private:
+    /// AUTO keeps a batch shorter than this on the calling thread without looking up its cost.
+    static constexpr std::size_t kNeverParallel = 8;
+
     /**
      * @brief Maps performance hints to strategies
      */
@@ -177,8 +177,9 @@ class DispatchUtils {
             case PerformanceHint::PreferredStrategy::FORCE_PARALLEL:
                 return Strategy::PARALLEL;
             case PerformanceHint::PreferredStrategy::MINIMIZE_LATENCY:
-                // Use the architecture-correct SIMD minimum threshold, not a
-                // hardcoded 8. AVX-512 and other wide tiers may have higher minimums.
+                // One scalar call is cheaper than one vector call, by about 50 ns on Zen 4. So up
+                // to SIMDPolicy::getMinThreshold() elements (8, or 4 on SSE2 and NEON) this hint
+                // takes the scalar method, whose last bits may differ from the batch kernel's.
                 return (count <= arch::simd::SIMDPolicy::getMinThreshold()) ? Strategy::SCALAR
                                                                             : Strategy::VECTORIZED;
             case PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT:
@@ -202,10 +203,9 @@ class DispatchUtils {
                                 ParallelFunc&& parallel_func) {
         switch (strategy) {
             case Strategy::SCALAR:
-                // Forced (FORCE_SCALAR, or MINIMIZE_LATENCY at or below the SIMD minimum), or
-                // AUTO's choice below SIMDPolicy::getMinThreshold() (8 on AVX-512/AVX2/AVX, 4 on
-                // SSE2/NEON, SIZE_MAX without SIMD). scalar_func takes the distribution's lock
-                // per element, so under a concurrent setter this batch can mix parameter states.
+                // Asked for only: FORCE_SCALAR, or MINIMIZE_LATENCY for a few elements.
+                // scalar_func takes the distribution's lock per element, so under a concurrent
+                // setter this batch can mix parameter states.
                 for (size_t i = 0; i < count; ++i) {
                     results[i] = scalar_func(dist, values[i]);
                 }

@@ -455,8 +455,8 @@ TEST_F(ExponentialEnhancedTest, AutoDispatchAssessment) {
 
     // Test data for different batch sizes to trigger different strategies
     std::vector<size_t> batch_sizes = {5, 50, 500, 5000, 50000};
-    std::vector<std::string> expected_strategies = {"SCALAR", "SCALAR", "VECTORIZED", "VECTORIZED",
-                                                    "PARALLEL"};
+    std::vector<std::string> expected_strategies = {"VECTORIZED", "VECTORIZED", "VECTORIZED",
+                                                    "VECTORIZED", "PARALLEL"};
 
     std::cout << "\n=== Auto-Dispatch Assessment (Exponential) ===\n";
 

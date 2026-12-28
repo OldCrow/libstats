@@ -27,14 +27,6 @@ constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
 
 namespace {
-// Inputs the log-density formula c + (k−1)·log(x) − (x/λ)^k cannot evaluate; edgeLogDensity
-// gives their value. x < 0 is outside the support; x = 0 is the boundary, where log(x) = −inf;
-// at x = +inf the sum is inf − inf = NaN, so it takes its limit instead (#164). NaN fails both
-// tests and propagates through the formula.
-constexpr bool outsideDensity(double x) noexcept {
-    return x <= 0.0 || x == std::numeric_limits<double>::infinity();
-}
-
 // logpdf at the support boundary x = 0, the limit by shape (#161): +inf for k < 1, c for k = 1
 // (the exponential density; c = log(k) − k·log(λ) is exactly −log(λ) there), −∞ for k > 1. The
 // shape test is exact, as Gamma's is: Weibull(1 + 1e-9) has pdf(0) = 0, not 1/λ. pdf is exp of
@@ -47,14 +39,12 @@ inline double logDensityAtZero(double shape_minus1, double log_norm_const) noexc
     return -std::numeric_limits<double>::infinity();
 }
 
+// Where the log-density formula c + (k−1)·log(x) − (x/λ)^k can be evaluated. x < 0 is outside the
+// support; x = 0 is the boundary, where log(x) = −inf (logDensityAtZero gives its value); at
+// x = +inf the sum is inf − inf = NaN, so it takes its limit instead (#164). NaN is not outside and
+// propagates through the formula.
 constexpr detail::SupportRange densityRange(double out) noexcept {
     return {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::max(), out};
-}
-
-// logpdf where outsideDensity(x) holds: the x = 0 limit, else −∞.
-inline double edgeLogDensity(double x, double shape_minus1, double log_norm_const) noexcept {
-    return x == 0.0 ? logDensityAtZero(shape_minus1, log_norm_const)
-                    : -std::numeric_limits<double>::infinity();
 }
 
 // CDF at x > 0: −expm1(−(x/λ)^k). The form 1 − exp(−(x/λ)^k) cancelled in the lower tail, to
@@ -863,24 +853,6 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] =
-                    std::exp(edgeLogDensity(x, cached_shape_minus1, cached_log_norm_const));
-                continue;
-            }
-            const double lx = std::log(x);
-            const double z = lx - cached_log_scale;
-            results[i] = std::exp(cached_log_norm_const + cached_shape_minus1 * lx -
-                                  std::exp(cached_shape * z));
-        }
-        return;
-    }
-
     alignas(64) double log_x[detail::batch_scratch::kChunkCapacity];
     arch::simd::VectorOps::vector_log(values, log_x, count);
     detail::batchKernels().shift_scale(log_x, values, results, count, -cached_log_scale,
@@ -917,23 +889,6 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
         });
         return;
     }
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (outsideDensity(x)) {
-                results[i] = edgeLogDensity(x, cached_shape_minus1, cached_log_norm_const);
-                continue;
-            }
-            const double lx = std::log(x);
-            const double z = lx - cached_log_scale;
-            results[i] =
-                cached_log_norm_const + cached_shape_minus1 * lx - std::exp(cached_shape * z);
-        }
-        return;
-    }
-
     alignas(64) double log_x[detail::batch_scratch::kChunkCapacity];
     arch::simd::VectorOps::vector_log(values, log_x, count);
     detail::batchKernels().shift_scale(log_x, values, results, count, -cached_log_scale,
@@ -948,20 +903,6 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
 void WeibullDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_log_scale,
     double cached_shape) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x <= detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] = weibullCdf(x, cached_shape, cached_log_scale);
-        }
-        return;
-    }
-
     // Outside the support exp gets 0, an ordinary argument, and the last step is settled.
     arch::simd::VectorOps::vector_log(values, results, count);
     detail::batchKernels().shift_scale(

@@ -124,8 +124,6 @@ TEST_F(DispatchByWork, EveryRowAndPathHasACost) {
 TEST_F(DispatchByWork, ChoosesParallelFromTheWorkFigure) {
     const detail::PerformanceDispatcher dispatcher;
     const auto& system = detail::SystemCapabilities::current();
-    if (kLevel == arch::simd::SIMDPolicy::Level::None)
-        GTEST_SKIP() << "no SIMD: every batch is SCALAR";
     for (const bool large : {false, true}) {
         const detail::CostKey key{DistributionType::GAMMA, large};
         const double cost = detail::getPathCostNs(kLevel, key, OperationType::LOG_PDF);
@@ -141,8 +139,6 @@ TEST_F(DispatchByWork, ChoosesParallelFromTheWorkFigure) {
 TEST_F(DispatchByWork, TheOverrideMovesTheWorkFigure) {
     const detail::PerformanceDispatcher dispatcher;
     const auto& system = detail::SystemCapabilities::current();
-    if (kLevel == arch::simd::SIMDPolicy::Level::None)
-        GTEST_SKIP() << "no SIMD: every batch is SCALAR";
     const detail::CostKey key{DistributionType::GAMMA, false};
     const double cost = detail::getPathCostNs(kLevel, key, OperationType::LOG_PDF);
     const auto n =

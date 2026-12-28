@@ -589,20 +589,6 @@ std::istream& operator>>(std::istream& is, HalfNormalDistribution& d) {
 void HalfNormalDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_neg_half_inv_sigma2,
     double cached_norm_constant) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] = cached_norm_constant * std::exp(cached_neg_half_inv_sigma2 * (x * x));
-        }
-        return;
-    }
-
     // Outside the support exp gets 0, an ordinary argument, and the product is settled. Adding
     // −0 changes nothing.
     detail::batchKernels().square_affine(
@@ -617,20 +603,6 @@ void HalfNormalDistribution::getProbabilityBatchUnsafeImpl(
 void HalfNormalDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_neg_half_inv_sigma2,
     double cached_log_norm_const) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::NEGATIVE_INFINITY;
-                continue;
-            }
-            results[i] = cached_log_norm_const + cached_neg_half_inv_sigma2 * (x * x);
-        }
-        return;
-    }
-
     detail::batchKernels().square_affine(
         values, values, results, count, cached_neg_half_inv_sigma2, cached_log_norm_const,
         {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
@@ -639,20 +611,6 @@ void HalfNormalDistribution::getLogProbabilityBatchUnsafeImpl(
 void HalfNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count,
     double cached_inv_sigma_sqrt2) const noexcept {
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const double x = values[i];
-            if (x < detail::ZERO_DOUBLE) {
-                results[i] = detail::ZERO_DOUBLE;
-                continue;
-            }
-            results[i] = std::erf(x * cached_inv_sigma_sqrt2);
-        }
-        return;
-    }
-
     arch::simd::VectorOps::scalar_multiply(values, cached_inv_sigma_sqrt2, results, count);
     arch::simd::VectorOps::vector_erf(results, results, count);
     detail::batchKernels().settle(

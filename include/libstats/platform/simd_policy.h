@@ -75,6 +75,8 @@ class SIMDPolicy {
      * This method encapsulates the complete logic for deciding whether to use
      * SIMD operations. It considers both the data size (to ensure SIMD overhead
      * is justified) and the runtime CPU capabilities (for AVX, NEON, etc.).
+     * The distributions' batch methods do not ask it: they run the vector code at
+     * every size, so that an element's bits do not depend on the batch's length.
      *
      * @param count Number of elements to process
      * @return true if SIMD should be used, false for scalar processing

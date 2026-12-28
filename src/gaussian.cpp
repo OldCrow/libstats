@@ -923,11 +923,9 @@ std::istream& operator>>(std::istream& is, GaussianDistribution& distribution) {
 // the overhead of span bounds checking in the inner loop.
 //
 // Architecture:
-//   SIMDPolicy::shouldUseSIMD(count) decides at runtime whether SIMD is
-//   beneficial. Below the threshold (~8 elements on this machine), the scalar
-//   path avoids SIMD dispatch overhead. Above it, VectorOps calls route
-//   through simd_dispatch.cpp to the appropriate instruction set (AVX on this
-//   Intel Ivy Bridge, NEON on Apple Silicon, SSE2 as fallback).
+//   A batch of any size, one element included, runs the same VectorOps calls,
+//   which route through simd_dispatch.cpp to the active instruction set. So an
+//   element's bits do not depend on the batch around it.
 //
 // In-place operations:
 //   All three methods use `results` as a workspace to avoid heap allocations.
@@ -953,25 +951,6 @@ void GaussianDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
                                                          double norm_constant,
                                                          double neg_half_inv_var,
                                                          bool is_standard_normal) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or unsupported SIMD
-        for (std::size_t i = 0; i < count; ++i) {
-            if (is_standard_normal) {
-                const double sq_diff = values[i] * values[i];
-                results[i] = detail::INV_SQRT_2PI * std::exp(detail::NEG_HALF * sq_diff);
-            } else {
-                const double diff = values[i] - mean;
-                const double sq_diff = diff * diff;
-                results[i] = norm_constant * std::exp(neg_half_inv_var * sq_diff);
-            }
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation
     // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
 
     if (is_standard_normal) {
@@ -1002,25 +981,6 @@ void GaussianDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
 void GaussianDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mean, double log_std,
     double neg_half_inv_var, bool is_standard_normal) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or unsupported SIMD
-        for (std::size_t i = 0; i < count; ++i) {
-            if (is_standard_normal) {
-                const double sq_diff = values[i] * values[i];
-                results[i] = detail::NEG_HALF_LN_2PI + detail::NEG_HALF * sq_diff;
-            } else {
-                const double diff = values[i] - mean;
-                const double sq_diff = diff * diff;
-                results[i] = detail::NEG_HALF_LN_2PI - log_std + neg_half_inv_var * sq_diff;
-            }
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation
     // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
 
     if (is_standard_normal) {
@@ -1048,23 +1008,6 @@ void GaussianDistribution::getLogProbabilityBatchUnsafeImpl(
 void GaussianDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double mean, double sigma_sqrt2,
     bool is_standard_normal) const noexcept {
-    // Check if vectorization is beneficial and CPU supports it
-    const bool use_simd = arch::simd::SIMDPolicy::shouldUseSIMD(count);
-
-    if (!use_simd) {
-        // Use scalar implementation for small arrays or unsupported SIMD
-        for (std::size_t i = 0; i < count; ++i) {
-            if (is_standard_normal) {
-                results[i] = detail::normal_cdf_from_erf_arg(values[i] * detail::INV_SQRT_2);
-            } else {
-                const double normalized = (values[i] - mean) / sigma_sqrt2;
-                results[i] = detail::normal_cdf_from_erf_arg(normalized);
-            }
-        }
-        return;
-    }
-
-    // Runtime CPU detection passed - use vectorized implementation
     // PERFORMANCE CRITICAL: Use results array as workspace to avoid allocations
 
     if (is_standard_normal) {

@@ -470,8 +470,8 @@ TEST_F(GaussianEnhancedTest, AutoDispatchAssessment) {
 
     // Test different batch sizes to verify auto-dispatch picks the right method
     std::vector<size_t> batch_sizes = {5, 50, 500, 5000, 50000};
-    std::vector<std::string> expected_strategies = {"SCALAR", "SCALAR", "VECTORIZED", "VECTORIZED",
-                                                    "PARALLEL"};
+    std::vector<std::string> expected_strategies = {"VECTORIZED", "VECTORIZED", "VECTORIZED",
+                                                    "VECTORIZED", "PARALLEL"};
 
     for (size_t i = 0; i < batch_sizes.size(); ++i) {
         size_t batch_size = batch_sizes[i];
