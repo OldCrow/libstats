@@ -1457,6 +1457,27 @@ double inv_survival_normal(double s) noexcept {
     return detail::SQRT_2 * erfc_inv(detail::TWO * s);
 }
 
+// BGRAT's p_n for b = ½ (its eq. 9.3), a table because they depend on b alone.
+constexpr int kBgratTerms = 30;
+constexpr std::array<double, kBgratTerms> kBgratHalfP = [] {
+    constexpr double b = 0.5;
+    std::array<double, kBgratTerms> odd_factorial{};  // (2k + 1)!
+    odd_factorial[0] = 1.0;
+    for (std::size_t k = 1; k < odd_factorial.size(); ++k) {
+        const double two_k = 2.0 * static_cast<double>(k);
+        odd_factorial[k] = odd_factorial[k - 1] * two_k * (two_k + 1.0);
+    }
+    std::array<double, kBgratTerms> p{};
+    p[0] = 1.0;
+    for (std::size_t n = 1; n < p.size(); ++n) {
+        for (std::size_t m = 1; m < n; ++m)
+            p[n] +=
+                (static_cast<double>(m) * b - static_cast<double>(n)) * p[n - m] / odd_factorial[m];
+        p[n] = p[n] / static_cast<double>(n) + (b - 1.0) / odd_factorial[n];
+    }
+    return p;
+}();
+
 // I_x(a, ½) for large a and x near 1 (#159): DiDonato & Morris's BGRAT expansion (ACM TOMS 708,
 // eq. 9 to 9.6), I_x(a, b) = Γ(a + b)/(Γ(a)·T^b) · Σ p_n·J_n with T = a + (b − 1)/2,
 // u = −T·log x, J_0 = Q(b, u) and J_n scaled by the gamma prefactor h = u^b·e^{−u}/Γ(b) so that an
@@ -1464,40 +1485,28 @@ double inv_survival_normal(double s) noexcept {
 // accumulates ~1e-12; this needs a handful. Written for b = ½, where Q(½, u) = erfc(√u).
 static double beta_i_large_a_half(double a, double log_x) noexcept {
     constexpr double b = 0.5;
-    constexpr int kTerms = 30;
     const double T = a + (b - detail::ONE) * detail::HALF;
     const double u = -T * log_x;
     // lead = Γ(a + ½)/(Γ(a)·√T), with lbeta(a, ½) + ½·log T written out in Stirling's form so
-    // that its two ½·log(a)-sized halves never meet (a ≥ 20 here): the remainder is O(1/a),
+    // that its two ½·log(a)-sized halves never meet (a ≥ 8 here): the remainder is O(1/a),
     // and lead is 1 − 3/(8a) + … to a rounding of its own size at every a up to 1e308 (B2).
     const double log_lead = (a - detail::HALF) * std::log1p(detail::HALF / a) - detail::HALF -
-                            stirling_remainder(a) + stirling_remainder(a + detail::HALF) -
+                            stirling_remainder_any(a) + stirling_remainder_any(a + detail::HALF) -
                             detail::HALF * std::log1p(-0.75 / (a + detail::HALF));
     const double lead = std::exp(log_lead);
     const double h = std::sqrt(u / detail::PI) * std::exp(-u);
     const double lx2 = detail::HALF * log_x * detail::HALF * log_x;
     const double t4 = 4.0 * T * T;
 
-    double odd_factorial[kTerms + 1];  // (2k + 1)!
-    odd_factorial[0] = detail::ONE;
-    for (int k = 1; k <= kTerms; ++k)
-        odd_factorial[k] = odd_factorial[k - 1] * (2.0 * k) * (2.0 * k + 1.0);
-
-    double p[kTerms];
-    p[0] = detail::ONE;
     double J = std::erfc(std::sqrt(u));
     double sum = J;
     double lxp = detail::ONE;
     double b2n = b;
-    for (int n = 1; n < kTerms; ++n) {
-        p[n] = detail::ZERO_DOUBLE;
-        for (int m = 1; m < n; ++m)
-            p[n] += (m * b - n) * p[n - m] / odd_factorial[m];
-        p[n] = p[n] / n + (b - detail::ONE) / odd_factorial[n];
+    for (std::size_t n = 1; n < kBgratHalfP.size(); ++n) {
         J = (b2n * (b2n + detail::ONE) * J + (u + b2n + detail::ONE) * lxp * h) / t4;
         lxp *= lx2;
         b2n += detail::TWO;
-        const double r = p[n] * J;
+        const double r = kBgratHalfP[n] * J;
         sum += r;
         if (std::abs(r) <= std::numeric_limits<double>::epsilon() * std::abs(sum))
             break;
@@ -1506,6 +1515,9 @@ static double beta_i_large_a_half(double a, double log_x) noexcept {
 }
 
 namespace {
+// ν/2 from which the tail side runs on BGRAT while x ≥ ½ (#314).
+constexpr double kTTailExpansionShape = 8.0;
+
 // Both tails of Student's t at |t|: tail = P(T < −|t|) = ½·I_x(ν/2, ½) and central =
 // P(|T| < |t|) = I_y(½, ν/2), with x = ν/(ν + t²) and y = 1 − x (#159). x and y come from u = t²/ν
 // or 1/u, whichever is below 1, and their logs from log1p, so neither is formed by subtraction:
@@ -1519,7 +1531,8 @@ struct TTails {
     double log_t_pdf;
 };
 
-TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
+// Without with_pdf, log_t_pdf is left 0 where the tail does not need it.
+TTails t_tails(double abs_t, double df, double lbeta_a_half, bool with_pdf) noexcept {
     const double a = detail::HALF * df;
     const double u = abs_t * abs_t / df;  // t²/ν; +inf past |t| ~ 1e154, which x takes as 0
     double x, y, log_x, log_y;
@@ -1554,6 +1567,17 @@ TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
         r.central = -std::expm1(a_log_x);
         return r;
     }
+    // BGRAT converges at every u, so there the tail side starts where the tail is the smaller half:
+    // a·u = 0.23 is |t| = 0.68, the normal quartile. The continued fraction's switch, below, formed
+    // tails down to 0.04 as ½ − ½·central, which magnified the central side's error up to 20 times
+    // (#314: 66 ulp).
+    const bool expansion =
+        a >= kTTailExpansionShape && x >= detail::HALF && (a + detail::ONE) * u > 0.23;
+    if (expansion && !with_pdf) {
+        r.tail = detail::HALF * beta_i_large_a_half(a, log_x);
+        r.central = detail::ONE - detail::TWO * r.tail;
+        return r;
+    }
     if (a >= kStirlingPrefactorShape && u < detail::ONE) {
         // ½·log y − lbeta(a, ½) holds −½·log ν against +½·log a inside lbeta's Stirling form;
         // their difference is K(a) = −½·log 2π + a·log1pmx(1/2a) − c(a) + c(a + ½), free of
@@ -1567,15 +1591,16 @@ TTails t_tails(double abs_t, double df, double lbeta_a_half) noexcept {
         r.log_t_pdf = a * log_x + detail::HALF * log_y - lbeta_a_half;
     }
     const double prefactor = std::exp(r.log_t_pdf);
-    // The tail side is x < (a + 1)/(a + 2.5), i.e. (a + 1)·u > 1.5, decided on u: from
-    // ν ≈ 4e17 both x and the bound round to 1 and the comparison on x sent every |t| to the
-    // central continued fraction, which is wrong and slow at y ≈ 0 (B2).
-    if ((a + detail::ONE) * u > 1.5) {
-        // BGRAT where the continued fraction is slow (large a, x near 1); its domain follows
-        // Boost's use of it (a ≥ 15, x ≥ 0.3). Its argument −T·log x = T·log1p(t²/ν) carries
-        // the O(1/ν) departure from the normal tail exactly, and the J_n corrections fall as
-        // (t²/2ν)²ⁿ, so from ν ~ 1e11 the sum is its first term, ½·erfc(√u)·lead, to ε.
-        if (a >= kStirlingPrefactorShape && x >= detail::HALF)
+    // The continued fraction's tail side is x < (a + 1)/(a + 2.5), i.e. (a + 1)·u > 1.5, decided
+    // on u: from ν ≈ 4e17 both x and the bound round to 1 and the comparison on x sent every |t|
+    // to the central continued fraction, which is wrong and slow at y ≈ 0 (B2).
+    if (expansion || (a + detail::ONE) * u > 1.5) {
+        // BGRAT also spares the continued fraction where it is slow (large a, x near 1). From
+        // a = 8 the J_n fall fast enough for it to hold 5 ulp near the body. Its argument
+        // −T·log x = T·log1p(t²/ν) carries the O(1/ν) departure from the normal tail exactly, and
+        // the J_n corrections fall as (t²/2ν)²ⁿ, so from ν ~ 1e11 the sum is its first term,
+        // ½·erfc(√u)·lead, to ε.
+        if (expansion)
             r.tail = detail::HALF * beta_i_large_a_half(a, log_x);
         else if (a >= kStirlingPrefactorShape && prefactor == detail::ZERO_DOUBLE)
             r.tail = detail::ZERO_DOUBLE;  // tail ≤ prefactor/a with x < ½: underflows too
@@ -1599,7 +1624,7 @@ double t_cdf(double t, double df, double lbeta_a_half) noexcept {
         return (t > detail::ZERO_DOUBLE) ? detail::ONE : detail::ZERO_DOUBLE;
     if (t == detail::ZERO_DOUBLE)
         return detail::HALF;
-    const double tail = t_tails(std::fabs(t), df, lbeta_a_half).tail;
+    const double tail = t_tails(std::fabs(t), df, lbeta_a_half, false).tail;
     return t < detail::ZERO_DOUBLE ? tail : detail::ONE - tail;
 }
 
@@ -1628,7 +1653,7 @@ double inverse_t_cdf(double p, double df) noexcept {
     const double q = p < detail::HALF ? p : detail::ONE - p;  // exact for p ≥ ½
     // The answer exceeds the double range when even |t| = DBL_MAX leaves more than q in the tail.
     const double lbeta_a_half = lbeta(detail::HALF * df, detail::HALF);
-    if (t_tails(std::numeric_limits<double>::max(), df, lbeta_a_half).tail >= q)
+    if (t_tails(std::numeric_limits<double>::max(), df, lbeta_a_half, false).tail >= q)
         return sign * std::numeric_limits<double>::infinity();
 
     // |t_q| > |z_q| at every ν: T is a normal scale mixture whose scale has mean below 1, and
@@ -1649,7 +1674,7 @@ double inverse_t_cdf(double p, double df) noexcept {
     const bool central = q > 0.25;
     const double log_target = central ? std::log(detail::ONE - detail::TWO * q) : std::log(q);
     return sign * std::exp(solve_concave(s, lo, hi, central, [&](double ss, double& slope) {
-               const TTails r = t_tails(std::exp(ss), df, lbeta_a_half);
+               const TTails r = t_tails(std::exp(ss), df, lbeta_a_half, true);
                const double log_mass = central ? std::log(r.central) : std::log(r.tail);
                slope = std::exp(r.log_t_pdf - log_mass) * (central ? detail::TWO : detail::ONE);
                return log_mass - log_target;
