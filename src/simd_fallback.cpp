@@ -140,3 +140,6 @@ std::size_t VectorOps::double_vector_width() noexcept {
 }  // namespace ops
 }  // namespace simd
 }  // namespace stats
+
+#define LIBSTATS_BATCH_KERNELS_TABLE kBatchKernelsFallback
+#include "batch_kernels.inc"

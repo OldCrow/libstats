@@ -1,5 +1,6 @@
 #include "libstats/distributions/von_mises.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/bessel.h"
@@ -1797,27 +1798,24 @@ void VonMisesDistribution::getLogProbabilityBatchUnsafeImpl(
 
     // Step 2: results[i] = sin(s[i])^2  (vectorised)
     arch::simd::VectorOps::vector_sin(results, results, count);
-    arch::simd::VectorOps::vector_multiply(results, results, results, count);
+    // sin(±∞) is NaN; the log density there is −∞.
+    constexpr detail::SupportRange kFinite{-std::numeric_limits<double>::max(),
+                                           std::numeric_limits<double>::max(),
+                                           detail::NEGATIVE_INFINITY};
 
     // Step 3: results[i] = -2 kappa * results[i] - log_scaled_normaliser. Past kappa = DBL_MAX/2,
     // -2 kappa is -inf and the mode's 0 gave NaN; there the factors go one at a time, as in
     // logDensityScaled (the same value wherever -2 kappa is finite). Kappa is tested, not the
     // product (GCC; see log_scaled_normaliser_hankel).
     if (cached_kappa < std::numeric_limits<double>::max() / detail::TWO) {
-        arch::simd::VectorOps::scalar_multiply(results, -detail::TWO * cached_kappa, results,
-                                               count);
+        detail::batchKernels().square_affine(results, values, results, count,
+                                             -detail::TWO * cached_kappa, -cached_log_normaliser,
+                                             kFinite);
     } else {
+        arch::simd::VectorOps::vector_multiply(results, results, results, count);
         arch::simd::VectorOps::scalar_multiply(results, cached_kappa, results, count);
-        arch::simd::VectorOps::scalar_multiply(results, -detail::TWO, results, count);
-    }
-    arch::simd::VectorOps::scalar_add(results, -cached_log_normaliser, results, count);
-
-    // Fixup: NaN propagates; ±inf must produce -∞ regardless of the SIMD result
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i]))
-            results[i] = values[i];
-        else if (!std::isfinite(values[i]))
-            results[i] = detail::NEGATIVE_INFINITY;
+        detail::batchKernels().affine(results, values, results, count, -detail::TWO,
+                                      -cached_log_normaliser, kFinite);
     }
 }
 
@@ -1830,14 +1828,6 @@ void VonMisesDistribution::getProbabilityBatchUnsafeImpl(
 
     // Step 4: results[i] = exp(results[i])
     arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: NaN propagates; ±inf must produce 0
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i]))
-            results[i] = values[i];
-        else if (!std::isfinite(values[i]))
-            results[i] = detail::ZERO_DOUBLE;
-    }
 }
 
 void VonMisesDistribution::getCumulativeProbabilityBatchUnsafeImpl(

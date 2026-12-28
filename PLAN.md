@@ -28,7 +28,7 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is on `v3/fp-contract-off`; 4.2 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is in dev. Step 4.2 is on `v3/dispatched-kernels`; 4.3 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -76,14 +76,16 @@ What follows from the probes' rows is decided in "What the probes decide", below
       Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
       same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
       relying on the compiler may slow I down (its GCC 13.3 not checked).
-      Compare bits with that folder's `bitcheck.cpp`. Where a loop lost speed
-      or accuracy in 4.1 (large-count Poisson 1.3×, Binomial, NegBinomial and
-      large-shape Beta 1.15×), consider spelling the fusion. The
-      order, the design and what is open: "Step 4.2 plan", below.
+      Compare bits with that folder's `bitcheck.cpp`. The
+      order, the design and the decisions: "Step 4.2 plan", below.
       Branch around the rare-case constants in `vector_log_avx512`, and check
       the `exp` and SSE2 kernels for the same loads (measurement audit, M1).
    3. SIMD tails and small batches through the vector code (S4; changes
-      bits). Then the density fixes #314, #315 and #317 (change bits).
+      bits). `vector_expm1` in the Exponential and Rayleigh CDFs. Spelled
+      fusions where 4.1 lost speed or accuracy: large-shape Beta (1.15×) and
+      Gamma; large-count Poisson (1.3×), Binomial and NegBinomial need their
+      own kernel first. Then the density fixes #314, #315 and #317 (change bits).
+      Order, evidence and decisions: "Step 4.3 plan", below.
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
       runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
       short so that the output is aligned (F9), and a block copied through the
@@ -104,7 +106,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
   whatever its position, the batch's length or the strategy. Only the
-  scalar methods and FORCE_SCALAR may differ, in the last bits. AUTO stops
+  scalar methods, FORCE_SCALAR and (4.3, decision 1) MINIMIZE_LATENCY may
+  differ, in the last bits. AUTO stops
   choosing SCALAR for small batches, so those no longer mix parameter
   states.
 - **Accuracy after each change of bits [user, 2026-12-24].** On Z, the row
@@ -233,7 +236,7 @@ two, over 81 rows, both with the 1.25× margin:
    remove the effect: at that size Z is still 3.5–4.2× slow, K 1.7×, and C up
    to 4.3× in single passes; I and M are not (`pages`).
 
-### Step 4.2 plan [OPEN, user: the three decisions at its end]
+### Step 4.2 plan [DECIDED, user, 2026-12-27]
 
 **What there is** (all 27 distributions read, 2026-12-27). About 100 loops:
 
@@ -251,7 +254,7 @@ Native against portable shows where it pays (Z, VECTORIZED, 8,192 elements):
 Discrete 6.6–8.3×, Uniform 2.7–5.2×, Gamma(150) 2.7–3.0×, Laplace 1.8–2.3×,
 TruncatedNormal, Rayleigh and InverseGamma 1.5–2.0×, Beta(120, 80) 1.5×.
 
-**Design** [proposed]. Each kernel is written once, over a small wrapper of
+**Design.** Each kernel is written once, over a small wrapper of
 vector operations (load, store, add, multiply, compare, select), and compiled
 in every tier's file.
 - *Tried on two kernels* (`docs/bench-evidence/2026-12-27-Z-kernel-prototype/`):
@@ -262,10 +265,10 @@ in every tier's file.
   them into masked loads of constants. Otherwise every new kernel repeats M1.
 - *The support is settled in an arithmetic step that runs anyway*: the final
   multiply or add selects the edge value. Where `exp` comes last (Pareto,
-  Rayleigh, LogNormal and Weibull PDF), select −∞ as its argument: `exp` gives
-  exactly +0 [measured on AVX-512; read in the source for SSE2 and AVX]. NEON's
-  `exp` calls the scalar function past ±704, so there it must first settle
-  that range in the vector code, or M loses on inputs out of support.
+  Rayleigh, LogNormal and Weibull PDF), one more select settles its result.
+  [Changed 2026-12-28: the plan was to give `exp` −∞ there. Its result then
+  underflows, which made a batch with a quarter of its inputs out of support
+  up to 1.6× slower than 4.1. An out-of-support element now gives `exp` a 0.]
 - *Bits stay those of 4.1*, NaN sign aside.
 
 **Order.** One branch from dev after 4.1; a commit per item, each checked with
@@ -283,15 +286,35 @@ a native one on Z; no row is slower than 4.1 by more than 1.05×; CI is green.
 K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
 `scripts/sweep_ab.sh` for that.
 
-**To decide** [OPEN, user]:
-1. *Kernels once over a wrapper* (recommended), or by hand per tier: about 20
-   kernels × 5 tiers, and AGENTS.md's rule that a change to one copy goes to all.
-2. *Spelled fusions wait for 4.3* (recommended), so that 4.2 changes no bits.
-   They could win back what 4.1 cost Beta and Gamma. Poisson, Binomial and
-   NegBinomial would need their own kernel first.
-3. *Exponential and Rayleigh CDF call scalar `expm1` for every result under ½.*
-   `vector_expm1` could replace it, but changes bits: put it in 4.3
-   (recommended) or leave it.
+**Decided** [user, 2026-12-27]:
+1. *Kernels are written once over the wrapper*, not by hand per tier: by hand
+   is about 20 kernels × 5 tiers, each change made to every copy.
+2. *Spelled fusions wait for 4.3*, so 4.2 changes no bits. They could win back
+   what 4.1 cost Beta and Gamma. Poisson, Binomial and NegBinomial would need
+   their own kernel first.
+3. *Exponential and Rayleigh CDF take `vector_expm1` in 4.3*, in place of a
+   scalar `expm1` for every result under ½: it changes bits.
+
+**State** [2026-12-28]. All five items are written and checked on Z
+(`docs/bench-evidence/2026-12-28-Z-batch-kernels/`):
+- *Bits* match 4.1 native, portable, and capped at AVX2, AVX and SSE2
+  (clang-cl), and with GCC 15.2 under WSL. NEON compiles; it has not run.
+- *Speed at 8,192 elements*: no distribution row is slower than 4.1 by more
+  than 1.05×. Median 0.91 native, 0.83 portable, 0.96–0.98 capped.
+- *Portable against native*: median 1.00×, 33 of 208 rows over 1.05×, at most
+  1.29×. All the distribution rows among them but Laplace LogPDF (0.10 against
+  0.11 ns) call a scalar function per element, or test each element for one;
+  4.2 leaves those alone.
+- *InverseGamma densities* gain 3.9–6.0× from the pool at 50,000–500,000
+  elements, for 1.0–2.1× before (#321, #178).
+- *M1* took clamps and one fix-up instruction in place of the planned branch.
+- *Also moved:* the series of `vector_log1p` and `vector_expm1`, which kept
+  the portable Pareto and Weibull CDFs 1.4–1.5× behind native.
+- *One small loss:* InverseGamma under AUTO at 4 elements costs 1.05–1.15×,
+  because it now takes the scalar path there, as every other distribution does.
+
+**Next.** PR into dev and its CI, the first run on NEON, AppleClang and CI's
+GCC. The costs in `dispatch_thresholds.h` describe the old kernels until step 5.
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
@@ -353,10 +376,76 @@ Slower than the best path, mean / cells over 1.25×:
   of work: a piece is at least 256 (`kMinPiece`), so few can be shared. No W cures that.
 - K's, I's and M's W come from the same old captures, so take each again from
   its step 5 data.
-- InverseGamma densities gain at most 1.3× from 11 helpers: #321 and #178.
+- InverseGamma densities gained at most 1.3× from 11 helpers in this run; 4.2
+  moved their serial passes into the slices (#321, #178).
 
 **Owed:** the trial capture on Z (any evening); the slow-cell test on K, in its
 4.4 check (its slow cells are K's alone).
+
+### Step 4.3 plan [DECIDED, user, 2026-12-28]
+
+Unlike 4.2 this changes results. New branch from dev once 4.2 is merged.
+Numbers below are from Z (AVX-512), an indicative run, not a quiet one.
+
+**What is wrong now.**
+- *An element's bits depend on the batch round it.* 49 of 93 rows (31
+  parameter sets × 3 operations) give other bits in batches of 1, 3 or 13 than
+  in one of 4,096: up to 81% of the elements (Beta(120.5, 80.5) PDF), at most
+  9e-13 relative (Beta LogPDF, near a zero of the log). Two causes: the kernels'
+  tails call libm, and so does every batch below the SIMD minimum (8, or 4 on
+  SSE2 and NEON).
+- *Exponential and Rayleigh CDFs* take 1.9–4.3 ns per element, because they
+  call scalar `expm1` below ½. `vector_expm1` takes 1.5 ns at any argument.
+- *#315 and #317* reproduce on Z as filed (one instance of each shape tried).
+- *#314.* The direct density form loses about min(a, b)·ln(max(a, b)) ε. A
+  Stirling form whose remainder is shifted up to z ≥ 20 loses far less.
+  Model in Python, exact `log1p(t) − t`, worst error in ε near the mode:
+
+  | Shapes | direct | Stirling, shifted |
+  |---|---|---|
+  | Gamma 5 / 8 / 12 / 19 | 6 / 13 / 30 / 52 | 0.2 / 0.3 / 0.8 / 0.9 |
+  | Beta (5, 5) / (12, 15) / (19, 19) | 6 / 20 / 25 | 2.2 / 2.8 / 1.0 |
+  | Beta (2, 1e6) / (5, 1e10) / (19, 1e15) | 19 / 122 / 682 | 5.0 / 4.3 / 3.2 |
+
+**Order.** A commit per item; the row gate and the off-grid sweep where marked.
+1. *Tails.* `VectorOps` pads the last n mod W elements into a stack vector,
+   repeating an ordinary element, and runs the tier's kernel once more. One
+   place in `simd_dispatch.cpp`, not one per kernel. In-place calls stay legal.
+2. *Small batches.* The SIMD minimum goes from `VectorOps`, from the
+   `use_simd` branches in 11 distribution files, and from AUTO, spans of one
+   included. Guard: every row, lengths 1–33 at several offsets, against one
+   long batch; it must fail on 4.2's code. **Gate.**
+3. *`vector_expm1`* in the two CDFs. Only their rows may move.
+4. *#317*: `log r` from `log d1 + log x − log d2` wherever r is below the
+   normal range, not only where it is 0.
+5. *#315*: Pareto, Weibull, Beta, NegativeBinomial, Gumbel. Follow the
+   overflow-guard rule in AGENTS.md. A test per case.
+6. *#314, densities*: Gamma, Beta and those built on them. **Gate.**
+7. *#314, Student-t CDF* (up to 66 ulp): find the cause first. If it is not a
+   local fix, it leaves v3.0.0 and the issue says so.
+
+**Cost of item 2.** A batch of 1–8 then costs one full vector call. By the
+8-element time today: against one scalar call 3.9× in the median (+54 ns, at
+most +127); against four, +6 ns; against eight, 0.6×.
+
+**Done when** the guard passes on every tier Z can run; no gate row is worse
+without a reason written here; from 8 elements up no row is slower by more than
+1.05× but those item 6 slows by decision; CI is green. K, I and M repeat it in
+their 4.4 check.
+
+**Decided** [user, 2026-12-28]:
+1. *`MINIMIZE_LATENCY` keeps its scalar path* at up to 8 elements (4 on SSE2
+   and NEON). It joins FORCE_SCALAR as allowed to differ in the last bits; this
+   amends S4's decision. Document it in the parallel guide.
+2. *The densities switch to Stirling at min(a, b)·ln(max(a, b)) ≥ 16*, shape 8
+   for Gamma, in place of 20: at most about 15 ε near the mode. Accepted cost:
+   where it newly applies, Gamma PDF goes from about 1.5 to 4.5 ns per element
+   and Beta PDF from about 2.5 to 13. Lower was refused because the common small
+   shapes would pay too.
+3. *No spelled fusions and no discrete kernels in 4.3.* 4.2 made large-shape
+   Beta 1.15× faster, about what 4.1 cost it, and large-shape Gamma 1.04×.
+   Kernels for Poisson, Binomial and NegativeBinomial, which would win back 1.3×
+   at large counts, are v3.1.0 (#368); their costs must then be captured again.
 
 ### 4.4 check runbook [OPEN; programs to write on Z]
 

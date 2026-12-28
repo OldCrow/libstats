@@ -1,5 +1,6 @@
 #include "libstats/distributions/weibull.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
@@ -44,6 +45,10 @@ inline double logDensityAtZero(double shape_minus1, double log_norm_const) noexc
     if (shape_minus1 == 0.0)
         return log_norm_const;
     return -std::numeric_limits<double>::infinity();
+}
+
+constexpr detail::SupportRange densityRange(double out) noexcept {
+    return {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::max(), out};
 }
 
 // logpdf where outsideDensity(x) holds: the x = 0 limit, else −∞.
@@ -876,32 +881,25 @@ void WeibullDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp, count);
-    // Step 2: results = log(x) − log(λ)  (= z)
-    arch::simd::VectorOps::scalar_add(temp, -cached_log_scale, results, count);
-    // Step 3: results = k·z
-    arch::simd::VectorOps::scalar_multiply(results, cached_shape, results, count);
-    // Step 4: results = exp(k·z) = (x/λ)^k
+    alignas(64) double log_x[detail::batch_scratch::kChunkCapacity];
+    arch::simd::VectorOps::vector_log(values, log_x, count);
+    detail::batchKernels().shift_scale(log_x, values, results, count, -cached_log_scale,
+                                       cached_shape, densityRange(detail::ZERO_DOUBLE));
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 5: results = −(x/λ)^k
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    // Step 6: temp = (k−1)·log(x)   [temp still holds log(x) from step 1]
-    arch::simd::VectorOps::scalar_multiply(temp, cached_shape_minus1, temp, count);
-    // Step 7: results = (k−1)·log(x) − (x/λ)^k
-    arch::simd::VectorOps::vector_add(results, temp, results, count);
-    // Step 8: results += logNormConst_
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-    // PDF: exponentiate
+    detail::batchKernels().weibull_log_density(
+        results, log_x, values, results, count, cached_shape_minus1, cached_log_norm_const,
+        detail::ZERO_DOUBLE, densityRange(detail::ZERO_DOUBLE));
     arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: x < 0 and +inf → 0; x = 0 → the limit by shape (#161, #164).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (outsideDensity(values[i]))
-            results[i] =
-                std::exp(edgeLogDensity(values[i], cached_shape_minus1, cached_log_norm_const));
+    detail::batchKernels().settle(results, values, results, count,
+                                  densityRange(detail::ZERO_DOUBLE));
+    // The density at 0 is itself 0 for shape > 1; otherwise look for x = 0.
+    if (cached_shape_minus1 <= detail::ZERO_DOUBLE) {
+        const double at_zero =
+            std::exp(logDensityAtZero(cached_shape_minus1, cached_log_norm_const));
+        for (std::size_t i = 0; i < count; ++i) {
+            if (values[i] == detail::ZERO_DOUBLE)
+                results[i] = at_zero;
+        }
     }
 }
 
@@ -936,30 +934,15 @@ void WeibullDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp, count);
-    // Step 2: results = log(x) − log(λ)  (= z)
-    arch::simd::VectorOps::scalar_add(temp, -cached_log_scale, results, count);
-    // Step 3: results = k·z
-    arch::simd::VectorOps::scalar_multiply(results, cached_shape, results, count);
-    // Step 4: results = exp(k·z) = (x/λ)^k
+    alignas(64) double log_x[detail::batch_scratch::kChunkCapacity];
+    arch::simd::VectorOps::vector_log(values, log_x, count);
+    detail::batchKernels().shift_scale(log_x, values, results, count, -cached_log_scale,
+                                       cached_shape, densityRange(detail::ZERO_DOUBLE));
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 5: results = −(x/λ)^k
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    // Step 6: temp = (k−1)·log(x)
-    arch::simd::VectorOps::scalar_multiply(temp, cached_shape_minus1, temp, count);
-    // Step 7: results = (k−1)·log(x) − (x/λ)^k
-    arch::simd::VectorOps::vector_add(results, temp, results, count);
-    // Step 8: results += logNormConst_
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-
-    // Fixup: x < 0 and +inf → −∞; x = 0 → the limit by shape (#161, #164).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (outsideDensity(values[i]))
-            results[i] = edgeLogDensity(values[i], cached_shape_minus1, cached_log_norm_const);
-    }
+    detail::batchKernels().weibull_log_density(
+        results, log_x, values, results, count, cached_shape_minus1, cached_log_norm_const,
+        logDensityAtZero(cached_shape_minus1, cached_log_norm_const),
+        densityRange(detail::NEGATIVE_INFINITY));
 }
 
 void WeibullDistribution::getCumulativeProbabilityBatchUnsafeImpl(
@@ -979,26 +962,19 @@ void WeibullDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = log(x)
+    // Outside the support exp gets 0, an ordinary argument, and the last step is settled.
     arch::simd::VectorOps::vector_log(values, results, count);
-    // Step 2: results = log(x/λ) = log(x) − log(λ)
-    arch::simd::VectorOps::scalar_add(results, -cached_log_scale, results, count);
-    // Step 3: results = k·log(x/λ)
-    arch::simd::VectorOps::scalar_multiply(results, cached_shape, results, count);
-    // Step 4: results = (x/λ)^k
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -cached_log_scale, cached_shape,
+        {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::infinity(),
+         detail::ZERO_DOUBLE});
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 5: results = −(x/λ)^k
     arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-    // Step 6: results = expm1(−(x/λ)^k), without the cancellation of 1 − exp in the lower tail
     arch::simd::VectorOps::vector_expm1(results, results, count);
-    // Step 7: results = −expm1(−(x/λ)^k) = 1 − exp(−(x/λ)^k)
-    arch::simd::VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
-
-    // Fixup: x <= 0 is outside support; CDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, detail::NEG_ONE,
+        {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::infinity(),
+         detail::ZERO_DOUBLE});
 }
 
 //==============================================================================

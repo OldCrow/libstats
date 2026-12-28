@@ -1,5 +1,6 @@
 #include "libstats/distributions/cauchy.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_utils.h"
@@ -532,11 +533,19 @@ constexpr std::size_t kBatchSlice = 1024;
 void cauchyPdfBatch(const double* vals, double* res, std::size_t count, double x0, double ig,
                     double gamma) noexcept {
     const double c = ig * detail::INV_PI;
-    for (std::size_t i = 0; i < count; ++i) {
-        const double z = cauchy_standardize(vals[i], x0, ig);
-        res[i] = !std::isfinite(z) && std::isfinite(vals[i])
-                     ? cauchy_pdf_past_overflow(vals[i], x0, gamma)
-                     : cauchy_pdf_standardized(z, c);
+    for (std::size_t start = 0; start < count; start += kBatchSlice) {
+        const std::size_t n = std::min(kBatchSlice, count - start);
+        const double* const x = vals + start;
+        double* const r = res + start;
+        if (detail::batchKernels().cauchy_density(x, r, n, x0, ig, c))
+            continue;
+        // Some |z| > 1e150, ±∞ or NaN in this slice: take it element by element.
+        for (std::size_t i = 0; i < n; ++i) {
+            const double z = cauchy_standardize(x[i], x0, ig);
+            r[i] = !std::isfinite(z) && std::isfinite(x[i])
+                       ? cauchy_pdf_past_overflow(x[i], x0, gamma)
+                       : cauchy_pdf_standardized(z, c);
+        }
     }
 }
 

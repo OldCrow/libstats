@@ -1,5 +1,6 @@
 #include "libstats/distributions/half_normal.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -602,20 +603,15 @@ void HalfNormalDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = x²
-    arch::simd::VectorOps::vector_multiply(values, values, results, count);
-    // Step 2: results = −x²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_half_inv_sigma2, results, count);
-    // Step 3: results = exp(−x²/(2σ²))
+    // Outside the support exp gets 0, an ordinary argument, and the product is settled. Adding
+    // −0 changes nothing.
+    detail::batchKernels().square_affine(
+        values, values, results, count, cached_neg_half_inv_sigma2, detail::ZERO_DOUBLE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 4: results ·= √(2/π)/σ
-    arch::simd::VectorOps::scalar_multiply(results, cached_norm_constant, results, count);
-
-    // Fixup: x < 0 is outside support; PDF = 0. (x = 0 is IN support: the mode.)
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, cached_norm_constant,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 void HalfNormalDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -635,18 +631,9 @@ void HalfNormalDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = x²
-    arch::simd::VectorOps::vector_multiply(values, values, results, count);
-    // Step 2: results = −x²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_half_inv_sigma2, results, count);
-    // Step 3: results += ½log(2/π) − log σ
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-
-    // Fixup: x < 0 is outside support; LogPDF = −∞.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE)
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    detail::batchKernels().square_affine(
+        values, values, results, count, cached_neg_half_inv_sigma2, cached_log_norm_const,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
 }
 
 void HalfNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
@@ -666,19 +653,11 @@ void HalfNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = x/(σ√2)
     arch::simd::VectorOps::scalar_multiply(values, cached_inv_sigma_sqrt2, results, count);
-    // Step 2: results = erf(x/(σ√2))
-    // No per-lane erfc fixup (#49 pattern) is needed here: inside the support
-    // the erf argument is non-negative, so the left-tail 1+erf cancellation
-    // band that forces the Gaussian batch CDF's fixup never occurs.
     arch::simd::VectorOps::vector_erf(results, results, count);
-
-    // Fixup: x < 0 is outside support; CDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().settle(
+        results, values, results, count,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 //==============================================================================

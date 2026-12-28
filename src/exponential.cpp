@@ -1,5 +1,6 @@
 #include "libstats/distributions/exponential.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"         // CPU feature queries (lightweight)
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/log_space_ops.h"
@@ -789,18 +790,15 @@ void ExponentialDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = cached_neg_lambda * x  (= -λx)
-    arch::simd::VectorOps::scalar_multiply(values, cached_neg_lambda, results, count);
-    // Step 2: results = exp(-λx)
+    // Outside the support exp gets 0, an ordinary argument, and the product is settled. Adding
+    // −0 changes nothing.
+    detail::batchKernels().affine(
+        values, values, results, count, cached_neg_lambda, -detail::ZERO_DOUBLE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 3: results = λ · exp(-λx)
-    arch::simd::VectorOps::scalar_multiply(results, cached_lambda, results, count);
-    // Fixup: x < 0 is outside support; PDF = 0.
-    for (size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::ZERO_DOUBLE;
-        }
-    }
+    detail::batchKernels().shift_scale(
+        results, values, results, count, -detail::ZERO_DOUBLE, cached_lambda,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 void ExponentialDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -822,17 +820,9 @@ void ExponentialDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Purely affine: log(λ) - λx. No transcendentals — maximum SIMD throughput.
-    // Step 1: results = cached_neg_lambda * x  (= -λx)
-    arch::simd::VectorOps::scalar_multiply(values, cached_neg_lambda, results, count);
-    // Step 2: results = log(λ) + (-λx)  (= log(λ) - λx)
-    arch::simd::VectorOps::scalar_add(results, cached_log_lambda, results, count);
-    // Fixup: x < 0 is outside support; LogPDF = -inf.
-    for (size_t i = 0; i < count; ++i) {
-        if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::NEGATIVE_INFINITY;
-        }
-    }
+    detail::batchKernels().affine(
+        values, values, results, count, cached_neg_lambda, cached_log_lambda,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
 }
 
 void ExponentialDistribution::getCumulativeProbabilityBatchUnsafeImpl(

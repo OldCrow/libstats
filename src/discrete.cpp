@@ -1,5 +1,6 @@
 #include "libstats/distributions/discrete.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/parallel_batch_fit.h"
 
@@ -1092,59 +1093,34 @@ DiscreteDistribution::DiscreteDistribution(int a, int b, bool /*bypassValidation
 // 18. PRIVATE BATCH IMPLEMENTATION METHODS
 //==============================================================================
 
+// The x that std::round takes into [a, b]. It rounds halves away from zero, so a half at either end
+// is inside for a > 0 and for b < 0, and outside otherwise.
+static detail::SupportRange roundedRange(int a, int b, double out) noexcept {
+    const double lo = static_cast<double>(a) - detail::HALF;
+    const double hi = static_cast<double>(b) + detail::HALF;
+    return {a > 0 ? lo : std::nextafter(lo, std::numeric_limits<double>::infinity()),
+            b < 0 ? hi : std::nextafter(hi, detail::NEGATIVE_INFINITY), out};
+}
+
 void DiscreteDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                          std::size_t count, int a, int b,
                                                          double probability) const noexcept {
-    // SIMD deferred: the rounding and range-test are not amenable to
-    // vectorization without vector_floor + vector_blend primitives (deferred).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i])) {
-            results[i] = values[i];
-        } else if (const double k = std::round(values[i]); isValidIntegerValue(k)) {
-            // Rounded to the nearest integer, as the scalar method.
-            results[i] = (k >= a && k <= b) ? probability : detail::ZERO_DOUBLE;
-        } else {
-            results[i] = detail::ZERO_DOUBLE;
-        }
-    }
+    detail::batchKernels().constant(values, results, count, probability,
+                                    roundedRange(a, b, detail::ZERO_DOUBLE));
 }
 
 void DiscreteDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                             std::size_t count, int a, int b,
                                                             double log_probability) const noexcept {
-    // SIMD deferred: the rounding and range-test are not amenable to
-    // vectorization without vector_floor + vector_blend primitives (deferred).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i])) {
-            results[i] = values[i];
-        } else if (const double k = std::round(values[i]); isValidIntegerValue(k)) {
-            // Rounded to the nearest integer, as the scalar method.
-            results[i] = (k >= a && k <= b) ? log_probability : detail::NEGATIVE_INFINITY;
-        } else {
-            results[i] = detail::NEGATIVE_INFINITY;
-        }
-    }
+    detail::batchKernels().constant(values, results, count, log_probability,
+                                    roundedRange(a, b, detail::NEGATIVE_INFINITY));
 }
 
 void DiscreteDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, int a, int b,
     double inv_range) const noexcept {
-    // SIMD deferred: branchy floor+compare CDF not amenable to vectorization
-    // without vector_floor + vector_blend primitives (deferred;
-    // docs/SIMD_OPTIMIZATION_REFERENCE.md, "Deferred work").
-    for (std::size_t i = 0; i < count; ++i) {
-        if (std::isnan(values[i])) {
-            results[i] = values[i];
-        } else if (values[i] < static_cast<double>(a)) {
-            results[i] = detail::ZERO_DOUBLE;
-        } else if (values[i] >= static_cast<double>(b)) {
-            results[i] = detail::ONE;
-        } else {
-            const int k = static_cast<int>(std::floor(values[i]));
-            const int numerator = k - a + detail::ONE_INT;
-            results[i] = static_cast<double>(numerator) * inv_range;
-        }
-    }
+    detail::batchKernels().discrete_cdf(values, results, count, static_cast<double>(a),
+                                        static_cast<double>(b), inv_range, detail::ONE);
 }
 
 //==========================================================================

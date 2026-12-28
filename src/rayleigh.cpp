@@ -1,5 +1,6 @@
 #include "libstats/distributions/rayleigh.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
@@ -31,6 +32,9 @@ namespace {
 // NaN fails both tests and propagates through the formula.
 constexpr bool outsideDensity(double x) noexcept {
     return x <= 0.0 || x == std::numeric_limits<double>::infinity();
+}
+constexpr detail::SupportRange densityRange(double out) noexcept {
+    return {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::max(), out};
 }
 }  // namespace
 
@@ -577,26 +581,13 @@ void RayleighDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = x²
-    arch::simd::VectorOps::vector_multiply(values, values, temp, count);
-    // Step 2: temp = −x²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(temp, cached_neg_half_inv_sigma2, temp, count);
-    // Step 3: results = log(x)
     arch::simd::VectorOps::vector_log(values, results, count);
-    // Step 4: results = log(x) + (−x²/(2σ²))
-    arch::simd::VectorOps::vector_add(results, temp, results, count);
-    // Step 5: results += logNormConst_
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-    // PDF: exponentiate
+    detail::batchKernels().log_plus_square(results, values, results, count,
+                                           cached_neg_half_inv_sigma2, cached_log_norm_const,
+                                           densityRange(detail::ZERO_DOUBLE));
     arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: x ≤ 0 is outside support; PDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (outsideDensity(values[i]))
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().settle(results, values, results, count,
+                                  densityRange(detail::ZERO_DOUBLE));
 }
 
 void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -625,24 +616,10 @@ void RayleighDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = x²
-    arch::simd::VectorOps::vector_multiply(values, values, temp, count);
-    // Step 2: temp = −x²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(temp, cached_neg_half_inv_sigma2, temp, count);
-    // Step 3: results = log(x)
     arch::simd::VectorOps::vector_log(values, results, count);
-    // Step 4: results = log(x) + (−x²/(2σ²))
-    arch::simd::VectorOps::vector_add(results, temp, results, count);
-    // Step 5: results += logNormConst_
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-
-    // Fixup: x ≤ 0 is outside support; LogPDF = −∞.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (outsideDensity(values[i]))
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    detail::batchKernels().log_plus_square(results, values, results, count,
+                                           cached_neg_half_inv_sigma2, cached_log_norm_const,
+                                           densityRange(detail::NEGATIVE_INFINITY));
 }
 
 void RayleighDistribution::getCumulativeProbabilityBatchUnsafeImpl(

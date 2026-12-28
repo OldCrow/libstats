@@ -1,5 +1,6 @@
 #include "libstats/distributions/gamma.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/parallel_batch_fit.h"
 
@@ -465,15 +466,12 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
         // y = fl(βx) must stay rounded: withRateProductRounding below adds the product's rounding
         // back, and a fused β·x − α would count it twice (−1.5e-7 at Gamma(1e16, 3), CI 08d48aa).
         // The build has contraction off (CMakeLists.txt, the FP-contraction rule in AGENTS.md).
-        for (std::size_t i = 0; i < n; ++i) {
-            const double y = beta * xb[i];
-            ob[i] = detail::log1pmx_series((y - alpha) / alpha);
-        }
+        const bool all_near = detail::batchKernels().gamma_series(xb, ob, n, alpha, beta);
         // The few lanes past the series, gathered first: written as a guarded log in one loop,
         // AppleClang (no errno on Darwin, so log is pure) calls the log for every lane, 1.35x
         // the whole batch at alpha = 20 (Kaby Lake, 2026-10-04).
         std::size_t n_far = 0;
-        for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; !all_near && i < n; ++i) {
             const double y = beta * xb[i];  // rounded: see above
             const double t = (y - alpha) / alpha;
             if (std::fabs(t) >= detail::LOG1PMX_SERIES_LIMIT)
@@ -489,9 +487,13 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
             const double t = (xp - alpha) / alpha;
             ob[i] = std::log(xp / alpha) - t;  // log1p(t) as the scalar path forms it
         }
-        for (std::size_t i = 0; i < n; ++i)
-            ob[i] = withRateProductRounding(alpha * ob[i] + density_constant - log_x[i], alpha,
-                                            beta, xb[i], beta * xb[i]);
+        if (const auto finish = detail::batchKernels().gamma_finish) {
+            finish(ob, log_x, xb, ob, n, alpha, beta, density_constant);
+        } else {
+            for (std::size_t i = 0; i < n; ++i)
+                ob[i] = withRateProductRounding(alpha * ob[i] + density_constant - log_x[i], alpha,
+                                                beta, xb[i], beta * xb[i]);
+        }
         // βx/α below DBL_MIN (all among the lanes past the series): gammaLogDensity's form.
         for (std::size_t k = 0; k < n_far; ++k) {
             const std::size_t i = far_index[k];
@@ -500,16 +502,6 @@ void stirlingLogDensityBatch(const double* x, double* out, std::size_t count, do
                 ob[i] = stirlingLogDensityFromLogs(xb[i], alpha, beta, density_constant);
         }
     }
-}
-
-// results[i] += -beta * values[i], through a stack buffer a chunk at a time (batch_scratch.h): the
-// direct pipeline's steps 4-5, without a per-call allocation.
-void addNegBetaX(const double* values, double* results, std::size_t count, double beta) noexcept {
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-    detail::batch_scratch::forEachChunk(count, [&](std::size_t off, std::size_t n) {
-        arch::simd::VectorOps::scalar_multiply(values + off, -beta, temp, n);
-        arch::simd::VectorOps::vector_add(results + off, temp, results + off, n);
-    });
 }
 }  // namespace
 double GammaDistribution::getProbability(double x) const {
@@ -1222,14 +1214,9 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
 
     // EDGE-4 helper: write the correct PDF(0) value consistent with scalar path.
     // For alpha < 1: PDF(0) = +inf. For alpha = 1: PDF(0) = beta. For alpha > 1: PDF(0) = 0.
-    auto fixup_zero = [&](std::size_t i) {
-        if (alpha_minus_one < 0.0)
-            results[i] = std::numeric_limits<double>::infinity();
-        else if (alpha_minus_one == 0.0)
-            results[i] = beta;
-        else
-            results[i] = detail::ZERO_DOUBLE;
-    };
+    const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
+                           : alpha_minus_one == 0.0 ? beta
+                                                    : detail::ZERO_DOUBLE;
 
     if (!use_simd) {
         const double density_constant =
@@ -1242,7 +1229,7 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
             } else if (values[i] < detail::ZERO_DOUBLE) {
                 results[i] = detail::ZERO_DOUBLE;
             } else if (values[i] == detail::ZERO_DOUBLE) {
-                fixup_zero(i);
+                results[i] = at_zero;
             } else {
                 results[i] = std::exp(
                     gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one));
@@ -1253,35 +1240,24 @@ void GammaDistribution::getProbabilityBatchUnsafeImpl(const double* values, doub
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space pipeline.
-        // results serves as workspace throughout; -beta*x goes a chunk at a time through a stack
-        // buffer, not a per-call allocation (batch_scratch.h).
         const double log_constant = alpha_log_beta - log_gamma_alpha;
 
         // Step 1: results = log(values)  [NaN/-Inf for x <= 0; corrected by fixup]
         arch::simd::VectorOps::vector_log(values, results, count);
-        // Step 2: results = alpha_minus_one * log(values)
-        arch::simd::VectorOps::scalar_multiply(results, alpha_minus_one, results, count);
-        // Step 3: results += log_constant  (= alpha_log_beta - log_gamma_alpha)
-        arch::simd::VectorOps::scalar_add(results, log_constant, results, count);
-        // Steps 4-5: results += -beta * values
-        addNegBetaX(values, results, count, beta);
+        // results = (alpha_minus_one * results + log_constant) - beta * values
+        detail::batchKernels().log_linear(results, values, results, count, alpha_minus_one,
+                                          log_constant, -beta);
     } else {
         stirlingLogDensityBatch(values, results, count, alpha, beta,
                                 gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha));
     }
     // Step 6: results = exp(log-space result)
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Fixup: non-finite per #103 (pdf(±inf) = 0, NaN propagates — the SIMD
-    // pipeline yields NaN at +inf for alpha >= 1); x < 0 → 0; x = 0 → EDGE-4.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (!std::isfinite(values[i])) {
-            results[i] = std::isnan(values[i]) ? values[i] : detail::ZERO_DOUBLE;
-        } else if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::ZERO_DOUBLE;
-        } else if (values[i] == detail::ZERO_DOUBLE) {
-            fixup_zero(i);
-        }
-    }
+    // Non-finite per #103: ±inf is outside the support, NaN goes through the formula. x = 0 is the
+    // limit by shape (#161).
+    detail::batchKernels().settle_ends(
+        results, values, results, count, at_zero, detail::ZERO_DOUBLE,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
 }
 
 void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, double* results,
@@ -1295,14 +1271,9 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
 
     // logpdf(0) is the limit, as on the scalar path (#161): +inf for alpha < 1, log(beta) for
     // alpha = 1 (alpha_log_beta is exactly log(beta) there), -inf for alpha > 1.
-    auto fixup_zero = [&](std::size_t i) {
-        if (alpha_minus_one < 0.0)
-            results[i] = std::numeric_limits<double>::infinity();
-        else if (alpha_minus_one == 0.0)
-            results[i] = alpha_log_beta;
-        else
-            results[i] = detail::NEGATIVE_INFINITY;
-    };
+    const double at_zero = alpha_minus_one < 0.0    ? std::numeric_limits<double>::infinity()
+                           : alpha_minus_one == 0.0 ? alpha_log_beta
+                                                    : detail::NEGATIVE_INFINITY;
 
     if (!use_simd) {
         const double density_constant =
@@ -1315,7 +1286,7 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
             } else if (values[i] < detail::ZERO_DOUBLE) {
                 results[i] = detail::NEGATIVE_INFINITY;
             } else if (values[i] == detail::ZERO_DOUBLE) {
-                fixup_zero(i);
+                results[i] = at_zero;
             } else {
                 results[i] =
                     gammaLogDensity(values[i], alpha, beta, density_constant, alpha_minus_one);
@@ -1326,32 +1297,22 @@ void GammaDistribution::getLogProbabilityBatchUnsafeImpl(const double* values, d
 
     if (alpha < kStirlingDensityShape) {
         // Fully vectorized log-space computation; no exp step needed.
-        // results is the accumulator; -beta*x goes a chunk at a time through a stack buffer.
         const double log_constant = alpha_log_beta - log_gamma_alpha;
 
         // Step 1: results = log(values)  [NaN/-Inf for x <= 0; corrected by fixup]
         arch::simd::VectorOps::vector_log(values, results, count);
-        // Step 2: results = alpha_minus_one * log(values)
-        arch::simd::VectorOps::scalar_multiply(results, alpha_minus_one, results, count);
-        // Step 3: results += log_constant
-        arch::simd::VectorOps::scalar_add(results, log_constant, results, count);
-        // Steps 4-5: results += -beta * values
-        addNegBetaX(values, results, count, beta);
+        // results = (alpha_minus_one * results + log_constant) - beta * values
+        detail::batchKernels().log_linear(results, values, results, count, alpha_minus_one,
+                                          log_constant, -beta);
     } else {
         stirlingLogDensityBatch(values, results, count, alpha, beta,
                                 gammaDensityConstant(alpha, alpha_log_beta, log_gamma_alpha));
     }
-    // Fixup: non-finite per #103 (logpdf(±inf) = -inf, NaN propagates); x < 0 → -inf;
-    // x = 0 → the limit by shape (#161).
-    for (std::size_t i = 0; i < count; ++i) {
-        if (!std::isfinite(values[i])) {
-            results[i] = std::isnan(values[i]) ? values[i] : detail::NEGATIVE_INFINITY;
-        } else if (values[i] < detail::ZERO_DOUBLE) {
-            results[i] = detail::NEGATIVE_INFINITY;
-        } else if (values[i] == detail::ZERO_DOUBLE) {
-            fixup_zero(i);
-        }
-    }
+    // Non-finite per #103: ±inf is outside the support, NaN goes through the formula. x = 0 is the
+    // limit by shape (#161).
+    detail::batchKernels().settle_ends(
+        results, values, results, count, at_zero, detail::NEGATIVE_INFINITY,
+        {detail::ZERO_DOUBLE, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
 }
 
 void GammaDistribution::getCumulativeProbabilityBatchUnsafeImpl(const double* values,

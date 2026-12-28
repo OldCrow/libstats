@@ -524,6 +524,29 @@ create_libstats_gtest(test_support_boundary_gates test_support_boundary_gates.cp
 # classes a wrong emulation gets wrong.
 create_libstats_gtest(test_portable_fma test_portable_fma.cpp)
 
+# The batch kernels give the scalar table's bits on the active tier, at every count and position.
+create_libstats_gtest(test_batch_kernels test_batch_kernels.cpp)
+
+# M1 guard (docs/PERFORMANCE_MEASUREMENT_AUDIT.md): no AVX-512 kernel loads a constant under a mask.
+# It reads the object file, so it needs a disassembler; cl.exe is not a performance build.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+find_program(LIBSTATS_OBJDUMP NAMES llvm-objdump objdump)
+mark_as_advanced(LIBSTATS_OBJDUMP)
+if(
+    LIBSTATS_HAS_AVX512
+    AND Python3_FOUND
+    AND LIBSTATS_OBJDUMP
+    AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
+)
+    add_test(
+        NAME test_no_masked_constants
+        COMMAND
+            ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/check_masked_constants.py
+            ${LIBSTATS_OBJDUMP} "$<FILTER:$<TARGET_OBJECTS:libstats_simd_obj>,INCLUDE,simd_avx512>"
+        COMMAND_EXPAND_LISTS
+    )
+endif()
+
 # Guards for defects the corvus adoption removed (#126, #136, #214, #247, #248, #262, #266, #270,
 # #271): each case fails against a v2.5.0 build.
 create_libstats_gtest(test_corvus_adoption_guards test_corvus_adoption_guards.cpp)

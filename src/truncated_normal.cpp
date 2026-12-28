@@ -1,5 +1,6 @@
 #include "libstats/distributions/truncated_normal.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -59,6 +60,8 @@ struct TruncMoments {
 // there (TN(1e300, 1e299, 1.1e300, 1.5e300).pdf(1.2e300), TN(0, 1e-170, −1e-170, 1e-170).pdf(0)).
 // Where x − μ itself overflows (a finite x and μ of opposite sign near ±DBL_MAX) the halves are
 // differenced; halving is exact there.
+// Below this |mu|, x − mu is finite for every finite x: DBL_MAX + 1e291 rounds to DBL_MAX.
+constexpr double kPlainStandardizeMu = 1e291;
 inline double tn_standardize(double x, double mu, double sigma) noexcept {
     const double d = x - mu;
     if (std::isfinite(d) || !std::isfinite(x))
@@ -1614,23 +1617,17 @@ void TruncatedNormalDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Step 1: results = ξ = (x − μ)/σ, as the scalar path forms it (never through σ²)
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = tn_standardize(values[i], mu, sigma);
-    // Step 2: results = ξ²
-    arch::simd::VectorOps::vector_multiply(results, results, results, count);
-    // Step 3: results = −ξ²/2
-    arch::simd::VectorOps::scalar_multiply(results, -detail::HALF, results, count);
-    // Step 4: results += −log σ − log Z − ½log(2π)
-    arch::simd::VectorOps::scalar_add(results, log_pdf_norm, results, count);
-    // Step 5: results = exp(·) — underflows cleanly to 0 in the far tail
-    arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: outside [a, b] → 0. NaN lanes compare false and propagate.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < a || values[i] > b)
-            results[i] = detail::ZERO_DOUBLE;
+    if (std::fabs(mu) <= kPlainStandardizeMu) {
+        detail::batchKernels().standard_square(values, results, count, mu, sigma, -detail::HALF,
+                                               log_pdf_norm, {a, b, detail::ZERO_DOUBLE});
+    } else {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = tn_standardize(values[i], mu, sigma);
+        detail::batchKernels().square_affine(results, values, results, count, -detail::HALF,
+                                             log_pdf_norm, {a, b, detail::ZERO_DOUBLE});
     }
+    arch::simd::VectorOps::vector_exp(results, results, count);
+    detail::batchKernels().settle(results, values, results, count, {a, b, detail::ZERO_DOUBLE});
 }
 
 void TruncatedNormalDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -1651,17 +1648,14 @@ void TruncatedNormalDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    // Steps 1–4 of the PDF pipeline (no exp) — exact log space.
-    for (std::size_t i = 0; i < count; ++i)
-        results[i] = tn_standardize(values[i], mu, sigma);
-    arch::simd::VectorOps::vector_multiply(results, results, results, count);
-    arch::simd::VectorOps::scalar_multiply(results, -detail::HALF, results, count);
-    arch::simd::VectorOps::scalar_add(results, log_pdf_norm, results, count);
-
-    // Fixup: outside [a, b] → −∞.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] < a || values[i] > b)
-            results[i] = detail::NEGATIVE_INFINITY;
+    if (std::fabs(mu) <= kPlainStandardizeMu) {
+        detail::batchKernels().standard_square(values, results, count, mu, sigma, -detail::HALF,
+                                               log_pdf_norm, {a, b, detail::NEGATIVE_INFINITY});
+    } else {
+        for (std::size_t i = 0; i < count; ++i)
+            results[i] = tn_standardize(values[i], mu, sigma);
+        detail::batchKernels().square_affine(results, values, results, count, -detail::HALF,
+                                             log_pdf_norm, {a, b, detail::NEGATIVE_INFINITY});
     }
 }
 

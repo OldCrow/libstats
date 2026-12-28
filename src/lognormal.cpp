@@ -1,5 +1,6 @@
 #include "libstats/distributions/lognormal.h"
 
+#include "batch_kernels.h"
 #include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
@@ -679,6 +680,12 @@ std::istream& operator>>(std::istream& is, LogNormalDistribution& d) {
 //      → vector_erf → scalar_add(1) → scalar_multiply(0.5)
 //==============================================================================
 
+// x ≤ 0 is outside the support.
+static constexpr detail::SupportRange supportRange(double out) noexcept {
+    return {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::infinity(),
+            out};
+}
+
 void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_mu,
     double cached_neg_inv_2sigma2, double cached_log_norm_const) const noexcept {
@@ -707,28 +714,13 @@ void LogNormalDistribution::getProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp, count);
-    // Step 2: results = log(x) − μ  (z)
-    arch::simd::VectorOps::scalar_add(temp, -cached_mu, results, count);
-    // Step 3: results = z²
-    arch::simd::VectorOps::vector_multiply(results, results, results, count);
-    // Step 4: results = −z²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_inv_2sigma2, results, count);
-    // Step 5: results = −z²/(2σ²) − log(x)
-    arch::simd::VectorOps::vector_subtract(results, temp, results, count);
-    // Step 6: results += log_norm_const
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-    // PDF: exponentiate
+    arch::simd::VectorOps::vector_log(values, results, count);
+    detail::batchKernels().lognormal_log_density(results, values, results, count, -cached_mu,
+                                                 cached_neg_inv_2sigma2, cached_log_norm_const,
+                                                 supportRange(detail::ZERO_DOUBLE));
     arch::simd::VectorOps::vector_exp(results, results, count);
-
-    // Fixup: x <= 0 is outside support; PDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
-    }
+    detail::batchKernels().settle(results, values, results, count,
+                                  supportRange(detail::ZERO_DOUBLE));
 }
 
 void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
@@ -759,26 +751,10 @@ void LogNormalDistribution::getLogProbabilityBatchUnsafeImpl(
         return;
     }
 
-    alignas(64) double temp[detail::batch_scratch::kChunkCapacity];
-
-    // Step 1: temp = log(x)
-    arch::simd::VectorOps::vector_log(values, temp, count);
-    // Step 2: results = log(x) − μ  (z)
-    arch::simd::VectorOps::scalar_add(temp, -cached_mu, results, count);
-    // Step 3: results = z²
-    arch::simd::VectorOps::vector_multiply(results, results, results, count);
-    // Step 4: results = −z²/(2σ²)
-    arch::simd::VectorOps::scalar_multiply(results, cached_neg_inv_2sigma2, results, count);
-    // Step 5: results = −z²/(2σ²) − log(x)
-    arch::simd::VectorOps::vector_subtract(results, temp, results, count);
-    // Step 6: results += log_norm_const
-    arch::simd::VectorOps::scalar_add(results, cached_log_norm_const, results, count);
-
-    // Fixup: x <= 0 is outside support; LogPDF = −∞.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= detail::ZERO_DOUBLE)
-            results[i] = detail::NEGATIVE_INFINITY;
-    }
+    arch::simd::VectorOps::vector_log(values, results, count);
+    detail::batchKernels().lognormal_log_density(results, values, results, count, -cached_mu,
+                                                 cached_neg_inv_2sigma2, cached_log_norm_const,
+                                                 supportRange(detail::NEGATIVE_INFINITY));
 }
 
 void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
@@ -823,9 +799,11 @@ void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     // Step 3: results = erf(w)
     arch::simd::VectorOps::vector_erf(temp, results, count);
     // Step 4: results = 1 + erf(w)
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
     // Step 5: results = 0.5·(1 + erf(w))
-    arch::simd::VectorOps::scalar_multiply(results, detail::HALF, results, count);
+    detail::batchKernels().shift_scale(
+        results, values, results, count, detail::ONE, detail::HALF,
+        {std::numeric_limits<double>::denorm_min(), std::numeric_limits<double>::infinity(),
+         detail::ZERO_DOUBLE});
 
     // Per-lane tail fixup (#49): no vectorized erfc exists yet (tracked
     // alongside the corvus adoption discussion, PLAN #47/#52 — a
@@ -842,12 +820,6 @@ void LogNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         if (w < -detail::ONE) {
             results[i] = detail::normal_cdf_left_tail(w);
         }
-    }
-
-    // Fixup: x <= 0 is outside support; CDF = 0.
-    for (std::size_t i = 0; i < count; ++i) {
-        if (values[i] <= detail::ZERO_DOUBLE)
-            results[i] = detail::ZERO_DOUBLE;
     }
 }
 

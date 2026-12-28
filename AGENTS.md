@@ -122,6 +122,10 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
   (`LogSpaceOps::logSumExpArrayFallback` calls `vector_exp` with
   `a == result`). That legality stops at `VectorOps`: the distribution batch
   span overloads promise no in-place safety.
+- **A distribution's elementwise loop goes in `src/batch_kernels.inc`**, one
+  source compiled for every tier; in the distribution's own file it is compiled
+  for the baseline only. Rules (settle the support in the same pass, edge values
+  as parameters, no −∞ into `exp`): `src/batch_kernels.h`.
 - **Accuracy claims hold only for tiers validated on native silicon**:
   emulation hid #74 under Rosetta for years. `LIBSTATS_MAX_SIMD_TIER` lets a
   lower x86 tier run natively (`docs/SIMD_OPTIMIZATION_REFERENCE.md`, "Kernel

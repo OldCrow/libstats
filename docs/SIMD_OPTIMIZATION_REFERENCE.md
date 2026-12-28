@@ -276,6 +276,33 @@ Binomial PMF evaluates `detail::binomial_log_pmf` per element in a scalar loop, 
 
 ---
 
+## Batch kernels
+
+A distribution's own arithmetic (scale, square, add a constant, settle the
+support) runs in the kernels of `src/batch_kernels.h`. Each is written once, in
+`src/batch_kernels.inc`, over a small vector wrapper, and every tier's file
+includes that source; `batchKernels()` returns the table of the tier that
+`VectorOps` uses. A plain loop in a distribution's file would be compiled for the
+baseline only: in a portable build Discrete was 8× slower than native that way.
+
+The header states the rules for a kernel. Three have a cost behind them:
+
+- **Settle the support in the same pass, by a select.** A second pass that
+  patches results branches per element (#361): in a portable build Uniform CDF
+  took 1.4× longer on random inputs than on sorted ones. It now takes the same.
+- **Edge values are run-time parameters.** A constant in a select becomes a
+  masked load, about 12× slow while its page is unmapped (M1 in
+  `PERFORMANCE_MEASUREMENT_AUDIT.md`). `test_no_masked_constants` checks the
+  AVX-512 object.
+- **An out-of-support element must not give `exp` −∞.** The result underflows,
+  and a batch with a quarter of such elements ran up to 1.6× slower. Give `exp`
+  a 0 there and settle its result.
+
+`gamma_finish` and `add_reciprocal_correction` need a fused multiply-add, so
+they are null on SSE2, AVX and the fallback, and the caller runs its scalar form.
+`test_batch_kernels` compares every kernel with the scalar table, at every count
+and position. Evidence: `docs/bench-evidence/2026-12-28-Z-batch-kernels/`.
+
 ## MSVC vectorization limits
 
 Evidence: `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/README.md`
@@ -291,8 +318,8 @@ correctness build.
   wrote the Horner out (`include/libstats/core/math_utils.h`). Clang unrolls
   the inner loop and vectorizes either form.
 - **No select it cannot blend.** `vector_expm1`'s |x| < ½ select gives reason
-  1100 in every form tried, so the Pareto and Weibull batch CDFs stay scalar
-  under MSVC.
+  1100 in every form tried, which kept the Pareto and Weibull batch CDFs scalar
+  under MSVC. Since 2026-12-28 it is a batch kernel, written with intrinsics.
 - **No FMA contraction.** MSVC emits no FMAs from `a*b + c`. Since v3.0.0
   neither does any other compiler here: contraction is off project-wide
   (`AGENTS.md`, "FP-contraction rule").
@@ -304,10 +331,6 @@ are in Microsoft's "Vectorizer and parallelizer messages" page.
 ---
 
 ## Deferred work
-
-### vector_floor and vector_blend
-
-Deferred, low priority. These primitives, across all SIMD backends, would enable branchless Discrete CDF and Uniform PDF/LogPDF, but batch-path amortisation already gives Discrete 8–15x and Uniform 39–54x. The expected benefit does not justify a new cross-backend primitive pass before v2.x releases.
 
 ### SVE
 

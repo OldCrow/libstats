@@ -74,7 +74,23 @@ changed.
   relink can expose it. **It did, 2026-12-27:** Gaussian PDF took 10.4 ns for
   0.90 in a fresh process, through `exp`
   (`docs/bench-evidence/2026-12-27-Z-fp-contraction/`).
-- **Fix (the user's decision; no result changes).** Test once whether any lane
+- **Fixed 2026-12-28**, with no result changed, and without the branch proposed
+  below. AVX-512 `exp` clamps its input, so the ordinary path gives the edge
+  values; `log` settles all four with one `vfixupimmpd`. SSE2 `log` keeps its
+  blends behind a branch. `exp` in a fresh process: 10.4 → 0.59 ns. The
+  distributions' own masked loads went with their loops: `src/batch_kernels.h`
+  takes edge values as parameters. `test_no_masked_constants` fails on the old
+  object with the three loads above.
+- **A compiler can bring it back.** In CI, clang-17 made eight such loads from
+  constants that clang-cl 22 and GCC 15 keep in registers: two in `log`'s
+  subnormal scaling, the rest in steps that most batches use. clang-23 makes
+  three with `-mtune=znver4`, none by default. AVX-512 constants that only some
+  lanes need now pass through `held` (`src/simd_avx512.cpp`), which keeps them
+  in a register; every constant of the batch kernels does.
+  The eighth sat in a vector loop that clang had made of a kernel's scalar tail.
+  A tail is shorter than a vector, so that loop never ran; the kernels now hide
+  the tail's index, and no compiler vectorizes it.
+- **Fix as first proposed.** Test once whether any lane
   is special and skip the block, as corvus v1.2.1 does. Do the same in `exp`
   and the SSE2 kernels. Then look at the distributions' own masked loads of
   -inf (Exponential, Uniform, HalfNormal, TruncatedNormal, Discrete, Gumbel,
@@ -273,7 +289,8 @@ F1 and F2, and `exp`'s underflow path. The kernels with parameters
 
 Before the recapture ("Way ahead", steps 3 and 4):
 
-- [ ] M1: branch around the rare constants; add the trim guard [library; user's decision]
+- [x] M1: no kernel loads a constant under a mask; the guard reads the object file
+  (`test_no_masked_constants`), not a trimmed process
 - [x] M2: draw Gaussian inputs from N(0,1)
 - [x] M3: fresh inputs at every size (F8's charging is still a step 3 decision)
 - [x] M5: retake and flag PARALLEL cells; compare rows from medians and minima

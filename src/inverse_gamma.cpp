@@ -1,6 +1,6 @@
 #include "libstats/distributions/inverse_gamma.h"
 
-#include "batch_scratch.h"
+#include "batch_kernels.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
@@ -671,57 +671,87 @@ std::string InverseGammaDistribution::toString() const {
 // 13. SMART AUTO-DISPATCH BATCH OPERATIONS
 //==============================================================================
 
+namespace {
+constexpr std::size_t kDensitySlice = 1024;
+
+// The batch densities run inside the object's snapshot, as the scalar path does, so alpha, beta and
+// every delegate value come from one state; a setter waits for the batch. The pool's threads take
+// only the delegate's lock, in the setters' order (ours, then the delegate's). The parallel path
+// reads its cost before the snapshot, because costKey takes this object's lock.
+
+// The log density of a run of elements, on the calling thread: reciprocals, the delegate's
+// VECTORIZED log density of them, then the Jacobian and the reciprocal's rounding per element.
+// A PARALLEL batch runs this once per slice, so none of it is serial (#178, #321).
+template <class Usable>
+void logDensityKernel(const double* values, double* results, std::size_t count, double alpha,
+                      double beta, const GammaDistribution& gamma, const Usable& usable) {
+    // The last run takes a short remainder with it, so that the delegate sees no batch below its
+    // SIMD threshold that the caller did not send.
+    alignas(64) double inverse[2 * kDensitySlice];
+    detail::PerformanceHint hint;
+    hint.strategy = detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
+    while (count > 0) {
+        const std::size_t n = count < 2 * kDensitySlice ? count : kDensitySlice;
+        // An unusable input gets a placeholder inside the support, overwritten below.
+        for (std::size_t i = 0; i < n; ++i) {
+            double inv_x = detail::ZERO_DOUBLE;
+            double edge = detail::ZERO_DOUBLE;
+            inverse[i] = usable(values[i], inv_x, edge) ? inv_x : detail::ONE;
+        }
+        gamma.getLogProbability(std::span<const double>(inverse, n), std::span<double>(results, n),
+                                hint);
+        const auto add_correction = detail::batchKernels().add_reciprocal_correction;
+        if (add_correction != nullptr)
+            add_correction(results, inverse, values, results, n, alpha, beta);
+        for (std::size_t i = 0; i < n; ++i) {
+            double inv_x = detail::ZERO_DOUBLE;
+            double edge = detail::ZERO_DOUBLE;
+            if (usable(values[i], inv_x, edge)) {
+                if (add_correction == nullptr)
+                    results[i] += reciprocalArgumentCorrection(values[i], inv_x, alpha, beta);
+                results[i] -= detail::TWO * std::log(values[i]);
+            } else if (values[i] > detail::ZERO_DOUBLE && values[i] != kInf)
+                results[i] = logDensityPastReciprocalRange(values[i], alpha, beta);
+            else
+                results[i] = edge;
+        }
+        values += n;
+        results += n;
+        count -= n;
+    }
+}
+}  // namespace
+
 void InverseGammaDistribution::getLogProbability(std::span<const double> values,
                                                  std::span<double> results,
                                                  const detail::PerformanceHint& hint) const {
-    if (values.size() != results.size())
-        throw std::invalid_argument("Input and output spans must have the same size");
-    const std::size_t count = values.size();
-    // The delegate sees the scratch buffer, so its own overlap assert cannot see the caller's
-    // spans; the fixup pass below re-reads values after results is written (AR D5).
-    LIBSTATS_ASSERT_NO_OVERLAP(values.data(), results.data(), count,
-                               "InverseGammaDistribution::getLogProbability");
-    if (count == 0)
-        return;
-
-    // Scratch buffer of reciprocals. It is distinct from results, so the
-    // delegate is never called with its input and output aliased (#112), and
-    // goes to the delegate whole, so its dispatch sees the caller's size: a
-    // per-thread reusable buffer, not a per-call allocation (batch_scratch.h).
-    // Non-usable inputs get a finite placeholder in the support interior and
-    // are overwritten in the fixup pass below.
-    detail::batch_scratch::ThreadScratch scratch_buffer(count);
-    double* const scratch = scratch_buffer.data();
-    for (std::size_t i = 0; i < count; ++i) {
-        double inv_x = detail::ZERO_DOUBLE;
-        double edge = detail::ZERO_DOUBLE;
-        scratch[i] = reciprocalIsUsable(values[i], inv_x, edge) ? inv_x : detail::ONE;
-    }
-
-    // The delegate batch runs inside this object's snapshot, as in the scalar path, so (a, b) and
-    // every delegate value come from one state; a setter waits for the batch. Its worker threads
-    // take only the delegate's lock, in the setters' order (ours, then the delegate's).
-    double a, b;
-    withCacheSnapshot([&] {
-        a = alpha_;
-        b = beta_;
-        gamma_.getLogProbability(std::span<const double>(scratch, count), results, hint);
-    });
-
-    // Re-reading `values` after `results` has been written is exactly what the
-    // documented non-overlap contract permits (#112) -- the same shape as the
-    // Gaussian and Gamma CDF tail fixups.
-    for (std::size_t i = 0; i < count; ++i) {
-        double inv_x = detail::ZERO_DOUBLE;
-        double edge = detail::ZERO_DOUBLE;
-        if (reciprocalIsUsable(values[i], inv_x, edge))
-            results[i] = results[i] + reciprocalArgumentCorrection(values[i], inv_x, a, b) -
-                         detail::TWO * std::log(values[i]);
-        else if (values[i] > detail::ZERO_DOUBLE && values[i] != kInf)
-            results[i] = logDensityPastReciprocalRange(values[i], a, b);
-        else
-            results[i] = edge;
-    }
+    static constexpr auto usable = [](double x, double& inv_x, double& edge) {
+        return reciprocalIsUsable(x, inv_x, edge);
+    };
+    detail::DispatchUtils::autoDispatch(
+        *this, values, results, hint, detail::OperationType::LOG_PDF,
+        [](const InverseGammaDistribution& dist, double value) {
+            return dist.getLogProbability(value);
+        },
+        [](const InverseGammaDistribution& dist, const double* vals, double* res,
+           std::size_t count) {
+            dist.withCacheSnapshot([&] {
+                logDensityKernel(vals, res, count, dist.alpha_, dist.beta_, dist.gamma_, usable);
+            });
+        },
+        [](const InverseGammaDistribution& dist, std::span<const double> vals,
+           std::span<double> res) {
+            const std::size_t count = vals.size();
+            const std::size_t per_helper =
+                detail::elementsPerHelperOf(dist, detail::OperationType::LOG_PDF);
+            dist.withCacheSnapshot([&] {
+                ParallelUtils::parallelForSlices(
+                    count, kDensitySlice, per_helper, [&](std::size_t start, std::size_t len) {
+                        logDensityKernel(vals.data() + start, res.data() + start, len, dist.alpha_,
+                                         dist.beta_, dist.gamma_, usable);
+                    });
+            });
+        });
 }
 
 /// Which cost a batch pays at these parameters (dispatch_thresholds.h).
@@ -732,12 +762,41 @@ detail::CostKey InverseGammaDistribution::costKey(detail::OperationType /*op*/) 
 void InverseGammaDistribution::getProbability(std::span<const double> values,
                                               std::span<double> results,
                                               const detail::PerformanceHint& hint) const {
-    // Route through the log path so batch and scalar agree bit for bit, and so
-    // no intermediate Gamma density (astronomically large at tiny x) is ever
-    // materialised.
-    getLogProbability(values, results, hint);
-    for (std::size_t i = 0; i < results.size(); ++i)
-        results[i] = std::isnan(results[i]) ? kNaN : std::exp(results[i]);
+    // Through the log density, so that batch and scalar agree bit for bit and no intermediate Gamma
+    // density (astronomically large at tiny x) is ever formed.
+    static constexpr auto exponentiate = [](double* r, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i)
+            r[i] = std::isnan(r[i]) ? kNaN : std::exp(r[i]);
+    };
+    static constexpr auto usable = [](double x, double& inv_x, double& edge) {
+        return reciprocalIsUsable(x, inv_x, edge);
+    };
+    detail::DispatchUtils::autoDispatch(
+        *this, values, results, hint, detail::OperationType::PDF,
+        [](const InverseGammaDistribution& dist, double value) {
+            return dist.getProbability(value);
+        },
+        [](const InverseGammaDistribution& dist, const double* vals, double* res,
+           std::size_t count) {
+            dist.withCacheSnapshot([&] {
+                logDensityKernel(vals, res, count, dist.alpha_, dist.beta_, dist.gamma_, usable);
+            });
+            exponentiate(res, count);
+        },
+        [](const InverseGammaDistribution& dist, std::span<const double> vals,
+           std::span<double> res) {
+            const std::size_t count = vals.size();
+            const std::size_t per_helper =
+                detail::elementsPerHelperOf(dist, detail::OperationType::PDF);
+            dist.withCacheSnapshot([&] {
+                ParallelUtils::parallelForSlices(
+                    count, kDensitySlice, per_helper, [&](std::size_t start, std::size_t len) {
+                        logDensityKernel(vals.data() + start, res.data() + start, len, dist.alpha_,
+                                         dist.beta_, dist.gamma_, usable);
+                        exponentiate(res.data() + start, len);
+                    });
+            });
+        });
 }
 
 void InverseGammaDistribution::cdfKernel(const double* values, double* results, std::size_t count,
