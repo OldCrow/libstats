@@ -76,14 +76,15 @@ What follows from the probes' rows is decided in "What the probes decide", below
       Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
       same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
       relying on the compiler may slow I down (its GCC 13.3 not checked).
-      Compare bits with that folder's `bitcheck.cpp`. Where a loop lost speed
-      or accuracy in 4.1 (large-count Poisson 1.3×, Binomial, NegBinomial and
-      large-shape Beta 1.15×), consider spelling the fusion. The
-      order, the design and what is open: "Step 4.2 plan", below.
+      Compare bits with that folder's `bitcheck.cpp`. The
+      order, the design and the decisions: "Step 4.2 plan", below.
       Branch around the rare-case constants in `vector_log_avx512`, and check
       the `exp` and SSE2 kernels for the same loads (measurement audit, M1).
    3. SIMD tails and small batches through the vector code (S4; changes
-      bits). Then the density fixes #314, #315 and #317 (change bits).
+      bits). `vector_expm1` in the Exponential and Rayleigh CDFs. Spelled
+      fusions where 4.1 lost speed or accuracy: large-shape Beta (1.15×) and
+      Gamma; large-count Poisson (1.3×), Binomial and NegBinomial need their
+      own kernel first. Then the density fixes #314, #315 and #317 (change bits).
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
       runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
       short so that the output is aligned (F9), and a block copied through the
@@ -233,7 +234,7 @@ two, over 81 rows, both with the 1.25× margin:
    remove the effect: at that size Z is still 3.5–4.2× slow, K 1.7×, and C up
    to 4.3× in single passes; I and M are not (`pages`).
 
-### Step 4.2 plan [OPEN, user: the three decisions at its end]
+### Step 4.2 plan [DECIDED, user, 2026-12-27]
 
 **What there is** (all 27 distributions read, 2026-12-27). About 100 loops:
 
@@ -251,7 +252,7 @@ Native against portable shows where it pays (Z, VECTORIZED, 8,192 elements):
 Discrete 6.6–8.3×, Uniform 2.7–5.2×, Gamma(150) 2.7–3.0×, Laplace 1.8–2.3×,
 TruncatedNormal, Rayleigh and InverseGamma 1.5–2.0×, Beta(120, 80) 1.5×.
 
-**Design** [proposed]. Each kernel is written once, over a small wrapper of
+**Design.** Each kernel is written once, over a small wrapper of
 vector operations (load, store, add, multiply, compare, select), and compiled
 in every tier's file.
 - *Tried on two kernels* (`docs/bench-evidence/2026-12-27-Z-kernel-prototype/`):
@@ -283,15 +284,16 @@ a native one on Z; no row is slower than 4.1 by more than 1.05×; CI is green.
 K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
 `scripts/sweep_ab.sh` for that.
 
-**To decide** [OPEN, user]:
-1. *Kernels once over a wrapper* (recommended), or by hand per tier: about 20
-   kernels × 5 tiers, and AGENTS.md's rule that a change to one copy goes to all.
-2. *Spelled fusions wait for 4.3* (recommended), so that 4.2 changes no bits.
-   They could win back what 4.1 cost Beta and Gamma. Poisson, Binomial and
-   NegBinomial would need their own kernel first.
-3. *Exponential and Rayleigh CDF call scalar `expm1` for every result under ½.*
-   `vector_expm1` could replace it, but changes bits: put it in 4.3
-   (recommended) or leave it.
+**Decided** [user, 2026-12-27]:
+1. *Kernels are written once over the wrapper*, not by hand per tier: by hand
+   is about 20 kernels × 5 tiers, each change made to every copy.
+2. *Spelled fusions wait for 4.3*, so 4.2 changes no bits. They could win back
+   what 4.1 cost Beta and Gamma. Poisson, Binomial and NegBinomial would need
+   their own kernel first.
+3. *Exponential and Rayleigh CDF take `vector_expm1` in 4.3*, in place of a
+   scalar `expm1` for every result under ½: it changes bits.
+
+**Next.** The M1 fix, on `v3/dispatched-kernels`, once #366 is merged into dev.
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
