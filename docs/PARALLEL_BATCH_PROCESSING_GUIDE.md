@@ -60,8 +60,8 @@ under a concurrent setter. Per-element is the v2.x behaviour.
 The input and output spans of every batch overload must not overlap. The
 size check (`values.size() == results.size()`, enforced) says nothing about
 overlap, and several kernels re-read `values` after `results` has been
-written — the Gaussian CDF tail fixups, the von Mises PDF/LogPDF NaN and
-±inf fixups, the Gamma PDF pipeline, the LogNormal LogPDF support fixup and
+written — the Gaussian CDF tail fixups, every density that settles its
+support after a `log` or an `exp` (Gamma, Beta, LogNormal, Weibull, Pareto) and
 the InverseGamma and Cauchy LogPDF fixups — so an in-place call
 (`dist.getCumulativeProbability(buf, buf, hint)`) returns wrong values with
 no error (#112). Use a separate output buffer. The
@@ -72,11 +72,11 @@ The contract is documented rather than enforced by aliasing-safe tail
 fixups. Debug builds carry an assert
 (`LIBSTATS_ASSERT_NO_OVERLAP`) beside the size check in
 `detail::DispatchUtils::autoDispatch`. Every batch overload reaches
-`autoDispatch`, directly or through its delegate; Cauchy and InverseGamma
-LogPDF repeat the size check and the overlap assert on the caller's spans
-before delegating. An aliased call therefore trips immediately in a Debug
-build. Under `NDEBUG` the assert compiles out, so an aliased call in
-a Release build returns wrong values silently.
+`autoDispatch`, directly or through its delegate; Cauchy LogPDF repeats the
+size check and the overlap assert on the caller's spans before delegating. An
+aliased call therefore trips immediately in a Debug build. Under `NDEBUG` the
+assert compiles out, so an aliased call in a Release build returns wrong values
+silently.
 
 ## Exceptions from batch kernels
 

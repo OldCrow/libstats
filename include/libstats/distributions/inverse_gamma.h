@@ -133,8 +133,8 @@ namespace stats {
  * - **Entropy** is limited by `detail::digamma`, not by this class: measured
  *   ~1e-8 absolute.
  * - **Batch vs scalar**: the CDF path is this class's own scalar kernel on
- *   every dispatch tier, so batch equals scalar bit for bit. PDF/LogPDF go
- *   through the Gamma delegate's batch API, whose vectorized kernel differs
+ *   every dispatch tier, so batch equals scalar bit for bit. PDF/LogPDF take
+ *   each slice's Gamma log density from the delegate, whose vectorized kernel differs
  *   from its own scalar path in the last ulp once the batch clears the
  *   dispatch threshold.
  *
@@ -394,14 +394,12 @@ class InverseGammaDistribution : public DistributionBase {
     // debug-mode assert in detail::DispatchUtils. Full contract in
     // core/distribution_interface.h.
     //
-    // getProbability/getLogProbability build a scratch buffer of reciprocals,
-    // hand that to the Gamma delegate's batch API, and then apply the -2 ln x
-    // Jacobian and the edge fixups from the *caller's input span*. Re-reading
-    // `values` after `results` has been written is exactly what the
-    // non-overlap contract exists to permit (#112, same shape as the Gaussian
-    // and Gamma CDF tail fixups). The delegate is never called with its input
-    // and output aliased: the scratch buffer is distinct from results (a per-thread buffer,
-    // src/batch_scratch.h).
+    // getProbability/getLogProbability dispatch their own kernel. For each
+    // slice it forms the reciprocals in a stack buffer, takes the Gamma
+    // delegate's log density of them, and applies the -2 ln x Jacobian and the
+    // edges from the *caller's input span*. Re-reading `values` after
+    // `results` has been written is what the non-overlap contract permits
+    // (#112). The batch runs inside one snapshot.
     //
     // getCumulativeProbability does not delegate at all — detail::gamma_q has
     // no vector form, so it runs its own scalar kernel under autoDispatch.
