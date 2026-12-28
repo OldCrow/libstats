@@ -27,9 +27,8 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Steps 1 and 2 are done. Step 3 is half done:
-dispatch by work is in; next, decide proposals 2 to 6 of "What the probes
-decide" and whether to time long gaps on K, I and M.
+`docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
+proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -39,11 +38,10 @@ decide" and whether to time long gaps on K, I and M.
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
+| 4.4 check ("4.4 check runbook") | waits for 4.4 | after Z | after Z | after Z | after Z |
+| 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
-Step 4 waits for step 3.
-What follows from the rows (F1, F2, F4, F9, F10 and the rest) is decided now, on
-all the data together [OPEN; user, 2026-12-26]: "What the probes decide", below.
+What follows from the probes' rows is decided in "What the probes decide", below.
 
 1. **Baseline [done on all five machines and in CI, 2026-12-24].**
    `main` merged (`0296770d`), corvus pinned at v1.3.0, the one-value
@@ -61,10 +59,11 @@ all the data together [OPEN; user, 2026-12-26]: "What the probes decide", below.
    this file) are ready; all five have run them (rows there), on the
    same `src/`.
    P6 (F7) belongs to #359, v3.1.0.
-3. **Settle the dispatch design, before any capture:** #353, the fixed
+3. **Settle the dispatch design, before any capture [done, 2026-12-27]:** #353, the fixed
    element gate (#307), and what the bench charges for (F8, F11). The
    performance-measurement audit is done, its bench fixes with it ("After
-   the legs", 4).
+   the legs", 4). The bench changes it calls for (proposals 2 and 3) are
+   [to do], before the freeze.
 4. **Library changes, in this order.**
    1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
       path at n >= 257, the one place native and portable still differ.
@@ -80,20 +79,21 @@ all the data together [OPEN; user, 2026-12-26]: "What the probes decide", below.
    3. SIMD tails and small batches through the vector code (S4; changes
       bits). Then the density fixes #314, #315 and #317 (change bits).
    4. (Read "Z: what F1 is" and "Z: how to read the verdicts", probe
-      runbook, first.) As the probes justify: blocking for VECTORIZED (F2), scratch
-      placement (F1, F4, F10), the slice job's cache line (F6). Before the
-      scratch placement, run the page-spacing test ("K: two tests owed",
-      probe runbook).
+      runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
+      short so that the output is aligned (F9), and a block copied through the
+      stack when the output lies just past the input (F1), if its test passes:
+      proposals 4 to 6. Then every machine runs the "4.4 check runbook".
+      F4, F6 and F10 are dropped.
    5. `LIBSTATS_PORTABLE` on by default.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
       parallel helpers (#284, #319), the breaking parts of #220, include
       cleanup (#343, #344).
 5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
-   L2b, capture, A/B, and the #156 regression check. I smokes the spinner
-   placement (`c06938a`) first; it has not run there. K varies the
-   environment size between runs (corvus #120). Before K's sitting, run the
-   slow-cell test ("K: two tests owed", probe runbook).
-6. **Release:** apply the tables, then "After the legs", steps 5 and 6.
+   L2b, costs, the work figure, the AUTO check, and the #156 regression check. I
+   smokes the spinner placement (`c06938a`) first; it has not run there. K
+   varies the environment size between runs (corvus #120). K's slow-cell test
+   ("4.4 check runbook") must have been read first.
+6. **Release:** apply the costs and work figures, then "After the legs", steps 5 and 6.
 
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
@@ -184,34 +184,48 @@ two, over 81 rows, both with the 1.25× margin:
   nothing forks now, and large-parameter costs under it. A prototype on Z
   answers both.
 
-**Proposals for step 3** [OPEN, user]:
+**Proposals for step 3** [DECIDED, user, 2026-12-27]:
 1. *Dispatch by work (#353, #307): adopted, with Z at 40 µs* [DECIDED, user,
    2026-12-27]; merged into dev by #364 (`159e79ea`). K's, I's and M's W are
-   provisional, from the old captures: set them in step 5 with longer gaps timed
-   too. The crossover table stays behind `LIBSTATS_DISPATCH=table`, for the
-   comparison in step 5; whether it ships is [OPEN, user]. The timing-labelled
+   provisional, from the old captures: step 5 sets every machine's, with 2, 20
+   and 60 ms gaps. The crossover table stays behind `LIBSTATS_DISPATCH=table`.
+   Step 5 no longer derives it, so whether it ships is [OPEN, user]. The timing-labelled
    tests have not run on the merged code.
-2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
-   outputs inside the timed call too, as the agreed limit says. It moves only
-   large batches: on Z one choice of twelve.
-3. *F11.* Gaussian(0.7, 1.9) costs up to 1.34× the standard one: profile
-   general parameters where the standard ones skip a step.
+2. *F8: not in the capture, only in the run that sets the work figure.* The
+   capture also gives the cost per element that AUTO multiplies by the count.
+   Reading the output there raises Gaussian LogPDF's cost 1.5× (Z, P7), so AUTO
+   would go parallel earlier, the opposite of what F8 asks. The work-figure run
+   times every strategy with the output read. This replaces the consequence
+   written in the probe table, which predates dispatch by work.
+3. *F11: Gaussian only.* Profile Gaussian(0.7, 1.9), with inputs drawn from it.
+   It costs 1.25–1.31× the standard one in LogPDF and up to 1.34× in CDF.
+   Uniform, Exponential and LogNormal cost the same at general parameters on
+   all four machines, but for Uniform CDF on I.
 
-**Proposals for step 4.4** [OPEN, user]:
+**Proposals for step 4.4** [DECIDED, user, 2026-12-27]:
 4. *F1* is mainly Z's: 27 of 54 library cells over 1.15×, worst 4.2×. K 1.5×
    and C 1.6× in a few cells, I 1.97× at 24 bytes only, M 1.25× in one kernel at
    16,384. No walk is free: backward moves the slow offsets, and a stack block costs a
    bare loop about 2×. So copy a block through the stack only when the output
    lies a short way past the input within a page; every other call pays one
    comparison. The library's own `aligned_allocator` can hand out such pairs
-   (audit, F1), so callers do meet it.
+   (audit, F1), so callers do meet it. *Decided: test it in 4.4, on Z first,
+   once 4.2 and 4.3 have rewritten the loops.* What the copy costs a real kernel is
+   not measured. Adopt it only when all three hold; otherwise document the case
+   for callers:
+   - at the slow offsets it is faster in the mean over the 32 page spacings;
+   - there no spacing stays above 1.15×;
+   - every other call loses at most 3%.
 5. *F9* reaches ordinary callers: a `std::vector<double>` is only 16-byte
    aligned. Output off a 32-byte boundary: Z 1.32×, K 1.38×, C 1.39×, I 1.75×
    on Gaussian LogPDF; M nothing. The input's alignment costs 3% at most there. With F2's loop, make the first block short
    so that later blocks start aligned; needs 4.3's position-independent bits.
-6. *The page-spacing test* need not run by itself: proposal 4 keys on the
-   offset, not the page, and blocks of 1,024 remove the sizes where spacing
-   mattered most. Time all 32 spacings before and after 4.4 instead.
+   *Decided: do it, in PARALLEL's slices too.* A batch too small to repay the
+   extra call skips it; find that size on Z.
+6. *The page-spacing test does not run by itself* [decided]. The "4.4 check
+   runbook" times all 32 spacings before and after 4.4. Blocks of 1,024 do not
+   remove the effect: at that size Z is still 3.5–4.2× slow, K 1.7×, and C up
+   to 4.3× in single passes; I and M are not (`pages`).
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
@@ -265,8 +279,9 @@ Slower than the best path, mean / cells over 1.25×:
   rare: 3.5 µs a call, 60 ms apart, against 50's 7.6 µs a call, 2 ms apart.
   Gaps under 2 ms are not timed.
 - *The 2 ms gap reaches further than this prototype.* `strategy_profile` and
-  the A/B time at 2 ms too, so every derived threshold assumes the cheapest wake,
-  on Z at least. Before step 5, time the gaps on K, I and M [proposal, OPEN].
+  the A/B time at 2 ms too, the cheapest wake, on Z at least. So step 5 sets
+  each work figure from a run with 2, 20 and 60 ms gaps, in the same sitting
+  [DECIDED, user, 2026-12-27].
 - *Not measured:* the 25 µs per helper, since each cell ran one helper count.
 - CDFs at 512 and 1,024 elements lose up to 1.17× in PARALLEL even at 40–60 µs
   of work: a piece is at least 256 (`kMinPiece`), so few can be shared. No W cures that.
@@ -274,8 +289,31 @@ Slower than the best path, mean / cells over 1.25×:
   its step 5 data.
 - InverseGamma densities gain at most 1.3× from 11 helpers: #321 and #178.
 
-**Owed:** the trial capture on Z (any evening); the slow-cell test on K before
-its sitting (its slow cells are K's alone).
+**Owed:** the trial capture on Z (any evening); the slow-cell test on K, in its
+4.4 check (its slow cells are K's alone).
+
+### 4.4 check runbook [OPEN; programs to write on Z]
+
+One visit per machine, Z first, then K, I and M in any order; C is optional. It
+shows what step 4.4 gains, and catches a loss before `src/` is frozen.
+
+**To write first, on Z**, and smoke there and under WSL2:
+- `pages` with all 32 spacings printed, not only the slowest, at 1,024 and
+  16,384 elements.
+- A run script that builds two commits, the last before 4.4 and the last of
+  4.4, and times them in turns: `pages`, `alias` (F9) and `blocking` (F2).
+- The slow-cell test (K; "K: two tests owed", probe runbook).
+
+1. **Prepare and update the branch** as in the "Probe runbook", steps 1 and 2.
+2. **Smoke**, then **run**. The commands come with the script.
+3. **Read.** The limits, set before any run:
+   - F2: no cell loses more than 10%, and K gains at 102,400 and 512,000.
+   - F9: output off a 32-byte boundary costs at most 1.10×.
+   - F1, if the copy was adopted: proposal 4's three limits.
+   - On K, the slow-cell test says how long a slow spell lasts. If it can fill a
+     0.25 s cell, settle longer cells or a better retake rule before step 5.
+4. **Record and push**: the evidence folder and your column in "Where each
+   machine stands". A limit not met is a finding: stop, and the user decides.
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 
@@ -1148,8 +1186,13 @@ are under "Fleet legs for v3.0.0". Tiers: Z `kAvx512` (clang-cl, plus an
 AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 
 0. **Before any sitting:**
-   - "Way ahead" steps 2, 3 and 4 are done, `src/` is frozen and its CI is
-     green.
+   - "Way ahead" steps 2, 3 and 4 are done, every machine's 4.4 check is
+     read, `src/` is frozen and its CI is green.
+   - **To write first, on Z** [decided, user, 2026-12-27], and smoke there and
+     under WSL2: Gaussian(0.7, 1.9) in the capture (proposal 3); the work-figure
+     run for any tier, with the output read (proposal 2; from
+     `dispatch_gap_run.py --figures`, which knows only Z's 40, 45 and 50 µs); a
+     script that fills both cost tables; the AUTO check's judge.
    - **Trial capture on Z [OPEN; agreed, user, 2026-12-25]**, read before
      any machine captures. It waits for nothing: any evening, display on,
      nothing else running, `build-clangcl` up to date. spaced-v3 has only
@@ -1201,19 +1244,20 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 
    `--large` only if a run reports the 500,000 ceiling. Read the clock
    check (below), fill in the bundle's `manifest.txt` notes, commit.
-6. **Candidate**: point the machine's entry in `TABLES_V300`
-   (`scripts/derive_threshold_rows.py`) at the new bundle (`new=`; Z's
-   capped bundle is kAvx2's `confirm=`) and run
-   `scripts/make_candidate_header.py`; `--check` says whether a candidate
-   is current. A conflict between machines is resolved by rerunning it.
-7. **A/B** against the candidate: `scripts/table_ab_run.sh --table <T>
-   --smoke`, read `logs/run.txt` and `judge.txt`, then the real run with
-   the machine's gate (step 5's options). Z: `scripts/table_ab_run.ps1
-   -Table kAvx512`. To run it in one sitting with the capture, pass
-   `--allow-dirty` for the two files step 6 changes. Copy
-   `build-ab/runs/<id>/` to
-   `docs/bench-evidence/2026-12-16-step7-table-ab/<machine>/`; REFUSE rows
-   go to the user.
+6. **Costs.** `scripts/derive_row_costs.py kAvx512=<bundle>` gives the tier's
+   row costs. The large-parameter costs come from
+   `python3 scripts/probe_run.py --machine <letter> --only params --out <dir>`.
+   Put both in `dispatch_thresholds.h`: the machine's own tier only.
+7. **Work figure, then the AUTO check** (this replaces the crossover rows and
+   their A/B: AUTO no longer reads the table).
+   - *Work figure:* the run times forced VECTORIZED and forced PARALLEL around
+     the tier's present figure, after 2, 20 and 60 ms gaps and 20 ms asleep, the
+     output read in every call. Recommended rule [OPEN, user; fix it before the
+     first sitting]: the figure whose mean slowdown in its worst gap is lowest,
+     which is how Z's 40 µs was chosen. Set `kParallelWorkNs`.
+   - *AUTO check:* `scripts/dispatch_model_run.py --machine <letter> --out <dir>`
+     times AUTO against both forced strategies over all rows. A cell where AUTO is
+     more than 1.25× slower than the better one goes to the user.
 8. **Floor spot-check, no sitting needed**: read the helpers at LogNormal
    PDF 4,096 from the new cost. E4's results stand while K wakes 1 (cost
    at least 6.10 ns) and I wakes 2 (at least 12.21). If a count changes,
@@ -1259,7 +1303,8 @@ to two decimals cannot decide 300,000.
 spaced-v2; allow I and Z about 20% over their earlier captures. spaced-v3
 takes longer, by its PARALLEL retakes; the trial capture on Z will tell.
 
-**Deriving** [user, 2026-12-16; the "Dry-run derivation",
+**Deriving** (the costs only; the parts on rows and the A/B criterion served
+the crossover table, which step 5 no longer derives) [user, 2026-12-16; the "Dry-run derivation",
 `docs/bench-evidence/2026-12-16-step7-dry-derivation/`]
 - **Rows come from the new data alone**: rule 2 and the four decision sets
   are off, since all of them are back-to-back, polling-pool evidence. That
@@ -1287,11 +1332,10 @@ call. On K a 16-byte shift in the link moved Cauchy PDF from 1.6 to
 runs in 95 of 336 (K); Laplace under AVX2 on Z varied most, SCALAR rows
 included, before the fixes.
 
-**Done when** the bundles are committed; every A/B is in and its REFUSE
-rows decided; and one commit on dev carries the header (rows, costs, the
-PROVISIONAL notes rewritten), any script change and the A/B evidence, with
-CI by dispatch green and `derive_threshold_rows.py --legacy --margin 1`
-still reproducing the pre-v3.0.0 tables. L1 on all four and L2 are recorded
+**Done when** the bundles are committed; every work figure is set and every
+AUTO check read; and one commit on dev carries the header (costs, work
+figures, the provisional notes rewritten), any script change and the
+evidence, with CI by dispatch green. L1 on all four and L2 are recorded
 here. Then **step 8**: #52, #291, #323 and #333 close with the release.
 
 ### Best-practice review of the pool [2026-12-09; closed]
@@ -1527,7 +1571,7 @@ correctness tests and 0 warnings on each; `simd_verification` 70 of 70
 (AVX-512). corvus came from an export of the tag; CI run 51646436123, all
 15 jobs green, is the first build through the pin itself.
 
-### Probe runbook [runs done, 2026-12-26; what follows from them OPEN]
+### Probe runbook [runs done, 2026-12-26; what follows is decided, 2026-12-27]
 
 "Way ahead", step 2. One command per machine builds
 `tools/bench/probes/placement_probe` (Release), checks it, runs the
@@ -1665,7 +1709,7 @@ point counts above 2× or below half the cost its row charges.
 | P3 | F3, #361: what do the separate, guarded and same-pass edges cost? | sets what #361 should gain in 4.2 | #361 still removes the branch; expect no speed |
 | P4 | F4, F10: do the caller's buffers collide with a kernel's scratch? | scratch placement in 4.4 | drop F4 and F10 |
 | P5 | F6: does the slice job's shared cache line cost PARALLEL time? | `slicejob_layout.patch` in 4.4 | drop F6 |
-| P7 | F8: is PARALLEL under-charged when the caller keeps its data? | the bench rewrites inputs and reads outputs (step 3) | the bench stays |
+| P7 | F8: is PARALLEL under-charged when the caller keeps its data? | the bench rewrites inputs; the work-figure run reads outputs (proposal 2) | the bench stays |
 | #353 | How far does cost move with parameters? | cost by parameter, or a documented limit (step 3) | rows stay as they are |
 
 | Machine | Date | Commit | P1: F1, F9 | P2: F2 | P3 | P4: F4 | P5: F6 | P7: F8 | #353: points out of band |
@@ -1712,7 +1756,8 @@ Evidence: `docs/bench-evidence/2026-12-25-C-probes/`.
   Gaussian LogPDF costs 38%, Laplace LogPDF 10–14%, Uniform CDF nothing in
   most cells.
 
-**K: two tests owed** [OPEN; user, 2026-12-25]. Neither holds up I or M, which
+**K: two tests owed** [OPEN; user, 2026-12-25; both now in the "4.4 check
+runbook", 2026-12-27]. Neither holds up I or M, which
 run the probes unchanged; read their reports for both effects first, then
 design the tests.
 - *Slow cells, before K's sitting (step 5).* 4% of the `alias` and `pages` cells
