@@ -60,16 +60,14 @@ pkg-config; these are steps in that leg, not a separate job. Two legs were
 added in v2.5.0:
 
 - **`fma-contraction`** (Linux, clang-17, `-mfma -ffp-contract=on`, Release,
-  correctness suite only). The other x86 legs build the generic sources
-  without FMA, so a contracted `a*b + c` was seen only on the macOS
-  runner (AArch64, where AppleClang contracts by default); that is where
-  08d48aa's Gamma rate-product correction was counted twice (fixed, and
-  this leg added, in ac72e9a). This leg
-  reproduces AppleClang-AArch64 and clang-cl-with-FMA contraction on Linux,
-  so the defect class fails with a readable log. The rule it enforces is
-  the FP-contraction rule in `AGENTS.md`; `src/gamma.cpp` and
-  `src/inverse_gamma.cpp` build with contraction off
-  (`docs/BUILD_SYSTEM_GUIDE.md`).
+  correctness suite only). It gives the build an FMA target and a parent
+  project's request to contract, which libstats' own `-ffp-contract=off`
+  must override (`docs/BUILD_SYSTEM_GUIDE.md`, "Floating-point
+  contraction"). Without that override
+  `test_audit_regressions` (`UnspelledMultiplyAddIsNotFused`) fails. The leg
+  was added in ac72e9a, after a contracted product counted Gamma's
+  rate-product correction twice on the macOS runner (08d48aa). The other x86 legs build the generic sources without
+  FMA and cannot see it.
 - **`thread-sanitizer`** (Linux, clang-17, `-fsanitize=thread`,
   RelWithDebInfo, correctness suite). Any report fails the job
   (`halt_on_error`). `LIBSTATS_STRESS_SCALE=0.1` runs the stress test at a

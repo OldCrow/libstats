@@ -1,0 +1,3 @@
+2 of 3808 hashes differ
+  gaussian fit s 1 4000
+  gaussian2 fit s 1 4000

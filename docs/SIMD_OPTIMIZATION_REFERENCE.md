@@ -293,10 +293,9 @@ correctness build.
 - **No select it cannot blend.** `vector_expm1`'s |x| < ½ select gives reason
   1100 in every form tried, so the Pareto and Weibull batch CDFs stay scalar
   under MSVC.
-- **No FMA contraction.** MSVC emits no FMAs from `a*b + c`; clang-cl
-  contracts by default (111 FMAs in the Beta batch code, 47 in Gamma), so
-  clang-cl is faster on the polynomial-heavy rows. The FP-contraction rule in
-  `AGENTS.md` covers the accuracy side.
+- **No FMA contraction.** MSVC emits no FMAs from `a*b + c`. Since v3.0.0
+  neither does any other compiler here: contraction is off project-wide
+  (`AGENTS.md`, "FP-contraction rule").
 
 To check a loop, build the TU with `/Qvec-report:2` and read the C5001
 (vectorized) and C5002 (not vectorized, with reason) lines; the reason codes

@@ -2010,14 +2010,12 @@ TEST(ContractGates, H4_InverseGammaReciprocalRoundingAtHugeShape) {
 // of βx moved the log density 1.5e-7 absolute and the CDF 1.5e-7 relative, though x is exact.
 // The product's rounding is now carried to first order (fma residual). Erlang delegates to Gamma;
 // at k = 2e9 the amplification is ~1e6. Each batch strategy must agree with the scalar path to
-// 2 ulp: not bit for bit, which held per row by luck where FP contraction is on (math_utils.cpp
-// contracts, gamma.cpp does not) and the batch takes log x from the vector log (M1 2026-10-12).
+// 2 ulp, not bit for bit: the batch takes log x from the vector log (M1 2026-10-12).
 // 2 ulp is these rows' tripwire, not a general bound (Fix7C, Kaby Lake, 1.5e6 random points,
 // α 20 to 1e22, rates 1e-3 to 1e3): the log density R = α·log1pmx + C − log x differs between
-// the paths through log x and, where math_utils.cpp contracts, the series and α·L + C. Without
-// contraction |batch − scalar| ≤ 2·max(ulp(R), ulp(log x)), so ≤ 2 ulp of R where |R| ≥ |log x|
-// (asserted for these rows); with -mfma -ffp-contract=on up to 24·max(...), 13 ulp of R where
-// |R| ≥ |log x|. Near a zero of R the ulp distance is unbounded (65536 ulp at R = 4.4e-5,
+// the paths through log x. |batch − scalar| ≤ 2·max(ulp(R), ulp(log x)), so ≤ 2 ulp of R where
+// |R| ≥ |log x| (asserted for these rows). With FP contraction, which the build turns off, it was
+// up to 24·max(...). Near a zero of R the ulp distance is unbounded (65536 ulp at R = 4.4e-5,
 // Gamma(15795, 512) at 31.08). These rows are 0 ulp in both x86 builds, at most 1 and 3 ulp
 // within 1e-12 relative of x; M1 put them at 1-2 (d93e0f8).
 // References: mpmath at 60 digits, the CDF by quadrature.

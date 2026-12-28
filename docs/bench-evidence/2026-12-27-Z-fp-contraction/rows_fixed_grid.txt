@@ -1,0 +1,44 @@
+matched 26301 of 26301 26301
+scalar: rows 26301 moved 1785 worse 1147 better 638; gate-worse 209 gate-better 145; mean of moved 35924807903.44 -> 2314944684209.25; max 281633999999999980361851488984816230033320557202653384083224483840139985415058395406855775818035779722252882492293054436314287560577665321809242400068147151853431863299902322043686660035214689653182023721877950993048259568346724446315164247061366997632126525252
+  group worst before/after, gate-worse/better:
+    student_t pdf 970.0 993.1  28 17
+    gamma pdf 788.9 1122.8  22 20
+    chi_squared pdf 679.3 842.2  14 15
+    beta pdf 493.7 493.7  18 7
+    inverse_gamma pdf 1101.0 1323.2  17 6
+    erlang pdf 763.4 1122.8  12 7
+    pareto pdf 625.7 1047.2  14 5
+    negative_binomial pdf 543.0 440.3  5 13
+    pareto logpdf 67.9 105.9  13 4
+    weibull pdf 10377.9 10441.9  7 10
+    lognormal pdf 680.1 680.1  11 4
+    binomial pdf 560.9 371.7  9 2
+    student_t cdf 42.9 55.0  6 5
+    poisson pdf 942.2 1184.3  5 6
+    student_t survival 42.9 55.0  4 4
+    fisher_f pdf 1530.6 1403.3  6 2
+    weibull logpdf 452.5 463.9  2 5
+    laplace pdf 431.2 431.2  4 3
+    negative_binomial logpdf 12.5 4.5  0 6
+    binomial logpdf 8.6 8.6  4 0
+    student_t quantile 350.8 350.8  3 0
+    beta logpdf 143.6 61.0  1 2
+    geometric pdf 653.3 653.3  2 0
+    laplace logpdf 64049500000000.0 4131990000000000.0  2 0
+    inverse_gamma logpdf 94.8 94.8  0 1
+    rayleigh pdf 95.5 95.5  0 1
+    lognormal logpdf 3.0 4.7  0 0
+    exponential logpdf 74218600000.0 133580000000.0  0 0
+batch: rows 15602 moved 686 worse 461 better 225; gate-worse 60 gate-better 50; mean of moved 21.94 -> 27.20; max 4503600000000000 -> 4503600000000000
+  group worst before/after, gate-worse/better:
+    student_t pdf 970.0 993.1  19 10
+    negative_binomial pdf 543.0 440.3  5 13
+    binomial pdf 560.9 371.7  9 2
+    student_t cdf 42.9 55.0  6 5
+    poisson pdf 942.2 1184.3  5 6
+    fisher_f pdf 1530.6 1403.3  6 2
+    beta pdf 493.7 493.7  4 4
+    negative_binomial logpdf 12.5 4.5  0 6
+    binomial logpdf 8.6 8.6  4 0
+    beta logpdf 133.2 50.7  0 2
+    geometric pdf 653.3 653.3  2 0

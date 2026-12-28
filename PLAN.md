@@ -28,7 +28,7 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is on `v3/fp-contract-off`; 4.2 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -65,8 +65,10 @@ What follows from the probes' rows is decided in "What the probes decide", below
    the legs", 4). The bench changes it calls for (proposals 2 and 3) are
    [to do], before the freeze.
 4. **Library changes, in this order.**
-   1. FP contraction off project-wide (changes bits). Trace the Beta SCALAR
-      path at n >= 257, the one place native and portable still differ.
+   1. FP contraction off project-wide [done, 2026-12-27, on
+      `v3/fp-contract-off`]. Native and portable now agree but for Gaussian
+      `fit` (4.6); Beta SCALAR differs only in the sign of a NaN. Costs and
+      accuracy: `docs/bench-evidence/2026-12-27-Z-fp-contraction/`.
    2. In-file loops into dispatched kernels (F5, and F3 with it), tested
       as bit-identical against 4.1. InverseGamma's serial passes go into
       its slices here (#321, #178). The kernels settle the edges in the
@@ -74,6 +76,10 @@ What follows from the probes' rows is decided in "What the probes decide", below
       Write them with explicit vectors: GCC 15.2 at `-O3` leaves the plain
       same-pass loop scalar for AVX and AVX2, where clang vectorizes it, so
       relying on the compiler may slow I down (its GCC 13.3 not checked).
+      Compare bits with that folder's `bitcheck.cpp`. Where a loop lost speed
+      or accuracy in 4.1 (large-count Poisson 1.3×, Binomial, NegBinomial and
+      large-shape Beta 1.15×), consider spelling the fusion. Look first for
+      why Gaussian PDF runs 11× slow in one test program (same folder, "Open").
       Branch around the rare-case constants in `vector_log_avx512`, and check
       the `exp` and SSE2 kernels for the same loads (measurement audit, M1).
    3. SIMD tails and small batches through the vector code (S4; changes
@@ -383,7 +389,7 @@ Cauchy LogPDF (StudentT's).
   compile those loops for SSE2.
 - **FP contraction off project-wide, as in corvus [user, 2026-12-21].**
   Portable against native changes 1,704 of 4,887 output hashes, all but
-  136 from contraction. With it off, only Beta SCALAR at n >= 257 differs.
+  136 from contraction. Done in step 4.1.
 - **S12**: more than one processor group, and macOS, run unplaced.
 - **Report-only, not rechecked**: S8, S9, S10, S14–S17.
 
