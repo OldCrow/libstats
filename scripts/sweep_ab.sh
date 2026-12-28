@@ -4,7 +4,8 @@
 #
 # Does a change move any result? Builds two commits of this repo side by side, runs the correctness
 # suite on the new one, writes the fixed and off-grid accuracy sweeps of both, and compares them bit
-# for bit. Linux and macOS. Written for the corvus v1.3.0 pin (PLAN.md, "Sweep runbook: the corvus
+# for bit, and does the same with the hashes of tools/bench/batch_bits.cpp (every batch call, edges
+# and extreme parameters included). Linux and macOS. Written for the corvus v1.3.0 pin (PLAN.md, "Sweep runbook: the corvus
 # v1.3.0 baseline"); it serves any commit pair that must not change bits.
 #
 # The commits are built in detached worktrees under --out, so this checkout is not touched and may
@@ -76,6 +77,14 @@ say() { echo "$*" | tee -a "$SUMMARY"; }
 
 say "host $(uname -sm), $(date '+%Y-%m-%d %H:%M'), old $OLD, new $NEW, expected tier $ISA"
 
+# Both trees build this checkout's batch_bits.cpp, which the old commit may not have. The calls are
+# deferred to the end of the top-level CMakeLists.txt, where libstats_static exists.
+cp "$REPO/tools/bench/batch_bits.cpp" "$OUT/batch_bits.cpp"
+cat >"$OUT/batch_bits.cmake" <<EOF
+cmake_language(DEFER CALL add_executable batch_bits "$OUT/batch_bits.cpp")
+cmake_language(DEFER CALL target_link_libraries batch_bits PRIVATE libstats_static)
+EOF
+
 build() { # side rev [cmake --build arguments]
     local side=$1 rev=$2
     local tree="$OUT/$side" log="$OUT/logs/$side"
@@ -89,14 +98,15 @@ build() { # side rev [cmake --build arguments]
     [ -z "$(git -C "$tree" status --porcelain --untracked-files=no)" ] || die "$tree is dirty"
     # The logs are appended to, so a rerun that builds nothing still reports the first build.
     cmake -S "$tree" -B "$tree/build-release" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON >>"$log.configure.log" 2>&1 ||
+        -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON \
+        -DCMAKE_PROJECT_libstats_INCLUDE="$OUT/batch_bits.cmake" >>"$log.configure.log" 2>&1 ||
         die "configure of $side failed: $log.configure.log"
     cmake --build "$tree/build-release" --parallel "$JOBS" "$@" >>"$log.build.log" 2>&1 ||
         die "build of $side failed: $log.build.log"
     say "$side: $(grep -o 'fetched corvus v[0-9.]*' "$log.configure.log" | tail -1), $(grep -c 'warning:' "$log.build.log") compiler warnings, $(sed -n 's/^-- The CXX compiler identification is //p' "$log.configure.log" | tail -1)"
 }
-build old "$OLD" --target accuracy_sweep
-if $TESTS; then build new "$NEW"; else build new "$NEW" --target accuracy_sweep; fi
+build old "$OLD" --target accuracy_sweep batch_bits
+if $TESTS; then build new "$NEW"; else build new "$NEW" --target accuracy_sweep batch_bits; fi
 
 fail=0
 if $TESTS; then
@@ -119,6 +129,10 @@ for side in old new; do
         pids+=($!)
     done
 done
+for side in old new; do
+    "$OUT/$side/build-release/batch_bits" >"$OUT/$side-csv/bits.txt" 2>"$OUT/logs/$side.bits.log" &
+    pids+=($!)
+done
 for pid in "${pids[@]}"; do
     wait "$pid" || { say "a sweep failed: see $OUT/logs"; fail=1; }
 done
@@ -126,6 +140,16 @@ done
 python3 "$REPO/scripts/compare_sweeps.py" "$OUT/old-csv" "$OUT/new-csv" --isa "$ISA" \
     >"$OUT/logs/compare.log" 2>&1 || fail=1
 tee -a "$SUMMARY" <"$OUT/logs/compare.log"
+
+rows=$(wc -l <"$OUT/new-csv/bits.txt" | tr -d ' ')
+moved=$(diff "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt" | grep -c '^>')
+say "batch bits: $rows hashes, $moved differ"
+if [ "$rows" -lt 10000 ] || [ "$moved" -ne 0 ] ||
+    ! cmp -s "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt"; then
+    diff "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt" | grep '^>' | cut -c3- | cut -d, -f1-3 |
+        sort | uniq -c | head -20 | tee -a "$SUMMARY"
+    fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
     say "RESULT: FAIL"

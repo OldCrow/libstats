@@ -28,7 +28,7 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is on `v3/fp-contract-off`; 4.2 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Step 4.1 is in dev. Step 4.2 is on `v3/dispatched-kernels`; 4.3 is next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -263,10 +263,10 @@ in every tier's file.
   them into masked loads of constants. Otherwise every new kernel repeats M1.
 - *The support is settled in an arithmetic step that runs anyway*: the final
   multiply or add selects the edge value. Where `exp` comes last (Pareto,
-  Rayleigh, LogNormal and Weibull PDF), select −∞ as its argument: `exp` gives
-  exactly +0 [measured on AVX-512; read in the source for SSE2 and AVX]. NEON's
-  `exp` calls the scalar function past ±704, so there it must first settle
-  that range in the vector code, or M loses on inputs out of support.
+  Rayleigh, LogNormal and Weibull PDF), one more select settles its result.
+  [Changed 2026-12-28: the plan was to give `exp` −∞ there. Its result then
+  underflows, which made a batch with a quarter of its inputs out of support
+  up to 1.6× slower than 4.1. An out-of-support element now gives `exp` a 0.]
 - *Bits stay those of 4.1*, NaN sign aside.
 
 **Order.** One branch from dev after 4.1; a commit per item, each checked with
@@ -293,7 +293,26 @@ K, I and M compare bits and time it in their 4.4 check: add `bitcheck.cpp` to
 3. *Exponential and Rayleigh CDF take `vector_expm1` in 4.3*, in place of a
    scalar `expm1` for every result under ½: it changes bits.
 
-**Next.** The M1 fix, on `v3/dispatched-kernels`, once #366 is merged into dev.
+**State** [2026-12-28]. All five items are written and checked on Z
+(`docs/bench-evidence/2026-12-28-Z-batch-kernels/`):
+- *Bits* match 4.1 native, portable, and capped at AVX2, AVX and SSE2
+  (clang-cl), and with GCC 15.2 under WSL. NEON compiles; it has not run.
+- *Speed at 8,192 elements*: no distribution row is slower than 4.1 by more
+  than 1.05×. Median 0.91 native, 0.83 portable, 0.96–0.98 capped.
+- *Portable against native*: median 1.00×, 33 of 208 rows over 1.05×, at most
+  1.29×. All the distribution rows among them but Laplace LogPDF (0.10 against
+  0.11 ns) call a scalar function per element, or test each element for one;
+  4.2 leaves those alone.
+- *InverseGamma densities* gain 3.9–6.0× from the pool at 50,000–500,000
+  elements, for 1.0–2.1× before (#321, #178).
+- *M1* took clamps and one fix-up instruction in place of the planned branch.
+- *Also moved:* the series of `vector_log1p` and `vector_expm1`, which kept
+  the portable Pareto and Weibull CDFs 1.4–1.5× behind native.
+- *One small loss:* InverseGamma under AUTO at 4 elements costs 1.05–1.15×,
+  because it now takes the scalar path there, as every other distribution does.
+
+**Next.** PR into dev and its CI, the first run on NEON, AppleClang and CI's
+GCC. The costs in `dispatch_thresholds.h` describe the old kernels until step 5.
 
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
@@ -355,7 +374,8 @@ Slower than the best path, mean / cells over 1.25×:
   of work: a piece is at least 256 (`kMinPiece`), so few can be shared. No W cures that.
 - K's, I's and M's W come from the same old captures, so take each again from
   its step 5 data.
-- InverseGamma densities gain at most 1.3× from 11 helpers: #321 and #178.
+- InverseGamma densities gained at most 1.3× from 11 helpers in this run; 4.2
+  moved their serial passes into the slices (#321, #178).
 
 **Owed:** the trial capture on Z (any evening); the slow-cell test on K, in its
 4.4 check (its slow cells are K's alone).
