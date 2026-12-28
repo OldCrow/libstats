@@ -27,7 +27,9 @@ Finish every change to results, costs or the measuring method, then freeze
 `src/`, then recapture once. Where an older entry below disagrees (the hold
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
-`docs/SIMD_THREADING_AUDIT.md`. Steps 1 and 2 are done; step 3 is next.
+`docs/SIMD_THREADING_AUDIT.md`. Steps 1 and 2 are done. Step 3 is half done:
+dispatch by work is in; next, decide proposals 2 to 6 of "What the probes
+decide" and whether to time long gaps on K, I and M.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -39,7 +41,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 3, 4 and the trial | after Z | after K | after I | – |
 
-Step 4 waits for step 3. Every machine has run its probes, so step 3 can start.
+Step 4 waits for step 3.
 What follows from the rows (F1, F2, F4, F9, F10 and the rest) is decided now, on
 all the data together [OPEN; user, 2026-12-26]: "What the probes decide", below.
 
@@ -184,9 +186,11 @@ two, over 81 rows, both with the 1.25× margin:
 
 **Proposals for step 3** [OPEN, user]:
 1. *Dispatch by work (#353, #307): adopted, with Z at 40 µs* [DECIDED, user,
-   2026-12-27], branch `proto/dispatch-by-work`; its PR into dev is the next
-   step. K's, I's and M's W are provisional, from the old captures: set them in
-   step 5 with longer gaps timed too.
+   2026-12-27]; merged into dev by #364 (`159e79ea`). K's, I's and M's W are
+   provisional, from the old captures: set them in step 5 with longer gaps timed
+   too. The crossover table stays behind `LIBSTATS_DISPATCH=table`, for the
+   comparison in step 5; whether it ships is [OPEN, user]. The timing-labelled
+   tests have not run on the merged code.
 2. *F8.* Inputs are rewritten in every gap already (spaced-v3). Read the
    outputs inside the timed call too, as the agreed limit says. It moves only
    large batches: on Z one choice of twelve.
@@ -212,7 +216,7 @@ two, over 81 rows, both with the 1.25× margin:
 **The prototype** [DERIVED, 2026-12-27]. AUTO, the gate and the helper count
 follow count × cost; seven rows have a second cost for large parameters;
 Binomial(1) and NegBinomial(1) take Bernoulli's and Geometric's. The 145
-correctness tests pass on Z (clang-cl); not built on another compiler yet. The
+correctness tests pass on Z (clang-cl), and every CI job passes. The
 quiet run is valid (`docs/bench-evidence/2026-12-26-Z-dispatch-by-work/`).
 Slower than the best path, mean / cells over 1.25×:
 
