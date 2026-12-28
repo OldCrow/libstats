@@ -14,6 +14,18 @@ namespace ops {
 // All AVX-512 functions use double-precision (64-bit) values
 // AVX-512 processes 8 doubles per 512-bit register
 
+// v, in a register. Compilers fold a constant used by one side of a select into a masked memory
+// operand, and which they fold differs by version and -mtune. While the constant's page is unmapped
+// such an operand is about 12x slow (docs/PERFORMANCE_MEASUREMENT_AUDIT.md, M1). Hold every
+// constant that only some lanes need. test_no_masked_constants checks the object. cl.exe has no
+// such asm; it is not a performance build.
+static inline __m512d held(__m512d v) noexcept {
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__("" : "+v"(v));
+#endif
+    return v;
+}
+
 double VectorOps::dot_product_avx512(const double* a, const double* b, std::size_t size) noexcept {
     // CRITICAL: Runtime safety check - bail out if AVX-512 not supported
     // This prevents illegal instruction crashes on CPUs without AVX-512
@@ -270,11 +282,11 @@ void VectorOps::vector_log_avx512(const double* values, double* results,
     // _mm512_cvtepi64_pd requires AVX-512DQ (enabled on Zen 4 by /arch:AVX512).
     // Algorithm and coefficients identical to vector_log_avx2; width doubled to 8.
 
-    const __m512d one = _mm512_set1_pd(1.0);
+    const __m512d one = held(_mm512_set1_pd(1.0));
     const __m512d ln2_hi = _mm512_set1_pd(0.693147180559945286226764);
     const __m512d ln2_lo = _mm512_set1_pd(2.319046813846299558417771e-17);
     const __m512d sqrt2 = _mm512_set1_pd(1.4142135623730950488016887242097);
-    const __m512d half = _mm512_set1_pd(0.5);
+    const __m512d half = held(_mm512_set1_pd(0.5));
     const __m512d two = _mm512_set1_pd(2.0);
 
     // SLEEF xlog_u1 coefficients (2*atanh series)
@@ -285,6 +297,11 @@ void VectorOps::vector_log_avx512(const double* values, double* results,
     const __m512d c5 = _mm512_set1_pd(0.1818605932937785996e+0);
     const __m512d c6 = _mm512_set1_pd(0.1525629051003428716e+0);
     const __m512d c7 = _mm512_set1_pd(0.1532076988502701353e+0);
+
+    // Subnormals are scaled by 2^54 into the normal range, and 54 comes off their exponent.
+    const __m512d min_normal = _mm512_set1_pd(2.2250738585072014e-308);
+    const __m512d scale_up = held(_mm512_set1_pd(18014398509481984.0));  // 2^54
+    const __m512d scale_exponent = held(_mm512_set1_pd(54.0));
 
     // Special cases by class of x, one response per 4 bits, lowest first: quiet NaN -> x,
     // signalling NaN -> quieted x, zero -> -inf, one -> keep, -inf -> NaN, +inf -> +inf,
@@ -298,9 +315,7 @@ void VectorOps::vector_log_avx512(const double* values, double* results,
     for (std::size_t i = 0; i < simd_end; i += W) {
         __m512d x = _mm512_loadu_pd(&values[i]);
 
-        // Scale denormals by 2^54 to bring into normal range
-        const __m512d min_normal = _mm512_set1_pd(2.2250738585072014e-308);
-        const __m512d scale_up = _mm512_set1_pd(18014398509481984.0);  // 2^54
+        // Scale denormals to bring into normal range
         __mmask8 is_denormal = _mm512_cmp_pd_mask(x, min_normal, _CMP_LT_OQ);
         __m512d scaled_x = _mm512_mask_blend_pd(is_denormal, x, _mm512_mul_pd(x, scale_up));
 
@@ -314,7 +329,7 @@ void VectorOps::vector_log_avx512(const double* values, double* results,
         // int64 → double (AVX-512DQ, enabled by /arch:AVX512 on Zen 4)
         __m512d e = _mm512_cvtepi64_pd(exp_i);
         // Adjust exponent for denormals: subtract the 54 we scaled by
-        e = _mm512_mask_blend_pd(is_denormal, e, _mm512_sub_pd(e, _mm512_set1_pd(54.0)));
+        e = _mm512_mask_blend_pd(is_denormal, e, _mm512_sub_pd(e, scale_exponent));
 
         // Isolate mantissa in [1, 2) by masking out the exponent field and
         // replacing it with bias 1023 (= exponent for 1.0)

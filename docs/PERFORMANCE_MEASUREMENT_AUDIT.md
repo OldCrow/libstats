@@ -81,6 +81,12 @@ changed.
   distributions' own masked loads went with their loops: `src/batch_kernels.h`
   takes edge values as parameters. `test_no_masked_constants` fails on the old
   object with the three loads above.
+- **A compiler can bring it back.** In CI, clang-17 made eight such loads from
+  constants that clang-cl 22 and GCC 15 keep in registers: two in `log`'s
+  subnormal scaling, the rest in steps that most batches use. clang-23 makes
+  three with `-mtune=znver4`, none by default. AVX-512 constants that only some
+  lanes need now pass through `held` (`src/simd_avx512.cpp`), which keeps them
+  in a register; every constant of the batch kernels does.
 - **Fix as first proposed.** Test once whether any lane
   is special and skip the block, as corvus v1.2.1 does. Do the same in `exp`
   and the SSE2 kernels. Then look at the distributions' own masked loads of

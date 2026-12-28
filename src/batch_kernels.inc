@@ -58,7 +58,8 @@ struct Vec {
     static constexpr std::size_t W = 8;
     static R load(const double* p) { return _mm512_loadu_pd(p); }
     static void store(double* p, R v) { _mm512_storeu_pd(p, v); }
-    static R set(double d) { return _mm512_set1_pd(d); }
+    // In a register, or a compiler may fold it into an operation under a mask (M1).
+    static R set(double d) { return stats::simd::ops::held(_mm512_set1_pd(d)); }
     static R add(R a, R b) { return _mm512_add_pd(a, b); }
     static R sub(R a, R b) { return _mm512_sub_pd(a, b); }
     static R mul(R a, R b) { return _mm512_mul_pd(a, b); }
