@@ -28,7 +28,8 @@ Finish every change to results, costs or the measuring method, then freeze
 of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
-proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 and 4.2 are in dev. Step 4.3 is on `v3/small-batches`; 4.4 is next.
+proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
+4.3 are in dev. Step 4.4 is on `v3/one-pass-batches`: items 1 and 2 done, item 3 next.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -90,7 +91,9 @@ What follows from the probes' rows is decided in "What the probes decide", below
       runbook, first.) Blocks of 1,024 for VECTORIZED (F2), the first block
       short so that the output is aligned (F9), and a block copied through the
       stack when the output lies just past the input (F1), if its test passes:
-      proposals 4 to 6. Then every machine runs the "4.4 check runbook".
+      proposals 4 to 6. *Changed, 2026-12-28:* one pass for the cheap steps
+      first; F2 and F9 only if K or I still needs them; F1 documented, no copy
+      ("Step 4.4 plan"). Then every machine runs the "4.4 check runbook".
       F4, F6 and F10 are dropped.
    5. `LIBSTATS_PORTABLE` on by default.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
@@ -451,7 +454,7 @@ their 4.4 check.
 **State** [2026-12-28]. All seven items are written and checked on Z
 (`docs/bench-evidence/2026-12-28-Z-batch-agreement/`):
 - *Batch agreement holds* on all five tiers of Z, under MSVC and under GCC
-  15.2. NEON has not run.
+  15.2, and in CI on NEON. Merged into dev by #371 (`ce9a9429`).
 - *The gate rows that got worse, and why.* Items 1–2: 9 PDF and LogPDF rows,
   all tail elements that libm used to compute and the vector code now does.
   Item 6: far-tail PDFs only, where an ulp of the log is |ln f| ulp of the
@@ -470,6 +473,71 @@ their 4.4 check.
   its own samples; Student-t CDF at ν = 16–40, up to 1.29×.
 - *Not fixed, found on the way*: Beta's moments at extreme shapes, the
   variance from about 1e103 (#369, patch milestone).
+
+### Step 4.4 plan [DECIDED, user, 2026-12-28]
+
+**Steps 4.2 and 4.3 removed most of what 4.4 was to cure** [DERIVED, Z,
+2026-12-28; scratch prototypes on one pinned core, not a quiet run, so
+indicative]. The probes timed loops that made one pass over the output per
+operation. Most are one pass now; Gaussian LogPDF, the worst row for F2 and F9
+on K, C and I, still makes four.
+
+- *F2, blocks of 1,024.* No gain left on Z: 1.00× in the mean over 73–75 rows
+  at each of 4,096, 16,384, 102,400 and 512,000 elements, and 1.00–1.02× slower
+  on the AVX2 tier. The original `blocking` probe agrees: Exponential LogPDF
+  gained 1.11–1.20× and now loses. K, C, I and M have not been timed since 4.2.
+- *F9, output 8 bytes off.* 1.04–1.05× in the mean on Z (AVX-512); over 1.10× in 8 of 64
+  rows, worst Gaussian LogPDF at 1.39×. A short first block brings that row to
+  1.08–1.11× and helps Laplace, Logistic and Gaussian densities by 6–11%, but
+  costs Exponential LogPDF another 1.12–1.16×: 1% in the mean from 4,096
+  elements up. Below that it loses in the mean, up to 2.2× at 8–64.
+- *Gaussian LogPDF in one pass*, same bits on 4,096 values: 2.4–5.2× faster
+  from 256 elements up. Blocks then gain nothing, and an output 8 bytes off
+  costs 1.03–1.24× from 1,024 up (at 512,000 up to 1.41×, one run).
+- *F1, the copy through the stack: fails its test.* Six kernels, 32 page
+  spacings, output 64, 128 and 1,024 bytes past the input. It removes the
+  extremes (Laplace LogPDF 4.6× to 1.8×), but at 64 bytes, the slowest offset,
+  a spacing above 1.15× remains in 4 of 6 kernels (limit 2). At 128 bytes it is
+  no faster in the mean in 4 of 6 (limit 1). Blocks of 256 are worse. Limit 3
+  was not tested.
+
+**If blocks are built after all, not in `executeStrategy`:** its VECTORIZED
+lambda takes the parameter snapshot, so a loop there would take one per block
+and break "one parameter state per batch". The loop needs one kernel per
+operation, made after the snapshot and shared by VECTORIZED and PARALLEL: 68
+call sites.
+
+**Order, a commit per item:**
+1. *One pass for the cheap steps left*, through `src/batch_kernels.inc`, same
+   operations in the same order: Gaussian (all three), StudentT densities,
+   TruncatedNormal (all three), Logistic LogPDF, LogNormal CDF, Beta densities below shape
+   20, then Gumbel, Rayleigh CDF and VonMises if they gain. Only Gaussian
+   LogPDF's gain is measured; the others also call `log`, `exp` or `erf`, so
+   expect far less. A row that gains nothing keeps its code.
+2. *F1 documented* for callers, in the parallel batch guide: which offsets are
+   slow, and that half a page apart is clear.
+3. *The programs of the "4.4 check runbook"*, plus an arm with a short first
+   block, which no probe has.
+4. *The check on K, I and M* (C optional), on item 1's commit. It decides the rest:
+   - blocks, only if they gain over 1.10× on K or I at 102,400 or 512,000;
+   - the short first block, only if on K or I it brings a row from over 1.10×
+     to 1.10× or less and costs no row more than 3%.
+   Neither: 4.4 is finished. Otherwise build it, and those machines check again.
+
+**Done when:** `batch_bits` shows no changed bit on any tier; 4.3's guards and
+the suite pass; no row is over 1.05× slower on Z; the check is read.
+
+**Decided** [user, 2026-12-28]; replaces proposals 4 and 5 of 2026-12-27:
+1. Item 1 comes before any block loop.
+2. Blocks (F2) and the short first block (F9) are built only if K or I still
+   needs them, by the two limits in item 4.
+3. F1: no copy through the stack. The case is documented for callers.
+
+**State, 2026-12-28:** items 1 and 2 are done on Z, on
+`v3/one-pass-batches`; NEON has not run. Every converted row gained,
+Gaussian LogPDF 2.4–4.3× (AVX2 1.7–3.2×); no bit moved on five x86 tiers; suites pass (native,
+GCC). Evidence: `docs/bench-evidence/2026-12-28-Z-one-pass/`. Next: item 3.
+Gaussian LogPDF's dispatch cost is stale until step 5.
 
 ### 4.4 check runbook [OPEN; programs to write on Z]
 
