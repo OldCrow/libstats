@@ -703,9 +703,8 @@ void LogisticDistribution::getLogProbabilityBatchUnsafeImpl(
     VectorOps::vector_exp(t, results, count);
     VectorOps::scalar_add(results, detail::ONE, results, count);
     VectorOps::vector_log(results, results, count);
-    VectorOps::scalar_multiply(results, detail::NEG_TWO, results, count);
-    VectorOps::vector_add(t, results, results, count);
-    VectorOps::scalar_add(results, cached_neg_log_s, results, count);  // −∞ at x = ±∞
+    detail::batchKernels().weighted_sum(t, results, results, count, detail::ONE, detail::NEG_TWO,
+                                        cached_neg_log_s);  // −∞ at x = ±∞
 }
 
 void LogisticDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,

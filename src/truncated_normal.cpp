@@ -1645,16 +1645,12 @@ void TruncatedNormalDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     }
 
     // Straddling window (α < 0 < β): vectorized erf chain.
-    // Step 1: results = x − μ
-    arch::simd::VectorOps::scalar_add(values, -mu, results, count);
-    // Step 2: results = (x − μ)/(σ√2)
-    arch::simd::VectorOps::scalar_multiply(results, inv_sigma_sqrt2, results, count);
-    // Step 3: results = erf((x − μ)/(σ√2))
+    // (erf((x − μ)/(σ√2)) − erf(α/√2)) · 0.5/Z
+    detail::batchKernels().shift_scale(values, values, results, count, -mu, inv_sigma_sqrt2,
+                                       detail::kAnywhere);
     arch::simd::VectorOps::vector_erf(results, results, count);
-    // Step 4: results −= erf(α/√2)
-    arch::simd::VectorOps::scalar_add(results, -erf_alpha, results, count);
-    // Step 5: results ·= 0.5/Z
-    arch::simd::VectorOps::scalar_multiply(results, half_inv_z, results, count);
+    detail::batchKernels().shift_scale(results, values, results, count, -erf_alpha, half_inv_z,
+                                       detail::kAnywhere);
 
     // Per-lane fixups (#49 pattern): ξ is recomputed with the SCALAR path's
     // exact expressions, so every fixed-up lane is bit-identical to

@@ -597,9 +597,8 @@ void RayleighDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     // Outside the support expm1 gets 1, an ordinary argument, and the last step is settled.
     constexpr double kFirst = std::numeric_limits<double>::denorm_min();
     constexpr double kLast = std::numeric_limits<double>::infinity();
-    arch::simd::VectorOps::scalar_multiply(values, cached_neg_half_inv_sigma2, results, count);
-    arch::simd::VectorOps::vector_multiply(results, values, results, count);
-    detail::batchKernels().settle(results, values, results, count, {kFirst, kLast, detail::ONE});
+    detail::batchKernels().scale_square(values, results, count, cached_neg_half_inv_sigma2,
+                                        {kFirst, kLast, detail::ONE});
     arch::simd::VectorOps::vector_expm1(results, results, count);
     detail::batchKernels().shift_scale(results, values, results, count, -detail::ZERO_DOUBLE,
                                        detail::NEG_ONE, {kFirst, kLast, detail::ZERO_DOUBLE});

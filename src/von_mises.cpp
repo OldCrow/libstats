@@ -1793,8 +1793,8 @@ void VonMisesDistribution::getLogProbabilityBatchUnsafeImpl(
     // log f = -2 kappa sin^2(t / 2) - log(2 pi I0(kappa) e^-kappa), t = x - mu: the form of
     // logDensityScaled, element-wise. kappa cos t - log(2 pi I0(kappa)) cancelled (M1 seam hunt).
     // Step 1: s[i] = (values[i] - mu) / 2  (the halving is exact)
-    arch::simd::VectorOps::scalar_add(values, -cached_mu, results, count);
-    arch::simd::VectorOps::scalar_multiply(results, detail::HALF, results, count);
+    detail::batchKernels().shift_scale(values, values, results, count, -cached_mu, detail::HALF,
+                                       detail::kAnywhere);
 
     // Step 2: results[i] = sin(s[i])^2  (vectorised)
     arch::simd::VectorOps::vector_sin(results, results, count);

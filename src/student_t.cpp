@@ -1,5 +1,6 @@
 #include "libstats/distributions/student_t.h"
 
+#include "batch_kernels.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_utils.h"
@@ -757,21 +758,15 @@ void StudentTDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
         return;
     }
 
-    // Step 1: results = x²
-    arch::simd::VectorOps::vector_multiply(values, values, results, count);
-    // Step 2: results = x²/ν
-    arch::simd::VectorOps::scalar_multiply(results, inv_nu, results, count);
-    // Step 3: results = 1 + x²/ν
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-    // Step 4: results = log(1 + x²/ν)
+    // log_norm_const − (ν+1)/2 · log(1 + x²/ν)
+    detail::batchKernels().shift_square_affine(values, results, count, -detail::ZERO_DOUBLE, inv_nu,
+                                               detail::ONE);
     arch::simd::VectorOps::vector_log(results, results, count);
-    // Step 5: results = −(ν+1)/2 · log(1 + x²/ν)
-    arch::simd::VectorOps::scalar_multiply(results, neg_half_nu_plus_one, results, count);
-    // Step 6: results += log_norm_const → full LogPDF
-    arch::simd::VectorOps::scalar_add(results, log_norm_const, results, count);
+    detail::batchKernels().affine(results, values, results, count, neg_half_nu_plus_one,
+                                  log_norm_const, detail::kAnywhere);
     // PDF: exponentiate
     arch::simd::VectorOps::vector_exp(results, results, count);
-    // Step 7: lanes where x²/ν overflowed came out 0 (#159).
+    // Lanes where x²/ν overflowed came out 0 (#159).
     for (std::size_t i = 0; i < count; ++i) {
         if (kernelOverflows(values[i], inv_nu))
             results[i] = std::exp(log_norm_const +
@@ -792,19 +787,13 @@ void StudentTDistribution::getLogProbabilityBatchUnsafeImpl(const double* values
         return;
     }
 
-    // Step 1: results = x²
-    arch::simd::VectorOps::vector_multiply(values, values, results, count);
-    // Step 2: results = x²/ν
-    arch::simd::VectorOps::scalar_multiply(results, inv_nu, results, count);
-    // Step 3: results = 1 + x²/ν
-    arch::simd::VectorOps::scalar_add(results, detail::ONE, results, count);
-    // Step 4: results = log(1 + x²/ν)
+    // log_norm_const − (ν+1)/2 · log(1 + x²/ν)
+    detail::batchKernels().shift_square_affine(values, results, count, -detail::ZERO_DOUBLE, inv_nu,
+                                               detail::ONE);
     arch::simd::VectorOps::vector_log(results, results, count);
-    // Step 5: results = −(ν+1)/2 · log(1 + x²/ν)
-    arch::simd::VectorOps::scalar_multiply(results, neg_half_nu_plus_one, results, count);
-    // Step 6: results += log_norm_const → full LogPDF
-    arch::simd::VectorOps::scalar_add(results, log_norm_const, results, count);
-    // Step 7: lanes where x²/ν overflowed came out −inf (#159).
+    detail::batchKernels().affine(results, values, results, count, neg_half_nu_plus_one,
+                                  log_norm_const, detail::kAnywhere);
+    // Lanes where x²/ν overflowed came out −inf (#159).
     for (std::size_t i = 0; i < count; ++i) {
         if (kernelOverflows(values[i], inv_nu))
             results[i] =

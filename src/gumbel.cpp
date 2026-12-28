@@ -697,10 +697,9 @@ void GumbelDistribution::getCumulativeProbabilityBatchUnsafeImpl(
         return;
     }
     using VectorOps = arch::simd::VectorOps;
-    alignas(64) double z[detail::batch_scratch::kChunkCapacity];
-    detail::batchKernels().shift_scale(values, values, z, count, -cached_mu, cached_inv_beta,
+    // −z in one pass: negating the factor negates the product exactly.
+    detail::batchKernels().shift_scale(values, values, results, count, -cached_mu, -cached_inv_beta,
                                        detail::kAnywhere);
-    VectorOps::scalar_multiply(z, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);
     VectorOps::scalar_multiply(results, detail::NEG_ONE, results, count);
     VectorOps::vector_exp(results, results, count);  // 0 at z = −∞, 1 at +∞, NaN at NaN
