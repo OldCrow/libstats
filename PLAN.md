@@ -30,7 +30,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
-Z; next, K, I and M.
+Z and K; next, I and M.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -40,7 +40,7 @@ Z; next, K, I and M.
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | done 2026-12-28 | **next** | **next** | **next** | run 2026-12-29, findings open |
+| 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | **next** | **next** | run 2026-12-29, findings open |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -541,7 +541,7 @@ F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `sp
 in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
-### 4.4 check runbook [OPEN; Z has run, 2026-12-28; K, I and M are next]
+### 4.4 check runbook [OPEN; Z and K have run, 2026-12-29; I and M are next]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
 shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
@@ -581,6 +581,9 @@ but not during a run.
    ```
 
    Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
+   On K the first pair ends in `FAIL`: 6 Gumbel batch PDF and LogPDF rows of a NaN
+   changed the NaN's sign, nothing else. Accepted for K [user, 2026-12-29]; the same six
+   may move on I and M: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
    After an interruption, run the same line again: it reuses its builds.
    (Step 4.3 changed results on purpose, so no pair may span it.)
 4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
@@ -649,7 +652,15 @@ but not during a run.
 | Machine | Date | Commit | Bits 4.2, 4.4 | New against old: worst | F2: best gain | F9: cured, hurt | 4.2: worst | Slow cells |
 |---|---|---|---|---|---|---|---|---|
 | Z | 2026-12-28 | `191386bc` | 0 differ (before the merge) | limit met, 1.01× | 1.01×: no | Uniform PDF and HalfNormal LogPDF cured, Exponential and HalfNormal LogPDF hurt: no | – | – |
+| K | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.01× | 1.07×: no | none to cure, 28 of 72 rows hurt: no | limit met, 1.015× | limit met: longest spell 35 ms, aligned buffers ¶ |
 | C | 2026-12-29 | `3ed57937` | 4.2: 6 NaN signs; 4.4: 0 differ | limit met, 1.04× | 1.27× at 512,000 (Pareto LogPDF); 1.04× at 102,400 | none over 1.10×, 31 of 72 hurt: no | **not met**: Student-t LogPDF 1.10× at 1,024, 1.08× at 4,096 | 347 ms: can fill 0.25 s |
+
+¶ K's `align` and `blocking` were repeated: unsteady in the run (up to 94% and 22%)
+and again in the repeat (73% and 37%), because the clock pin stood down in some
+passes. The verdicts are the same in both runs and on the pinned passes alone. In `align`, 2.6% of the cells with
+the output 8 or 16 bytes off ran up to 3.7× slow for their whole 0.12 s; none with an
+aligned output did. Step 5 aligns its outputs, so it should not be exposed [DERIVED].
+Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
 
 **Z's page-spacing part is accepted without a repeat** [user, 2026-12-28],
 though a third of its control cells were unsteady: one pass did it, the mode has
@@ -2109,8 +2120,8 @@ Evidence: `docs/bench-evidence/2026-12-25-C-probes/`.
   Gaussian LogPDF costs 38%, Laplace LogPDF 10–14%, Uniform CDF nothing in
   most cells.
 
-**K: two tests owed** [OPEN; user, 2026-12-25; both now in the "4.4 check
-runbook", 2026-12-27]. Neither holds up I or M, which
+**K: two tests owed** [both run on K, 2026-12-29: the row and note ¶ in the "4.4
+check runbook"; user, 2026-12-25]. Neither holds up I or M, which
 run the probes unchanged; read their reports for both effects first, then
 design the tests.
 - *Slow cells, before K's sitting (step 5).* 4% of the `alias` and `pages` cells

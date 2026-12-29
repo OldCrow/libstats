@@ -1,0 +1,145 @@
+2026-12-29 07:48:11 machine K, old ce9a9429, new 3ed57937, modes ['blocking', 'align', 'spacings', 'slowcells']
+2026-12-29 07:48:28 built build-old: 0 warnings
+2026-12-29 07:48:37 built build-new: 0 warnings
+2026-12-29 07:48:37 pass 1/5: blocking
+2026-12-29 07:48:57   gate load 3.10, 2.77 over 2.0: waiting
+2026-12-29 07:49:37   gate load 1.89, 1.82: quiet
+2026-12-29 07:51:04   blocking-old_1.csv: exit 0, 140 rows, 63 s
+2026-12-29 07:51:24   gate load 2.20, 2.09 over 2.0: waiting
+2026-12-29 07:52:04   gate load 1.37, 1.24: quiet
+2026-12-29 07:54:17   blocking-new_1.csv: exit 0, 140 rows, 107 s
+2026-12-29 07:54:17 pass 1/5: align
+2026-12-29 07:54:37   gate load 3.61, 3.13 over 2.0: waiting
+2026-12-29 07:55:17   gate load 2.24, 1.90 over 2.0: waiting
+2026-12-29 07:55:57   gate load 1.42, 1.44: quiet
+2026-12-29 07:57:35   align-old_1.csv: exit 0, 180 rows, 73 s
+2026-12-29 07:57:55   gate load 3.62, 3.45 over 2.0: waiting
+2026-12-29 07:58:35   gate load 2.28, 2.09 over 2.0: waiting
+2026-12-29 07:59:15   gate load 1.54, 1.46: quiet
+2026-12-29 08:00:15   align-new_1.csv: exit 0, 180 rows, 35 s
+2026-12-29 08:00:15 pass 1/5: spacings
+2026-12-29 08:00:35   gate load 1.58, 1.42: quiet
+2026-12-29 08:04:31   spacings-old_1.csv: exit 0, 960 rows, 210 s
+2026-12-29 08:04:51   gate load 4.11, 3.62 over 2.0: waiting
+2026-12-29 08:05:31   gate load 2.56, 2.25 over 2.0: waiting
+2026-12-29 08:06:11   gate load 1.68, 1.42: quiet
+2026-12-29 08:07:24   spacings-new_1.csv: exit 0, 960 rows, 48 s
+2026-12-29 08:07:24 pass 1/5: slowcells
+2026-12-29 08:07:44   gate load 1.78, 1.58: quiet
+2026-12-29 08:12:11   slowcells-new_1.csv: exit 0, 3423 rows, 242 s
+2026-12-29 08:12:11 pass 2/5: blocking
+2026-12-29 08:12:31   gate load 1.23, 1.12: quiet
+2026-12-29 08:14:54   blocking-new_2.csv: exit 0, 140 rows, 118 s
+2026-12-29 08:15:14   gate load 4.02, 3.64 over 2.0: waiting
+2026-12-29 08:15:54   gate load 2.56, 2.25 over 2.0: waiting
+2026-12-29 08:16:34   gate load 1.73, 1.76: quiet
+2026-12-29 08:18:36   blocking-old_2.csv: exit 0, 140 rows, 97 s
+2026-12-29 08:18:36 pass 2/5: align
+2026-12-29 08:18:56   gate load 4.01, 3.40 over 2.0: waiting
+2026-12-29 08:19:36   gate load 2.62, 2.22 over 2.0: waiting
+2026-12-29 08:20:16   gate load 1.74, 1.56: quiet
+2026-12-29 08:21:15   align-new_2.csv: exit 0, 180 rows, 35 s
+2026-12-29 08:21:35   gate load 1.34, 1.14: quiet
+2026-12-29 08:22:34   align-old_2.csv: exit 0, 180 rows, 34 s
+2026-12-29 08:22:34 pass 2/5: spacings
+2026-12-29 08:22:55   gate load 1.89, 1.60: quiet
+2026-12-29 08:27:39   spacings-new_2.csv: exit 0, 960 rows, 260 s
+2026-12-29 08:27:59   gate load 4.10, 3.47 over 2.0: waiting
+2026-12-29 08:28:39   gate load 2.83, 2.54 over 2.0: waiting
+2026-12-29 08:29:19   gate load 2.05, 1.81 over 2.0: waiting
+2026-12-29 08:29:59   gate load 1.48, 1.26: quiet
+2026-12-29 08:31:12   spacings-old_2.csv: exit 0, 960 rows, 48 s
+2026-12-29 08:31:12 pass 2/5: slowcells
+2026-12-29 08:31:32   gate load 1.54, 1.37: quiet
+2026-12-29 08:35:59   slowcells-new_2.csv: exit 0, 3171 rows, 242 s
+2026-12-29 08:35:59 pass 3/5: blocking
+2026-12-29 08:36:19   gate load 1.57, 1.40: quiet
+2026-12-29 08:38:13   blocking-old_3.csv: exit 0, 140 rows, 89 s
+2026-12-29 08:38:33   gate load 3.43, 3.36 over 2.0: waiting
+2026-12-29 08:39:13   gate load 2.22, 2.26 over 2.0: waiting
+2026-12-29 08:39:53   gate load 1.63, 1.69: quiet
+2026-12-29 08:41:53   blocking-new_3.csv: exit 0, 140 rows, 95 s
+2026-12-29 08:41:53 pass 3/5: align
+2026-12-29 08:42:13   gate load 3.55, 3.00 over 2.0: waiting
+2026-12-29 08:42:53   gate load 2.15, 1.82 over 2.0: waiting
+2026-12-29 08:43:33   gate load 1.18, 1.00: quiet
+2026-12-29 08:45:02   align-old_3.csv: exit 0, 180 rows, 64 s
+2026-12-29 08:45:22   gate load 3.26, 2.76 over 2.0: waiting
+2026-12-29 08:46:02   gate load 2.06, 1.90 over 2.0: waiting
+2026-12-29 08:46:42   gate load 1.34, 1.14: quiet
+2026-12-29 08:47:42   align-new_3.csv: exit 0, 180 rows, 35 s
+2026-12-29 08:47:42 pass 3/5: spacings
+2026-12-29 08:48:02   gate load 1.86, 1.57: quiet
+2026-12-29 08:49:15   spacings-old_3.csv: exit 0, 960 rows, 48 s
+2026-12-29 08:49:35   gate load 2.27, 1.92 over 2.0: waiting
+2026-12-29 08:50:15   gate load 1.52, 1.44: quiet
+2026-12-29 08:51:28   spacings-new_3.csv: exit 0, 960 rows, 48 s
+2026-12-29 08:51:28 pass 3/5: slowcells
+2026-12-29 08:51:48   gate load 1.71, 1.76: quiet
+2026-12-29 08:56:22   slowcells-new_3.csv: exit 0, 2462 rows, 249 s
+2026-12-29 08:56:22 pass 4/5: blocking
+2026-12-29 08:56:42   gate load 4.29, 3.94 over 2.0: waiting
+2026-12-29 08:57:22   gate load 2.81, 2.58 over 2.0: waiting
+2026-12-29 08:58:02   gate load 2.20, 2.01 over 2.0: waiting
+2026-12-29 08:58:42   gate load 1.87, 1.82: quiet
+2026-12-29 09:01:06   blocking-new_4.csv: exit 0, 140 rows, 119 s
+2026-12-29 09:01:26   gate load 4.17, 3.68 over 2.0: waiting
+2026-12-29 09:02:06   gate load 2.93, 2.56 over 2.0: waiting
+2026-12-29 09:02:46   gate load 1.81, 1.61: quiet
+2026-12-29 09:04:40   blocking-old_4.csv: exit 0, 140 rows, 89 s
+2026-12-29 09:04:40 pass 4/5: align
+2026-12-29 09:05:00   gate load 3.22, 3.03 over 2.0: waiting
+2026-12-29 09:05:40   gate load 1.91, 1.61: quiet
+2026-12-29 09:07:10   align-new_4.csv: exit 0, 180 rows, 64 s
+2026-12-29 09:07:30   gate load 2.87, 2.51 over 2.0: waiting
+2026-12-29 09:08:10   gate load 2.06, 1.74 over 2.0: waiting
+2026-12-29 09:08:50   gate load 1.39, 1.33: quiet
+2026-12-29 09:09:49   align-old_4.csv: exit 0, 180 rows, 34 s
+2026-12-29 09:09:49 pass 4/5: spacings
+2026-12-29 09:10:09   gate load 2.71, 2.36 over 2.0: waiting
+2026-12-29 09:10:49   gate load 1.49, 1.34: quiet
+2026-12-29 09:15:27   spacings-new_4.csv: exit 0, 960 rows, 253 s
+2026-12-29 09:15:47   gate load 3.74, 3.62 over 2.0: waiting
+2026-12-29 09:16:27   gate load 2.60, 2.28 over 2.0: waiting
+2026-12-29 09:17:07   gate load 2.13, 1.80 over 2.0: waiting
+2026-12-29 09:17:47   gate load 1.45, 1.37: quiet
+2026-12-29 09:21:49   spacings-old_4.csv: exit 0, 960 rows, 217 s
+2026-12-29 09:21:49 pass 4/5: slowcells
+2026-12-29 09:22:09   gate load 4.32, 3.74 over 2.0: waiting
+2026-12-29 09:22:49   gate load 2.59, 2.19 over 2.0: waiting
+2026-12-29 09:23:29   gate load 1.79, 1.83: quiet
+2026-12-29 09:28:00   slowcells-new_4.csv: exit 0, 2425 rows, 246 s
+2026-12-29 09:28:00 pass 5/5: blocking
+2026-12-29 09:28:20   gate load 3.79, 3.37 over 2.0: waiting
+2026-12-29 09:29:00   gate load 2.37, 2.09 over 2.0: waiting
+2026-12-29 09:29:40   gate load 1.57, 1.40: quiet
+2026-12-29 09:31:33   blocking-old_5.csv: exit 0, 140 rows, 88 s
+2026-12-29 09:31:53   gate load 4.08, 3.61 over 2.0: waiting
+2026-12-29 09:32:33   gate load 2.55, 2.16 over 2.0: waiting
+2026-12-29 09:33:13   gate load 1.71, 1.67: quiet
+2026-12-29 09:35:04   blocking-new_5.csv: exit 0, 140 rows, 86 s
+2026-12-29 09:35:04 pass 5/5: align
+2026-12-29 09:35:24   gate load 3.56, 3.17 over 2.0: waiting
+2026-12-29 09:36:04   gate load 2.37, 2.16 over 2.0: waiting
+2026-12-29 09:36:44   gate load 1.43, 1.29: quiet
+2026-12-29 09:38:12   align-old_5.csv: exit 0, 180 rows, 64 s
+2026-12-29 09:38:32   gate load 3.37, 2.85 over 2.0: waiting
+2026-12-29 09:39:12   gate load 1.80, 1.52: quiet
+2026-12-29 09:40:39   align-new_5.csv: exit 0, 180 rows, 62 s
+2026-12-29 09:40:39 pass 5/5: spacings
+2026-12-29 09:40:59   gate load 3.66, 3.24 over 2.0: waiting
+2026-12-29 09:41:39   gate load 2.22, 1.96 over 2.0: waiting
+2026-12-29 09:42:19   gate load 1.71, 2.04 over 2.0: waiting
+2026-12-29 09:42:59   gate load 1.31, 1.26: quiet
+2026-12-29 09:46:41   spacings-old_5.csv: exit 0, 960 rows, 197 s
+2026-12-29 09:47:01   gate load 3.98, 3.60 over 2.0: waiting
+2026-12-29 09:47:41   gate load 2.18, 1.84 over 2.0: waiting
+2026-12-29 09:48:21   gate load 1.26, 1.29: quiet
+2026-12-29 09:53:11   spacings-new_5.csv: exit 0, 960 rows, 265 s
+2026-12-29 09:53:11 pass 5/5: slowcells
+2026-12-29 09:53:31   gate load 3.84, 3.39 over 2.0: waiting
+2026-12-29 09:54:11   gate load 2.38, 2.08 over 2.0: waiting
+2026-12-29 09:54:51   gate load 1.38, 1.17: quiet
+2026-12-29 09:59:20   slowcells-new_5.csv: exit 0, 2229 rows, 244 s
+2026-12-29 09:59:20 report: results/report.md
+2026-12-29 09:59:20 RESULT: complete
