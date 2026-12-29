@@ -50,7 +50,8 @@ there is nothing to cure, and 31 of 72 rows lose more than 3% with it.
 
 **Slow cells: a slow spell can fill a 0.25 s cell.** The longest lasted 347 ms;
 passes 2, 3 and 5 each had one over 340 ms. Of the 250 ms cells, 2 of 1,200 were
-slow, one of them throughout; of the 400 ms cells, 0 of 750.
+slow, one of them throughout; of the 400 ms cells, 0 of 750. Closed [user,
+2026-12-29]: C has no step 5 sitting, and K met the limit.
 
 ## Steadiness: over a tenth in every mode of the 4.4 run
 
@@ -62,7 +63,8 @@ slow, one of them throughout; of the 400 ms cells, 0 of 750.
 | `blocking`, old | 15 of 140 (10.7%) | 10 | 5 of 140 (3.6%) |
 | `spacings`, controls, new and old | 54 and 85 of 192 | – | – |
 
-The runbook asks for a repeat of `blocking` and `align`. No single pass causes
+The runbook asks for a repeat of `blocking` and `align`; closed without one [user,
+2026-12-29], since K's repeat was no steadier. No single pass causes
 it: each pass's typical cell is within 1% of the median of all passes. The 4.2
 run has three passes, not five, which alone lowers its counts.
 

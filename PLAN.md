@@ -39,8 +39,8 @@ Z and K; next, I and M.
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
-| Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | **next** | **next** | run 2026-12-29, findings open |
+| Trial capture and slow-cell check ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
+| 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | **next** | **next** | done 2026-12-29 |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -383,8 +383,8 @@ Slower than the best path, mean / cells over 1.25×:
 - InverseGamma densities gained at most 1.3× from 11 helpers in this run; 4.2
   moved their serial passes into the slices (#321, #178).
 
-**Owed:** the trial capture on Z (any evening); the slow-cell test on K, in its
-4.4 check (its slow cells are K's alone).
+**Owed:** the trial capture and the slow-cell check on Z (any evening). K's slow-cell
+test is done, in its 4.4 check.
 
 ### Step 4.3 plan [DECIDED, user, 2026-12-28]
 
@@ -667,7 +667,7 @@ though a third of its control cells were unsteady: one pass did it, the mode has
 no limit, and it decides nothing. Look at the passes one by one before repeating
 a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
 
-**C's run leaves four points** [2 and 3 OPEN, user, 2026-12-29]; evidence:
+**C's run leaves four points, all decided** [user, 2026-12-29]; evidence:
 `docs/bench-evidence/2026-12-29-C-step44/`.
 1. *Student-t LogPDF* breaks step 4.2's limit of 1.05× up to 4,096 elements.
    Traced [DERIVED, 2026-12-29]: step 4.2 costs nothing; `768453fa` and `e639c2f6`
@@ -677,10 +677,13 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    user, 2026-12-29], the more so if they show the same effect. K is comparing
    AppleClang 15 with LLVM 23 on this row, for compiler effects.
 2. *Steadiness*: `blocking` and `align` are over a tenth, and the clock pin stood
-   down in all 47 passes. The runbook asks for a repeat; without the pin it may
-   end the same way.
-3. *Slow cells*: spells of up to 347 ms can fill the capture's 0.25 s cell. Longer
-   cells or a better retake rule must be settled before step 5.
+   down in all 47 passes. **Closed without a repeat**: K's was no steadier, and C
+   does not decide F2 or F9. All of C's times are unpinned, its F2 gains at
+   512,000 included.
+3. *Slow cells*: spells of up to 347 ms can fill the capture's 0.25 s cell.
+   **Closed: it does not hold up step 5.** C has no sitting there, and K, which has
+   one, met the limit. Z runs the same test beside its trial capture ("Step 7
+   runbook", 0).
 4. *`sweep_ab.sh` fails the 4.2 pair on NaN signs alone*: the same six Gumbel rows
    as on K. **Accepted for C too; any fix waits, like Student-t's, until all machines
    have run and `src/` is unfrozen** [DECIDED, user, 2026-12-29].
@@ -1578,6 +1581,18 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      still do, the retakes buy nothing: stop and decide first); its length,
      for "Time" below; that the clock check says OK; how many cells are
      `Coarse`.
+   - **Slow-cell check on Z [OPEN; decided, user, 2026-12-29]**, the same evening.
+     The trial's one run cannot show a cell that is slow from start to finish, which
+     the retake rule misses; this test can. Two builds, then five passes of about
+     four minutes each and their gates:
+
+     ```powershell
+     python scripts/step44_run.py --machine Z --only slowcells --out ~/libstats-slowcells
+     ```
+
+     Read "Slow cells" in `results/report.md`. If a spell reaches 250 ms, or a
+     250 ms cell is *slow throughout*, propose capture cells of 0.4 s to the user
+     (0 of 750 were slow on C) before any machine captures. If neither, 0.25 s stands.
 1. **Sync and build** Release at the frozen head. Configure prints `Code
    layout:` and the options: Z
    `/clang:-mbranches-within-32B-boundaries;/clang:-falign-loops=64`, I
