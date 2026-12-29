@@ -696,6 +696,9 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    **Fix, with the `src/` fixes, after all machines** [DECIDED, user, 2026-12-29]:
    - The cheap test before the overflow loop in Student-t's densities (LogPDF 0.84–0.86× on
      C; prototype, PDF not timed, bits and suite not run). Cauchy LogPDF calls Student-t's.
+   - In the same commit, the densities' last pass without `affine`'s range test, which is
+     infinite there [DECIDED, user, 2026-12-29]: about 0.4 cycles per element on K, 2.5–3%
+     of the row (LogPDF; prototype, PDF not timed, bits and suite not run).
    - `cmake/CodeLayout.cmake` checks the option's effect, not only that the compiler takes
      it, and warns when there is none.
    - No build step that pads jumps: it adds nothing to the source fix, and with it 39 of 42
