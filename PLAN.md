@@ -582,7 +582,7 @@ but not during a run.
 
    Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
    On K the first pair ends in `FAIL`: 6 Gumbel batch PDF and LogPDF rows of a NaN
-   changed the NaN's sign, nothing else. Accepted for K [user, 2026-12-29]; the same six
+   changed the NaN's sign, nothing else. Accepted for K and C [user, 2026-12-29]; the same six
    may move on I and M: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
    After an interruption, run the same line again: it reuses its builds.
    (Step 4.3 changed results on purpose, so no pair may span it.)
@@ -653,7 +653,7 @@ but not during a run.
 |---|---|---|---|---|---|---|---|---|
 | Z | 2026-12-28 | `191386bc` | 0 differ (before the merge) | limit met, 1.01× | 1.01×: no | Uniform PDF and HalfNormal LogPDF cured, Exponential and HalfNormal LogPDF hurt: no | – | – |
 | K | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.01× | 1.07×: no | none to cure, 28 of 72 rows hurt: no | limit met, 1.015× | limit met: longest spell 35 ms, aligned buffers ¶ |
-| C | 2026-12-29 | `3ed57937` | 4.2: 6 NaN signs; 4.4: 0 differ | limit met, 1.04× | 1.27× at 512,000 (Pareto LogPDF); 1.04× at 102,400 | none over 1.10×, 31 of 72 hurt: no | **not met**: Student-t LogPDF 1.10× at 1,024, 1.08× at 4,096 | 347 ms: can fill 0.25 s |
+| C | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.04× | 1.27× at 512,000 (Pareto LogPDF); 1.04× at 102,400 | none over 1.10×, 31 of 72 hurt: no | **not met**: Student-t LogPDF 1.10× at 1,024, 1.08× at 4,096 | 347 ms: can fill 0.25 s |
 
 ¶ K's `align` and `blocking` were repeated: unsteady in the run (up to 94% and 22%)
 and again in the repeat (73% and 37%), because the clock pin stood down in some
@@ -667,7 +667,7 @@ though a third of its control cells were unsteady: one pass did it, the mode has
 no limit, and it decides nothing. Look at the passes one by one before repeating
 a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
 
-**C's run leaves four points** [2 to 4 OPEN, user, 2026-12-29]; evidence:
+**C's run leaves four points** [2 and 3 OPEN, user, 2026-12-29]; evidence:
 `docs/bench-evidence/2026-12-29-C-step44/`.
 1. *Student-t LogPDF* breaks step 4.2's limit of 1.05× up to 4,096 elements.
    Traced [DERIVED, 2026-12-29]: step 4.2 costs nothing; `768453fa` and `e639c2f6`
@@ -681,8 +681,9 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    end the same way.
 3. *Slow cells*: spells of up to 347 ms can fill the capture's 0.25 s cell. Longer
    cells or a better retake rule must be settled before step 5.
-4. *`sweep_ab.sh` fails the 4.2 pair on NaN signs alone*, which the step 4.2 plan
-   allows. K, I and M may stop there too.
+4. *`sweep_ab.sh` fails the 4.2 pair on NaN signs alone*: the same six Gumbel rows
+   as on K. **Accepted for C too; any fix waits, like Student-t's, until all machines
+   have run and `src/` is unfrozen** [DECIDED, user, 2026-12-29].
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 

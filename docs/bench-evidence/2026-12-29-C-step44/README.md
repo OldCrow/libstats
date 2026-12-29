@@ -32,7 +32,7 @@ moved a scalar loop to a slow address (`student-t-trace.md`).
 **Bits.** Step 4.4: 0 differ, 143 of 143 tests pass. Step 4.2 ends in `RESULT:
 FAIL`: 6 fixed-grid rows moved, Gumbel PDF and LogPDF of a NaN input, in the
 NaN's sign only. The step 4.2 plan sets that aside ("NaN sign aside");
-`compare_sweeps.py` does not. The off-grid rows and 17,169 batch hashes are equal.
+`compare_sweeps.py` does not. Accepted [user, 2026-12-29], as on K. The off-grid rows and 17,169 batch hashes are equal.
 
 **F2, blocks of 1,024: gains at 512,000 elements only.**
 
