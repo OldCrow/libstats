@@ -701,7 +701,10 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
      of the row (LogPDF; prototype, PDF not timed, bits and suite not run).
    - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
      that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
-     LogNormal and VonMises (one each). They test the same infinite range. Not timed; most
+     LogNormal and VonMises (one each). They test the same infinite range. All ten call
+     one kernel, `shift_scale` (`src/batch_kernels.inc`), so one version of it without the
+     range test covers them. Student-t's two calls (PDF and LogPDF) use `affine` and need
+     their own version of that; no other call passes `affine` an infinite range. Not timed; most
      also call `log`, `exp` or `erf`, so expect little. Time each before changing it: a row
      that gains nothing keeps its code.
    - `cmake/CodeLayout.cmake` checks the option's effect, not only that the compiler takes
