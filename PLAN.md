@@ -667,10 +667,15 @@ though a third of its control cells were unsteady: one pass did it, the mode has
 no limit, and it decides nothing. Look at the passes one by one before repeating
 a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
 
-**C's run leaves four points open** [OPEN, user, 2026-12-29]; evidence:
+**C's run leaves four points** [2 to 4 OPEN, user, 2026-12-29]; evidence:
 `docs/bench-evidence/2026-12-29-C-step44/`.
-1. *Student-t LogPDF* breaks step 4.2's limit of 1.05× up to 4,096 elements. Not
-   traced to a step yet.
+1. *Student-t LogPDF* breaks step 4.2's limit of 1.05× up to 4,096 elements.
+   Traced [DERIVED, 2026-12-29]: step 4.2 costs nothing; `768453fa` and `e639c2f6`
+   moved the scalar overflow loop (#159) to a slow address. A cheap test before
+   the loop makes the row 0.84–0.86× of its 4.1 time (prototype, bits not checked).
+   `student-t-trace.md` there. **Fix it after all machines have run** [DECIDED,
+   user, 2026-12-29], the more so if they show the same effect. K is comparing
+   AppleClang 15 with LLVM 23 on this row, for compiler effects.
 2. *Steadiness*: `blocking` and `align` are over a tenth, and the clock pin stood
    down in all 47 passes. The runbook asks for a repeat; without the pin it may
    end the same way.
