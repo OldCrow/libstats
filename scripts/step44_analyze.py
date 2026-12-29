@@ -152,7 +152,7 @@ def steadiness(folder, cells):
     print("## Is the run steady?\n")
     rows = []
     for mode, group in sorted(cells.items()):
-        if mode.startswith("slowcells"):
+        if not group or mode.startswith("slowcells"):
             continue
         if mode.startswith("spacings"):
             # A slow spacing depends on the physical pages each pass gets; half a page off does not.
@@ -173,35 +173,38 @@ def steadiness(folder, cells):
 def slow_cells(folder):
     traces, cells = [], defaultdict(list)
     for path in sorted(folder.glob("slowcells-new_*.csv")):
-        trace = []
+        trace, blocks, typical, calls = [], 0, 0.0, 0
         for line in path.read_text(encoding="utf-8").splitlines()[1:]:
             f = line.split(",")
-            if f[5] == "trace":
+            if f[5] == "trace-all":
+                blocks, typical, calls = int(f[6]), float(f[7]), int(f[8])
+            elif f[5] == "trace":
                 trace.append((float(f[6]) / 1e3, float(f[7])))
             else:
                 cells[(f[2], f[5])].append((float(f[7]), float(f[8])))
-        if trace:
-            traces.append(trace)
+        if blocks:
+            # A block's length in milliseconds is its ns per element times this.
+            traces.append((trace, blocks, typical, calls * int(f[4]) / 1e6))
     if not traces:
         return
     print("## Slow cells\n")
     print(f"Slow: over {SLOW_BLOCK:.1f} times the median. First a bare loop without a break, in"
           " blocks of about 1 ms; a spell is a run of slow blocks.\n")
     rows, longest_all = [], 0.0
-    for i, trace in enumerate(traces, 1):
-        typical = statistics.median(ns for _, ns in trace)
-        spells, begin = [], None
+    for i, (trace, blocks, typical, scale) in enumerate(traces, 1):
+        spells, end = [], None
         for at, ns in trace:
-            if ns > SLOW_BLOCK * typical:
-                begin = at if begin is None else begin
-            elif begin is not None:
-                spells.append(at - begin)
-                begin = None
-        if begin is not None:
-            spells.append(trace[-1][0] - begin)
+            if ns <= SLOW_BLOCK * typical:
+                continue
+            length = ns * scale
+            if end is not None and at - end < 0.5 * typical * scale:
+                spells[-1] += length  # starts where the last slow block ended
+            else:
+                spells.append(length)
+            end = at + length
         longest = max(spells, default=0.0)
         longest_all = max(longest_all, longest)
-        rows.append((i, len(trace), len(spells), f"{sum(spells):.0f}", f"{longest:.0f}"))
+        rows.append((i, blocks, len(spells), f"{sum(spells):.0f}", f"{longest:.0f}"))
     table(["Pass", "blocks", "spells", "slow, ms", "longest, ms"], rows)
     rows = []
     for (length, kind), values in sorted(cells.items()):
@@ -235,7 +238,8 @@ def main():
         blocking(cells, official)
     if "align-new" in cells:
         align(cells, official)
-    before_after(cells)
+    if "blocking-new" in cells or "align-new" in cells:
+        before_after(cells)
     if "spacings-new" in cells:
         spacings(cells)
     slow_cells(folder)

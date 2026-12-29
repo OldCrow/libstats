@@ -542,8 +542,10 @@ void runAlign(Probe& p) {
         }
 }
 
-/// Rows of "trace": one block of about 1 ms each; x is its start in microseconds from the row
-/// group's start. Rows of "fixed" and "fresh": one cell each; x is its start in milliseconds.
+/// The row "trace-all": x blocks of about 1 ms, their median, and in min_ns the calls per block.
+/// Rows of "trace": each block over 1.2 times that median; x is its start in microseconds. The
+/// others are left out: all 60,000 blocks would be 4 MB per pass. Rows of "fixed" and "fresh": one
+/// cell each; x is its start in milliseconds.
 void runSlowCells(Probe& p) {
     using Clock = std::chrono::steady_clock;
     constexpr std::size_t n = 1024;
@@ -584,9 +586,18 @@ void runSlowCells(Probe& p) {
             call(*fixed);
         trace.push_back({at, (since(start) - at) * 1e9 / static_cast<double>(calls)});
     }
+    std::vector<double> sorted;
     for (const Block& b : trace)
-        std::printf("slowcells,%s,block,add,%zu,trace,%.0f,%.5f,%.5f,0,0\n", name.c_str(), n,
-                    b.at * 1e6, b.ns / n, b.ns / n);
+        sorted.push_back(b.ns);
+    std::nth_element(sorted.begin(), sorted.begin() + static_cast<long>(sorted.size() / 2),
+                     sorted.end());
+    const double median = sorted[sorted.size() / 2];
+    std::printf("slowcells,%s,block,add,%zu,trace-all,%zu,%.5f,%zu,0,0\n", name.c_str(), n,
+                trace.size(), median / n, calls);
+    for (const Block& b : trace)
+        if (b.ns > 1.2 * median)
+            std::printf("slowcells,%s,block,add,%zu,trace,%.0f,%.5f,%.5f,0,0\n", name.c_str(), n,
+                        b.at * 1e6, b.ns / n, b.ns / n);
 
     for (const double seconds : {0.12, 0.25, 0.4})
         for (const bool renew : {false, true}) {

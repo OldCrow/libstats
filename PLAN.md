@@ -559,14 +559,21 @@ is merged into dev (`d4edd9c9`), its CI green.** Until the machines have run, `s
 The times come from the cells' lengths; Z took 55 minutes, builds included,
 against an estimate of 45. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
 run on macOS: a small fix to `scripts/step44_*.py` or `tools/bench/probes/` there is
-setup, not a finding, by the rules at the top of the "Probe runbook".
+setup, not a finding, by the rules at the top of the "Probe runbook"; so is one to
+`scripts/sweep_ab.sh` or `tools/bench/batch_bits.cpp`, which CI does not build.
+
+**In every command below, replace `K` by the machine's letter and `AVX2` by its tier
+from the table.** C, if it runs, does all of K's steps. The key is needed for steps 1
+and 8 only. A pull between the steps is harmless while `src/` and `include/` stand still,
+but not during a run.
 
 1. **Prepare and update the branch** as in the "Probe runbook", steps 1 and 2.
    Check the start point: `git merge-base --is-ancestor e639c2f6 HEAD && echo ok`.
-2. **Do not run steps 3 and 5 at the same time**: step 3 builds and loads every core.
-3. **Compare bits** (K, I, M). Needs no quiet machine and no key. Two pairs: step
-   4.2, not yet compared on these machines, and step 4.4. Use the machine's tier from
-   the table. The second run includes the correctness suite, with 4.3's guards.
+   Steps 3 to 6 fetch corvus and Highway from GitHub, so they need the network.
+2. **Do not run step 3 beside step 5 or 6**: step 3 loads every core.
+3. **Compare bits** (K, I, M). Needs no quiet machine. Two pairs: step
+   4.2, not yet compared on these machines, and step 4.4. The second run includes the correctness suite, with 4.3's guards.
+   Together about 15 minutes in Z's WSL2 guest; expect longer on the older machines.
 
    ```bash
    scripts/sweep_ab.sh --old 1b5d45f8 --new 079dc1cc --isa AVX2 --skip-tests --out ~/libstats-bits-42
@@ -574,6 +581,7 @@ setup, not a finding, by the rules at the top of the "Probe runbook".
    ```
 
    Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
+   After an interruption, run the same line again: it reuses its builds.
    (Step 4.3 changed results on purpose, so no pair may span it.)
 4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
    `RESULT: complete (smoke: no record)`. On Z write `python` for `python3`.
@@ -584,7 +592,8 @@ setup, not a finding, by the rules at the top of the "Probe runbook".
 
 5. **Run**, and leave the machine alone until it ends. It builds the library at
    `ce9a9429` and at the checkout, both with the checkout's probe, and times them in
-   turns, five passes behind the quiet gate.
+   turns, five passes behind the quiet gate. It ends in `RESULT: complete`. It refuses a
+   tree with uncommitted changes, so commit a setup fix first.
 
    ```bash
    python3 scripts/step44_run.py --machine K --out ~/libstats-step44
@@ -611,7 +620,10 @@ setup, not a finding, by the rules at the top of the "Probe runbook".
    - *Slow cells* (K, C): if a slow spell can fill a 0.25 s cell, settle longer cells
      or a better retake rule before step 5.
    - *Is the run steady?* As in the "Probe runbook", step 5: more than a tenth of a
-     mode's cells unsteady means repeat that mode with `--only` and a new `--out`.
+     mode's cells unsteady means repeat that mode with `--only` and a new `--out`; in
+     step 8 take that mode's files from the repeat. Its modes here are `blocking` (F2),
+     `align` (F9), `spacings` (F1) and `slowcells`. An unsteady `spacings` alone needs no
+     repeat: name the disturbed pass in the evidence.
 8. **Record and push**: the evidence folder, the row below and your column in "Where
    each machine stands". A limit not met is a finding: stop, and the user decides.
 
@@ -632,7 +644,7 @@ setup, not a finding, by the rules at the top of the "Probe runbook".
 
    Z has no `step42` or `bits` files. Once the push is confirmed, `git worktree remove
    --force` the `old` and `new` folders of both `~/libstats-bits-*`; the rest of the
-   work folders can go too.
+   work folders can go too. On I, restore the governor if you changed it.
 
 | Machine | Date | Commit | Bits 4.2, 4.4 | New against old: worst | F2: best gain | F9: cured, hurt | 4.2: worst | Slow cells |
 |---|---|---|---|---|---|---|---|---|
