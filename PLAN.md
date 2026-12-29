@@ -699,6 +699,11 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    - In the same commit, the densities' last pass without `affine`'s range test, which is
      infinite there [DECIDED, user, 2026-12-29]: about 0.4 cycles per element on K, 2.5–3%
      of the row (LogPDF; prototype, PDF not timed, bits and suite not run).
+   - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
+     that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
+     LogNormal and VonMises (one each). They test the same infinite range. Not timed; most
+     also call `log`, `exp` or `erf`, so expect little. Time each before changing it: a row
+     that gains nothing keeps its code.
    - `cmake/CodeLayout.cmake` checks the option's effect, not only that the compiler takes
      it, and warns when there is none.
    - No build step that pads jumps: it adds nothing to the source fix, and with it 39 of 42
