@@ -13,6 +13,7 @@ passed, on mains power, every gate settled. Runbook and limits: `PLAN.md`,
 | `report-pinned.md` | `step44_analyze.py`, unmodified, on the clock-pinned passes of both runs. Its heading (repeat, 5 passes) comes from the repeat's `machine.json`: ignore it |
 | `report-step42.md` | step 4.2's timing, three passes, 10:05–10:46: old `1b5d45f8`, new `3ed57937` |
 | `bits-42.txt`, `bits-44.txt` | the bit comparisons, 2026-12-28 |
+| `student-t-trace.md`, `student_t_passes.cpp`, `jumps_on_boundary.py` | C's Student-t loss, examined on K, and the test of the layout option |
 | `slow_cells.py` | the slow-cell count below: `slow_cells.py . first-run` |
 
 The full run's libraries were built just before it, so its log names no compiler;

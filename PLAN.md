@@ -18,7 +18,9 @@ here, or listed under "Labels cited from elsewhere".
 
 Machines: **Z** Zen 4 (AVX-512, Windows), **K** Kaby Lake (AVX2, macOS),
 **I** Ivy Bridge (AVX without FMA, Linux), **M** M1 (NEON, macOS), **C**
-Coffee Lake (AVX2, macOS; optional). V and P are forced VECTORIZED and
+Coffee Lake (AVX2, macOS; optional). Each machine checks its own code and
+binaries, and this file carries the results between them. Move a binary only where
+comparing several on one machine is worth it [DECIDED, user, 2026-12-29]. V and P are forced VECTORIZED and
 forced PARALLEL; P ÷ V below 1 means PARALLEL is faster.
 
 ## Way ahead to v3.0.0 [DECIDED, user, 2026-12-24]
@@ -677,8 +679,20 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    moved the scalar overflow loop (#159) to a slow address. A cheap test before
    the loop makes the row 0.84–0.86× of its 4.1 time (prototype, bits not checked).
    `student-t-trace.md` there. **Fix it after all machines have run** [DECIDED,
-   user, 2026-12-29], the more so if they show the same effect. K is comparing
-   AppleClang 15 with LLVM 23 on this row, for compiler effects.
+   user, 2026-12-29], the more so if they show the same effect.
+   *K's comparison* [DERIVED, 2026-12-29]: neither AppleClang 15 nor LLVM 23 is slow there.
+   C's slow shifts are the JCC erratum: 8% on K when a shift puts the loop's jumps on
+   32-byte boundaries. The loop takes a quarter of the row even when it is fast. Step
+   4.4's `affine` tests an infinite range, which costs 1.5% at 1,024. Without that test
+   and with the cheap test before the loop, the row is at 0.79× (prototype, bits not
+   checked). `docs/bench-evidence/2026-12-29-K-step44/student-t-trace.md`.
+   **LLVM 23 on macOS accepts the layout option against the erratum and ignores it**
+   [DERIVED, 2026-12-29]; AppleClang 15, which made K's records, obeys it. So K must
+   not change its compiler before its sitting without the test below.
+   **C to check its own build** [OPEN]: `jumps_on_boundary.py` in that folder. About 1%
+   of jumps on a boundary: the option works; about 15%: AppleClang 21 ignores it too,
+   and every row on C depends on placement. `cmake/CodeLayout.cmake` then needs a check of
+   the option's effect, not only that the compiler takes it; with the `src/` fixes, after all machines.
 2. *Steadiness*: `blocking` and `align` are over a tenth, and the clock pin stood
    down in all 47 passes. **Closed without a repeat**: K's was no steadier, and C
    does not decide F2 or F9. All of C's times are unpinned, its F2 gains at
