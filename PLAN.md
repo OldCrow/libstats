@@ -689,10 +689,12 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    **LLVM 23 on macOS accepts the layout option against the erratum and ignores it**
    [DERIVED, 2026-12-29]; AppleClang 15, which made K's records, obeys it. So K must
    not change its compiler before its sitting without the test below.
-   **C to check its own build** [OPEN]: `jumps_on_boundary.py` in that folder. About 1%
-   of jumps on a boundary: the option works; about 15%: AppleClang 21 ignores it too,
-   and every row on C depends on placement. `cmake/CodeLayout.cmake` then needs a check of
-   the option's effect, not only that the compiler takes it; with the `src/` fixes, after all machines.
+   **AppleClang 21 on C ignores it too** [DERIVED, 2026-12-29]: 15.6% of jumps are on a
+   boundary (3,284 of 21,022; `jumps_on_boundary.py` in that folder), and `student_t.cpp`'s
+   object is byte for byte the same without the option. So any row on C can depend on
+   placement, in all its records made with AppleClang 21; no threshold row comes from C.
+   `cmake/CodeLayout.cmake` needs a check of the option's effect, not only that the
+   compiler takes it: with the `src/` fixes, after all machines [OPEN].
 2. *Steadiness*: `blocking` and `align` are over a tenth, and the clock pin stood
    down in all 47 passes. **Closed without a repeat**: K's was no steadier, and C
    does not decide F2 or F9. All of C's times are unpinned, its F2 gains at

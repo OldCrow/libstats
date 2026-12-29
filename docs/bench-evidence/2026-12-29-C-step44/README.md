@@ -27,7 +27,9 @@ Student-t LogPDF 0.81 at 512,000 elements and 1.04 at 1,024 and 4,096.
 passes at 1,024 elements (1.10×, 1.07–1.11) and at 4,096 (1.08×, 1.07–1.09); it
 is at the limit at 16,384 and 32,768 (1.05×) and gains from 102,400 up. No other
 row is over. Traced: step 4.2 costs nothing; one commit each of steps 4.3 and 4.4
-moved a scalar loop to a slow address (`student-t-trace.md`).
+moved a scalar loop to a slow address (`student-t-trace.md`). AppleClang 21 ignores
+the option that should prevent this, so **any row here can depend on placement**, the
+comparisons of old against new included.
 
 **Bits.** Step 4.4: 0 differ, 143 of 143 tests pass. Step 4.2 ends in `RESULT:
 FAIL`: 6 fixed-grid rows moved, Gumbel PDF and LogPDF of a NaN input, in the

@@ -35,6 +35,26 @@ The shifted variants are built with `-falign-loops=1` and `.nops` before the loo
 the library's `-falign-loops=64` does not prevent the slow placement. The jump at
 `768453fa` was not shifted separately; it lies within the same range.
 
+**It is the JCC erratum, and AppleClang 21 ignores the option against it.** K found
+the effect (`../2026-12-29-K-step44/student-t-trace.md`): on these cores a jump that
+crosses or ends on a 32-byte boundary cannot come from the decoded-uop cache. K's
+`jumps_on_boundary.py`, on C's builds:
+
+| Build | in the overflow loop | 1,024 |
+|---|---|---|
+| `1b5d45f8`, `079dc1cc`, `8afc24ab`; shifted by 0, 8 or 32 bytes | none | 1.00–1.01 |
+| `768453fa`, `ce9a9429`; shifted by 24 bytes | the second overflow test | 1.02–1.04 |
+| `3ed57937` | the second overflow test | 1.07 |
+| shifted by 16 or 48 bytes | the first overflow test | 1.07 |
+
+Every slow build has such a jump in the loop and no fast one has. Which jump it is does
+not explain the whole size: `3ed57937` also has `affine`'s range test, about 1.5% on K.
+
+In `placement_probe` at `3ed57937`, 3,284 of 21,022 jumps (15.6%) are on a boundary;
+an obeyed option leaves about 1%. The object of `student_t.cpp` is byte for byte the
+same with and without `-mbranches-within-32B-boundaries`. So any row on C can depend on
+placement, not only this one.
+
 The last variant leaves the exact loop alone when every |x| is at most 1e150 and
 1/ν at most 1e8, where x²/ν cannot overflow. NaN and larger values go through the
 loop as now. It is a prototype: neither its bits nor the suite has been run. PDF
