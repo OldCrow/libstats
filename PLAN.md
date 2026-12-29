@@ -29,7 +29,8 @@ of 2026-12-21, "when step 7 ends, take stock"), this section wins. Findings
 F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
-4.3 and items 1 to 3 of step 4.4 are in dev; next, the machines' 4.4 check.
+4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
+Z; next, K, I and M.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -39,7 +40,7 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | **next**, on the user's GO | after Z | after Z | after Z | after Z |
+| 4.4 check ("4.4 check runbook") | done 2026-12-28 | **next** | **next** | **next** | any time |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -540,7 +541,7 @@ F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `sp
 in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
-### 4.4 check runbook [OPEN; programs written on Z, 2026-12-28; no machine has run]
+### 4.4 check runbook [OPEN; Z has run, 2026-12-28; K, I and M are next]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
 shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
@@ -550,13 +551,13 @@ is merged into dev (`d4edd9c9`), its CI green.** Until the machines have run, `s
 
 | Machine | Bits (3) | Timing (5), estimate | 4.2 timing (6), estimate |
 |---|---|---|---|
-| **Z** | done, five tiers | 45 min | done in 4.2 |
+| **Z** | done, five tiers | done, 55 min | done in 4.2 |
 | **K**, **C** (optional) | `AVX2` | 70 min, slow-cell test included | 20 min |
 | **I** | `AVX` | 45 min | 20 min |
 | **M** | `NEON` | 45 min | 20 min |
 
-The times come from the cells' lengths, not from a run; the probes took up to
-2.7 times theirs. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
+The times come from the cells' lengths; Z took 55 minutes, builds included,
+against an estimate of 45. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
 run on macOS: a small fix to `scripts/step44_*.py` or `tools/bench/probes/` there is
 setup, not a finding, by the rules at the top of the "Probe runbook".
 
@@ -635,6 +636,12 @@ setup, not a finding, by the rules at the top of the "Probe runbook".
 
 | Machine | Date | Commit | Bits 4.2, 4.4 | New against old: worst | F2: best gain | F9: cured, hurt | 4.2: worst | Slow cells |
 |---|---|---|---|---|---|---|---|---|
+| Z | 2026-12-28 | `191386bc` | 0 differ (before the merge) | limit met, 1.01× | 1.01×: no | Uniform PDF and HalfNormal LogPDF cured, Exponential and HalfNormal LogPDF hurt: no | – | – |
+
+**Z's page-spacing part is accepted without a repeat** [user, 2026-12-28],
+though a third of its control cells were unsteady: one pass did it, the mode has
+no limit, and it decides nothing. Look at the passes one by one before repeating
+a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 

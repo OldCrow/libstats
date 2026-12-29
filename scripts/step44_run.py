@@ -166,7 +166,7 @@ def main():
         [sys.executable, str(REPO / "scripts/step44_analyze.py"), str(results)],
         capture_output=True, text=True, encoding="utf-8", check=False,
         env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-    (results / "report.md").write_text(report.stdout, encoding="utf-8")
+    (results / "report.md").write_text(report.stdout.rstrip() + "\n", encoding="utf-8")
     if report.returncode != 0:
         log(f"analysis failed: {report.stderr.strip()}")
         complete = False

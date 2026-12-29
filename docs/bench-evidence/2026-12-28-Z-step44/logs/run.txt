@@ -1,0 +1,80 @@
+2026-12-28 19:44:56 machine Z, old ce9a9429, new 191386bc, modes ['blocking', 'align', 'spacings']
+2026-12-28 19:47:18 built build-old: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-28 19:49:21 built build-new: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-28 19:49:24 pass 1/5: blocking
+2026-12-28 19:49:44   gate cpu 4.36, 3.35: quiet
+2026-12-28 19:51:14   blocking-old_1.csv: exit 0, 140 rows, 65 s
+2026-12-28 19:51:34   gate cpu 4.36, 3.19: quiet
+2026-12-28 19:53:08   blocking-new_1.csv: exit 0, 140 rows, 68 s
+2026-12-28 19:53:08 pass 1/5: align
+2026-12-28 19:53:28   gate cpu 4.09, 5.69: quiet
+2026-12-28 19:54:32   align-old_1.csv: exit 0, 180 rows, 39 s
+2026-12-28 19:54:52   gate cpu 3.27, 4.66: quiet
+2026-12-28 19:55:54   align-new_1.csv: exit 0, 180 rows, 37 s
+2026-12-28 19:55:54 pass 1/5: spacings
+2026-12-28 19:56:14   gate cpu 4.29, 3.40: quiet
+2026-12-28 19:57:38   spacings-old_1.csv: exit 0, 960 rows, 59 s
+2026-12-28 19:57:58   gate cpu 3.66, 4.47: quiet
+2026-12-28 19:59:29   spacings-new_1.csv: exit 0, 960 rows, 66 s
+2026-12-28 19:59:29 pass 2/5: blocking
+2026-12-28 19:59:49   gate cpu 4.72, 3.97: quiet
+2026-12-28 20:01:26   blocking-new_2.csv: exit 0, 140 rows, 72 s
+2026-12-28 20:01:46   gate cpu 3.66, 3.42: quiet
+2026-12-28 20:03:16   blocking-old_2.csv: exit 0, 140 rows, 66 s
+2026-12-28 20:03:16 pass 2/5: align
+2026-12-28 20:03:36   gate cpu 4.91, 4.30: quiet
+2026-12-28 20:04:33   align-new_2.csv: exit 0, 180 rows, 32 s
+2026-12-28 20:04:53   gate cpu 4.48, 5.69: quiet
+2026-12-28 20:05:53   align-old_2.csv: exit 0, 180 rows, 35 s
+2026-12-28 20:05:53 pass 2/5: spacings
+2026-12-28 20:06:13   gate cpu 4.27, 3.53: quiet
+2026-12-28 20:07:31   spacings-new_2.csv: exit 0, 960 rows, 53 s
+2026-12-28 20:07:51   gate cpu 4.31, 3.96: quiet
+2026-12-28 20:09:14   spacings-old_2.csv: exit 0, 960 rows, 59 s
+2026-12-28 20:09:14 pass 3/5: blocking
+2026-12-28 20:09:34   gate cpu 5.96, 6.00: quiet
+2026-12-28 20:11:06   blocking-old_3.csv: exit 0, 140 rows, 67 s
+2026-12-28 20:11:26   gate cpu 3.61, 5.47: quiet
+2026-12-28 20:12:58   blocking-new_3.csv: exit 0, 140 rows, 66 s
+2026-12-28 20:12:58 pass 3/5: align
+2026-12-28 20:13:18   gate cpu 4.05, 4.90: quiet
+2026-12-28 20:14:14   align-old_3.csv: exit 0, 180 rows, 32 s
+2026-12-28 20:14:34   gate cpu 4.32, 4.36: quiet
+2026-12-28 20:15:31   align-new_3.csv: exit 0, 180 rows, 32 s
+2026-12-28 20:15:31 pass 3/5: spacings
+2026-12-28 20:15:51   gate cpu 3.79, 3.44: quiet
+2026-12-28 20:17:14   spacings-old_3.csv: exit 0, 960 rows, 58 s
+2026-12-28 20:17:34   gate cpu 3.69, 4.40: quiet
+2026-12-28 20:18:56   spacings-new_3.csv: exit 0, 960 rows, 57 s
+2026-12-28 20:18:56 pass 4/5: blocking
+2026-12-28 20:19:16   gate cpu 5.68, 4.64: quiet
+2026-12-28 20:20:46   blocking-new_4.csv: exit 0, 140 rows, 65 s
+2026-12-28 20:21:06   gate cpu 4.44, 5.77: quiet
+2026-12-28 20:22:35   blocking-old_4.csv: exit 0, 140 rows, 65 s
+2026-12-28 20:22:35 pass 4/5: align
+2026-12-28 20:22:55   gate cpu 3.98, 3.71: quiet
+2026-12-28 20:23:55   align-new_4.csv: exit 0, 180 rows, 35 s
+2026-12-28 20:24:15   gate cpu 5.75, 3.60: quiet
+2026-12-28 20:25:19   align-old_4.csv: exit 0, 180 rows, 39 s
+2026-12-28 20:25:19 pass 4/5: spacings
+2026-12-28 20:25:39   gate cpu 4.72, 4.43: quiet
+2026-12-28 20:27:09   spacings-new_4.csv: exit 0, 960 rows, 64 s
+2026-12-28 20:27:29   gate cpu 3.65, 3.29: quiet
+2026-12-28 20:28:59   spacings-old_4.csv: exit 0, 960 rows, 65 s
+2026-12-28 20:28:59 pass 5/5: blocking
+2026-12-28 20:29:19   gate cpu 4.20, 5.53: quiet
+2026-12-28 20:30:50   blocking-old_5.csv: exit 0, 140 rows, 66 s
+2026-12-28 20:31:10   gate cpu 5.21, 3.67: quiet
+2026-12-28 20:32:39   blocking-new_5.csv: exit 0, 140 rows, 64 s
+2026-12-28 20:32:39 pass 5/5: align
+2026-12-28 20:32:59   gate cpu 5.33, 3.97: quiet
+2026-12-28 20:33:59   align-old_5.csv: exit 0, 180 rows, 35 s
+2026-12-28 20:34:19   gate cpu 5.23, 3.78: quiet
+2026-12-28 20:35:19   align-new_5.csv: exit 0, 180 rows, 35 s
+2026-12-28 20:35:19 pass 5/5: spacings
+2026-12-28 20:35:39   gate cpu 3.39, 4.79: quiet
+2026-12-28 20:37:11   spacings-old_5.csv: exit 0, 960 rows, 67 s
+2026-12-28 20:37:31   gate cpu 4.46, 3.62: quiet
+2026-12-28 20:39:04   spacings-new_5.csv: exit 0, 960 rows, 68 s
+2026-12-28 20:39:05 report: results/report.md
+2026-12-28 20:39:05 RESULT: complete

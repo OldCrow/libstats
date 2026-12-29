@@ -225,12 +225,14 @@ store. Results do not change, only the time.
 
 | Processor | Slow distance past the input | Worst case measured |
 |---|---|---|
-| Zen 4 | 64 to 256 bytes, for about one pair of pages in 16 | 4.2× |
+| Zen 4 | 64 to 256 bytes, for about one pair of pages in 16 | 13× at 1,024 elements, 5× at 16,384 |
 | Kaby Lake, Coffee Lake | 16 to 96 bytes, in a few cheap kernels | 1.5–1.6× |
 | Ivy Bridge | 24 bytes | 2.0× |
 | Apple M1 | one kernel at one size (Gaussian LogPDF, 16,384 elements) | 1.25× |
 
-Measured in December 2026, before the Gaussian densities went to one pass.
+Measured in December 2026; the Zen 4 row after the Gaussian densities went to
+one pass, the others before. On Zen 4, over 32 page spacings at the worst
+distance, Gaussian LogPDF takes 1.5 to 1.7 times its usual time on average.
 Cheap kernels such as Laplace and Gaussian LogPDF or Uniform CDF suffer most;
 one that costs several nanoseconds per element hides it. Allocators do hand out
 such pairs: two `aligned_allocator` vectors often lie a small multiple of 64
