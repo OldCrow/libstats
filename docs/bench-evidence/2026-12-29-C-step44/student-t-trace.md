@@ -59,3 +59,29 @@ The last variant leaves the exact loop alone when every |x| is at most 1e150 and
 1/ν at most 1e8, where x²/ν cannot overflow. NaN and larger values go through the
 loop as now. It is a prototype: neither its bits nor the suite has been run. PDF
 has the same loop and was not timed.
+
+## What can be done with AppleClang 21
+
+Prototypes, 2026-12-29; not a record. No spelling of the option works (`-malign-branch*`,
+the `-mllvm` forms, a separate assembly step), and LLVM 19 to 23 ignore it for macOS
+too; the cause in LLVM was not found. What AppleClang 21 does obey:
+
+| Student-t LogPDF, ratio to `1b5d45f8` | 1,024 | 4,096 | 16,384 |
+|---|---|---|---|
+| as built | 1.07 | 1.06 | 1.03 |
+| `-mllvm -align-all-blocks=5` | 1.06 | 1.05 | 1.02 |
+| jumps padded (`pad_jumps.py`) | 1.03 | 1.01 | 0.99 |
+| the cheap test before the loop, in the source | 0.86 | 0.86 | 0.84 |
+| both | 0.86 | 0.86 | 0.84 |
+
+**The source fix is enough.** Padding adds nothing to it.
+
+`pad_jumps.py` is a compiler launcher. It compiles to assembly and puts `.p2align 5,,S`
+before each jump of S bytes, which pads only a jump that would cross or end on a boundary.
+In `student_t.cpp` it leaves 0 of 628 such jumps (112 before), for 1.7% more code. The
+whole library builds with it without a warning; the suite was not run.
+
+**Few rows depend on placement.** All of PDF, LogPDF and CDF of 14 distributions at 4,096
+elements, padded library against the normal one, 41 rounds: the mean is 1.000 and no result
+bit differs. Three rows gain over 2%: Student-t LogPDF (0.955) and PDF (0.970), Cauchy
+LogPDF (0.978), which calls Student-t's. None loses over 2%. Other sizes, parameters and builds were not tried.

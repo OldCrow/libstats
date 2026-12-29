@@ -695,6 +695,12 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    placement, in all its records made with AppleClang 21; no threshold row comes from C.
    `cmake/CodeLayout.cmake` needs a check of the option's effect, not only that the
    compiler takes it: with the `src/` fixes, after all machines [OPEN].
+   **Keep the native compiler, above all on macOS, for the ABI; prefer fixes that work with
+   AppleClang to a compiler switch** [DECIDED, user, 2026-12-29]. *Proposed fix* [OPEN,
+   user]: the cheap test in Student-t's densities (0.84–0.86×, and padding adds nothing
+   to it). Cauchy LogPDF calls Student-t's, so it gains too. No build step that pads jumps:
+   with one, 39 of 42 rows stay within 2% on C, and the other three are Student-t's
+   densities and Cauchy LogPDF.
 2. *Steadiness*: `blocking` and `align` are over a tenth, and the clock pin stood
    down in all 47 passes. **Closed without a repeat**: K's was no steadier, and C
    does not decide F2 or F9. All of C's times are unpinned, its F2 gains at

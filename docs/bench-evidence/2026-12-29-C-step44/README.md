@@ -11,6 +11,7 @@ K and I decide F2 and F9, not C.
 | `slowcells-new_1.csv.gz` | compressed: the CSV is over the commit hook's 1,000 KB; unpack it before running `step44_analyze.py` |
 | `report-step42.md` | step 4.1 (`1b5d45f8`) to `3ed57937`: three passes, 10:00–10:44 |
 | `student-t-trace.md`, `student_t_trace.cpp` | the cause of the Student-t loss |
+| `pad_jumps.py` | prototype: pads jumps with AppleClang's own assembler |
 | `bits-42.txt`, `bits-44.txt` | `sweep_ab.sh`, 2026-12-28 |
 
 **The clock pin stood down in all 47 passes**, 36–98% of its level samples off
@@ -28,8 +29,9 @@ passes at 1,024 elements (1.10×, 1.07–1.11) and at 4,096 (1.08×, 1.07–1.09
 is at the limit at 16,384 and 32,768 (1.05×) and gains from 102,400 up. No other
 row is over. Traced: step 4.2 costs nothing; one commit each of steps 4.3 and 4.4
 moved a scalar loop to a slow address (`student-t-trace.md`). AppleClang 21 ignores
-the option that should prevent this, so **any row here can depend on placement**, the
-comparisons of old against new included.
+the option that should prevent this, so a comparison of old against new can depend on
+placement. In a check of 42 rows only Student-t's densities and Cauchy LogPDF moved by
+over 2%. F2 and F9 compare calls within one build, so they are not affected this way.
 
 **Bits.** Step 4.4: 0 differ, 143 of 143 tests pass. Step 4.2 ends in `RESULT:
 FAIL`: 6 fixed-grid rows moved, Gumbel PDF and LogPDF of a NaN input, in the
