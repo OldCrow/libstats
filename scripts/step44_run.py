@@ -6,7 +6,7 @@ usage: step44_run.py --machine {Z,K,C,I,M} --out DIR [--smoke]
 Builds two commits' libraries, --old (the last before step 4.4) and the checkout, each with this
 checkout's probe, so that only the library differs. Runs the probe's modes against both in turns,
 --passes times, each run behind the machine's quiet gate and after a discarded warm-up. The gate,
-the tiers and the rest come from probe_run.py. On K and C it also runs the slow-cell test. Writes
+the tiers and the rest come from probe_run.py. On all but Z it also runs the slow-cell test. Writes
 DIR/results/ (CSV per mode, build and pass, logs, machine.json, report.md) and ends with
 "RESULT: complete" or "RESULT: incomplete". Nothing in the checkout is changed.
 
@@ -31,7 +31,7 @@ from probe_run import MACHINES, MACOS, REPO, SMOKE_ENV, WINDOWS, Fatal, Log, out
 
 OLD = "ce9a9429"  # step 4.3 merged into dev: the last commit before step 4.4
 COMPARED = ["blocking", "align", "spacings"]
-SLOW_CELLS = {"K", "C"}
+SLOW_CELLS = {"K", "C", "I", "M"}  # Z ran before this test was wanted there: --only slowcells
 
 
 def old_sources(commit, target):

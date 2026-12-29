@@ -553,8 +553,8 @@ is merged into dev (`d4edd9c9`), its CI green.** Until the machines have run, `s
 |---|---|---|---|
 | **Z** | done, five tiers | done, 55 min | done in 4.2 |
 | **K**, **C** (optional) | `AVX2` | 70 min, slow-cell test included | 20 min |
-| **I** | `AVX` | 45 min | 20 min |
-| **M** | `NEON` | 45 min | 20 min |
+| **I** | `AVX` | 70 min, slow-cell test included | 20 min |
+| **M** | `NEON` | 70 min, slow-cell test included | 20 min |
 
 The times come from the cells' lengths; Z took 55 minutes, builds included,
 against an estimate of 45. Smoke-tested on Z (clang-cl) and under WSL2 (GCC 15.2). Nothing has
@@ -620,8 +620,11 @@ but not during a run.
      1.10× to 1.10× or less and costs no row more than 3%.
    - *F1* has no limit any more: the library does not work around it. The 32 spacings
      are for the record, and for K's owed test ("K: two tests owed").
-   - *Slow cells* (K, C): if a slow spell can fill a 0.25 s cell, settle longer cells
-     or a better retake rule before step 5.
+   - *Slow cells* (all but Z; I and M added by the user, 2026-12-29): if a slow spell
+     reaches 250 ms, or a 250 ms cell is *slow throughout*, settle longer cells or a
+     better retake rule before step 5. A machine that ran without this test adds it
+     with `--only slowcells` and a new `--out`. Z runs it beside its trial capture
+     ("Step 7 runbook", 0).
    - *Is the run steady?* As in the "Probe runbook", step 5: more than a tenth of a
      mode's cells unsteady means repeat that mode with `--only` and a new `--out`; in
      step 8 take that mode's files from the repeat. Its modes here are `blocking` (F2),
