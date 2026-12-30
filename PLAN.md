@@ -739,6 +739,19 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    - In the same commit, the densities' last pass without `affine`'s range test, which is
      infinite there [DECIDED, user, 2026-12-29]: about 0.4 cycles per element on K, 2.5–3%
      of the row (LogPDF; prototype, PDF not timed, bits and suite not run).
+     **Both built, 2026-12-29** (`1d89fd0b`, branch `fix/v3.0.0-student-t-densities`), checked on M: no bit
+     moved, 143 of 143 tests pass; LogPDF takes 0.76× of dev's time and 0.63–0.68× of its 4.1
+     time, PDF 0.82×, Cauchy LogPDF 0.82–0.84× (from 1,024 elements; less gain below); a batch with one overflow costs 1–3% more.
+     `docs/bench-evidence/2026-12-29-M-student-t/`.
+     **Owed** [OPEN]: *C* shows that its loss is gone, LogPDF at most 1.05× of 4.1 at every size.
+     The new kernel runs on every tier, so C, K, I and Z compare bits too; on K, I and Z that can
+     wait for the other `src/` fixes and take one visit. On C, on that branch:
+
+     ```bash
+     scripts/sweep_ab.sh --old 17ecdbb2 --new HEAD --isa AVX2 --out ~/libstats-bits-stt
+     python3 scripts/step44_run.py --machine C --old 1b5d45f8 --only blocking,align --passes 3 --out ~/libstats-stt
+     ```
+
    - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
      that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
      LogNormal and VonMises (one each). They test the same infinite range. All ten call
