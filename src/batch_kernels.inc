@@ -253,6 +253,13 @@ void affineKernel(const double* y, const double* x, double* r, std::size_t n, do
 
 void shiftScaleKernel(const double* y, const double* x, double* r, std::size_t n, double shift,
                       double c, SupportRange s) {
+    // kAnywhere: nothing lies outside, so x is neither read nor tested.
+    if (s.lo == kAnywhere.lo && s.hi == kAnywhere.hi) {
+        forEach(n, [=]<class V>(V, std::size_t i) {
+            V::store(r + i, V::mul(V::add(V::load(y + i), V::set(shift)), V::set(c)));
+        });
+        return;
+    }
     forEach(n, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto q = V::mul(V::add(V::load(y + i), V::set(shift)), V::set(c));
