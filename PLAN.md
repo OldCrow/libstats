@@ -33,7 +33,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Next: the joint visit of K and I (item 6 of "the deferred `src/` fixes, in order").
+AVX tier. Next: step 4.5. K, I and M make one joint visit, just before the freeze ("One visit
+before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -44,6 +45,7 @@ AVX tier. Next: the joint visit of K and I (item 6 of "the deferred `src/` fixes
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
+| One visit before the freeze (below) | – | after 4.6 and the test audit | after 4.6 and the test audit | after 4.6 and the test audit | optional |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -165,6 +167,35 @@ Decisions behind it:
 - **v3.0.1 is kept for the first urgent bug [user, 2026-12-24].** The 24
   issues left in the patch milestone ship as whichever v3.0.x they are
   ready for.
+
+### One visit before the freeze [DECIDED, user, 2026-12-30]
+
+K, I and M (C optional) check 4.4, 4.5 and 4.6 in one visit, after 4.6 and the correctness part
+of the test audit. Z's sitting comes first, so a fault found on K after the freeze would void it.
+The runbook is to be written once 4.6 is in dev. It holds:
+- *K, I and M*: `scripts/sweep_ab.sh --old 02acb4ab --new HEAD` at the machine's own tier, which
+  runs the suite too. M has not compared bits since #377 and the one-load loops. Whatever 4.6
+  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check.
+- *I*: its 4.4 check again, with the seven rows ("Item 4" of the deferred fixes), and a short run at
+  256 to 1,024 elements: `kAlignedHeadMin` was set on Z.
+- *K and C*: read the configure output for the layout warning. C should show it, K should not.
+
+**Gaps found in the recap of 2026-12-30**, each with its place [DERIVED]:
+
+| Gap | Place |
+|---|---|
+| #345, a test that starves its reader on a loaded M: no stage | correctness part of the test audit |
+| #52 asks for a scipy comparison before and after the adoption | after the sittings, before release |
+| #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
+| CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
+| Three workflow updates on `main` (#362, #363, #365) are not in dev | merge `main` before the freeze |
+| M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
+| S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
+| #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
+
+**Decisions owed** [OPEN, user]: #220's six contracts, and whether #284's helpers are removed or only
+deprecated (both in 4.6); whether the crossover table ships (before the freeze); the work-figure
+rule (before Z's sitting).
 
 ### What the probes decide [DERIVED, 2026-12-26; proposals OPEN, user]
 
@@ -577,7 +608,7 @@ pass, 0 warnings.
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
 | 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: **accepted** [user, 2026-12-30]; in dev with the one-load fix (#378) |
 | 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
-| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | **next: K and I**; Z has compared its bits, on `82fb33bd` |
+| 6 | One visit: bits on Z, K, I and M, and I's repeated 4.4 check | all | just before the freeze [DECIDED, user, 2026-12-30]; Z has compared its bits, on `82fb33bd` |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
