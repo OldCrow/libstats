@@ -575,7 +575,7 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 | 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
 | 2 | The ten calls with an infinite range | Z, each row timed first | next |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | prototype, `fix/v3.0.0-avx-short-head`; I times it |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | **next: I**, by "F9 check on I" in PLAN.md on `fix/v3.0.0-avx-short-head` |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
 
@@ -593,12 +593,88 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
     16,384, Uniform PDF and HalfNormal LogPDF 0.95–0.96×; the most any row loses is 2%, at 1,024.
   - *Not covered*: kernels that run in chunks of 512 (CDFs of Gumbel, Logistic and LogNormal, among
     others) stay under the limit, so nothing changes for them.
-  - *Owed* [OPEN]: I decides, by the limits of the "4.4 check runbook", since the loss is I's (1.32×; Z's is 1.08× there).
-    Its break-even may lie lower than 1,024. On I, once the branch is pushed:
-    `python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --passes 5 --out ~/libstats-f9`
+  - *Owed* [OPEN]: I decides, since the loss is I's (1.32×; Z's is 1.08× there): "F9 check on I", below.
   - *Merging*: `forEach` takes the output as its second argument, so the new kernel of #375 and the
     new loop of item 2 need it added; without it they do not compile.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
+
+#### F9 check on I [OPEN; I only]
+
+Does the head built into each pass cure I's misaligned outputs without a loss? About an hour,
+an estimate: three passes of two modes took 61 minutes on 2026-12-29, this is five of one. The key is
+needed for steps 1 and 5 only.
+
+1. **Prepare** as in the "Probe runbook", step 1: mains power, nothing else running, governor
+   `schedutil`. Then, with a clean tree:
+
+   ```bash
+   git fetch origin
+   git switch fix/v3.0.0-avx-short-head
+   git pull --rebase
+   git merge-base --is-ancestor 1cc6b59c HEAD && echo ok
+   ```
+
+2. **Compare bits and run the suite.** It loads every core, so never beside step 3. It must end
+   in `RESULT: PASS`; a moved row or a failed test is a finding: stop.
+
+   ```bash
+   scripts/sweep_ab.sh --old 02acb4ab --new HEAD --isa AVX --out ~/libstats-bits-f9
+   ```
+
+3. **Time it**: the smoke first (0 warnings, `RESULT: complete (smoke: no record)`), then the run,
+   behind the quiet gate. Leave the machine alone until `RESULT: complete`; after an
+   interruption, start again with a new `--out`.
+
+   ```bash
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --out ~/libstats-f9-smoke --smoke
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --passes 5 --out ~/libstats-f9
+   ```
+
+4. **Read it.** `results/report.md` compares old and new for aligned outputs only, and its `head` column adds
+   the probe's own head to the built-in one. So count from the CSVs, old and new builds alike
+   (copying from the raw file, drop the three-space indent, or the `EOF` is not seen):
+
+   ```bash
+   cat > ~/f9_compare.py <<'EOF'
+   import csv, statistics as st, sys
+   from pathlib import Path
+   def cells(f):
+       return {(r["case"], r["op"], int(r["n"]), int(r["x"])): float(r["ns"])
+               for r in csv.DictReader(open(f)) if r["arm"] == "whole"}
+   new = [cells(f) for f in sorted(Path(sys.argv[1]).glob("align-new_*.csv"))]
+   old = [cells(f) for f in sorted(Path(sys.argv[1]).glob("align-old_*.csv"))]
+   loss = {k: st.median(b[k] / a[k] for a, b in zip(old, new)) for k in new[0]}
+   for name, t in ("old", old), ("new", new):
+       off = [st.median(p[k] / p[(*k[:3], 0)] for p in t) for k in t[0] if k[3]]
+       print(f"{name}: {sum(v > 1.10 for v in off)} of {len(off)} misaligned rows over 1.10x, worst {max(off):.2f}")
+   print("new over old, the worst (limit 1.03):")
+   for k in sorted(loss, key=loss.get, reverse=True)[:8]: print(f"  {loss[k]:.3f}", *k)
+   EOF
+   python3 ~/f9_compare.py ~/libstats-f9/results | tee ~/libstats-f9/results/f9-compare.txt
+   ```
+
+   On the evidence of 2026-12-29 it prints 36 of 72 rows over 1.10×, worst 1.32, for the new build of
+   that day; `old` here should come near that. **The limits are those of the "4.4 check runbook"**: rows
+   come from over 1.10× to 1.10× or less, and no cell loses more than 3%. The probe's own head cured 26
+   of the 36: name the shortfall if this one cures fewer. Steady as there: at most a tenth of the
+   cells over 10% apart between passes. The user decides on the result.
+5. **Record and push**, on this branch; open no pull request.
+
+   ```bash
+   git pull --rebase
+   D=docs/bench-evidence/$(date +%F)-I-f9
+   mkdir -p $D/logs
+   cp ~/libstats-f9/results/{*.csv,machine.json,report.md,f9-compare.txt} $D/
+   cp ~/libstats-f9/results/logs/{run,*_[0-9]}.txt $D/logs/
+   cp ~/libstats-bits-f9/summary.txt $D/bits.txt
+   # now write $D/README.md, and the result under "Item 4", above
+   git add $D PLAN.md
+   git commit -m "bench-evidence: the short first block on I"
+   git push
+   ```
+
+*Not answered by this run:* whether the minimum of 1,024 elements, set on Z, is right for I. The probe
+starts at 4,096.
 
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]
 
