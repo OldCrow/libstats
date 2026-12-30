@@ -9,6 +9,7 @@
 #include "include/parallel_backend_probe.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <gtest/gtest.h>
 #include <thread>
@@ -70,6 +71,9 @@ TEST(ParallelBackendSelection, Issue179_BackendMatchesTheBuild) {
 // A selected backend must use more than one thread on a machine that has more than one. The
 // unfixed header could select std::execution on a libstdc++ without TBB, whose policies run
 // every element on the calling thread.
+//
+// The first thread waits for a second one, so the result does not depend on how fast the elements
+// run or how busy the machine is. Only a backend that stays on one thread reaches the limit.
 TEST(ParallelBackendSelection, Issue179_SafeForEachUsesMoreThanOneThread) {
     if (std::thread::hardware_concurrency() < 2)
         GTEST_SKIP() << "one hardware thread";
@@ -78,26 +82,28 @@ TEST(ParallelBackendSelection, Issue179_SafeForEachUsesMoreThanOneThread) {
 
     const std::size_t n = 400000;
     ASSERT_TRUE(stats::arch::should_use_parallel(n));
-    std::vector<std::size_t> items(n);
-    for (std::size_t i = 0; i < n; ++i)
-        items[i] = i;
+    const std::vector<char> items(n);
 
-    std::atomic<int> threads_seen{0};
-    std::atomic<std::size_t> sink{0};
-    stats::arch::safe_for_each(items.begin(), items.end(), [&](std::size_t v) {
-        thread_local bool counted = false;
-        if (!counted) {
-            counted = true;
-            threads_seen.fetch_add(1, std::memory_order_relaxed);
+    constexpr auto kLimit = std::chrono::seconds(10);
+    const auto deadline = std::chrono::steady_clock::now() + kLimit;
+    std::atomic<std::thread::id> first_thread{std::thread::id{}};
+    std::atomic<bool> second_seen{false};
+    std::atomic<bool> gave_up{false};
+    stats::arch::safe_for_each(items.begin(), items.end(), [&](char) {
+        if (second_seen.load() || gave_up.load())
+            return;
+        std::thread::id first{};
+        const auto self = std::this_thread::get_id();
+        if (!first_thread.compare_exchange_strong(first, self) && first != self) {
+            second_seen.store(true);
+            return;
         }
-        // About a microsecond of work, so the range outlasts the start of the workers.
-        std::size_t acc = v;
-        for (int k = 0; k < 400; ++k)
-            acc = acc * 6364136223846793005ULL + 1442695040888963407ULL;
-        if ((acc & 0xFFFFF) == 0)
-            sink.fetch_add(1, std::memory_order_relaxed);
+        while (!second_seen.load() && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        gave_up.store(true);
     });
-    EXPECT_GE(threads_seen.load(), 2) << "safe_for_each ran " << n << " elements on one thread";
+    EXPECT_TRUE(second_seen.load())
+        << "safe_for_each ran " << n << " elements on one thread for " << kLimit.count() << " s";
 }
 
 }  // namespace
