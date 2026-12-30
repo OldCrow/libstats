@@ -109,17 +109,25 @@ What follows from the probes' rows is decided in "What the probes decide", below
    varies the environment size between runs (corvus #120). K's slow-cell test
    ("4.4 check runbook") must have been read first.
 6. **Release:** apply the costs and work figures, then "After the legs", steps 5 and 6.
-   *Audit the tests first* [OPEN, proposed by the user, 2026-12-29], once `src/` is
-   frozen and no sitting is running: which tests in CI's correctness run can fail on a slow, busy or
-   unusual runner? The case that showed it: `test_parallel_backend_selection` relied on a second
-   thread starting within the 34 ms its work took (Windows clang-cl, #373; fixed in #374).
-   - *Look for:* a race against a fixed amount of work or a short sleep; assumed core, cache or
-     thread counts; state that breaks `--gtest_repeat`; timing assertions without the `timing` label.
-   - *Start from* the 45 files in `tests/` that use a clock, a sleep or the core count; those
-     labelled `timing` are outside CI's correctness run already. Then run the rest repeated, in
-     random order and on a loaded machine.
-   - *Fix* by waiting for the event with a generous limit. Label a test `timing` only if speed is what
-     it checks: CI never runs a guard with that label.
+   **Audit every test first** [DECIDED, user, 2026-12-29]: does it test what it claims, and
+   does its result depend only on that? A test that proves nothing is fixed or removed. The case that
+   showed it, `test_parallel_backend_selection` (#373, fixed in #374), had two faults: it relied on
+   a second thread starting within the 34 ms its work took, and repeated in one process it
+   passed 1 time in 50, because a per-thread flag was never reset.
+   - *Correctness.* For each test, name the defect that should make it fail, then plant that defect
+     in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
+     values computed by the code under test; tolerances wide enough to hide the defect; cases that
+     skip on every machine; tests that repeat another; state kept between cases or repeats.
+   - *Timing.* Look for: a race against a fixed amount of work or a short sleep; assumed core, cache
+     or thread counts; timing assertions without the `timing` label. Start from the 45 files in
+     `tests/` that use a clock, a sleep or the core count. Wait for the event with a generous
+     limit instead. Label a test `timing` only if speed is what it checks: CI never runs it then.
+   - *Run* the correctness suite repeated, in random order and on a loaded machine.
+   - *Report* as an audit: findings by severity, file and line, and for each test keep, fix, merge or
+     remove. The user approves removals.
+   - *When* [OPEN]: the timing part after the freeze, with no sitting running. The correctness part
+     may find library defects, and a fix in `src/` after the freeze voids the sittings: proposed
+     before the freeze.
 
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
