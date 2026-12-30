@@ -33,7 +33,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
-for the AVX tier only.
+for the AVX tier only. **I's next task is to check F9**: switch to `fix/v3.0.0-avx-short-head` and follow
+"F9 check on I" in that branch's `PLAN.md`.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -572,9 +573,9 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 
 | | Item | Where | State |
 |---|---|---|---|
-| 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
-| 2 | The ten calls with an infinite range | Z, each row timed first | next |
-| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
+| 1 | Student-t densities (#375) | C times, then merge | C confirms it, CI green: ready to merge |
+| 2 | The ten calls with an infinite range | Z, each row timed first | in dev (#377) |
+| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | built (#376), CI green |
 | 4 | The short first block (F9), AVX tier only | built on Z, judged on I | after 2 |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
@@ -586,6 +587,11 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
   each option and warns if the object is the same. It warns for that macOS target and for an
   option that does nothing (clang-cl, cl.exe); it is silent for clang-cl, cl.exe, GCC and Clang for Linux with
   the real options. Not run on a Mac: C should see the warning, K (AppleClang 15) should not.
+- *Item 2* [DERIVED, 2026-12-30]: `shift_scale` skips the range test when the range is infinite, so
+  no call site changes. Z, AVX-512 and capped at AVX2: 17,169 batch hashes, 0 differ, suites pass.
+  Eleven rows at 64, 1,024 and 16,384 elements, a desk run and so indicative: none loses over
+  0.5%; at 1,024 they take 0.96–0.99× of their time on AVX-512 and 0.97–0.99× on AVX2. K, I and M
+  compare bits in item 6.
 - *Item 4, where the head goes* [OPEN; proposal]: inside each pass, in `forEach` and in
   `VectorOps`, not round the public call. Every pass writes `results`, or a stack block that is
   aligned already, and 4.3 made an element's bits independent of its position. So no call site
