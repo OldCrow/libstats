@@ -564,6 +564,31 @@ F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `sp
 in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
+### Step 4.4: the deferred `src/` fixes, in order [DERIVED, 2026-12-30]
+
+**C's run on Student-t (#375) blocks only #375.** It decides whether that loss is gone. The
+items below touch other loops, so they go on beside it, each on its own branch from dev. #375
+and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a small conflict.
+
+| | Item | Where | State |
+|---|---|---|---|
+| 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
+| 2 | The ten calls with an infinite range | Z, each row timed first | next |
+| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | after 2 |
+| 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
+| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
+
+- *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
+  as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
+  36,137 jumps on a boundary (2.5%), against 17.8% in `build-layout-off`.
+- *Item 4, where the head goes* [OPEN; proposal]: inside each pass, in `forEach` and in
+  `VectorOps`, not round the public call. Every pass writes `results`, or a stack block that is
+  aligned already, and 4.3 made an element's bits independent of its position. So no call site
+  changes (68 otherwise), and PARALLEL's slices get it too. The probe timed the head round
+  the whole call, so I must time this form.
+- *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
+
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
