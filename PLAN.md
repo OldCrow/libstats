@@ -567,15 +567,16 @@ Gaussian LogPDF's dispatch cost is stale until step 5.
 
 ### Step 4.4: the deferred `src/` fixes, in order [DERIVED, 2026-12-30]
 
-**C's run on Student-t (#375) blocks only #375.** It decides whether that loss is gone. The
-items below touch other loops, so they go on beside it, each on its own branch from dev. #375
-and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a small conflict.
+**Items 1 to 3 are in dev; item 4 waits for I.** Together on Z (`1873bd0d` against `02acb4ab`,
+AVX-512 and capped at AVX2): 17,169 batch hashes and M's 33,600 overflow batches, 0 differ; 148 of
+148 and 147 of 147 tests pass, 0 warnings. No one merges dev into `fix/v3.0.0-avx-short-head` until I has
+pushed its evidence: that would change what I times. Z does it then, because it conflicts in code.
 
 | | Item | Where | State |
 |---|---|---|---|
-| 1 | Student-t densities (#375) | C times, then merge | C confirms it, CI green: ready to merge |
+| 1 | Student-t densities (#375) | C times, then merge | in dev; C confirms it |
 | 2 | The ten calls with an infinite range | Z, each row timed first | in dev (#377) |
-| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | built (#376), CI green |
+| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
 | 4 | The short first block (F9), AVX tier only | built on Z, judged on I | after 2 |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
@@ -583,7 +584,7 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
   36,137 jumps on a boundary (2.5%), against 17.8% in `build-layout-off`.
-  **Built** on `fix/v3.0.0-layout-effect` [2026-12-30]: configure compiles a probe with and without
+  **Built** [2026-12-30]: configure compiles a probe with and without
   each option and warns if the object is the same. It warns for that macOS target and for an
   option that does nothing (clang-cl, cl.exe); it is silent for clang-cl, cl.exe, GCC and Clang for Linux with
   the real options. Not run on a Mac: C should see the warning, K (AppleClang 15) should not.
@@ -782,8 +783,8 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
      1.10× at 1,024), no size in any pass over 1.00×; against dev, from 1,024 elements, LogPDF
      0.74–0.79×, PDF 0.78–0.80× and Cauchy LogPDF 0.79×. No bit moved, 143 of 143 tests pass.
      `docs/bench-evidence/2026-12-30-C-student-t/`.
-     **Owed** [OPEN]: K, I and Z compare bits, because the new kernel runs on every tier. That can
-     wait for the other `src/` fixes and take one visit.
+     Z compares equal too. **Owed** [OPEN]: K and I compare bits, because the new kernel runs on
+     every tier. That can wait for the other `src/` fixes and take one visit.
    - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
      that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
      LogNormal and VonMises (one each). They test the same infinite range. All ten call
