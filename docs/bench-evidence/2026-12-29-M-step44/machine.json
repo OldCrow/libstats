@@ -1,0 +1,20 @@
+{
+  "machine": "M",
+  "smoke": false,
+  "commit": "9eb7968c",
+  "dirty": false,
+  "platform": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "passes": 5,
+  "gate": [
+    "cpu",
+    15.0
+  ],
+  "started": "2026-12-29 17:04",
+  "cpu": "Apple M1",
+  "power": "System-wide power settings:\nCurrently in use:\n standby              0\n Sleep On Power Button 1\n autorestartatconnect 0\n autorestart          1\n powernap             1\n networkoversleep     0\n disksleep            10\n sleep                1 (sleep prevented by powerd, Claude, caffeinate, caffeinate)\n ttyskeepawake        1\n displaysleep         10 (display sleep prevented by caffeinate)\n tcpkeepalive         1\n womp                 1",
+  "old": "ce9a9429",
+  "tier": "NEON",
+  "standby_events": 0,
+  "finished": "2026-12-29 18:14",
+  "complete": true
+}

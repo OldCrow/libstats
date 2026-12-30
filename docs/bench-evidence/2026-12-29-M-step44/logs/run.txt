@@ -1,0 +1,95 @@
+2026-12-29 17:04:15 machine M, old ce9a9429, new 9eb7968c, modes ['blocking', 'align', 'spacings', 'slowcells']
+2026-12-29 17:04:51 built build-old: 0 warnings, AppleClang 21.0.0.21000503
+2026-12-29 17:05:25 built build-new: 0 warnings, AppleClang 21.0.0.21000503
+2026-12-29 17:05:25 pass 1/5: blocking
+2026-12-29 17:05:46   gate cpu 6.88, 5.66: quiet
+2026-12-29 17:07:08   blocking-old_1.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:07:29   gate cpu 5.54, 5.73: quiet
+2026-12-29 17:08:52   blocking-new_1.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:08:52 pass 1/5: align
+2026-12-29 17:09:13   gate cpu 6.61, 6.07: quiet
+2026-12-29 17:10:08   align-old_1.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:10:29   gate cpu 4.02, 3.31: quiet
+2026-12-29 17:11:23   align-new_1.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:11:23 pass 1/5: spacings
+2026-12-29 17:11:44   gate cpu 3.31, 3.16: quiet
+2026-12-29 17:12:56   spacings-old_1.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:13:16   gate cpu 4.65, 5.77: quiet
+2026-12-29 17:14:28   spacings-new_1.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:14:28 pass 1/5: slowcells
+2026-12-29 17:14:49   gate cpu 3.83, 4.40: quiet
+2026-12-29 17:19:14   slowcells-new_1.csv: exit 0, 898 rows, 241 s
+2026-12-29 17:19:14 pass 2/5: blocking
+2026-12-29 17:19:35   gate cpu 3.07, 3.41: quiet
+2026-12-29 17:20:58   blocking-new_2.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:21:19   gate cpu 4.49, 5.14: quiet
+2026-12-29 17:22:42   blocking-old_2.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:22:42 pass 2/5: align
+2026-12-29 17:23:02   gate cpu 2.20, 7.03: quiet
+2026-12-29 17:23:57   align-new_2.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:24:18   gate cpu 4.82, 2.79: quiet
+2026-12-29 17:25:13   align-old_2.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:25:13 pass 2/5: spacings
+2026-12-29 17:25:34   gate cpu 3.40, 3.63: quiet
+2026-12-29 17:26:45   spacings-new_2.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:27:06   gate cpu 6.70, 4.87: quiet
+2026-12-29 17:28:17   spacings-old_2.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:28:17 pass 2/5: slowcells
+2026-12-29 17:28:38   gate cpu 3.35, 3.51: quiet
+2026-12-29 17:33:04   slowcells-new_2.csv: exit 0, 891 rows, 241 s
+2026-12-29 17:33:04 pass 3/5: blocking
+2026-12-29 17:33:25   gate cpu 3.59, 3.80: quiet
+2026-12-29 17:34:48   blocking-old_3.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:35:08   gate cpu 3.25, 4.70: quiet
+2026-12-29 17:36:31   blocking-new_3.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:36:31 pass 3/5: align
+2026-12-29 17:36:52   gate cpu 3.25, 2.81: quiet
+2026-12-29 17:37:47   align-old_3.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:38:08   gate cpu 3.28, 5.44: quiet
+2026-12-29 17:39:03   align-new_3.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:39:03 pass 3/5: spacings
+2026-12-29 17:39:23   gate cpu 3.04, 3.07: quiet
+2026-12-29 17:40:35   spacings-old_3.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:40:56   gate cpu 3.68, 3.05: quiet
+2026-12-29 17:42:07   spacings-new_3.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:42:07 pass 3/5: slowcells
+2026-12-29 17:42:28   gate cpu 3.47, 4.49: quiet
+2026-12-29 17:46:54   slowcells-new_3.csv: exit 0, 892 rows, 241 s
+2026-12-29 17:46:54 pass 4/5: blocking
+2026-12-29 17:47:14   gate cpu 4.90, 3.25: quiet
+2026-12-29 17:48:37   blocking-new_4.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:48:58   gate cpu 3.21, 3.50: quiet
+2026-12-29 17:50:21   blocking-old_4.csv: exit 0, 140 rows, 58 s
+2026-12-29 17:50:21 pass 4/5: align
+2026-12-29 17:50:42   gate cpu 3.58, 3.10: quiet
+2026-12-29 17:51:36   align-new_4.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:51:57   gate cpu 3.55, 3.64: quiet
+2026-12-29 17:52:52   align-old_4.csv: exit 0, 180 rows, 30 s
+2026-12-29 17:52:52 pass 4/5: spacings
+2026-12-29 17:53:13   gate cpu 4.80, 3.01: quiet
+2026-12-29 17:54:24   spacings-new_4.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:54:45   gate cpu 3.50, 3.10: quiet
+2026-12-29 17:55:57   spacings-old_4.csv: exit 0, 960 rows, 46 s
+2026-12-29 17:55:57 pass 4/5: slowcells
+2026-12-29 17:56:17   gate cpu 4.78, 2.72: quiet
+2026-12-29 18:00:43   slowcells-new_4.csv: exit 0, 899 rows, 241 s
+2026-12-29 18:00:43 pass 5/5: blocking
+2026-12-29 18:01:04   gate cpu 3.11, 5.70: quiet
+2026-12-29 18:02:27   blocking-old_5.csv: exit 0, 140 rows, 58 s
+2026-12-29 18:02:47   gate cpu 3.22, 3.22: quiet
+2026-12-29 18:04:10   blocking-new_5.csv: exit 0, 140 rows, 58 s
+2026-12-29 18:04:10 pass 5/5: align
+2026-12-29 18:04:31   gate cpu 3.04, 4.14: quiet
+2026-12-29 18:05:26   align-old_5.csv: exit 0, 180 rows, 30 s
+2026-12-29 18:05:47   gate cpu 4.22, 4.46: quiet
+2026-12-29 18:06:42   align-new_5.csv: exit 0, 180 rows, 30 s
+2026-12-29 18:06:42 pass 5/5: spacings
+2026-12-29 18:07:02   gate cpu 4.18, 5.27: quiet
+2026-12-29 18:08:14   spacings-old_5.csv: exit 0, 960 rows, 46 s
+2026-12-29 18:08:35   gate cpu 2.70, 2.70: quiet
+2026-12-29 18:09:46   spacings-new_5.csv: exit 0, 960 rows, 46 s
+2026-12-29 18:09:46 pass 5/5: slowcells
+2026-12-29 18:10:07   gate cpu 2.66, 5.71: quiet
+2026-12-29 18:14:33   slowcells-new_5.csv: exit 0, 893 rows, 241 s
+2026-12-29 18:14:33 report: results/report.md
+2026-12-29 18:14:33 RESULT: complete

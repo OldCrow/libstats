@@ -32,7 +32,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
-Z, K, C and I; next, M. The short first block (F9), which only I calls for, is decided after M.
+all five machines. Next: the user decides the short first block (F9), which only I calls for,
+then the deferred `src/` fixes.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -42,7 +43,7 @@ Z, K, C and I; next, M. The short first block (F9), which only I calls for, is d
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
-| 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | **next** | done 2026-12-29 |
+| 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -543,7 +544,7 @@ F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `sp
 in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
-### 4.4 check runbook [OPEN; Z, K, C and I have run, 2026-12-29; M is next]
+### 4.4 check runbook [all five machines have run, 2026-12-29; F9 OPEN]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
 shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
@@ -584,8 +585,8 @@ but not during a run.
 
    Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
    On K the first pair ends in `FAIL`: 6 Gumbel batch PDF and LogPDF rows of a NaN
-   changed the NaN's sign, nothing else. Accepted for K, C and I [user, 2026-12-29]; the same six
-   may move on M: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
+   changed the NaN's sign, nothing else. Accepted for K, C, I and M [user, 2026-12-29], where
+   the same six moved: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
    After an interruption, run the same line again: it reuses its builds.
    (Step 4.3 changed results on purpose, so no pair may span it.)
 4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
@@ -660,6 +661,7 @@ but not during a run.
 | K | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.01× | 1.07×: no | none to cure, 28 of 72 rows hurt: no | limit met, 1.015× | limit met: longest spell 35 ms, aligned buffers ¶ |
 | C | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.04× | 1.27× at 512,000 (Pareto LogPDF); 1.04× at 102,400 | none over 1.10×, 31 of 72 hurt: no | **not met**: Student-t LogPDF 1.10× at 1,024, 1.08× at 4,096 | 347 ms: can fill 0.25 s |
 | I | 2026-12-29 | `9eb7968c` | the same 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.00× | 1.08×: no | **26 of 36 rows cured, none hurt: build it** | limit met, 1.00× | limit met: longest spell 76 ms |
+| M | 2026-12-29 | `9eb7968c` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.01× | 1.04×: no | none over 1.10×, 1 of 72 hurt: no | **not met**: Uniform PDF 1.18× at 16,384 | limit met: longest spell 7 ms |
 
 ¶ K's `align` and `blocking` were repeated: unsteady in the run (up to 94% and 22%)
 and again in the repeat (73% and 37%), because the clock pin stood down in some
@@ -674,8 +676,9 @@ Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
    or 16 bytes off, 36 of 72 rows cost over 1.10× (worst 1.32×); the head brings 26 to
    1.10× or less and slows none by over 3%. By the rule in the "Step 4.4 plan" that is enough
    to build it, but the head slows 28 of 72 rows by over 3% on K, 31 on C, and Exponential
-   LogPDF by 1.10–1.13× on Z. **It stays open until M has run; nothing is
-   built before** [DECIDED, user, 2026-12-29]. *Proposal for then:* build it for the AVX tier
+   LogPDF by 1.10–1.13× on Z. **It stayed open until M had run** [DECIDED, user,
+   2026-12-29]. M has: no row over 1.10×, so none to cure, and 1 of 72 hurt. **Now the
+   user decides** [OPEN]. *Proposal:* build it for the AVX tier
    only, or document the cost and build nothing.
 2. *The six Gumbel NaN signs* of the 4.2 pair are those of K and C.
    **Accepted for I too; any fix waits, as there, until all machines have run and `src/` is
@@ -740,6 +743,16 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
 4. *`sweep_ab.sh` fails the 4.2 pair on NaN signs alone*: the same six Gumbel rows
    as on K. **Accepted for C too; any fix waits, like Student-t's, until all machines
    have run and `src/` is unfrozen** [DECIDED, user, 2026-12-29].
+
+**M's run leaves one point, decided** [user, 2026-12-29]; evidence:
+`docs/bench-evidence/2026-12-29-M-step44/`. *Uniform PDF* takes 1.18× its 4.1 time,
+over step 4.2's limit of 1.05×. Traced [DERIVED, 2026-12-29]: AppleClang 21 turns the
+"below or above" of `settle` (`src/batch_kernels.inc`) into "not below and not above",
+one more vector operation per two elements: 7 against 6. With the `or` kept, a copy of the loop
+runs at 0.86× with the same bits (prototype, not built into the library).
+The same `mvn` is in 16 NEON kernels; the others are not timed.
+**Fix it with the other `src/` fixes, after all machines have run and `src/` is
+unfrozen** [DECIDED, user, 2026-12-29].
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 

@@ -1,0 +1,4 @@
+shipped            0.2825 ns  ratio to shipped 1.000  quartiles 0.2815-0.2858  same bits: yes
+two_selects        0.2820 ns  ratio to shipped 0.998  quartiles 0.2801-0.2853  same bits: yes
+kept_or            0.2436 ns  ratio to shipped 0.862  quartiles 0.2422-0.2469  same bits: yes
+shipped_unrolled4  0.2826 ns  ratio to shipped 1.000  quartiles 0.2816-0.2865  same bits: yes
