@@ -743,15 +743,12 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
      moved, 143 of 143 tests pass; LogPDF takes 0.76× of dev's time and 0.63–0.68× of its 4.1
      time, PDF 0.82×, Cauchy LogPDF 0.82–0.84× (from 1,024 elements; less gain below); a batch with one overflow costs 1–3% more.
      `docs/bench-evidence/2026-12-29-M-student-t/`.
-     **Owed** [OPEN]: *C* shows that its loss is gone, LogPDF at most 1.05× of 4.1 at every size.
-     The new kernel runs on every tier, so C, K, I and Z compare bits too; on K, I and Z that can
-     wait for the other `src/` fixes and take one visit. On C, on that branch:
-
-     ```bash
-     scripts/sweep_ab.sh --old 17ecdbb2 --new HEAD --isa AVX2 --out ~/libstats-bits-stt
-     python3 scripts/step44_run.py --machine C --old 1b5d45f8 --only blocking,align --passes 3 --out ~/libstats-stt
-     ```
-
+     **Confirmed on C, 2026-12-30** [DERIVED]: LogPDF takes 0.73–0.80× of its 4.1 time (it was
+     1.10× at 1,024), no size in any pass over 1.00×; against dev, from 1,024 elements, LogPDF
+     0.74–0.79×, PDF 0.78–0.80× and Cauchy LogPDF 0.79×. No bit moved, 143 of 143 tests pass.
+     `docs/bench-evidence/2026-12-30-C-student-t/`.
+     **Owed** [OPEN]: K, I and Z compare bits, because the new kernel runs on every tier. That can
+     wait for the other `src/` fixes and take one visit.
    - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
      that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
      LogNormal and VonMises (one each). They test the same infinite range. All ten call

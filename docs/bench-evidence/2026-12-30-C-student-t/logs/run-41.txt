@@ -1,0 +1,162 @@
+2026-12-30 08:49:59 machine C, old 1b5d45f8, new c40797de, modes ['blocking', 'align']
+2026-12-30 08:51:58 built build-old: 0 warnings, AppleClang 21.0.0.21000101
+2026-12-30 08:54:03 built build-new: 0 warnings, AppleClang 21.0.0.21000101
+2026-12-30 08:54:03 pass 1/3: blocking
+2026-12-30 08:54:23   gate load 3.67, 3.58 over 2.0: waiting
+2026-12-30 08:55:03   gate load 3.39, 3.26 over 2.0: waiting
+2026-12-30 08:55:43   gate load 2.47, 2.32 over 2.0: waiting
+2026-12-30 08:56:24   gate load 2.08, 2.21 over 2.0: waiting
+2026-12-30 08:57:04   gate load 1.83, 2.01 over 2.0: waiting
+2026-12-30 08:57:44   gate load 2.10, 2.15 over 2.0: waiting
+2026-12-30 08:58:24   gate load 1.95, 1.65: quiet
+2026-12-30 08:59:51   blocking-old_1.csv: exit 0, 140 rows, 62 s
+2026-12-30 09:00:11   gate load 2.51, 2.51 over 2.0: waiting
+2026-12-30 09:00:51   gate load 2.46, 2.31 over 2.0: waiting
+2026-12-30 09:01:31   gate load 2.47, 2.56 over 2.0: waiting
+2026-12-30 09:02:11   gate load 2.63, 2.53 over 2.0: waiting
+2026-12-30 09:02:51   gate load 2.42, 2.44 over 2.0: waiting
+2026-12-30 09:03:31   gate load 3.00, 3.00 over 2.0: waiting
+2026-12-30 09:04:11   gate load 3.61, 3.51 over 2.0: waiting
+2026-12-30 09:04:51   gate load 3.06, 3.22 over 2.0: waiting
+2026-12-30 09:05:31   gate load 2.90, 3.07 over 2.0: waiting
+2026-12-30 09:06:11   gate load 2.83, 3.75 over 2.0: waiting
+2026-12-30 09:06:51   gate load 3.03, 2.95 over 2.0: waiting
+2026-12-30 09:07:31   gate load 4.25, 4.78 over 2.0: waiting
+2026-12-30 09:08:11   gate load 3.98, 4.00 over 2.0: waiting
+2026-12-30 09:08:51   gate load 4.10, 3.69 over 2.0: waiting
+2026-12-30 09:09:31   gate load 7.88, 6.91 over 2.0: waiting
+2026-12-30 09:10:11   gate load 5.06, 4.66 over 2.0: waiting
+2026-12-30 09:10:51   gate load 4.03, 3.72 over 2.0: waiting
+2026-12-30 09:11:31   gate load 4.25, 3.99 over 2.0: waiting
+2026-12-30 09:12:11   gate load 3.65, 3.70 over 2.0: waiting
+2026-12-30 09:12:51   gate load 3.07, 2.83 over 2.0: waiting
+2026-12-30 09:13:31   gate load 2.48, 2.73 over 2.0: waiting
+2026-12-30 09:14:11   gate load 2.06, 2.21 over 2.0: waiting
+2026-12-30 09:14:51   gate load 2.04, 1.88 over 2.0: waiting
+2026-12-30 09:15:31   gate load 2.04, 2.03 over 2.0: waiting
+2026-12-30 09:16:11   gate load 1.87, 1.82: quiet
+2026-12-30 09:18:37   blocking-new_1.csv: exit 0, 140 rows, 121 s
+2026-12-30 09:18:37 pass 1/3: align
+2026-12-30 09:18:57   gate load 2.85, 2.57 over 2.0: waiting
+2026-12-30 09:19:37   gate load 3.23, 4.15 over 2.0: waiting
+2026-12-30 09:20:17   gate load 3.76, 3.34 over 2.0: waiting
+2026-12-30 09:20:57   gate load 3.14, 3.04 over 2.0: waiting
+2026-12-30 09:21:37   gate load 3.89, 3.68 over 2.0: waiting
+2026-12-30 09:22:17   gate load 4.30, 4.03 over 2.0: waiting
+2026-12-30 09:22:57   gate load 3.28, 3.23 over 2.0: waiting
+2026-12-30 09:23:37   gate load 2.81, 2.99 over 2.0: waiting
+2026-12-30 09:24:17   gate load 2.56, 2.64 over 2.0: waiting
+2026-12-30 09:24:57   gate load 3.06, 3.04 over 2.0: waiting
+2026-12-30 09:25:37   gate load 3.30, 3.25 over 2.0: waiting
+2026-12-30 09:26:17   gate load 2.84, 2.79 over 2.0: waiting
+2026-12-30 09:26:57   gate load 3.62, 3.37 over 2.0: waiting
+2026-12-30 09:27:37   gate load 3.48, 3.33 over 2.0: waiting
+2026-12-30 09:28:17   gate load 3.06, 2.96 over 2.0: waiting
+2026-12-30 09:28:57   gate load 4.77, 4.43 over 2.0: waiting
+2026-12-30 09:29:37   gate load 3.76, 3.49 over 2.0: waiting
+2026-12-30 09:30:17   gate load 3.17, 4.49 over 2.0: waiting
+2026-12-30 09:30:57   gate load 3.54, 3.23 over 2.0: waiting
+2026-12-30 09:31:37   gate load 2.77, 2.58 over 2.0: waiting
+2026-12-30 09:32:17   gate load 2.88, 2.74 over 2.0: waiting
+2026-12-30 09:32:57   gate load 3.43, 3.29 over 2.0: waiting
+2026-12-30 09:33:37   gate load 4.03, 3.86 over 2.0: waiting
+2026-12-30 09:34:17   gate load 3.00, 3.42 over 2.0: waiting
+2026-12-30 09:34:57   gate load 2.88, 3.70 over 2.0: waiting
+2026-12-30 09:35:37   gate load 3.21, 2.94 over 2.0: waiting
+2026-12-30 09:36:17   gate load 2.56, 2.40 over 2.0: waiting
+2026-12-30 09:36:57   gate load 2.53, 3.09 over 2.0: waiting
+2026-12-30 09:37:37   gate load 2.63, 2.30 over 2.0: waiting
+2026-12-30 09:38:17   gate load 2.13, 2.17 over 2.0: waiting
+2026-12-30 09:38:57   gate load 1.97, 1.90: quiet
+2026-12-30 09:40:18   align-old_1.csv: exit 0, 180 rows, 55 s
+2026-12-30 09:40:38   gate load 3.49, 3.40 over 2.0: waiting
+2026-12-30 09:41:18   gate load 3.24, 3.21 over 2.0: waiting
+2026-12-30 09:41:58   gate load 2.76, 2.95 over 2.0: waiting
+2026-12-30 09:42:38   gate load 4.94, 4.86 over 2.0: waiting
+2026-12-30 09:43:18   gate load 4.30, 3.94 over 2.0: waiting
+2026-12-30 09:43:58   gate load 3.57, 3.40 over 2.0: waiting
+2026-12-30 09:44:38   gate load 3.47, 3.97 over 2.0: waiting
+2026-12-30 09:45:18   gate load 3.44, 3.54 over 2.0: waiting
+2026-12-30 09:45:58   gate load 3.01, 2.78 over 2.0: waiting
+2026-12-30 09:46:38   gate load 3.95, 3.65 over 2.0: waiting
+2026-12-30 09:47:18   gate load 3.60, 3.20 over 2.0: waiting
+2026-12-30 09:47:58   gate load 3.00, 2.92 over 2.0: waiting
+2026-12-30 09:48:38   gate load 3.00, 3.07 over 2.0: waiting
+2026-12-30 09:49:18   gate load 3.30, 3.64 over 2.0: waiting
+2026-12-30 09:49:58   gate load 3.69, 3.51 over 2.0: waiting
+2026-12-30 09:50:38   gate load 3.99, 3.85 over 2.0: waiting
+2026-12-30 09:51:18   gate load 4.91, 4.54 over 2.0: waiting
+2026-12-30 09:51:58   gate load 4.26, 3.91 over 2.0: waiting
+2026-12-30 09:52:38   gate load 3.97, 4.21 over 2.0: waiting
+2026-12-30 09:53:18   gate load 4.19, 4.15 over 2.0: waiting
+2026-12-30 09:53:58   gate load 3.72, 3.53 over 2.0: waiting
+2026-12-30 09:54:38   gate load 3.36, 3.52 over 2.0: waiting
+2026-12-30 09:55:18   gate load 3.74, 3.24 over 2.0: waiting
+2026-12-30 09:55:58   gate load 2.69, 2.51 over 2.0: waiting
+2026-12-30 09:56:38   gate load 2.30, 2.10 over 2.0: waiting
+2026-12-30 09:57:18   gate load 1.98, 1.91: quiet
+2026-12-30 09:58:42   align-new_1.csv: exit 0, 180 rows, 59 s
+2026-12-30 09:58:42 pass 2/3: blocking
+2026-12-30 09:59:02   gate load 3.69, 3.65 over 2.0: waiting
+2026-12-30 09:59:42   gate load 3.01, 2.78 over 2.0: waiting
+2026-12-30 10:00:22   gate load 3.36, 3.07 over 2.0: waiting
+2026-12-30 10:01:02   gate load 2.61, 3.05 over 2.0: waiting
+2026-12-30 10:01:42   gate load 2.74, 2.78 over 2.0: waiting
+2026-12-30 10:02:22   gate load 2.87, 2.97 over 2.0: waiting
+2026-12-30 10:03:02   gate load 2.61, 2.29 over 2.0: waiting
+2026-12-30 10:03:42   gate load 1.81, 2.35 over 2.0: waiting
+2026-12-30 10:04:22   gate load 2.77, 2.81 over 2.0: waiting
+2026-12-30 10:05:02   gate load 2.79, 2.83 over 2.0: waiting
+2026-12-30 10:05:42   gate load 3.17, 3.30 over 2.0: waiting
+2026-12-30 10:06:23   gate load 2.67, 2.63 over 2.0: waiting
+2026-12-30 10:07:03   gate load 3.34, 3.14 over 2.0: waiting
+2026-12-30 10:07:43   gate load 2.81, 3.96 over 2.0: waiting
+2026-12-30 10:08:23   gate load 3.13, 2.96 over 2.0: waiting
+2026-12-30 10:09:03   gate load 2.65, 2.56 over 2.0: waiting
+2026-12-30 10:09:43   gate load 2.76, 2.85 over 2.0: waiting
+2026-12-30 10:10:23   gate load 2.65, 2.40 over 2.0: waiting
+2026-12-30 10:11:03   gate load 2.12, 2.10 over 2.0: waiting
+2026-12-30 10:11:43   gate load 2.11, 1.94 over 2.0: waiting
+2026-12-30 10:12:23   gate load 1.94, 1.94: quiet
+2026-12-30 10:13:49   blocking-new_2.csv: exit 0, 140 rows, 61 s
+2026-12-30 10:14:09   gate load 2.11, 3.19 over 2.0: waiting
+2026-12-30 10:14:49   gate load 2.16, 1.83 over 2.0: waiting
+2026-12-30 10:15:29   gate load 1.43, 1.28: quiet
+2026-12-30 10:18:55   blocking-old_2.csv: exit 0, 140 rows, 181 s
+2026-12-30 10:18:55 pass 2/3: align
+2026-12-30 10:19:15   gate load 6.99, 5.91 over 2.0: waiting
+2026-12-30 10:19:55   gate load 3.92, 3.31 over 2.0: waiting
+2026-12-30 10:20:35   gate load 2.24, 1.90 over 2.0: waiting
+2026-12-30 10:21:16   gate load 1.39, 1.32: quiet
+2026-12-30 10:25:06   align-new_2.csv: exit 0, 180 rows, 206 s
+2026-12-30 10:25:26   gate load 7.10, 6.09 over 2.0: waiting
+2026-12-30 10:26:06   gate load 3.93, 3.40 over 2.0: waiting
+2026-12-30 10:26:46   gate load 2.42, 2.13 over 2.0: waiting
+2026-12-30 10:27:26   gate load 1.57, 1.56: quiet
+2026-12-30 10:29:51   align-old_2.csv: exit 0, 180 rows, 120 s
+2026-12-30 10:29:51 pass 3/3: blocking
+2026-12-30 10:30:11   gate load 6.69, 6.05 over 2.0: waiting
+2026-12-30 10:30:51   gate load 3.91, 3.31 over 2.0: waiting
+2026-12-30 10:31:31   gate load 2.56, 2.24 over 2.0: waiting
+2026-12-30 10:32:11   gate load 1.57, 1.48: quiet
+2026-12-30 10:35:04   blocking-old_3.csv: exit 0, 140 rows, 147 s
+2026-12-30 10:35:24   gate load 6.88, 6.05 over 2.0: waiting
+2026-12-30 10:36:04   gate load 3.74, 3.55 over 2.0: waiting
+2026-12-30 10:36:44   gate load 2.75, 2.63 over 2.0: waiting
+2026-12-30 10:37:24   gate load 2.09, 1.84 over 2.0: waiting
+2026-12-30 10:38:04   gate load 1.49, 1.26: quiet
+2026-12-30 10:41:25   blocking-new_3.csv: exit 0, 140 rows, 176 s
+2026-12-30 10:41:25 pass 3/3: align
+2026-12-30 10:41:45   gate load 7.34, 6.29 over 2.0: waiting
+2026-12-30 10:42:25   gate load 4.10, 3.71 over 2.0: waiting
+2026-12-30 10:43:05   gate load 2.70, 2.36 over 2.0: waiting
+2026-12-30 10:43:45   gate load 1.89, 1.68: quiet
+2026-12-30 10:45:55   align-old_3.csv: exit 0, 180 rows, 105 s
+2026-12-30 10:46:15   gate load 6.56, 5.94 over 2.0: waiting
+2026-12-30 10:46:55   gate load 4.01, 3.56 over 2.0: waiting
+2026-12-30 10:47:35   gate load 2.57, 2.64 over 2.0: waiting
+2026-12-30 10:48:15   gate load 2.44, 2.07 over 2.0: waiting
+2026-12-30 10:48:55   gate load 1.72, 1.62: quiet
+2026-12-30 10:52:38   align-new_3.csv: exit 0, 180 rows, 198 s
+2026-12-30 10:52:38 report: results/report.md
+2026-12-30 10:52:38 RESULT: complete
