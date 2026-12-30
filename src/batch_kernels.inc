@@ -150,7 +150,15 @@ struct Vec {
     static M lt(R a, R b) { return vcltq_f64(a, b); }
     static M eq(R a, R b) { return vceqq_f64(a, b); }
     static M isnan(R a) { return vceqzq_u64(vceqq_f64(a, a)); }
-    static M either(M a, M b) { return vorrq_u64(a, b); }
+    static M either(M a, M b) {
+        M m = vorrq_u64(a, b);
+        // Hides m: before a select, AppleClang 21 turns "a or b" into "not a and not b", one more
+        // operation per vector (Uniform PDF 1.18x on M1).
+#if defined(__GNUC__) || defined(__clang__)
+        __asm__("" : "+w"(m));
+#endif
+        return m;
+    }
     static bool all(M m) { return (vgetq_lane_u64(m, 0) & vgetq_lane_u64(m, 1)) != 0; }
     static R select(M m, R yes, R no) { return vbslq_f64(m, yes, no); }
     static R floor(R a) { return vrndmq_f64(a); }
@@ -163,8 +171,15 @@ using Vec = ScalarVec;
 template <class Body>
 inline void forEach(std::size_t n, const Body& body) {
     std::size_t i = 0;
+#if defined(LIBSTATS_BATCH_KERNELS_NEON)
+    // The end is fixed first: with i + W <= n AppleClang 21 keeps a second counter, two more
+    // instructions per vector, which the cheapest kernels feel on M1.
+    for (const std::size_t end = n - n % Vec::W; i < end; i += Vec::W)
+        body(Vec{}, i);
+#else
     for (; i + Vec::W <= n; i += Vec::W)
         body(Vec{}, i);
+#endif
     for (; i < n; ++i) {
         // Hides i, so that no compiler vectorizes the tail: it is shorter than a vector, so the
         // vector loop never runs, yet clang adds one with constants under masks (M1).
