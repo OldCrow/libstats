@@ -32,7 +32,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
-Z, K, C and I; next, M. I's result calls for the short first block (F9): the user decides.
+Z, K, C and I; next, M. The short first block (F9), which only I calls for, is decided after M.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -674,9 +674,9 @@ Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
    or 16 bytes off, 36 of 72 rows cost over 1.10× (worst 1.32×); the head brings 26 to
    1.10× or less and slows none by over 3%. By the rule in the "Step 4.4 plan" that is enough
    to build it, but the head slows 28 of 72 rows by over 3% on K, 31 on C, and Exponential
-   LogPDF by 1.10–1.13× on Z. *Proposal:* wait for M; then build it for the AVX tier only,
-   or document the cost and build nothing. A build waits, like the `src/` fixes, until all
-   machines have run.
+   LogPDF by 1.10–1.13× on Z. **It stays open until M has run; nothing is
+   built before** [DECIDED, user, 2026-12-29]. *Proposal for then:* build it for the AVX tier
+   only, or document the cost and build nothing.
 2. *The six Gumbel NaN signs* of the 4.2 pair are those accepted for K and C.
    *Proposal:* accept them for I too.
 
