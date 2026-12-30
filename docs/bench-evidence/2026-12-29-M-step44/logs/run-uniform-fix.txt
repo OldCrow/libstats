@@ -1,0 +1,36 @@
+2026-12-29 21:37:04 machine M, old 1b5d45f8, new 91e91746, modes ['blocking', 'align']
+2026-12-29 21:37:38 built build-old: 0 warnings, AppleClang 21.0.0.21000503
+2026-12-29 21:38:12 built build-new: 0 warnings, AppleClang 21.0.0.21000503
+2026-12-29 21:38:12 pass 1/3: blocking
+2026-12-29 21:38:33   gate cpu 10.01, 9.80: quiet
+2026-12-29 21:39:56   blocking-old_1.csv: exit 0, 140 rows, 58 s
+2026-12-29 21:40:17   gate cpu 10.05, 19.63 over 15.0: waiting
+2026-12-29 21:40:58   gate cpu 9.50, 10.04: quiet
+2026-12-29 21:42:21   blocking-new_1.csv: exit 0, 140 rows, 58 s
+2026-12-29 21:42:21 pass 1/3: align
+2026-12-29 21:42:42   gate cpu 12.72, 12.80: quiet
+2026-12-29 21:43:37   align-old_1.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:43:57   gate cpu 9.72, 9.20: quiet
+2026-12-29 21:44:52   align-new_1.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:44:52 pass 2/3: blocking
+2026-12-29 21:45:13   gate cpu 9.66, 9.72: quiet
+2026-12-29 21:46:36   blocking-new_2.csv: exit 0, 140 rows, 58 s
+2026-12-29 21:46:57   gate cpu 9.87, 9.47: quiet
+2026-12-29 21:48:20   blocking-old_2.csv: exit 0, 140 rows, 58 s
+2026-12-29 21:48:20 pass 2/3: align
+2026-12-29 21:48:41   gate cpu 10.53, 10.71: quiet
+2026-12-29 21:49:36   align-new_2.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:49:57   gate cpu 9.70, 10.00: quiet
+2026-12-29 21:50:51   align-old_2.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:50:51 pass 3/3: blocking
+2026-12-29 21:51:12   gate cpu 11.23, 9.89: quiet
+2026-12-29 21:52:35   blocking-old_3.csv: exit 0, 140 rows, 58 s
+2026-12-29 21:52:56   gate cpu 9.70, 9.77: quiet
+2026-12-29 21:54:20   blocking-new_3.csv: exit 0, 140 rows, 59 s
+2026-12-29 21:54:20 pass 3/3: align
+2026-12-29 21:54:41   gate cpu 11.06, 10.84: quiet
+2026-12-29 21:55:36   align-old_3.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:55:56   gate cpu 10.84, 10.49: quiet
+2026-12-29 21:56:51   align-new_3.csv: exit 0, 180 rows, 30 s
+2026-12-29 21:56:52 report: results/report.md
+2026-12-29 21:56:52 RESULT: complete

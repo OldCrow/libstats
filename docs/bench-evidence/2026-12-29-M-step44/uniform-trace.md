@@ -43,3 +43,21 @@ not the cause.
 `settle`. The others do more work per element, so each should gain less; none was
 timed. The variant is a prototype: not built into the library, suite not run, and no
 other tier looked at.
+
+## The fix, `91e91746`
+
+Two changes in `src/batch_kernels.inc`, for NEON only:
+
+1. `Vec::either` hides its mask from the compiler. The `mvn` goes from the 15 kernels that
+   had it through `either`; one stays, in `linearCdfKernel`, which has no such test. Uniform
+   PDF then takes 0.91× of its time before the fix, still about 1.08× of step 4.1.
+2. `forEach` computes the end of the vector loop first. With `i + W <= n` the compiler kept a
+   second counter, two more instructions per vector, which the standalone loop above did
+   not have.
+
+`report-uniform-fix.md` (three passes, 21:38 to 21:56, one gate of 12 had to wait,
+nothing suspended) against step 4.1: Uniform PDF 1.02× at 16,384 elements, 1.01× at 4,096
+and 1.02× at 102,400 (raw cells); every other row 0.96× or less. All modes steady. No cell
+ran on an efficiency core: `core_class.py` marks 3 of 1,920, but they ran within 3% of the
+median. Bits: 0 differ, 143 of 143 tests pass. The preprocessed code of the other tiers is
+unchanged.
