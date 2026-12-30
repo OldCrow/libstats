@@ -575,7 +575,7 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 | 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
 | 2 | The ten calls with an infinite range | Z, each row timed first | next |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | **next: I**, by "F9 check on I" in PLAN.md on `fix/v3.0.0-avx-short-head` |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run, 2026-12-30: limits met, seven rows left; **next: the user decides** |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
 
@@ -593,12 +593,20 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
     16,384, Uniform PDF and HalfNormal LogPDF 0.95–0.96×; the most any row loses is 2%, at 1,024.
   - *Not covered*: kernels that run in chunks of 512 (CDFs of Gumbel, Logistic and LogNormal, among
     others) stay under the limit, so nothing changes for them.
-  - *Owed* [OPEN]: I decides, since the loss is I's (1.32×; Z's is 1.08× there): "F9 check on I", below.
+  - *I's check* [DERIVED, 2026-12-30]: **the limits are met.** Bits pass, 143 of 143 tests. Misaligned rows
+    over 1.10× fall from 37 to 7 of 72; no cell loses more than 1%. The probe's own head cures 28 in the
+    same run. The seven are all 8 bytes off: Exponential and HalfNormal LogPDF at every size
+    (1.12–1.32×, no gain; cause not investigated) and Uniform PDF at 4,096 (1.104×, from 1.28×).
+    Evidence: `docs/bench-evidence/2026-12-30-I-f9/`.
+  - *Open* [OPEN, user]: accept the head with those seven rows, or look for their cause first.
+  - *Then*: I's evidence is pushed, so Z may merge dev into this branch (dev's `PLAN.md`). A trial merge
+    conflicts in `PLAN.md` and `src/batch_kernels.inc`. I timed the head without dev's #375 to #377;
+    item 6 compares bits and repeats I's check on the whole.
   - *Merging*: `forEach` takes the output as its second argument, so the new kernel of #375 and the
     new loop of item 2 need it added; without it they do not compile.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
 
-#### F9 check on I [OPEN; I only]
+#### F9 check on I [run 2026-12-30; result under "Item 4", above]
 
 Does the head built into each pass cure I's misaligned outputs without a loss? About an hour,
 an estimate: three passes of two modes took 61 minutes on 2026-12-29, this is five of one. The key is
