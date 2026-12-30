@@ -601,21 +601,14 @@ pushed its evidence: that would change what I times. Z does it then, because it 
 - *Item 5: the signs stay* [DECIDED, user, 2026-12-30]. The input and the result are both NaN, and
   IEEE 754 gives a NaN's sign no meaning. Cause, read in the code: until 4.2 a last loop wrote
   `quiet_NaN()` over each NaN; now the arithmetic carries the NaN through, and its sign with it.
-- *`scripts/compare_sweeps.py`: count two NaNs as equal, and note a changed sign* [OPEN; to look at,
-  no library code, so not tied to the freeze]. A sign or payload can show that other code now sets
-  the NaN, as in item 5, so the note must say where. Proposal:
-  - *Still a failure*: a number on one side and a NaN on the other, and any other changed bit.
-  - *NaN input or parameter*: one line per distribution, method and column (scalar or batch), with
-    the count and the old and new bits. The NaN was passed on, so this is expected.
-  - *No NaN in the input*: list each row, first. The library made this NaN, by an explicit
-    `quiet_NaN()` or an invalid operation, and a change means that it takes another path.
-    Whether such a row should fail is to be decided.
-  - *The verdict* names the count, so a pass with notes does not read as "bit-identical".
-  - Compare on one machine only: an invalid operation gives a negative NaN on x86, a positive one on ARM.
-  - `batch_bits` hashes every NaN as one value, so it cannot report this; its 0 differ says nothing
-    about signs.
-  - Test it on the six rows of `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`, and on a planted
-    number-to-NaN change, which must fail.
+- *`scripts/compare_sweeps.py` counts two NaNs as equal* [built, 2026-12-30; no library code]. A sign or
+  payload can show that other code now sets the NaN, as in item 5, so it says where:
+  - *NaN input*: the NaN was passed on, so this is a note, not a failure: the count per distribution,
+    method and column, with the old and new bits.
+  - *No NaN in the input*: the library made the NaN and takes another path to it, so it fails.
+  - *A number against a NaN*, or any other bit, fails as before.
+  - Tested on a real sweep of Z with 13 planted cases: K's six rows pass with two notes, and every case
+    that must fail does. The `batch_bits` hashes still ignore a NaN's sign.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
 
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]

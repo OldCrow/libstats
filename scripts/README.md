@@ -53,7 +53,8 @@ These are part of the normal development workflow and are expected to be used re
 - `sweep_ab.sh` — shows that a change moves no result: builds two commits in
   worktrees outside the checkout, runs the correctness suite on the new one, and
   compares their fixed and off-grid accuracy sweeps bit for bit with
-  `compare_sweeps.py`. Linux and macOS; needs no quiet machine.
+  `compare_sweeps.py`. A NaN passed on from the input may change its sign: that is noted, not
+  failed. Linux and macOS; needs no quiet machine.
 - `probe_run.py` — builds and runs the placement probes
   (`tools/bench/probes/`) on one machine behind its quiet gate; Linux, macOS
   and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".

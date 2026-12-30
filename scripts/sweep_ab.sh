@@ -25,7 +25,8 @@
 #   --jobs N              build parallelism (default 4)
 #   --skip-tests          leave out the correctness suite on the new tree
 #
-# The last line is "RESULT: PASS" or "RESULT: FAIL"; the summary is also in <out>/summary.txt.
+# The last line is "RESULT: PASS" or "RESULT: FAIL"; the summary is also in <out>/summary.txt. A pass
+# can carry notes on NaNs whose sign changed (compare_sweeps.py); the batch hashes ignore NaN signs.
 # Exit codes: 0 pass; 1 setup or build error; 2 a test failed or a row moved.
 # =============================================================================
 set -u
