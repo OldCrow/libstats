@@ -40,6 +40,27 @@ namespace {
     corvus::erf(std::span<const double>{values, size}, std::span<double>{results, size});
 }
 
+// Elements before the first 32-byte boundary of out, on the AVX tier only; else 0
+// (batch_kernels.h, kAlignedHeadMin).
+std::size_t alignedHead([[maybe_unused]] bool align_output, [[maybe_unused]] const double* out,
+                        [[maybe_unused]] std::size_t size) noexcept {
+#ifdef LIBSTATS_HAS_AVX
+    if (align_output && size >= stats::detail::kAlignedHeadMin)
+        return (32 - reinterpret_cast<std::uintptr_t>(out) % 32) % 32 / sizeof(double);
+#endif
+    return 0;
+}
+
+// forWholeVectors, the head first.
+template <class Kernel>
+void forAlignedVectors(bool align_output, std::size_t width, const double* x, double* out,
+                       std::size_t size, const Kernel& kernel) {
+    const std::size_t head = alignedHead(align_output, out, size);
+    if (head != 0)
+        forWholeVectors(width, x, out, head, kernel);
+    forWholeVectors(width, x + head, out + head, size - head, kernel);
+}
+
 // Copies n > 0 elements into a block and repeats the last up to a multiple of width, for the
 // reason forWholeVectors gives. Returns the padded count.
 std::size_t copyPadded(const double* from, double* to, std::size_t n, std::size_t width) noexcept {
@@ -136,6 +157,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
         t.vector_pow_elementwise = vector_pow_elementwise_avx;
         t.vector_cos = vector_cos_avx;
         t.vector_sin = vector_sin_avx;
+        t.align_output = true;
     }
 #endif
 
@@ -153,6 +175,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
         t.vector_log = vector_log_avx2;
         t.vector_pow = vector_pow_avx2;
         t.vector_pow_elementwise = vector_pow_elementwise_avx2;
+        t.align_output = false;
         t.vector_cos = vector_cos_avx2;
         t.vector_sin = vector_sin_avx2;
     }
@@ -173,6 +196,7 @@ VectorOps::DispatchTable VectorOps::makeDispatchTable() noexcept {
         t.vector_log = vector_log_avx512;
         t.vector_pow = vector_pow_avx512;
         t.vector_pow_elementwise = vector_pow_elementwise_avx512;
+        t.align_output = false;
         t.vector_cos = vector_cos_avx512;
         t.vector_sin = vector_sin_avx512;
     }
@@ -202,37 +226,57 @@ double VectorOps::dot_product(const double* a, const double* b, std::size_t size
 
 void VectorOps::vector_add(const double* a, const double* b, double* result,
                            std::size_t size) noexcept {
-    getDispatchTable().vector_add(a, b, result, size);
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, result, size);
+    if (head != 0)
+        table.vector_add(a, b, result, head);
+    table.vector_add(a + head, b + head, result + head, size - head);
 }
 
 void VectorOps::vector_subtract(const double* a, const double* b, double* result,
                                 std::size_t size) noexcept {
-    getDispatchTable().vector_subtract(a, b, result, size);
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, result, size);
+    if (head != 0)
+        table.vector_subtract(a, b, result, head);
+    table.vector_subtract(a + head, b + head, result + head, size - head);
 }
 
 void VectorOps::vector_multiply(const double* a, const double* b, double* result,
                                 std::size_t size) noexcept {
-    getDispatchTable().vector_multiply(a, b, result, size);
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, result, size);
+    if (head != 0)
+        table.vector_multiply(a, b, result, head);
+    table.vector_multiply(a + head, b + head, result + head, size - head);
 }
 
 void VectorOps::scalar_multiply(const double* a, double scalar, double* result,
                                 std::size_t size) noexcept {
-    getDispatchTable().scalar_multiply(a, scalar, result, size);
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, result, size);
+    if (head != 0)
+        table.scalar_multiply(a, scalar, result, head);
+    table.scalar_multiply(a + head, scalar, result + head, size - head);
 }
 
 void VectorOps::scalar_add(const double* a, double scalar, double* result,
                            std::size_t size) noexcept {
-    getDispatchTable().scalar_add(a, scalar, result, size);
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, result, size);
+    if (head != 0)
+        table.scalar_add(a, scalar, result, head);
+    table.scalar_add(a + head, scalar, result + head, size - head);
 }
 
 void VectorOps::vector_exp(const double* values, double* results, std::size_t size) noexcept {
     const DispatchTable& table = getDispatchTable();
-    forWholeVectors(table.width, values, results, size, table.vector_exp);
+    forAlignedVectors(table.align_output, table.width, values, results, size, table.vector_exp);
 }
 
 void VectorOps::vector_log(const double* values, double* results, std::size_t size) noexcept {
     const DispatchTable& table = getDispatchTable();
-    forWholeVectors(table.width, values, results, size, table.vector_log);
+    forAlignedVectors(table.align_output, table.width, values, results, size, table.vector_log);
 }
 
 // log1p(x) = log(u) − ((u − 1) − x)/u, u = 1 + x: u − 1 is exact for u in [½, 2], and the
@@ -309,18 +353,22 @@ void VectorOps::vector_erf(const double* values, double* results, std::size_t si
     const DispatchTable& table = getDispatchTable();
     forWholeVectors(table.width, values, results, size, table.vector_erf);
 #else
-    getDispatchTable().vector_erf(values, results, size);  // corvus: one result at any place
+    const DispatchTable& table = getDispatchTable();
+    const std::size_t head = alignedHead(table.align_output, results, size);
+    if (head != 0)
+        table.vector_erf(values, results, head);
+    table.vector_erf(values + head, results + head, size - head);  // corvus: any place, one result
 #endif
 }
 
 void VectorOps::vector_cos(const double* values, double* results, std::size_t size) noexcept {
     const DispatchTable& table = getDispatchTable();
-    forWholeVectors(table.width, values, results, size, table.vector_cos);
+    forAlignedVectors(table.align_output, table.width, values, results, size, table.vector_cos);
 }
 
 void VectorOps::vector_sin(const double* values, double* results, std::size_t size) noexcept {
     const DispatchTable& table = getDispatchTable();
-    forWholeVectors(table.width, values, results, size, table.vector_sin);
+    forAlignedVectors(table.align_output, table.width, values, results, size, table.vector_sin);
 }
 
 //========== Runtime Information Functions ==========

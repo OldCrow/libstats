@@ -735,6 +735,7 @@ class VectorOps {
     // tail does not give the vector code's bits.
     struct DispatchTable {
         std::size_t width;  // doubles per vector
+        bool align_output;  // start each pass with a short head, so that its output is aligned
         double (*dot_product)(const double*, const double*, std::size_t) noexcept;
         void (*vector_add)(const double*, const double*, double*, std::size_t) noexcept;
         void (*vector_subtract)(const double*, const double*, double*, std::size_t) noexcept;

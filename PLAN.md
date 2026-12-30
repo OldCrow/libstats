@@ -575,18 +575,29 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 | 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
 | 2 | The ten calls with an infinite range | Z, each row timed first | next |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | after 2 |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | prototype, `fix/v3.0.0-avx-short-head`; I times it |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
   36,137 jumps on a boundary (2.5%), against 17.8% in `build-layout-off`.
-- *Item 4, where the head goes* [OPEN; proposal]: inside each pass, in `forEach` and in
-  `VectorOps`, not round the public call. Every pass writes `results`, or a stack block that is
-  aligned already, and 4.3 made an element's bits independent of its position. So no call site
-  changes (68 otherwise), and PARALLEL's slices get it too. The probe timed the head round
-  the whole call, so I must time this form.
+- *Item 4* [DERIVED, Z capped at AVX, clang-cl, 2026-12-30; a desk run, so indicative]. The head goes
+  inside each pass, in `forEach` and in `VectorOps`, not round the public call: up to three
+  elements, then the output is aligned. No call site changes, and PARALLEL's slices get it too.
+  - *Bits*: 17,169 batch hashes, 0 differ; 147 of 147 tests pass. SSE2, AVX2 and AVX-512 compile to the
+    same code. `test_batch_agreement` now moves the output of long batches; it fails with a
+    head that takes the scalar tail.
+  - *From 1,024 elements a pass* (`kAlignedHeadMin`). At 64 a head cost up to 1.30×, at 256 1.08×.
+  - *Output off a boundary, against dev*, 12 rows: Gaussian and Laplace LogPDF 0.93–0.94× at 4,096 and
+    16,384, Uniform PDF and HalfNormal LogPDF 0.95–0.96×; the most any row loses is 2%, at 1,024.
+  - *Not covered*: kernels that run in chunks of 512 (CDFs of Gumbel, Logistic and LogNormal, among
+    others) stay under the limit, so nothing changes for them.
+  - *Owed* [OPEN]: I decides, by the limits of the "4.4 check runbook", since the loss is I's (1.32×; Z's is 1.08× there).
+    Its break-even may lie lower than 1,024. On I, once the branch is pushed:
+    `python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --passes 5 --out ~/libstats-f9`
+  - *Merging*: `forEach` takes the output as its second argument, so the new kernel of #375 and the
+    new loop of item 2 need it added; without it they do not compile.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
 
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]

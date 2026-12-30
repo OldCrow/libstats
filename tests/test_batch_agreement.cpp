@@ -2,8 +2,9 @@
 //
 // An element of a batch gets the same bits whatever the batch's length, its position in it and the
 // strategy (AUTO, VECTORIZED or PARALLEL). Every distribution and operation: batches of 1 to 33
-// elements at many offsets, and one long PARALLEL batch, against one long VECTORIZED batch.
-// FORCE_SCALAR and MINIMIZE_LATENCY call the scalar method and may differ in the last bits.
+// elements at many offsets, one long PARALLEL batch, and long batches whose output starts at each
+// place in a vector (the AVX tier begins those with a short head), against one long VECTORIZED
+// batch. FORCE_SCALAR and MINIMIZE_LATENCY call the scalar method and may differ in the last bits.
 //
 // A failure means that an element's path depends on its neighbours: a tail that calls libm where
 // the vectors do not, a minimum size, or a test over a block that sends all of it down another
@@ -92,6 +93,17 @@ void compare(const std::string& name, const D& d, const std::vector<double>& x) 
             parallel.check(want[i], got[i], x[i], x.size(), i);
         EXPECT_EQ(parallel.differ, 0U)
             << name << ' ' << kOps[op] << " PARALLEL, " << parallel.first;
+
+        std::vector<double> shifted(x.size() + 4);
+        Tally moved;
+        for (std::size_t shift = 0; shift < 4; ++shift) {
+            const auto out = std::span<double>(shifted).subspan(shift, x.size());
+            call(d, op, Strategy::FORCE_VECTORIZED, x, out);
+            for (std::size_t i = 0; i < x.size(); ++i)
+                moved.check(want[i], out[i], x[i], x.size(), i);
+        }
+        EXPECT_EQ(moved.differ, 0U)
+            << name << ' ' << kOps[op] << " with the output moved, " << moved.first;
 
         for (const auto& [strategy, label] : {std::pair{Strategy::AUTO, "AUTO"},
                                               std::pair{Strategy::FORCE_VECTORIZED, "VECTORIZED"},

@@ -167,10 +167,24 @@ struct Vec {
 using Vec = ScalarVec;
 #endif
 
-// Calls body(tag, i) for each vector of Vec::W elements, then for each element left over.
+// Calls body(tag, i) for each vector of Vec::W elements, then for each element left over. r is the
+// output the body stores to.
 template <class Body>
-inline void forEach(std::size_t n, const Body& body) {
+inline void forEach(std::size_t n, [[maybe_unused]] const double* r, const Body& body) {
     std::size_t i = 0;
+#if defined(LIBSTATS_BATCH_KERNELS_AVX) && !defined(LIBSTATS_BATCH_KERNELS_FMA)
+    // AVX tier only: single elements up to a 32-byte boundary of r, so that no store straddles one
+    // (batch_kernels.h, kAlignedHeadMin).
+    if (n >= kAlignedHeadMin) {
+        const std::size_t head = (32 - reinterpret_cast<std::uintptr_t>(r) % 32) % 32 / 8;
+        for (; i < head; ++i) {
+    #if defined(__GNUC__) || defined(__clang__)
+            __asm__("" : "+r"(i));  // as in the tail below
+    #endif
+            body(ScalarVec{}, i);
+        }
+    }
+#endif
 #if defined(LIBSTATS_BATCH_KERNELS_NEON)
     // The end is fixed first: with i + W <= n AppleClang 21 keeps a second counter, two more
     // instructions per vector, which the cheapest kernels feel on M1.
@@ -196,7 +210,7 @@ inline typename V::R settle(typename V::R x, typename V::R r, const SupportRange
 }
 
 void constantKernel(const double* x, double* r, std::size_t n, double in, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         V::store(r + i, V::select(V::isnan(v), v, settle<V>(v, V::set(in), s)));
     });
@@ -204,7 +218,7 @@ void constantKernel(const double* x, double* r, std::size_t n, double in, Suppor
 
 void linearCdfKernel(const double* x, double* r, std::size_t n, double origin, double width,
                      double lo, double hi, double above) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         auto q = V::div(V::sub(v, V::set(origin)), V::set(width));
         q = V::select(V::lt(v, V::set(lo)), V::set(0.0), q);
@@ -214,7 +228,7 @@ void linearCdfKernel(const double* x, double* r, std::size_t n, double origin, d
 
 void discreteCdfKernel(const double* x, double* r, std::size_t n, double lo, double hi,
                        double inv_range, double above) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto below = V::lt(v, V::set(lo));
         const auto inside = V::lt(v, V::set(hi));  // or below
@@ -227,14 +241,14 @@ void discreteCdfKernel(const double* x, double* r, std::size_t n, double lo, dou
 }
 
 void settleKernel(const double* y, const double* x, double* r, std::size_t n, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         V::store(r + i, settle<V>(V::load(x + i), V::load(y + i), s));
     });
 }
 
 void settleEndsKernel(const double* y, const double* x, double* r, std::size_t n, double at_lo,
                       double at_hi, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         auto q = settle<V>(v, V::load(y + i), s);
         q = V::select(V::eq(v, V::set(s.lo)), V::set(at_lo), q);
@@ -244,7 +258,7 @@ void settleEndsKernel(const double* y, const double* x, double* r, std::size_t n
 
 void affineKernel(const double* y, const double* x, double* r, std::size_t n, double c, double k,
                   SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto q = V::add(V::mul(V::load(y + i), V::set(c)), V::set(k));
         V::store(r + i, settle<V>(v, q, s));
@@ -253,7 +267,7 @@ void affineKernel(const double* y, const double* x, double* r, std::size_t n, do
 
 void shiftScaleKernel(const double* y, const double* x, double* r, std::size_t n, double shift,
                       double c, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto q = V::mul(V::add(V::load(y + i), V::set(shift)), V::set(c));
         V::store(r + i, settle<V>(v, q, s));
@@ -262,7 +276,7 @@ void shiftScaleKernel(const double* y, const double* x, double* r, std::size_t n
 
 void shiftDivideKernel(const double* x, double* r, std::size_t n, double shift, double d,
                        SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         V::store(r + i, settle<V>(v, V::div(V::add(v, V::set(shift)), V::set(d)), s));
     });
@@ -270,7 +284,7 @@ void shiftDivideKernel(const double* x, double* r, std::size_t n, double shift, 
 
 void squareAffineKernel(const double* y, const double* x, double* r, std::size_t n, double c,
                         double k, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto w = V::load(y + i);
         const auto q = V::add(V::mul(V::mul(w, w), V::set(c)), V::set(k));
@@ -280,14 +294,14 @@ void squareAffineKernel(const double* y, const double* x, double* r, std::size_t
 
 void shiftSquareAffineKernel(const double* x, double* r, std::size_t n, double shift, double c,
                              double k) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto z = V::add(V::load(x + i), V::set(shift));
         V::store(r + i, V::add(V::mul(V::mul(z, z), V::set(c)), V::set(k)));
     });
 }
 
 void scaleSquareKernel(const double* x, double* r, std::size_t n, double c, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         V::store(r + i, settle<V>(v, V::mul(V::mul(v, V::set(c)), v), s));
     });
@@ -295,7 +309,7 @@ void scaleSquareKernel(const double* x, double* r, std::size_t n, double c, Supp
 
 void weightedSumKernel(const double* p, const double* q, double* r, std::size_t n, double a,
                        double b, double k) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto t = V::add(V::mul(V::load(p + i), V::set(a)), V::mul(V::load(q + i), V::set(b)));
         V::store(r + i, V::add(t, V::set(k)));
     });
@@ -303,7 +317,7 @@ void weightedSumKernel(const double* p, const double* q, double* r, std::size_t 
 
 void standardSquareKernel(const double* x, double* r, std::size_t n, double mu, double sigma,
                           double c, double k, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto z = V::div(V::sub(v, V::set(mu)), V::set(sigma));
         const auto q = V::add(V::mul(V::mul(z, z), V::set(c)), V::set(k));
@@ -312,7 +326,7 @@ void standardSquareKernel(const double* x, double* r, std::size_t n, double mu, 
 }
 
 void absAffineKernel(const double* x, double* r, std::size_t n, double shift, double c, double k) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto a = V::abs(V::add(V::load(x + i), V::set(shift)));
         V::store(r + i, V::add(V::mul(a, V::set(c)), V::set(k)));
     });
@@ -320,7 +334,7 @@ void absAffineKernel(const double* x, double* r, std::size_t n, double shift, do
 
 void logPlusSquareKernel(const double* lx, const double* x, double* r, std::size_t n, double c,
                          double k, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto q = V::add(V::load(lx + i), V::mul(V::mul(v, v), V::set(c)));
         V::store(r + i, settle<V>(v, V::add(q, V::set(k)), s));
@@ -329,7 +343,7 @@ void logPlusSquareKernel(const double* lx, const double* x, double* r, std::size
 
 void lognormalLogDensityKernel(const double* lx, const double* x, double* r, std::size_t n,
                                double shift, double c, double k, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto l = V::load(lx + i);
         const auto z = V::add(l, V::set(shift));
         const auto q = V::sub(V::mul(V::mul(z, z), V::set(c)), l);
@@ -339,7 +353,7 @@ void lognormalLogDensityKernel(const double* lx, const double* x, double* r, std
 
 void weibullLogDensityKernel(const double* e, const double* lx, const double* x, double* r,
                              std::size_t n, double c, double k, double at_zero, SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         auto q = V::add(V::sub(V::mul(V::load(lx + i), V::set(c)), V::load(e + i)), V::set(k));
         q = settle<V>(v, q, s);
@@ -349,7 +363,7 @@ void weibullLogDensityKernel(const double* e, const double* lx, const double* x,
 
 void gumbelLogDensityKernel(const double* e, const double* z, double* r, std::size_t n, double k,
                             SupportRange s) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto t = V::load(z + i);
         const auto q = V::sub(V::mul(V::load(e + i), V::set(-1.0)), t);
         V::store(r + i, settle<V>(t, V::add(q, V::set(k)), s));
@@ -357,7 +371,7 @@ void gumbelLogDensityKernel(const double* e, const double* z, double* r, std::si
 }
 
 void logisticCdfKernel(const double* e, const double* z, double* r, std::size_t n) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(e + i);
         const auto one = V::set(1.0);
         const auto top = V::select(V::lt(V::load(z + i), V::set(0.0)), v, one);
@@ -368,7 +382,7 @@ void logisticCdfKernel(const double* e, const double* z, double* r, std::size_t 
 bool cauchyDensityKernel(const double* x, double* r, std::size_t n, double location,
                          double inv_scale, double c) {
     bool ordinary = true;
-    forEach(n, [=, &ordinary]<class V>(V, std::size_t i) {
+    forEach(n, r, [=, &ordinary]<class V>(V, std::size_t i) {
         const auto z = V::mul(V::sub(V::load(x + i), V::set(location)), V::set(inv_scale));
         ordinary &= V::all(V::lt(V::abs(z), V::set(1e150)));
         V::store(r + i, V::div(V::set(c), V::add(V::set(1.0), V::mul(z, z))));
@@ -378,7 +392,7 @@ bool cauchyDensityKernel(const double* x, double* r, std::size_t n, double locat
 
 void logLinearKernel(const double* lx, const double* x, double* r, std::size_t n, double c,
                      double k, double d) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto q = V::add(V::mul(V::load(lx + i), V::set(c)), V::set(k));
         V::store(r + i, V::add(q, V::mul(V::load(x + i), V::set(d))));
     });
@@ -413,7 +427,7 @@ constexpr double kLog1pmxSeriesLimit = 0.5;  // LOG1PMX_SERIES_LIMIT (math_utils
 
 bool gammaSeriesKernel(const double* x, double* r, std::size_t n, double alpha, double beta) {
     bool in_range = true;
-    forEach(n, [=, &in_range]<class V>(V, std::size_t i) {
+    forEach(n, r, [=, &in_range]<class V>(V, std::size_t i) {
         const auto y = V::mul(V::set(beta), V::load(x + i));
         const auto t = V::div(V::sub(y, V::set(alpha)), V::set(alpha));
         in_range &= V::all(V::lt(V::abs(t), V::set(kLog1pmxSeriesLimit)));
@@ -434,7 +448,7 @@ void gammaFinishKernel(const double* series, const double* lx, const double* x, 
                        std::size_t n, double alpha, double beta, double k) {
     constexpr double kMin = std::numeric_limits<double>::min();
     constexpr double kMax = std::numeric_limits<double>::max();
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto a = V::set(alpha);
         const auto l = V::sub(V::add(V::mul(a, V::load(series + i)), V::set(k)), V::load(lx + i));
@@ -455,7 +469,7 @@ void gammaFinishKernel(const double* series, const double* lx, const double* x, 
 bool betaSeriesKernel(const double* x, double* r, std::size_t n, double a, double b, double x0,
                       double y0) {
     bool in_range = true;
-    forEach(n, [=, &in_range]<class V>(V, std::size_t i) {
+    forEach(n, r, [=, &in_range]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto limit = V::set(kLog1pmxSeriesLimit);
         const auto u = V::div(V::sub(v, V::set(x0)), V::set(x0));
@@ -470,7 +484,7 @@ bool betaSeriesKernel(const double* x, double* r, std::size_t n, double a, doubl
 
 void betaFarKernel(const double* x, const double* lu, const double* lv, double* r, std::size_t n,
                    double a, double b, double x0, double y0) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto u = V::div(V::sub(v, V::set(x0)), V::set(x0));
         const auto w = V::div(V::sub(V::set(x0), v), V::set(y0));
@@ -481,7 +495,7 @@ void betaFarKernel(const double* x, const double* lu, const double* lv, double* 
 
 void betaFinishKernel(const double* series, const double* lx, const double* l1mx, double* r,
                       std::size_t n, double k) {
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto q = V::sub(V::add(V::load(series + i), V::set(k)), V::load(lx + i));
         V::store(r + i, V::sub(q, V::load(l1mx + i)));
     });
@@ -498,7 +512,7 @@ inline bool allOrdinary(typename V::R x) {
 bool log1pFinishKernel(const double* lu, const double* u, const double* x, double* r,
                        std::size_t n) {
     bool ordinary = true;
-    forEach(n, [=, &ordinary]<class V>(V, std::size_t i) {
+    forEach(n, r, [=, &ordinary]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto w = V::load(u + i);
         ordinary &= allOrdinary<V>(v) && V::all(V::lt(V::set(-1.0), v));
@@ -510,7 +524,7 @@ bool log1pFinishKernel(const double* lu, const double* u, const double* x, doubl
 
 bool expm1FinishKernel(const double* e, const double* x, double* r, std::size_t n, double one) {
     bool ordinary = true;
-    forEach(n, [=, &ordinary]<class V>(V, std::size_t i) {
+    forEach(n, r, [=, &ordinary]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         ordinary &= allOrdinary<V>(v);
         auto p = V::set(1.0 / 20922789888000.0);  // 1/16!, then 1/15! down to 1/1!
@@ -539,7 +553,7 @@ bool expm1FinishKernel(const double* e, const double* x, double* r, std::size_t 
 void addReciprocalCorrectionKernel(const double* y, const double* inv_x, const double* x, double* r,
                                    std::size_t n, double alpha, double beta) {
     const bool stirling = alpha >= 8.0;  // STIRLING_GAMMA_DENSITY_SHAPE (math_utils.h)
-    forEach(n, [=]<class V>(V, std::size_t i) {
+    forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto inv = V::load(inv_x + i);
         const auto one = V::set(1.0);
