@@ -12,6 +12,7 @@ Claude desktop app closed. 0 compiler warnings, self-tests passed, every gate
 | `f9-compare.txt` | the runbook's comparison of the two builds: **the result** |
 | `report.md`, `machine.json`, the CSVs, `logs/` | `step44_run.py --only align --passes 5` |
 | `bits.txt` | `sweep_ab.sh`, AVX |
+| `double_load.cpp`, `double_load.txt` | the desk test of the cause, below |
 
 **Do not read the verdict in `report.md`.** Its "does not meet its limits" is about
 the probe's own head added on top of the built-in one, which has nothing left to
@@ -49,8 +50,19 @@ the aligned output of the same build, medians of five passes:
 Uniform PDF misses by 0.004 after most of its cost is gone. Exponential and
 HalfNormal LogPDF gain next to nothing 8 bytes off, as with the probe's head on
 2026-12-29; 16 bytes off they are cured. The cost stays at 102,400 elements, so
-it is not the price of up to three single elements. Its cause is not
-investigated.
+it is not the price of up to three single elements.
+
+**Accepted with these seven rows** [user, 2026-12-30].
+
+**Likely cause of the first six: the kernel loads `x` twice.** Exponential and
+HalfNormal LogPDF pass `values` as both `y` and `x` to `affine` and
+`square_affine`, and the compiler cannot merge the loads. Aligning the output
+leaves the input 8 bytes off, and each of its loads pays for that. Why 8 bytes cost
+more than 16 is not explained: loads cross cache lines equally often in both.
+`double_load.cpp` copies the two loops outside the library (`double_load.txt`; a
+desk run with Claude open, so indicative). Two loads give the library's numbers,
+1.30–1.32×, 1.23–1.24× and 1.13–1.15×; one load gives 1.06–1.11×, and takes 3–10%
+less time with the output aligned.
 
 **Not answered:** whether the minimum of 1,024 elements, set on Z, is right here.
 The probe starts at 4,096.

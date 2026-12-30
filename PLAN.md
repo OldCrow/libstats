@@ -575,7 +575,7 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 | 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
 | 2 | The ten calls with an infinite range | Z, each row timed first | next |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run, 2026-12-30: limits met, seven rows left; **next: the user decides** |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run, 2026-12-30: limits met, **accepted** [user, 2026-12-30]; next: Z merges dev into the branch |
 | 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
 
@@ -596,9 +596,18 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
   - *I's check* [DERIVED, 2026-12-30]: **the limits are met.** Bits pass, 143 of 143 tests. Misaligned rows
     over 1.10× fall from 37 to 7 of 72; no cell loses more than 1%. The probe's own head cures 28 in the
     same run. The seven are all 8 bytes off: Exponential and HalfNormal LogPDF at every size
-    (1.12–1.32×, no gain; cause not investigated) and Uniform PDF at 4,096 (1.104×, from 1.28×).
+    (1.12–1.32×, no gain) and Uniform PDF at 4,096 (1.104×, from 1.28×).
     Evidence: `docs/bench-evidence/2026-12-30-I-f9/`.
-  - *Open* [OPEN, user]: accept the head with those seven rows, or look for their cause first.
+  - **Accepted with those seven rows** [DECIDED, user, 2026-12-30].
+  - *Is an investigation of the six LogPDF rows due later?* [DERIVED, desk test on I, so indicative] **No: the likely
+    cause is found.** Both pass `values` as `y` and as `x`, so the kernel loads it twice, and with the
+    output aligned each load is 8 bytes off. A copy of the loops gives the library's costs with two loads and 1.06–1.11×
+    with one (`double_load.cpp` in the evidence). Few callers meet it: input and output must
+    sit 8 bytes apart modulo 16, which whole `std::vector`s and PARALLEL's slices of them do not.
+  - *A small fix instead* [OPEN, user: whether and when]: one load where `y == x`, in `affine` and
+    `square_affine`. Five calls: Exponential PDF, LogPDF, CDF; HalfNormal PDF, LogPDF. The desk test also
+    gains 3–10% with aligned output, which every caller would get. Bits should not move. Other tiers are
+    not tested. Before item 6 it shares that visit; after it, the machines compare bits again.
   - *Then*: I's evidence is pushed, so Z may merge dev into this branch (dev's `PLAN.md`). A trial merge
     conflicts in `PLAN.md` and `src/batch_kernels.inc`. I timed the head without dev's #375 to #377;
     item 6 compares bits and repeats I's check on the whole.

@@ -1,0 +1,12 @@
+  4096 Exp two loads    aligned 0.429 ns  8 off 1.30x (0.559)  16 off 1.07x
+  4096 Exp one load     aligned 0.386 ns  8 off 1.10x (0.426)  16 off 1.02x
+  4096 HalfN two loads  aligned 0.434 ns  8 off 1.32x (0.572)  16 off 1.09x
+  4096 HalfN one load   aligned 0.420 ns  8 off 1.11x (0.469)  16 off 1.02x
+ 16384 Exp two loads    aligned 0.502 ns  8 off 1.23x (0.617)  16 off 1.06x
+ 16384 Exp one load     aligned 0.461 ns  8 off 1.09x (0.502)  16 off 1.03x
+ 16384 HalfN two loads  aligned 0.508 ns  8 off 1.24x (0.629)  16 off 1.08x
+ 16384 HalfN one load   aligned 0.486 ns  8 off 1.10x (0.533)  16 off 1.02x
+102400 Exp two loads    aligned 0.621 ns  8 off 1.13x (0.701)  16 off 1.04x
+102400 Exp one load     aligned 0.589 ns  8 off 1.06x (0.624)  16 off 1.02x
+102400 HalfN two loads  aligned 0.628 ns  8 off 1.15x (0.720)  16 off 1.04x
+102400 HalfN one load   aligned 0.607 ns  8 off 1.07x (0.647)  16 off 1.02x
