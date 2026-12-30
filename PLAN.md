@@ -584,8 +584,8 @@ but not during a run.
 
    Each must end in `RESULT: PASS`. A moved row or a failed test is a finding: stop.
    On K the first pair ends in `FAIL`: 6 Gumbel batch PDF and LogPDF rows of a NaN
-   changed the NaN's sign, nothing else. Accepted for K and C [user, 2026-12-29]; the same six
-   may move on I and M: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
+   changed the NaN's sign, nothing else. Accepted for K, C and I [user, 2026-12-29]; the same six
+   may move on M: `docs/bench-evidence/2026-12-29-K-step44/bits-42.txt`.
    After an interruption, run the same line again: it reuses its builds.
    (Step 4.3 changed results on purpose, so no pair may span it.)
 4. **Smoke** the timing: two builds, then under a minute. Expect 0 warnings and
@@ -659,7 +659,7 @@ but not during a run.
 | Z | 2026-12-28 | `191386bc` | 0 differ (before the merge) | limit met, 1.01× | 1.01×: no | Uniform PDF and HalfNormal LogPDF cured, Exponential and HalfNormal LogPDF hurt: no | – | – |
 | K | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.01× | 1.07×: no | none to cure, 28 of 72 rows hurt: no | limit met, 1.015× | limit met: longest spell 35 ms, aligned buffers ¶ |
 | C | 2026-12-29 | `3ed57937` | 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.04× | 1.27× at 512,000 (Pareto LogPDF); 1.04× at 102,400 | none over 1.10×, 31 of 72 hurt: no | **not met**: Student-t LogPDF 1.10× at 1,024, 1.08× at 4,096 | 347 ms: can fill 0.25 s |
-| I | 2026-12-29 | `9eb7968c` | the same 6 rows differ, NaN sign only, acceptance [OPEN]; 0 differ | limit met, 1.00× | 1.08×: no | **26 of 36 rows cured, none hurt: build it** | limit met, 1.00× | limit met: longest spell 76 ms |
+| I | 2026-12-29 | `9eb7968c` | the same 6 rows differ, NaN sign only, accepted; 0 differ | limit met, 1.00× | 1.08×: no | **26 of 36 rows cured, none hurt: build it** | limit met, 1.00× | limit met: longest spell 76 ms |
 
 ¶ K's `align` and `blocking` were repeated: unsteady in the run (up to 94% and 22%)
 and again in the repeat (73% and 37%), because the clock pin stood down in some
@@ -668,7 +668,7 @@ the output 8 or 16 bytes off ran up to 3.7× slow for their whole 0.12 s; none w
 aligned output did. Step 5 aligns its outputs, so it should not be exposed [DERIVED].
 Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
 
-**I's run leaves two points for the user** [OPEN, 2026-12-29]; evidence:
+**I's run leaves two points, both decided** [user, 2026-12-29]; evidence:
 `docs/bench-evidence/2026-12-29-I-step44/`.
 1. *F9, the short first block, meets its limits on I*, in both timing runs: with the output 8
    or 16 bytes off, 36 of 72 rows cost over 1.10× (worst 1.32×); the head brings 26 to
@@ -677,8 +677,9 @@ Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
    LogPDF by 1.10–1.13× on Z. **It stays open until M has run; nothing is
    built before** [DECIDED, user, 2026-12-29]. *Proposal for then:* build it for the AVX tier
    only, or document the cost and build nothing.
-2. *The six Gumbel NaN signs* of the 4.2 pair are those accepted for K and C.
-   *Proposal:* accept them for I too.
+2. *The six Gumbel NaN signs* of the 4.2 pair are those of K and C.
+   **Accepted for I too; any fix waits, as there, until all machines have run and `src/` is
+   unfrozen** [DECIDED, user, 2026-12-29].
 
 Student-t LogPDF does not show C's loss here: 0.90–0.96× of its 4.1 time.
 

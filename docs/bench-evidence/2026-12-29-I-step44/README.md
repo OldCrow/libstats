@@ -15,8 +15,9 @@ settled, the clock pin never stood down. Runbook and limits: `PLAN.md`,
 
 **Bits.** Step 4.4 passes: no row and no batch hash differs, 143 of 143 tests
 pass. Step 4.2 ends in `RESULT: FAIL`: the same 6 of 26,884 rows as on K and C,
-Gumbel PDF and LogPDF of a NaN, in the NaN's sign only. The off-grid rows and
-the 17,169 hashes are the same.
+Gumbel PDF and LogPDF of a NaN, in the NaN's sign only. Accepted
+[user, 2026-12-29], as on K and C. The off-grid rows and the 17,169 hashes are
+the same.
 
 **New against old: the limit is met.** The worst median is 1.00×. Gaussian
 LogPDF takes 0.31–0.38 of its old time, Gaussian PDF 0.86–0.94, Student-t
