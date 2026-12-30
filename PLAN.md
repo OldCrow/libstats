@@ -32,8 +32,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
-all five machines. Next: the user decides the short first block (F9), which only I calls for,
-then the deferred `src/` fixes.
+all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
+for the AVX tier only.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -544,7 +544,7 @@ F9 with its own mode, `align`, in place of `alias`, and the 32 spacings with `sp
 in place of `pages`. Next: item 4.
 Gaussian LogPDF's dispatch cost is stale until step 5.
 
-### 4.4 check runbook [all five machines have run, 2026-12-29; F9 OPEN]
+### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]
 
 One visit per machine, Z first, then K, I and M in any order; C is optional. It
 shows what step 4.4 gained, catches a loss before `src/` is frozen, and decides
@@ -677,9 +677,10 @@ Evidence: `docs/bench-evidence/2026-12-29-K-step44/`.
    1.10× or less and slows none by over 3%. By the rule in the "Step 4.4 plan" that is enough
    to build it, but the head slows 28 of 72 rows by over 3% on K, 31 on C, and Exponential
    LogPDF by 1.10–1.13× on Z. **It stayed open until M had run** [DECIDED, user,
-   2026-12-29]. M has: no row over 1.10×, so none to cure, and 1 of 72 hurt. **Now the
-   user decides** [OPEN]. *Proposal:* build it for the AVX tier
-   only, or document the cost and build nothing.
+   2026-12-29]. M has: no row over 1.10×, so none to cure, and 1 of 72 hurt.
+   **Build it for the AVX tier only, with the `src/` fixes; the other tiers keep their
+   code** [DECIDED, user, 2026-12-29]. By item 4 of the "Step 4.4 plan", I then checks
+   again.
 2. *The six Gumbel NaN signs* of the 4.2 pair are those of K and C.
    **Accepted for I too; any fix waits, as there, until all machines have run and `src/` is
    unfrozen** [DECIDED, user, 2026-12-29].
