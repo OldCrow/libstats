@@ -107,7 +107,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
    L2b, costs, the work figure, the AUTO check, and the #156 regression check. I
    smokes the spinner placement (`c06938a`) first; it has not run there. K
    varies the environment size between runs (corvus #120). K's slow-cell test
-   ("4.4 check runbook") must have been read first.
+   ("4.4 check runbook") must have been read first, and the correctness part of the
+   test audit (step 6) must be done.
 6. **Release:** apply the costs and work figures, then "After the legs", steps 5 and 6.
    **Audit every test first** [DECIDED, user, 2026-12-29]: does it test what it claims, and
    does its result depend only on that? A test that proves nothing is fixed or removed. The case that
@@ -125,9 +126,9 @@ What follows from the probes' rows is decided in "What the probes decide", below
    - *Run* the correctness suite repeated, in random order and on a loaded machine.
    - *Report* as an audit: findings by severity, file and line, and for each test keep, fix, merge or
      remove. The user approves removals.
-   - *When* [OPEN]: the timing part after the freeze, with no sitting running. The correctness part
-     may find library defects, and a fix in `src/` after the freeze voids the sittings: proposed
-     before the freeze.
+   - *When* [DECIDED, user, 2026-12-29]: the correctness part before the freeze (step 5), after the
+     deferred `src/` fixes, because it may find library defects and a fix in `src/` after the freeze
+     voids the sittings. The timing part after the freeze, with no sitting running.
 
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
