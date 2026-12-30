@@ -1,0 +1,12 @@
+host Darwin x86_64, 2026-12-30 08:41, old 17ecdbb2, new HEAD, expected tier AVX2
+old: fetched corvus v1.3.0, 0 compiler warnings, AppleClang 21.0.0.21000101
+new: fetched corvus v1.3.0, 0 compiler warnings, AppleClang 21.0.0.21000101
+tests (new): 100% tests passed, 0 tests failed out of 143
+SAME fixed.csv: 26884 rows bit-identical, sha256 00f13a604116
+  # commit=17ecdbb2  isa=AVX2  date=2026-12-30
+  # commit=c40797de  isa=AVX2  date=2026-12-30
+SAME offgrid.csv: 11398 rows bit-identical, sha256 9adbdd25fffa
+  # commit=17ecdbb2  isa=AVX2  date=2026-12-30  mode=offgrid  seed=213  instances=5
+  # commit=c40797de  isa=AVX2  date=2026-12-30  mode=offgrid  seed=213  instances=5
+batch bits: 17169 hashes, 0 differ
+RESULT: PASS

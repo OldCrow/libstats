@@ -735,6 +735,8 @@ std::istream& operator>>(std::istream& is, StudentTDistribution& dist) {
 //   Step 4: results = log(1 + x²/ν)         (vector_log)
 //   Step 5: results = −(ν+1)/2 · log(...)   (scalar_multiply by neg_half_nu_plus_one)
 //   Step 6: results += log_norm_const        (scalar_add)
+//   Steps 1–3 are one pass and steps 5–6 another. If x²/ν may have overflowed, a last loop finds
+//   those elements and redoes them (#159).
 //
 // PDF: steps 1–6 then vector_exp.
 //
@@ -745,6 +747,24 @@ std::istream& operator>>(std::istream& is, StudentTDistribution& dist) {
 //   section 18). PDF and LogPDF use a fixed 6-step pipeline and achieve
 //   4–8x SIMD speedup; this CDF path is scalar for the same reason.
 //==============================================================================
+
+namespace {
+// results = log_norm_const − (ν+1)/2 · log(1 + x²/ν). Returns whether x²/ν may have overflowed
+// somewhere. It cannot where every |x| < 1e150 and 1/ν <= 1e8: x²/ν is then below 1e308. This
+// keeps the exact test, one element at a time and a quarter of the whole time on Kaby Lake, out
+// of ordinary batches.
+[[nodiscard]] bool logDensityKernelMayOverflow(const double* values, double* results,
+                                               std::size_t count, double log_norm_const,
+                                               double neg_half_nu_plus_one,
+                                               double inv_nu) noexcept {
+    const auto& kernels = detail::batchKernels();
+    kernels.shift_square_affine(values, results, count, -detail::ZERO_DOUBLE, inv_nu, detail::ONE);
+    arch::simd::VectorOps::vector_log(results, results, count);
+    const bool ordinary = kernels.affine_checked(results, values, results, count,
+                                                 neg_half_nu_plus_one, log_norm_const);
+    return !ordinary || !(inv_nu <= 1e8);
+}
+}  // namespace
 
 void StudentTDistribution::getProbabilityBatchUnsafeImpl(const double* values, double* results,
                                                          std::size_t count, double log_norm_const,
@@ -758,14 +778,12 @@ void StudentTDistribution::getProbabilityBatchUnsafeImpl(const double* values, d
         return;
     }
 
-    // log_norm_const − (ν+1)/2 · log(1 + x²/ν)
-    detail::batchKernels().shift_square_affine(values, results, count, -detail::ZERO_DOUBLE, inv_nu,
-                                               detail::ONE);
-    arch::simd::VectorOps::vector_log(results, results, count);
-    detail::batchKernels().affine(results, values, results, count, neg_half_nu_plus_one,
-                                  log_norm_const, detail::kAnywhere);
+    const bool overflows = logDensityKernelMayOverflow(values, results, count, log_norm_const,
+                                                       neg_half_nu_plus_one, inv_nu);
     // PDF: exponentiate
     arch::simd::VectorOps::vector_exp(results, results, count);
+    if (!overflows)
+        return;
     // Lanes where x²/ν overflowed came out 0 (#159).
     for (std::size_t i = 0; i < count; ++i) {
         if (kernelOverflows(values[i], inv_nu))
@@ -787,12 +805,10 @@ void StudentTDistribution::getLogProbabilityBatchUnsafeImpl(const double* values
         return;
     }
 
-    // log_norm_const − (ν+1)/2 · log(1 + x²/ν)
-    detail::batchKernels().shift_square_affine(values, results, count, -detail::ZERO_DOUBLE, inv_nu,
-                                               detail::ONE);
-    arch::simd::VectorOps::vector_log(results, results, count);
-    detail::batchKernels().affine(results, values, results, count, neg_half_nu_plus_one,
-                                  log_norm_const, detail::kAnywhere);
+    const bool overflows = logDensityKernelMayOverflow(values, results, count, log_norm_const,
+                                                       neg_half_nu_plus_one, inv_nu);
+    if (!overflows)
+        return;
     // Lanes where x²/ν overflowed came out −inf (#159).
     for (std::size_t i = 0; i < count; ++i) {
         if (kernelOverflows(values[i], inv_nu))

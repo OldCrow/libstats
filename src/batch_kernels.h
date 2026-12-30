@@ -49,6 +49,10 @@ struct BatchKernels {
     // y * c + k
     void (*affine)(const double* y, const double* x, double* r, std::size_t n, double c, double k,
                    SupportRange s);
+    // y * c + k, for a support without bounds. Returns false if some |x| is 1e150 or more, or x is
+    // NaN: there x * x may have overflowed on the way to y, and the caller must check.
+    bool (*affine_checked)(const double* y, const double* x, double* r, std::size_t n, double c,
+                           double k);
     // (y + shift) * c
     void (*shift_scale)(const double* y, const double* x, double* r, std::size_t n, double shift,
                         double c, SupportRange s);

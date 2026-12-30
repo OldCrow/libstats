@@ -251,6 +251,16 @@ void affineKernel(const double* y, const double* x, double* r, std::size_t n, do
     });
 }
 
+bool affineCheckedKernel(const double* y, const double* x, double* r, std::size_t n, double c,
+                         double k) {
+    bool ordinary = true;
+    forEach(n, [=, &ordinary]<class V>(V, std::size_t i) {
+        ordinary &= V::all(V::lt(V::abs(V::load(x + i)), V::set(1e150)));
+        V::store(r + i, V::add(V::mul(V::load(y + i), V::set(c)), V::set(k)));
+    });
+    return ordinary;
+}
+
 void shiftScaleKernel(const double* y, const double* x, double* r, std::size_t n, double shift,
                       double c, SupportRange s) {
     // kAnywhere: nothing lies outside, so x is neither read nor tested.
@@ -578,6 +588,7 @@ const BatchKernels LIBSTATS_BATCH_KERNELS_TABLE = {
     .settle = settleKernel,
     .settle_ends = settleEndsKernel,
     .affine = affineKernel,
+    .affine_checked = affineCheckedKernel,
     .shift_scale = shiftScaleKernel,
     .shift_divide = shiftDivideKernel,
     .square_affine = squareAffineKernel,
