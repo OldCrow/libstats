@@ -613,10 +613,15 @@ pass, 0 warnings.
     output aligned each load is 8 bytes off. A copy of the loops gives the library's costs with two loads and 1.06–1.11×
     with one (`double_load.cpp` in the evidence). Few callers meet it: input and output must
     sit 8 bytes apart modulo 16, which whole `std::vector`s and PARALLEL's slices of them do not.
-  - *A small fix instead, due before item 6* [DECIDED, user, 2026-12-30; not built]: one load where `y == x`, in `affine` and
-    `square_affine`. Five calls: Exponential PDF, LogPDF, CDF; HalfNormal PDF, LogPDF. The desk test also
-    gains 3–10% with aligned output, which every caller would get. Bits should not move. Other tiers are
-    not tested. No code until Z has merged dev into this branch; the machines then compare its bits in item 6.
+  - *The small fix instead* [DECIDED, user, 2026-12-30; built on Z the same day]: where `y == x`, `affine` and
+    `square_affine` load once. Five calls: Exponential PDF, LogPDF, CDF; HalfNormal PDF, LogPDF.
+    - *Bits*: AVX, AVX2 and AVX-512 on Z, 17,169 batch hashes and 33,600 overflow batches, 0 differ. Suites pass at
+      AVX (147) and AVX-512 (148). `BatchKernels.OneArrayTwice` compares the new loops with the general
+      ones; it fails for a planted mistake in either.
+    - *Time on Z*, a desk run and so indicative: HalfNormal LogPDF 0.87–0.94× from 256 elements at AVX and
+      0.93–0.95× at AVX2 (little at 102,400 there when misaligned); the other four, and AVX-512, stay within noise. A call pays
+      about 1 ns for the test. clang-cl shows no gain for Exponential LogPDF, where I's desk test with GCC gained.
+    - *Owed* [OPEN]: I times the seven rows again, in item 6's repeat of its check.
   - *Merged with dev on Z, 2026-12-30*: the new kernel of #375 and the new loop of #377 get the head too.
     I timed the head without #375 to #377; item 6 compares bits and repeats I's check on the whole.
 - *Item 5: the signs stay* [DECIDED, user, 2026-12-30]. The input and the result are both NaN, and
@@ -1163,7 +1168,10 @@ AVX]. kSse2 delegates to kAvx.
 ### Machine-specific items
 
 **Quiet-run gotchas** [DERIVED from the sittings]:
-- **Z**: gate CPU below 8%; the Aura Wallpaper Service must be off (it
+- **Z**: RAM went from 2 × 8 GB to 2 × 16 GB on 2026-12-30 (DDR5-5600, two channels, before and
+  after; now CL40, Kingston KF556S40-16). Do not compare times at 102,400 elements or more across that
+  date; two builds timed in one run compare as before.
+  Gate CPU below 8%; the Aura Wallpaper Service must be off (it
   takes a full core). Every measured process is opted out of power
   throttling and the display held on: the screen turning off enters Modern
   Standby. Cores 0 and 4 are 1.5× faster than 1, 2, 3 and 5, so an

@@ -256,8 +256,18 @@ void settleEndsKernel(const double* y, const double* x, double* r, std::size_t n
     });
 }
 
+// Here and in squareAffineKernel, y == x gets a loop of its own with one load: the compiler cannot
+// merge the two, and on Ivy Bridge the second costs up to 1.3x where the input is misaligned
+// (docs/bench-evidence/2026-12-30-I-f9/).
 void affineKernel(const double* y, const double* x, double* r, std::size_t n, double c, double k,
                   SupportRange s) {
+    if (y == x) {
+        forEach(n, r, [=]<class V>(V, std::size_t i) {
+            const auto v = V::load(x + i);
+            V::store(r + i, settle<V>(v, V::add(V::mul(v, V::set(c)), V::set(k)), s));
+        });
+        return;
+    }
     forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto q = V::add(V::mul(V::load(y + i), V::set(c)), V::set(k));
@@ -301,6 +311,14 @@ void shiftDivideKernel(const double* x, double* r, std::size_t n, double shift, 
 
 void squareAffineKernel(const double* y, const double* x, double* r, std::size_t n, double c,
                         double k, SupportRange s) {
+    if (y == x) {
+        forEach(n, r, [=]<class V>(V, std::size_t i) {
+            const auto v = V::load(x + i);
+            const auto q = V::add(V::mul(V::mul(v, v), V::set(c)), V::set(k));
+            V::store(r + i, settle<V>(v, q, s));
+        });
+        return;
+    }
     forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto w = V::load(y + i);
