@@ -33,7 +33,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
-for the AVX tier only.
+for the AVX tier only. **I's next task is to check F9**: switch to `fix/v3.0.0-avx-short-head` and follow
+"F9 check on I" in that branch's `PLAN.md`.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
