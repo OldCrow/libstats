@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
-for the AVX tier only.
+for the AVX tier only. I has checked it and it is accepted; the one-load fix follows (step 4.4, item 4).
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -566,22 +566,31 @@ Gaussian LogPDF's dispatch cost is stale until step 5.
 
 ### Step 4.4: the deferred `src/` fixes, in order [DERIVED, 2026-12-30]
 
-**C's run on Student-t (#375) blocks only #375.** It decides whether that loss is gone. The
-items below touch other loops, so they go on beside it, each on its own branch from dev. #375
-and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a small conflict.
+**Items 1 to 3 are in dev.** Together on Z (`1873bd0d` against `02acb4ab`, AVX-512 and capped at
+AVX2): 17,169 batch hashes and M's 33,600 overflow batches, 0 differ; 148 of 148 and 147 of 147 tests
+pass, 0 warnings.
 
 | | Item | Where | State |
 |---|---|---|---|
-| 1 | Student-t densities (#375) | C times, then merge | C running; CI green |
-| 2 | The ten calls with an infinite range | Z, each row timed first | next |
-| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | next |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run, 2026-12-30: limits met, **accepted** [user, 2026-12-30]; next: Z merges dev into the branch |
-| 5 | The six Gumbel NaN signs | – | [OPEN, user]: fix or leave |
+| 1 | Student-t densities (#375) | C times, then merge | in dev; C confirms it |
+| 2 | The ten calls with an infinite range | Z, each row timed first | in dev (#377) |
+| 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: limits met, **accepted** [user, 2026-12-30]; merged with dev on Z |
+| 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
 | 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 and the one-load fix (under "Item 4") |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
   36,137 jumps on a boundary (2.5%), against 17.8% in `build-layout-off`.
+  **Built** [2026-12-30]: configure compiles a probe with and without
+  each option and warns if the object is the same. It warns for that macOS target and for an
+  option that does nothing (clang-cl, cl.exe); it is silent for clang-cl, cl.exe, GCC and Clang for Linux with
+  the real options. Not run on a Mac: C should see the warning, K (AppleClang 15) should not.
+- *Item 2* [DERIVED, 2026-12-30]: `shift_scale` skips the range test when the range is infinite, so
+  no call site changes. Z, AVX-512 and capped at AVX2: 17,169 batch hashes, 0 differ, suites pass.
+  Eleven rows at 64, 1,024 and 16,384 elements, a desk run and so indicative: none loses over
+  0.5%; at 1,024 they take 0.96–0.99× of their time on AVX-512 and 0.97–0.99× on AVX2. K, I and M
+  compare bits in item 6.
 - *Item 4* [DERIVED, Z capped at AVX, clang-cl, 2026-12-30; a desk run, so indicative]. The head goes
   inside each pass, in `forEach` and in `VectorOps`, not round the public call: up to three
   elements, then the output is aligned. No call site changes, and PARALLEL's slices get it too.
@@ -608,11 +617,19 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
     `square_affine`. Five calls: Exponential PDF, LogPDF, CDF; HalfNormal PDF, LogPDF. The desk test also
     gains 3–10% with aligned output, which every caller would get. Bits should not move. Other tiers are
     not tested. No code until Z has merged dev into this branch; the machines then compare its bits in item 6.
-  - *Then*: I's evidence is pushed, so Z may merge dev into this branch (dev's `PLAN.md`). A trial merge
-    conflicts in `PLAN.md` and `src/batch_kernels.inc`. I timed the head without dev's #375 to #377;
-    item 6 compares bits and repeats I's check on the whole.
-  - *Merging*: `forEach` takes the output as its second argument, so the new kernel of #375 and the
-    new loop of item 2 need it added; without it they do not compile.
+  - *Merged with dev on Z, 2026-12-30*: the new kernel of #375 and the new loop of #377 get the head too.
+    I timed the head without #375 to #377; item 6 compares bits and repeats I's check on the whole.
+- *Item 5: the signs stay* [DECIDED, user, 2026-12-30]. The input and the result are both NaN, and
+  IEEE 754 gives a NaN's sign no meaning. Cause, read in the code: until 4.2 a last loop wrote
+  `quiet_NaN()` over each NaN; now the arithmetic carries the NaN through, and its sign with it.
+- *`scripts/compare_sweeps.py` counts two NaNs as equal* [built, 2026-12-30; no library code]. A sign or
+  payload can show that other code now sets the NaN, as in item 5, so it says where:
+  - *NaN input*: the NaN was passed on, so this is a note, not a failure: the count per distribution,
+    method and column, with the old and new bits.
+  - *No NaN in the input*: the library made the NaN and takes another path to it, so it fails.
+  - *A number against a NaN*, or any other bit, fails as before.
+  - Tested on a real sweep of Z with 13 planted cases: K's six rows pass with two notes, and every case
+    that must fail does. The `batch_bits` hashes still ignore a NaN's sign.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
 
 #### F9 check on I [run 2026-12-30; result under "Item 4", above]
@@ -868,6 +885,16 @@ a mode: `docs/bench-evidence/2026-12-28-Z-step44/`.
    - In the same commit, the densities' last pass without `affine`'s range test, which is
      infinite there [DECIDED, user, 2026-12-29]: about 0.4 cycles per element on K, 2.5–3%
      of the row (LogPDF; prototype, PDF not timed, bits and suite not run).
+     **Both built, 2026-12-29** (`1d89fd0b`, branch `fix/v3.0.0-student-t-densities`), checked on M: no bit
+     moved, 143 of 143 tests pass; LogPDF takes 0.76× of dev's time and 0.63–0.68× of its 4.1
+     time, PDF 0.82×, Cauchy LogPDF 0.82–0.84× (from 1,024 elements; less gain below); a batch with one overflow costs 1–3% more.
+     `docs/bench-evidence/2026-12-29-M-student-t/`.
+     **Confirmed on C, 2026-12-30** [DERIVED]: LogPDF takes 0.73–0.80× of its 4.1 time (it was
+     1.10× at 1,024), no size in any pass over 1.00×; against dev, from 1,024 elements, LogPDF
+     0.74–0.79×, PDF 0.78–0.80× and Cauchy LogPDF 0.79×. No bit moved, 143 of 143 tests pass.
+     `docs/bench-evidence/2026-12-30-C-student-t/`.
+     Z compares equal too. **Owed** [OPEN]: K and I compare bits, because the new kernel runs on
+     every tier. That can wait for the other `src/` fixes and take one visit.
    - **Look at the other ten calls that pass `kAnywhere`** [OPEN; user, 2026-12-29], when
      that commit is made: TruncatedNormal, Gumbel and Gaussian (two each), Beta, Logistic,
      LogNormal and VonMises (one each). They test the same infinite range. All ten call

@@ -268,6 +268,12 @@ corvus and Highway are not built with them: corvus's CDF paths showed no
 offset effect, its cheap span kernels are untested (OldCrow/corvus#127), and
 Highway is prebuilt.
 
+A compiler can accept an option and ignore it: clang 23 and AppleClang 21 do so
+with the branch padding when they target macOS. So configure compiles
+`cmake/CodeLayoutProbe.cpp` with and without each option and warns if the
+object is the same. Take no timing record on a Skylake-family CPU from a build
+that printed this warning.
+
 `test_code_layout` (label `timing`; x86-64 or AArch64, GCC or Clang, static
 library) links one probe at four offsets and fails if any of seven cheap
 kernels differs by more than 8% between them. With the options off it failed

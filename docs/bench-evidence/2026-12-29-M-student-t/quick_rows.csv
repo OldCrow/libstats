@@ -1,0 +1,250 @@
+1,old,StudentT LogPDF,8,6.28395
+1,old,StudentT PDF,8,8.25625
+1,old,Cauchy LogPDF,8,10.99077
+1,old,StudentT LogPDF one 1e200,8,6.99199
+1,old,StudentT(300) LogPDF,8,7.14966
+1,old,StudentT LogPDF,64,3.30152
+1,old,StudentT PDF,64,4.35089
+1,old,Cauchy LogPDF,64,4.55691
+1,old,StudentT LogPDF one 1e200,64,3.37405
+1,old,StudentT(300) LogPDF,64,5.06045
+1,old,StudentT LogPDF,1024,2.84509
+1,old,StudentT PDF,1024,3.85590
+1,old,Cauchy LogPDF,1024,3.88377
+1,old,StudentT LogPDF one 1e200,1024,2.92987
+1,old,StudentT(300) LogPDF,1024,4.78651
+1,old,StudentT LogPDF,16384,2.93738
+1,old,StudentT PDF,16384,3.91781
+1,old,Cauchy LogPDF,16384,3.87321
+1,old,StudentT LogPDF one 1e200,16384,2.96022
+1,old,StudentT(300) LogPDF,16384,4.68905
+1,old,StudentT LogPDF,102400,2.86690
+1,old,StudentT PDF,102400,3.83325
+1,old,Cauchy LogPDF,102400,3.80659
+1,old,StudentT LogPDF one 1e200,102400,2.87066
+1,old,StudentT(300) LogPDF,102400,4.72176
+1,new,StudentT LogPDF,8,5.42801
+1,new,StudentT PDF,8,7.29670
+1,new,Cauchy LogPDF,8,10.04946
+1,new,StudentT LogPDF one 1e200,8,6.90196
+1,new,StudentT(300) LogPDF,8,7.16285
+1,new,StudentT LogPDF,64,2.52488
+1,new,StudentT PDF,64,3.61632
+1,new,Cauchy LogPDF,64,3.85451
+1,new,StudentT LogPDF one 1e200,64,3.48069
+1,new,StudentT(300) LogPDF,64,5.05791
+1,new,StudentT LogPDF,1024,2.20748
+1,new,StudentT PDF,1024,3.14959
+1,new,Cauchy LogPDF,1024,3.18503
+1,new,StudentT LogPDF one 1e200,1024,2.95233
+1,new,StudentT(300) LogPDF,1024,4.71851
+1,new,StudentT LogPDF,16384,2.23484
+1,new,StudentT PDF,16384,3.20992
+1,new,Cauchy LogPDF,16384,3.24543
+1,new,StudentT LogPDF one 1e200,16384,2.96663
+1,new,StudentT(300) LogPDF,16384,4.68906
+1,new,StudentT LogPDF,102400,2.17347
+1,new,StudentT PDF,102400,3.09371
+1,new,Cauchy LogPDF,102400,3.11935
+1,new,StudentT LogPDF one 1e200,102400,2.88449
+1,new,StudentT(300) LogPDF,102400,4.68950
+2,new,StudentT LogPDF,8,5.33284
+2,new,StudentT PDF,8,7.16599
+2,new,Cauchy LogPDF,8,10.04472
+2,new,StudentT LogPDF one 1e200,8,7.01558
+2,new,StudentT(300) LogPDF,8,7.14443
+2,new,StudentT LogPDF,64,2.56533
+2,new,StudentT PDF,64,3.61551
+2,new,Cauchy LogPDF,64,3.85188
+2,new,StudentT LogPDF one 1e200,64,3.41898
+2,new,StudentT(300) LogPDF,64,5.05873
+2,new,StudentT LogPDF,1024,2.20548
+2,new,StudentT PDF,1024,3.16038
+2,new,Cauchy LogPDF,1024,3.24494
+2,new,StudentT LogPDF one 1e200,1024,2.97203
+2,new,StudentT(300) LogPDF,1024,4.72474
+2,new,StudentT LogPDF,16384,2.25860
+2,new,StudentT PDF,16384,3.22351
+2,new,Cauchy LogPDF,16384,3.18721
+2,new,StudentT LogPDF one 1e200,16384,2.97114
+2,new,StudentT(300) LogPDF,16384,4.70040
+2,new,StudentT LogPDF,102400,2.15064
+2,new,StudentT PDF,102400,3.13107
+2,new,Cauchy LogPDF,102400,3.12804
+2,new,StudentT LogPDF one 1e200,102400,2.90235
+2,new,StudentT(300) LogPDF,102400,4.71794
+2,old,StudentT LogPDF,8,6.28512
+2,old,StudentT PDF,8,8.26196
+2,old,Cauchy LogPDF,8,11.01356
+2,old,StudentT LogPDF one 1e200,8,6.90272
+2,old,StudentT(300) LogPDF,8,7.14883
+2,old,StudentT LogPDF,64,3.24276
+2,old,StudentT PDF,64,4.34906
+2,old,Cauchy LogPDF,64,4.58756
+2,old,StudentT LogPDF one 1e200,64,3.37823
+2,old,StudentT(300) LogPDF,64,5.15311
+2,old,StudentT LogPDF,1024,2.89403
+2,old,StudentT PDF,1024,3.87164
+2,old,Cauchy LogPDF,1024,3.87941
+2,old,StudentT LogPDF one 1e200,1024,2.91239
+2,old,StudentT(300) LogPDF,1024,4.71707
+2,old,StudentT LogPDF,16384,2.89775
+2,old,StudentT PDF,16384,3.84824
+2,old,Cauchy LogPDF,16384,3.87030
+2,old,StudentT LogPDF one 1e200,16384,2.90406
+2,old,StudentT(300) LogPDF,16384,4.71905
+2,old,StudentT LogPDF,102400,2.81772
+2,old,StudentT PDF,102400,3.80043
+2,old,Cauchy LogPDF,102400,3.79844
+2,old,StudentT LogPDF one 1e200,102400,2.81806
+2,old,StudentT(300) LogPDF,102400,4.68955
+3,old,StudentT LogPDF,8,6.28967
+3,old,StudentT PDF,8,8.11012
+3,old,Cauchy LogPDF,8,11.20094
+3,old,StudentT LogPDF one 1e200,8,7.03447
+3,old,StudentT(300) LogPDF,8,7.14863
+3,old,StudentT LogPDF,64,3.24124
+3,old,StudentT PDF,64,4.29378
+3,old,Cauchy LogPDF,64,4.61286
+3,old,StudentT LogPDF one 1e200,64,3.38121
+3,old,StudentT(300) LogPDF,64,5.07834
+3,old,StudentT LogPDF,1024,2.86650
+3,old,StudentT PDF,1024,3.83459
+3,old,Cauchy LogPDF,1024,3.96225
+3,old,StudentT LogPDF one 1e200,1024,2.93082
+3,old,StudentT(300) LogPDF,1024,4.71706
+3,old,StudentT LogPDF,16384,2.95923
+3,old,StudentT PDF,16384,3.92023
+3,old,Cauchy LogPDF,16384,3.86946
+3,old,StudentT LogPDF one 1e200,16384,2.94814
+3,old,StudentT(300) LogPDF,16384,4.69237
+3,old,StudentT LogPDF,102400,2.86964
+3,old,StudentT PDF,102400,3.83385
+3,old,Cauchy LogPDF,102400,3.86935
+3,old,StudentT LogPDF one 1e200,102400,2.86426
+3,old,StudentT(300) LogPDF,102400,4.77834
+3,new,StudentT LogPDF,8,5.32384
+3,new,StudentT PDF,8,7.28277
+3,new,Cauchy LogPDF,8,9.94125
+3,new,StudentT LogPDF one 1e200,8,6.88583
+3,new,StudentT(300) LogPDF,8,7.14209
+3,new,StudentT LogPDF,64,2.52038
+3,new,StudentT PDF,64,3.61215
+3,new,Cauchy LogPDF,64,3.85368
+3,new,StudentT LogPDF one 1e200,64,3.48187
+3,new,StudentT(300) LogPDF,64,5.15140
+3,new,StudentT LogPDF,1024,2.16635
+3,new,StudentT PDF,1024,3.16014
+3,new,Cauchy LogPDF,1024,3.23198
+3,new,StudentT LogPDF one 1e200,1024,2.95354
+3,new,StudentT(300) LogPDF,1024,4.75065
+3,new,StudentT LogPDF,16384,2.25110
+3,new,StudentT PDF,16384,3.21202
+3,new,Cauchy LogPDF,16384,3.24321
+3,new,StudentT LogPDF one 1e200,16384,2.96814
+3,new,StudentT(300) LogPDF,16384,4.68903
+3,new,StudentT LogPDF,102400,2.17943
+3,new,StudentT PDF,102400,3.13203
+3,new,Cauchy LogPDF,102400,3.18153
+3,new,StudentT LogPDF one 1e200,102400,2.93937
+3,new,StudentT(300) LogPDF,102400,4.68959
+4,new,StudentT LogPDF,8,5.32002
+4,new,StudentT PDF,8,7.20023
+4,new,Cauchy LogPDF,8,9.90619
+4,new,StudentT LogPDF one 1e200,8,6.96953
+4,new,StudentT(300) LogPDF,8,7.14216
+4,new,StudentT LogPDF,64,2.56727
+4,new,StudentT PDF,64,3.61400
+4,new,Cauchy LogPDF,64,3.85579
+4,new,StudentT LogPDF one 1e200,64,3.48243
+4,new,StudentT(300) LogPDF,64,5.51313
+4,new,StudentT LogPDF,1024,2.20560
+4,new,StudentT PDF,1024,3.10412
+4,new,Cauchy LogPDF,1024,3.16407
+4,new,StudentT LogPDF one 1e200,1024,2.95999
+4,new,StudentT(300) LogPDF,1024,4.71606
+4,new,StudentT LogPDF,16384,2.25242
+4,new,StudentT PDF,16384,3.21115
+4,new,Cauchy LogPDF,16384,3.24677
+4,new,StudentT LogPDF one 1e200,16384,3.02193
+4,new,StudentT(300) LogPDF,16384,4.69283
+4,new,StudentT LogPDF,102400,2.17975
+4,new,StudentT PDF,102400,3.13379
+4,new,Cauchy LogPDF,102400,3.18040
+4,new,StudentT LogPDF one 1e200,102400,2.93871
+4,new,StudentT(300) LogPDF,102400,4.68928
+4,old,StudentT LogPDF,8,6.29133
+4,old,StudentT PDF,8,8.11764
+4,old,Cauchy LogPDF,8,11.09930
+4,old,StudentT LogPDF one 1e200,8,7.03339
+4,old,StudentT(300) LogPDF,8,7.27847
+4,old,StudentT LogPDF,64,3.30015
+4,old,StudentT PDF,64,4.34906
+4,old,Cauchy LogPDF,64,4.59383
+4,old,StudentT LogPDF one 1e200,64,3.41658
+4,old,StudentT(300) LogPDF,64,5.15190
+4,old,StudentT LogPDF,1024,2.89970
+4,old,StudentT PDF,1024,3.85399
+4,old,Cauchy LogPDF,1024,3.88984
+4,old,StudentT LogPDF one 1e200,1024,2.92959
+4,old,StudentT(300) LogPDF,1024,4.80481
+4,old,StudentT LogPDF,16384,2.95775
+4,old,StudentT PDF,16384,3.92099
+4,old,Cauchy LogPDF,16384,3.94033
+4,old,StudentT LogPDF one 1e200,16384,2.95889
+4,old,StudentT(300) LogPDF,16384,4.77874
+4,old,StudentT LogPDF,102400,2.86464
+4,old,StudentT PDF,102400,3.82058
+4,old,Cauchy LogPDF,102400,3.86698
+4,old,StudentT LogPDF one 1e200,102400,2.86369
+4,old,StudentT(300) LogPDF,102400,4.77849
+5,old,StudentT LogPDF,8,6.28230
+5,old,StudentT PDF,8,8.25984
+5,old,Cauchy LogPDF,8,10.90004
+5,old,StudentT LogPDF one 1e200,8,7.00412
+5,old,StudentT(300) LogPDF,8,7.27750
+5,old,StudentT LogPDF,64,3.30206
+5,old,StudentT PDF,64,4.34910
+5,old,Cauchy LogPDF,64,4.59376
+5,old,StudentT LogPDF one 1e200,64,3.41009
+5,old,StudentT(300) LogPDF,64,5.05632
+5,old,StudentT LogPDF,1024,2.84614
+5,old,StudentT PDF,1024,3.85484
+5,old,Cauchy LogPDF,1024,3.89026
+5,old,StudentT LogPDF one 1e200,1024,2.93428
+5,old,StudentT(300) LogPDF,1024,4.71614
+5,old,StudentT LogPDF,16384,2.95370
+5,old,StudentT PDF,16384,3.91848
+5,old,Cauchy LogPDF,16384,3.86887
+5,old,StudentT LogPDF one 1e200,16384,2.90319
+5,old,StudentT(300) LogPDF,16384,4.68790
+5,old,StudentT LogPDF,102400,2.87137
+5,old,StudentT PDF,102400,3.82562
+5,old,Cauchy LogPDF,102400,3.83074
+5,old,StudentT LogPDF one 1e200,102400,2.86535
+5,old,StudentT(300) LogPDF,102400,4.70028
+5,new,StudentT LogPDF,8,5.32122
+5,new,StudentT PDF,8,7.22960
+5,new,Cauchy LogPDF,8,9.86192
+5,new,StudentT LogPDF one 1e200,8,6.88785
+5,new,StudentT(300) LogPDF,8,7.14203
+5,new,StudentT LogPDF,64,2.56814
+5,new,StudentT PDF,64,3.61285
+5,new,Cauchy LogPDF,64,3.84012
+5,new,StudentT LogPDF one 1e200,64,3.42215
+5,new,StudentT(300) LogPDF,64,5.05662
+5,new,StudentT LogPDF,1024,2.20627
+5,new,StudentT PDF,1024,3.16151
+5,new,Cauchy LogPDF,1024,3.19763
+5,new,StudentT LogPDF one 1e200,1024,2.97045
+5,new,StudentT(300) LogPDF,1024,4.71479
+5,new,StudentT LogPDF,16384,2.25103
+5,new,StudentT PDF,16384,3.21247
+5,new,Cauchy LogPDF,16384,3.24569
+5,new,StudentT LogPDF one 1e200,16384,3.01916
+5,new,StudentT(300) LogPDF,16384,4.77744
+5,new,StudentT LogPDF,102400,2.18331
+5,new,StudentT PDF,102400,3.13529
+5,new,Cauchy LogPDF,102400,3.18042
+5,new,StudentT LogPDF one 1e200,102400,2.93889
+5,new,StudentT(300) LogPDF,102400,4.77750

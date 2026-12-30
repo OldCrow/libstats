@@ -1,0 +1,12 @@
+host Darwin arm64, 2026-12-29 23:37, old 17ecdbb2, new 39b637206e3d486bd5193e5504206eff204a197a, expected tier NEON
+old: fetched corvus v1.3.0, 0 compiler warnings, AppleClang 21.0.0.21000503
+new: fetched corvus v1.3.0, 0 compiler warnings, AppleClang 21.0.0.21000503
+tests (new): 100% tests passed out of 143
+SAME fixed.csv: 26884 rows bit-identical, sha256 bf4385dfe9eb
+  # commit=17ecdbb2  isa=NEON  date=2026-12-29
+  # commit=39b63720  isa=NEON  date=2026-12-29
+SAME offgrid.csv: 11398 rows bit-identical, sha256 216d2756011b
+  # commit=17ecdbb2  isa=NEON  date=2026-12-29  mode=offgrid  seed=213  instances=5
+  # commit=39b63720  isa=NEON  date=2026-12-29  mode=offgrid  seed=213  instances=5
+batch bits: 17169 hashes, 0 differ
+RESULT: PASS

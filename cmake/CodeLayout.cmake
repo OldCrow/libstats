@@ -31,6 +31,68 @@ option(
 
 include(CheckCXXCompilerFlag)
 
+# Does the option change the code? A compiler may accept one and ignore it: clang 23 and AppleClang
+# 21 do so with -mbranches-within-32B-boundaries for macOS
+# (docs/bench-evidence/2026-12-29-K-step44/student-t-trace.md). Compiles CodeLayoutProbe.cpp twice
+# without the option and once with it, and compares the objects. Sets <out> to FALSE only if all
+# three are the same; where a compile fails or two equal ones differ, nothing is shown: TRUE.
+# The compiler runs directly because try_compile hands back an archive, whose time stamps differ.
+function(_libstats_layout_option_works flag out)
+    if(DEFINED ${out})
+        return()
+    endif()
+    set(_dir "${CMAKE_BINARY_DIR}/CMakeFiles/CodeLayoutProbe")
+    file(MAKE_DIRECTORY "${_dir}")
+    set(_command "${CMAKE_CXX_COMPILER}" ${CMAKE_CXX_COMPILER_ARG1})
+    if(CMAKE_CXX_COMPILER_TARGET AND CMAKE_CXX_COMPILE_OPTIONS_TARGET)
+        list(APPEND _command "${CMAKE_CXX_COMPILE_OPTIONS_TARGET}${CMAKE_CXX_COMPILER_TARGET}")
+    endif()
+    if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+        list(APPEND _command -arch "${CMAKE_OSX_ARCHITECTURES}")
+    endif()
+    # One object name for all three: some compilers write it into the object.
+    if(MSVC)
+        list(
+            APPEND _command
+            /nologo
+            /O2
+            /Brepro
+            /c
+            /Foprobe.obj
+        )
+        set(_object "${_dir}/probe.obj")
+    else()
+        list(APPEND _command -O2 -c -o probe.o)
+        set(_object "${_dir}/probe.o")
+    endif()
+    set(_hashes "")
+    foreach(_option IN ITEMS "" "" "${flag}")
+        file(REMOVE "${_object}")
+        execute_process(
+            COMMAND ${_command} ${_option} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/CodeLayoutProbe.cpp"
+            WORKING_DIRECTORY "${_dir}"
+            RESULT_VARIABLE _result
+            OUTPUT_QUIET
+            ERROR_QUIET
+        )
+        if(NOT _result EQUAL 0 OR NOT EXISTS "${_object}")
+            message(STATUS "Code layout: the effect of ${flag} could not be checked")
+            set(${out} TRUE CACHE INTERNAL "${flag} changes the code, or could not be checked")
+            return()
+        endif()
+        file(SHA256 "${_object}" _hash)
+        list(APPEND _hashes "${_hash}")
+    endforeach()
+    list(REMOVE_DUPLICATES _hashes)
+    list(LENGTH _hashes _distinct)
+    if(_distinct EQUAL 1)
+        set(_works FALSE)
+    else()
+        set(_works TRUE)
+    endif()
+    set(${out} ${_works} CACHE INTERNAL "${flag} changes the code, or could not be checked")
+endfunction()
+
 # Decide the options once, at include time.
 set(LIBSTATS_CODE_LAYOUT_FLAGS "")
 if(LIBSTATS_STABLE_CODE_LAYOUT)
@@ -57,6 +119,15 @@ if(LIBSTATS_STABLE_CODE_LAYOUT)
             check_cxx_compiler_flag("${_flag}" ${_var})
             if(${_var})
                 list(APPEND LIBSTATS_CODE_LAYOUT_FLAGS "${_flag}")
+                _libstats_layout_option_works("${_flag}" ${_var}_WORKS)
+                if(NOT ${_var}_WORKS)
+                    message(
+                        WARNING
+                        "Code layout: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION} accepts "
+                        "${_flag} and ignores it; on Skylake-family CPUs kernel costs will depend on "
+                        "link placement, so take no timing record from this build there"
+                    )
+                endif()
             else()
                 message(
                     WARNING
