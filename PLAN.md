@@ -774,6 +774,11 @@ runs at 0.86× with the same bits (prototype, not built into the library).
 The same `mvn` is in 16 NEON kernels; the others are not timed.
 **Fix it with the other `src/` fixes, after all machines have run and `src/` is
 unfrozen** [DECIDED, user, 2026-12-29].
+**Fixed, 2026-12-29** (`91e91746`, branch `fix/v3.0.0-neon-outside-mask`): the `or` is
+kept in all 15 kernels that lost it that way, and `forEach` no longer keeps a second loop
+counter. Uniform PDF is at 1.02× of its 4.1 time, no other row over 0.96×; no bit moved,
+143 of 143 tests pass. NEON only: the other tiers compile the same code, so their
+4.4 records stand. M's own 4.4 times describe the code before the fix.
 
 ## v3.0.0 corvus adoption — where it stands [DERIVED, 2026-12-24]
 

@@ -10,6 +10,7 @@ F2 and F9, not M.
 | `report.md`, `machine.json`, the CSVs, `logs/` | steps 4.3 to 4.4: five passes, 17:04–18:14 |
 | `report-step42.md` | step 4.1 (`1b5d45f8`) to `9eb7968c`: three passes, 18:14–18:33 |
 | `uniform-trace.md`, `uniform_commits.cpp`, `uniform_variants.cpp`, `logs/uniform-*.txt` | the cause of the Uniform PDF loss |
+| `report-uniform-fix.md`, `bits-uniform-fix.txt`, `logs/run-uniform-fix.txt` | the fix `91e91746`: timed against step 4.1, bits against `196d8dda` |
 | `bits-42.txt`, `bits-44.txt` | `sweep_ab.sh`, 2026-12-29 |
 
 ## Against the limits
