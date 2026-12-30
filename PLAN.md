@@ -33,8 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
-for the AVX tier only. **I's next task is to check F9**: switch to `fix/v3.0.0-avx-short-head` and follow
-"F9 check on I" in that branch's `PLAN.md`.
+for the AVX tier only. I has checked it and it is accepted; the one-load fix follows (step 4.4, item 4).
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -567,19 +566,18 @@ Gaussian LogPDF's dispatch cost is stale until step 5.
 
 ### Step 4.4: the deferred `src/` fixes, in order [DERIVED, 2026-12-30]
 
-**Items 1 to 3 are in dev; item 4 waits for I.** Together on Z (`1873bd0d` against `02acb4ab`,
-AVX-512 and capped at AVX2): 17,169 batch hashes and M's 33,600 overflow batches, 0 differ; 148 of
-148 and 147 of 147 tests pass, 0 warnings. No one merges dev into `fix/v3.0.0-avx-short-head` until I has
-pushed its evidence: that would change what I times. Z does it then, because it conflicts in code.
+**Items 1 to 3 are in dev.** Together on Z (`1873bd0d` against `02acb4ab`, AVX-512 and capped at
+AVX2): 17,169 batch hashes and M's 33,600 overflow batches, 0 differ; 148 of 148 and 147 of 147 tests
+pass, 0 warnings.
 
 | | Item | Where | State |
 |---|---|---|---|
 | 1 | Student-t densities (#375) | C times, then merge | in dev; C confirms it |
 | 2 | The ten calls with an infinite range | Z, each row timed first | in dev (#377) |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | after 2 |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: limits met, **accepted** [user, 2026-12-30]; merged with dev on Z |
 | 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
-| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 |
+| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 and the one-load fix (under "Item 4") |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
@@ -593,11 +591,39 @@ pushed its evidence: that would change what I times. Z does it then, because it 
   Eleven rows at 64, 1,024 and 16,384 elements, a desk run and so indicative: none loses over
   0.5%; at 1,024 they take 0.96–0.99× of their time on AVX-512 and 0.97–0.99× on AVX2. K, I and M
   compare bits in item 6.
-- *Item 4, where the head goes* [OPEN; proposal]: inside each pass, in `forEach` and in
-  `VectorOps`, not round the public call. Every pass writes `results`, or a stack block that is
-  aligned already, and 4.3 made an element's bits independent of its position. So no call site
-  changes (68 otherwise), and PARALLEL's slices get it too. The probe timed the head round
-  the whole call, so I must time this form.
+- *Item 4* [DERIVED, Z capped at AVX, clang-cl, 2026-12-30; a desk run, so indicative]. The head goes
+  inside each pass, in `forEach` and in `VectorOps`, not round the public call: up to three
+  elements, then the output is aligned. No call site changes, and PARALLEL's slices get it too.
+  - *Bits*: 17,169 batch hashes, 0 differ; 147 of 147 tests pass. SSE2, AVX2 and AVX-512 compile to the
+    same code. `test_batch_agreement` now moves the output of long batches; it fails with a
+    head that takes the scalar tail.
+  - *From 1,024 elements a pass* (`kAlignedHeadMin`). At 64 a head cost up to 1.30×, at 256 1.08×.
+  - *Output off a boundary, against dev*, 12 rows: Gaussian and Laplace LogPDF 0.93–0.94× at 4,096 and
+    16,384, Uniform PDF and HalfNormal LogPDF 0.95–0.96×; the most any row loses is 2%, at 1,024.
+  - *Not covered*: kernels that run in chunks of 512 (CDFs of Gumbel, Logistic and LogNormal, among
+    others) stay under the limit, so nothing changes for them.
+  - *I's check* [DERIVED, 2026-12-30]: **the limits are met.** Bits pass, 143 of 143 tests. Misaligned rows
+    over 1.10× fall from 37 to 7 of 72; no cell loses more than 1%. The probe's own head cures 28 in the
+    same run. The seven are all 8 bytes off: Exponential and HalfNormal LogPDF at every size
+    (1.12–1.32×, no gain) and Uniform PDF at 4,096 (1.104×, from 1.28×).
+    Evidence: `docs/bench-evidence/2026-12-30-I-f9/`.
+  - **Accepted with those seven rows** [DECIDED, user, 2026-12-30].
+  - *Is an investigation of the six LogPDF rows due later?* [DERIVED, desk test on I, so indicative] **No: the likely
+    cause is found.** Both pass `values` as `y` and as `x`, so the kernel loads it twice, and with the
+    output aligned each load is 8 bytes off. A copy of the loops gives the library's costs with two loads and 1.06–1.11×
+    with one (`double_load.cpp` in the evidence). Few callers meet it: input and output must
+    sit 8 bytes apart modulo 16, which whole `std::vector`s and PARALLEL's slices of them do not.
+  - *The small fix instead* [DECIDED, user, 2026-12-30; built on Z the same day]: where `y == x`, `affine` and
+    `square_affine` load once. Five calls: Exponential PDF, LogPDF, CDF; HalfNormal PDF, LogPDF.
+    - *Bits*: AVX, AVX2 and AVX-512 on Z, 17,169 batch hashes and 33,600 overflow batches, 0 differ. Suites pass at
+      AVX (147) and AVX-512 (148). `BatchKernels.OneArrayTwice` compares the new loops with the general
+      ones; it fails for a planted mistake in either.
+    - *Time on Z*, a desk run and so indicative: HalfNormal LogPDF 0.87–0.94× from 256 elements at AVX and
+      0.93–0.95× at AVX2 (little at 102,400 there when misaligned); the other four, and AVX-512, stay within noise. A call pays
+      about 1 ns for the test. clang-cl shows no gain for Exponential LogPDF, where I's desk test with GCC gained.
+    - *Owed* [OPEN]: I times the seven rows again, in item 6's repeat of its check.
+  - *Merged with dev on Z, 2026-12-30*: the new kernel of #375 and the new loop of #377 get the head too.
+    I timed the head without #375 to #377; item 6 compares bits and repeats I's check on the whole.
 - *Item 5: the signs stay* [DECIDED, user, 2026-12-30]. The input and the result are both NaN, and
   IEEE 754 gives a NaN's sign no meaning. Cause, read in the code: until 4.2 a last loop wrote
   `quiet_NaN()` over each NaN; now the arithmetic carries the NaN through, and its sign with it.
@@ -610,6 +636,84 @@ pushed its evidence: that would change what I times. Z does it then, because it 
   - Tested on a real sweep of Z with 13 planted cases: K's six rows pass with two notes, and every case
     that must fail does. The `batch_bits` hashes still ignore a NaN's sign.
 - *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
+
+#### F9 check on I [run 2026-12-30; result under "Item 4", above]
+
+Does the head built into each pass cure I's misaligned outputs without a loss? About an hour,
+an estimate: three passes of two modes took 61 minutes on 2026-12-29, this is five of one. The key is
+needed for steps 1 and 5 only.
+
+1. **Prepare** as in the "Probe runbook", step 1: mains power, nothing else running, governor
+   `schedutil`. Then, with a clean tree:
+
+   ```bash
+   git fetch origin
+   git switch fix/v3.0.0-avx-short-head
+   git pull --rebase
+   git merge-base --is-ancestor 1cc6b59c HEAD && echo ok
+   ```
+
+2. **Compare bits and run the suite.** It loads every core, so never beside step 3. It must end
+   in `RESULT: PASS`; a moved row or a failed test is a finding: stop.
+
+   ```bash
+   scripts/sweep_ab.sh --old 02acb4ab --new HEAD --isa AVX --out ~/libstats-bits-f9
+   ```
+
+3. **Time it**: the smoke first (0 warnings, `RESULT: complete (smoke: no record)`), then the run,
+   behind the quiet gate. Leave the machine alone until `RESULT: complete`; after an
+   interruption, start again with a new `--out`.
+
+   ```bash
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --out ~/libstats-f9-smoke --smoke
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align --passes 5 --out ~/libstats-f9
+   ```
+
+4. **Read it.** `results/report.md` compares old and new for aligned outputs only, and its `head` column adds
+   the probe's own head to the built-in one. So count from the CSVs, old and new builds alike
+   (copying from the raw file, drop the three-space indent, or the `EOF` is not seen):
+
+   ```bash
+   cat > ~/f9_compare.py <<'EOF'
+   import csv, statistics as st, sys
+   from pathlib import Path
+   def cells(f):
+       return {(r["case"], r["op"], int(r["n"]), int(r["x"])): float(r["ns"])
+               for r in csv.DictReader(open(f)) if r["arm"] == "whole"}
+   new = [cells(f) for f in sorted(Path(sys.argv[1]).glob("align-new_*.csv"))]
+   old = [cells(f) for f in sorted(Path(sys.argv[1]).glob("align-old_*.csv"))]
+   loss = {k: st.median(b[k] / a[k] for a, b in zip(old, new)) for k in new[0]}
+   for name, t in ("old", old), ("new", new):
+       off = [st.median(p[k] / p[(*k[:3], 0)] for p in t) for k in t[0] if k[3]]
+       print(f"{name}: {sum(v > 1.10 for v in off)} of {len(off)} misaligned rows over 1.10x, worst {max(off):.2f}")
+   print("new over old, the worst (limit 1.03):")
+   for k in sorted(loss, key=loss.get, reverse=True)[:8]: print(f"  {loss[k]:.3f}", *k)
+   EOF
+   python3 ~/f9_compare.py ~/libstats-f9/results | tee ~/libstats-f9/results/f9-compare.txt
+   ```
+
+   On the evidence of 2026-12-29 it prints 36 of 72 rows over 1.10×, worst 1.32, for the new build of
+   that day; `old` here should come near that. **The limits are those of the "4.4 check runbook"**: rows
+   come from over 1.10× to 1.10× or less, and no cell loses more than 3%. The probe's own head cured 26
+   of the 36: name the shortfall if this one cures fewer. Steady as there: at most a tenth of the
+   cells over 10% apart between passes. The user decides on the result.
+5. **Record and push**, on this branch; open no pull request.
+
+   ```bash
+   git pull --rebase
+   D=docs/bench-evidence/$(date +%F)-I-f9
+   mkdir -p $D/logs
+   cp ~/libstats-f9/results/{*.csv,machine.json,report.md,f9-compare.txt} $D/
+   cp ~/libstats-f9/results/logs/{run,*_[0-9]}.txt $D/logs/
+   cp ~/libstats-bits-f9/summary.txt $D/bits.txt
+   # now write $D/README.md, and the result under "Item 4", above
+   git add $D PLAN.md
+   git commit -m "bench-evidence: the short first block on I"
+   git push
+   ```
+
+*Not answered by this run:* whether the minimum of 1,024 elements, set on Z, is right for I. The probe
+starts at 4,096.
 
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]
 
@@ -1064,7 +1168,10 @@ AVX]. kSse2 delegates to kAvx.
 ### Machine-specific items
 
 **Quiet-run gotchas** [DERIVED from the sittings]:
-- **Z**: gate CPU below 8%; the Aura Wallpaper Service must be off (it
+- **Z**: RAM went from 2 × 8 GB to 2 × 16 GB on 2026-12-30 (DDR5-5600, two channels, before and
+  after; now CL40, Kingston KF556S40-16). Do not compare times at 102,400 elements or more across that
+  date; two builds timed in one run compare as before.
+  Gate CPU below 8%; the Aura Wallpaper Service must be off (it
   takes a full core). Every measured process is opted out of power
   throttling and the display held on: the screen turning off enters Modern
   Standby. Cores 0 and 4 are 1.5× faster than 1, 2, 3 and 5, so an

@@ -1,0 +1,11 @@
+old: 37 of 72 misaligned rows over 1.10x, worst 1.33
+new: 7 of 72 misaligned rows over 1.10x, worst 1.32
+new over old, the worst (limit 1.03):
+  1.010 Gaussian PDF 4096 0
+  1.009 Exponential PDF 4096 0
+  1.008 Exponential LogPDF 4096 0
+  1.008 Exponential LogPDF 16384 0
+  1.006 Logistic LogPDF 4096 16
+  1.006 Gaussian LogPDF 16384 0
+  1.006 Gaussian CDF 4096 0
+  1.006 Exponential LogPDF 102400 0

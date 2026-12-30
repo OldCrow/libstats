@@ -79,6 +79,32 @@ void expectScalarBits(const std::string& name, const std::vector<double>& x,
     }
 }
 
+// affine and square_affine have a loop of their own for y == x. It must agree with the general one,
+// which a copy of x selects.
+TEST(BatchKernels, OneArrayTwice) {
+    const auto x = inputs(7, -3.0, 6.0, kEdges);
+    const auto copy = x;
+    const SupportRange closed{0.0, 5.0, -kInf};
+    const SupportRange positive{kDenorm, kInf, 0.0};
+    for (const BatchKernels* k : {&kBatchKernelsFallback, &batchKernels()}) {
+        for (const SupportRange& s : {closed, positive, kAnywhere}) {
+            for (std::size_t n = 0; n <= kMaxCount; ++n) {
+                for (const auto kernel : {k->affine, k->square_affine}) {
+                    std::array<double, kMaxCount + 1> want{};
+                    std::array<double, kMaxCount + 1> got{};
+                    kernel(copy.data(), x.data(), want.data(), n, -1.7, 0.3, s);
+                    kernel(x.data(), x.data(), got.data(), n, -1.7, 0.3, s);
+                    for (std::size_t i = 0; i <= n; ++i)
+                        ASSERT_TRUE(sameBits(want[i], got[i]))
+                            << (kernel == k->affine ? "affine" : "square_affine") << " n=" << n
+                            << " i=" << i << " x=" << x[i] << " want " << want[i] << " got "
+                            << got[i];
+                }
+            }
+        }
+    }
+}
+
 TEST(BatchKernels, SupportEdges) {
     const auto x = inputs(1, -3.0, 6.0, kEdges);
     const auto y = inputs(2, -50.0, 50.0, {});

@@ -17,6 +17,7 @@
 //  - y may be the output array; x may not, unless y and x are the same array.
 
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 
 namespace stats::detail {
@@ -31,6 +32,13 @@ struct SupportRange {
 
 inline constexpr SupportRange kAnywhere{-std::numeric_limits<double>::infinity(),
                                         std::numeric_limits<double>::infinity(), 0.0};
+
+// The AVX tier (no FMA) starts each pass with up to three single elements, after which its output
+// is 32-byte aligned: on Ivy Bridge a misaligned output cost cheap kernels up to 1.32x
+// (docs/bench-evidence/2026-12-29-I-step44/). Passes shorter than this do not repay it. An
+// element's bits do not depend on its place in the batch, so results are the same. The later tiers
+// gain nothing.
+inline constexpr std::size_t kAlignedHeadMin = 1024;
 
 struct BatchKernels {
     // x outside: out; NaN: x; else in.

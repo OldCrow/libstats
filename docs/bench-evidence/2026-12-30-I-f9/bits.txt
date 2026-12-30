@@ -1,0 +1,12 @@
+host Linux x86_64, 2026-12-30 10:10, old 02acb4ab, new HEAD, expected tier AVX
+old: fetched corvus v1.3.0, 0 compiler warnings, GNU 13.3.0
+new: fetched corvus v1.3.0, 0 compiler warnings, GNU 13.3.0
+tests (new): 100% tests passed out of 143
+SAME fixed.csv: 26884 rows bit-identical, sha256 00c2f4e9876f
+  # commit=02acb4ab  isa=AVX  date=2026-12-30
+  # commit=e1f4bd0c  isa=AVX  date=2026-12-30
+SAME offgrid.csv: 11398 rows bit-identical, sha256 347087ee92a3
+  # commit=02acb4ab  isa=AVX  date=2026-12-30  mode=offgrid  seed=213  instances=5
+  # commit=e1f4bd0c  isa=AVX  date=2026-12-30  mode=offgrid  seed=213  instances=5
+batch bits: 17169 hashes, 0 differ
+RESULT: PASS
