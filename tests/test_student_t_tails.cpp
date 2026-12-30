@@ -224,6 +224,39 @@ TEST(StudentTTails, PdfLogPdfBeyondOverflow) {
                 [&](auto in, auto out, auto hint) { half.getProbability(in, out, hint); });
 }
 
+// The batch looks for overflowed elements only if some |x| >= 1e150 or 1/ν > 1e8. One such element
+// anywhere among ordinary ones must be found, at any place in a vector and in the tail, and so
+// must an overflow that only a tiny ν brings. PARALLEL cuts the batch into chunks.
+TEST(StudentTTails, OneOverflowAmongOrdinaryElements) {
+    constexpr std::size_t kSmall = 19;
+    const auto check = [](double nu, double large, std::size_t n, std::size_t at) {
+        const auto d = StudentTDistribution::create(nu).unwrap();
+        std::vector<double> xs(n), pdf(n), logpdf(n);
+        for (std::size_t i = 0; i < n; ++i)
+            xs[i] = -3.0 + 0.37 * static_cast<double>(i % 17);
+        xs[at] = large;
+        const double want_log = logTPdf(nu, large) - std::log(std::fabs(large));
+        const double want = std::exp(want_log);
+        for (Strategy s : kStrategies) {
+            const detail::PerformanceHint hint{s, std::nullopt};
+            d.getLogProbability(std::span<const double>(xs), std::span<double>(logpdf), hint);
+            d.getProbability(std::span<const double>(xs), std::span<double>(pdf), hint);
+            const std::string what = caseLabel("one overflow", nu, large) + " at " +
+                                     std::to_string(at) + " strategy " +
+                                     std::to_string(static_cast<int>(s));
+            expectRel(what + " logpdf", logpdf[at], want_log, 64 * kEps);
+            expectRel(what + " pdf", pdf[at], want, 1e3 * 64 * kEps);
+        }
+    };
+    for (std::size_t at = 0; at < kSmall; ++at) {
+        check(0.5, 1e200, kSmall, at);
+        check(0.5, -1e200, kSmall, at);
+        check(1e-9, 9e149, kSmall, at);  // x² / ν = 8.1e308
+    }
+    check(0.5, 1e200, kN, kN / 2 + 1);
+    check(1e-9, 9e149, kN, kN / 2 + 1);
+}
+
 TEST(StudentTTails, Edges) {
     const auto d = StudentTDistribution::create(7.0).unwrap();
     EXPECT_EQ(d.getQuantile(0.0), -std::numeric_limits<double>::infinity());
