@@ -582,6 +582,10 @@ and item 2 both edit `src/batch_kernels.inc`: whichever merges second resolves a
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
   36,137 jumps on a boundary (2.5%), against 17.8% in `build-layout-off`.
+  **Built** on `fix/v3.0.0-layout-effect` [2026-12-30]: configure compiles a probe with and without
+  each option and warns if the object is the same. It warns for that macOS target and for an
+  option that does nothing (clang-cl, cl.exe); it is silent for clang-cl, cl.exe, GCC and Clang for Linux with
+  the real options. Not run on a Mac: C should see the warning, K (AppleClang 15) should not.
 - *Item 4, where the head goes* [OPEN; proposal]: inside each pass, in `forEach` and in
   `VectorOps`, not round the public call. Every pass writes `results`, or a stack block that is
   aligned already, and 4.3 made an element's bits independent of its position. So no call site
