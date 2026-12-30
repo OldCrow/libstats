@@ -32,8 +32,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 `docs/SIMD_THREADING_AUDIT.md`. Steps 1, 2 and 3 are done: dispatch by work is in dev, and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
-all five machines. Next: the deferred `src/` fixes, and with them the short first block (F9),
-for the AVX tier only. I has checked it and it is accepted; the one-load fix follows (step 4.4, item 4).
+all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
+AVX tier. Next: the joint visit of K and I (item 6 of "the deferred `src/` fixes, in order").
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -566,7 +566,7 @@ Gaussian LogPDF's dispatch cost is stale until step 5.
 
 ### Step 4.4: the deferred `src/` fixes, in order [DERIVED, 2026-12-30]
 
-**Items 1 to 3 are in dev.** Together on Z (`1873bd0d` against `02acb4ab`, AVX-512 and capped at
+**Items 1 to 4 are in dev.** Items 1 to 3 together on Z (`1873bd0d` against `02acb4ab`, AVX-512 and capped at
 AVX2): 17,169 batch hashes and M's 33,600 overflow batches, 0 differ; 148 of 148 and 147 of 147 tests
 pass, 0 warnings.
 
@@ -575,9 +575,9 @@ pass, 0 warnings.
 | 1 | Student-t densities (#375) | C times, then merge | in dev; C confirms it |
 | 2 | The ten calls with an infinite range | Z, each row timed first | in dev (#377) |
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
-| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: limits met, **accepted** [user, 2026-12-30]; merged with dev on Z |
+| 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: **accepted** [user, 2026-12-30]; in dev with the one-load fix (#378) |
 | 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
-| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | after 1 to 5 and the one-load fix (under "Item 4") |
+| 6 | One visit: bits on Z, K and I, and I's repeated 4.4 check | all | **next: K and I**; Z has compared its bits, on `82fb33bd` |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
