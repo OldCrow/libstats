@@ -109,6 +109,17 @@ What follows from the probes' rows is decided in "What the probes decide", below
    varies the environment size between runs (corvus #120). K's slow-cell test
    ("4.4 check runbook") must have been read first.
 6. **Release:** apply the costs and work figures, then "After the legs", steps 5 and 6.
+   *Audit the tests first* [OPEN, proposed by the user, 2026-12-29], once `src/` is
+   frozen and no sitting is running: which tests in CI's correctness run can fail on a slow, busy or
+   unusual runner? The case that showed it: `test_parallel_backend_selection` relied on a second
+   thread starting within the 34 ms its work took (Windows clang-cl, #373; fixed in #374).
+   - *Look for:* a race against a fixed amount of work or a short sleep; assumed core, cache or
+     thread counts; state that breaks `--gtest_repeat`; timing assertions without the `timing` label.
+   - *Start from* the 45 files in `tests/` that use a clock, a sleep or the core count; those
+     labelled `timing` are outside CI's correctness run already. Then run the rest repeated, in
+     random order and on a loaded machine.
+   - *Fix* by waiting for the event with a generous limit. Label a test `timing` only if speed is what
+     it checks: CI never runs a guard with that label.
 
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
