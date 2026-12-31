@@ -1,0 +1,97 @@
+name: Retry unacquired macOS jobs
+
+# GitHub cancels a hosted job that gets no runner within 15 minutes, and its
+# macOS arm64 pool has been short since 2026-11
+# (https://github.com/orgs/community/discussions/211885). This re-runs CI when
+# that is the only thing that went wrong. Remove it once the pool recovers.
+#
+# workflow_run gives the first retry. A re-run started with GITHUB_TOKEN may
+# not fire workflow_run again, so the schedule sweeps for the later ones.
+on:
+  # Safe here: the job checks out nothing, runs no code from the triggering
+  # run, and reads only run metadata from the API.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would be re-run, and re-run nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+# Two sweeps at once could re-run the same run twice.
+concurrency:
+  group: retry-unacquired
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Retry unacquired macOS jobs
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write       # re-run
+      checks: read         # the annotation that says why a job was cancelled
+      pull-requests: read  # which PRs are still open
+    steps:
+      - name: Re-run CI runs that only lacked a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          MAX_ATTEMPTS: 4  # the first run and three retries
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          open_heads=$(gh api --paginate "$api/pulls?state=open&per_page=100" --jq '.[].head.sha')
+
+          # Only the newest run of each ci.yml concurrency group: re-running an
+          # older one would cancel the newer. Pushes, schedules and dispatches
+          # on a branch share a group; its pull request has another.
+          runs=$(gh api "$api/actions/workflows/ci.yml/runs?created=>=$since&per_page=100" --jq '
+            [.workflow_runs[] | . + {pr: (.event == "pull_request")}]
+            | group_by([.head_repository.full_name, .head_branch, .pr])[] | max_by(.created_at)
+            | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))
+            | "\(.id) \(.run_attempt) \(.pr) \(.head_sha)"')
+
+          while read -r run attempt pr sha; do
+            [ -n "$run" ] || continue
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::warning::Run $run still has no macOS runner or failed after $attempt attempts"
+              continue
+            fi
+            if [ "$pr" = true ] && ! grep -qxF "$sha" <<< "$open_heads"; then
+              echo "Run $run: its pull request is closed or has moved on"
+              continue
+            fi
+
+            # Every job that did not pass must be one that never got a runner.
+            # A real failure is for a person to read, so leave that run alone.
+            bad=$(gh api "$api/actions/runs/$run/jobs?per_page=100" --jq '
+              .jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+              | "\(.id) \(.runner_id // 0) \(.steps | length)"')
+            unacquired=true
+            [ -n "$bad" ] || unacquired=false
+            while read -r job runner steps; do
+              [ -n "$job" ] || continue
+              if [ "$runner" != 0 ] || [ "$steps" != 0 ]; then unacquired=false; break; fi
+              why=$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')
+              if [[ "$why" != *"not acquired by Runner"* ]]; then unacquired=false; break; fi
+            done <<< "$bad"
+            if [ "$unacquired" != true ]; then
+              echo "Run $run: failed or was cancelled for another reason"
+              continue
+            fi
+
+            if [ "$DRY_RUN" = true ]; then
+              echo "::notice::Would re-run $run (attempt $attempt)"
+            else
+              gh api -X POST "$api/actions/runs/$run/rerun-failed-jobs" --silent
+              echo "::notice::Re-ran $run (attempt $attempt got no macOS runner)"
+            fi
+          done <<< "$runs"
