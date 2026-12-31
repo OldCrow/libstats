@@ -27,18 +27,13 @@ static double requireValidP(double p) {
 }
 
 BernoulliDistribution::BernoulliDistribution(double p)
-    : DistributionBase(), p_(requireValidP(p)), binomial_(1, p) {
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
-}
+    : DistributionBase(), p_(requireValidP(p)), binomial_(1, p) {}
 
 BernoulliDistribution::BernoulliDistribution(const BernoulliDistribution& other)
     : DistributionBase(other) {
     std::shared_lock<std::shared_mutex> lock(other.cache_mutex_);
     p_ = other.p_;
     binomial_ = other.binomial_;
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 BernoulliDistribution& BernoulliDistribution::operator=(const BernoulliDistribution& other) {
@@ -50,8 +45,6 @@ BernoulliDistribution& BernoulliDistribution::operator=(const BernoulliDistribut
         binomial_ = other.binomial_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -63,9 +56,6 @@ BernoulliDistribution::BernoulliDistribution(BernoulliDistribution&& other) noex
     other.p_ = detail::HALF;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 BernoulliDistribution& BernoulliDistribution::operator=(BernoulliDistribution&& other) noexcept {
@@ -82,9 +72,6 @@ BernoulliDistribution& BernoulliDistribution::operator=(BernoulliDistribution&& 
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -98,20 +85,11 @@ BernoulliDistribution BernoulliDistribution::createUnchecked(double p) noexcept 
 }
 
 BernoulliDistribution::BernoulliDistribution(double p, bool /*bypassValidation*/) noexcept
-    : DistributionBase(), p_(p), binomial_(1, p) {
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
-}
+    : DistributionBase(), p_(p), binomial_(1, p) {}
 
 //==============================================================================
 // 3. PARAMETER GETTERS AND SETTERS
 //==============================================================================
-
-double BernoulliDistribution::getPAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicP_.load(std::memory_order_acquire);
-    return getP();
-}
 
 void BernoulliDistribution::setP(double p) {
     validateParameters(p);
@@ -120,8 +98,6 @@ void BernoulliDistribution::setP(double p) {
         p_ = p;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)binomial_.trySetP(p);
@@ -141,8 +117,6 @@ VoidResult BernoulliDistribution::trySetP(double p) noexcept {
         p_ = p;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)binomial_.trySetP(p);
@@ -186,8 +160,6 @@ void BernoulliDistribution::reset() noexcept {
         p_ = detail::HALF;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(detail::HALF, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)binomial_.trySetP(detail::HALF);
@@ -294,8 +266,6 @@ void BernoulliDistribution::updateCacheUnsafe() const noexcept {
     (void)binomial_.trySetP(p_);
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

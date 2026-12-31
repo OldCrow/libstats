@@ -48,11 +48,7 @@ namespace stats {
  *   on distinct objects; acquiring the outer lock and then calling `gamma_`'s setters (which
  *   acquire the inner lock) has no lock-ordering conflict because `gamma_` is private and
  *   never exposed to external code
- * - ChiSquaredDistribution has **no** `atomicParamsValid_` member and no per-parameter atomic
- *   copies of its own. Scalar and batch paths read `gamma_` under `gamma_`'s own lock;
- *   nothing reads `gamma_`'s atomic copies. If a `getKAtomic()` fast path is ever added,
- *   `atomicParamsValid_` and corresponding atomic storage must be added and invalidated in
- *   `setK`, `trySetK`, and `reset()`.
+ * - Scalar and batch paths read `gamma_` under `gamma_`'s own lock.
  *
  * @par Implementation Notes for Contributors:
  * - **Delegate update under the owner's lock**: `setK` / `trySetK` call `gamma_.trySetAlpha()`
@@ -532,7 +528,7 @@ class ChiSquaredDistribution : public DistributionBase {
      *
      * This is the heart of the delegation pattern. All probability, batch, quantile,
      * sampling, and statistical computations are forwarded here. This object owns
-     * its own thread-safety (cache_mutex_, atomics) which is independent of the
+     * its own thread-safety (cache_mutex_) which is independent of the
      * outer ChiSquaredDistribution::cache_mutex_.
      *
      * Invariant: gamma_.getAlpha() == k_ / 2  and  gamma_.getBeta() == 0.5

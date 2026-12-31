@@ -100,8 +100,6 @@ caller rethrows the exception of the piece that starts lowest in the range
 piece varies from call to call; the lowest throwing element's exception is the
 one reported. `ParallelUtils::parallelFor` waits for every chunk, then harvests
 its futures in order and rethrows the first exception.
-`ParallelUtils::parallelReduce` and `parallelStatOperation` share that contract
-(#127); their combine step does not run when a chunk threw.
 
 ## PerformanceHint
 
@@ -171,8 +169,7 @@ Since v3.0.0 a PARALLEL batch is one job on the global `ThreadPool`
 - **Thread count.** The pool has one thread per logical CPU
   (`std::thread::hardware_concurrency`); `LIBSTATS_THREAD_COUNT` overrides it.
 
-`ParallelUtils::parallelFor`, `parallelReduce` and `parallelStatOperation`
-keep one pool task per chunk.
+`ParallelUtils::parallelFor` keeps one pool task per chunk.
 
 ## Strategy selection
 

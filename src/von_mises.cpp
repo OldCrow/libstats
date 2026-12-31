@@ -994,8 +994,6 @@ VonMisesDistribution::VonMisesDistribution(const VonMisesDistribution& other)
     tailHalfJ_ = other.tailHalfJ_;
     circularVariance_ = other.circularVariance_;
     isUniform_ = other.isUniform_;
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicKappa_.store(kappa_, std::memory_order_release);
 }
 
 VonMisesDistribution& VonMisesDistribution::operator=(const VonMisesDistribution& other) {
@@ -1013,8 +1011,6 @@ VonMisesDistribution& VonMisesDistribution::operator=(const VonMisesDistribution
         isUniform_ = other.isUniform_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicKappa_.store(kappa_, std::memory_order_release);
     }
     return *this;
 }
@@ -1033,8 +1029,6 @@ VonMisesDistribution::VonMisesDistribution(VonMisesDistribution&& other) noexcep
     other.kappa_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicKappa_.store(kappa_, std::memory_order_release);
 }
 
 VonMisesDistribution& VonMisesDistribution::operator=(VonMisesDistribution&& other) noexcept {
@@ -1059,8 +1053,6 @@ VonMisesDistribution& VonMisesDistribution::operator=(VonMisesDistribution&& oth
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicKappa_.store(kappa_, std::memory_order_release);
     }
     return *this;
 }
@@ -1089,7 +1081,6 @@ void VonMisesDistribution::setMu(double mu) {
     mu_ = wrapAngle(mu);
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     // Changing only μ doesn't affect logNormaliser_ or circularVariance_
     // (those depend only on κ), but cache_valid_ is reset for thread safety.
     updateCacheUnsafe();
@@ -1101,7 +1092,6 @@ void VonMisesDistribution::setKappa(double kappa) {
     kappa_ = kappa;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -1112,7 +1102,6 @@ void VonMisesDistribution::setParameters(double mu, double kappa) {
     kappa_ = kappa;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -1143,7 +1132,6 @@ VoidResult VonMisesDistribution::trySetMu(double mu) noexcept {
     mu_ = wrapAngle(mu);
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -1156,7 +1144,6 @@ VoidResult VonMisesDistribution::trySetKappa(double kappa) noexcept {
     kappa_ = kappa;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -1170,7 +1157,6 @@ VoidResult VonMisesDistribution::trySetParameters(double mu, double kappa) noexc
     kappa_ = kappa;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -1526,7 +1512,6 @@ void VonMisesDistribution::reset() noexcept {
     kappa_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);  // NEW-TS-4
     updateCacheUnsafe();
 }
 
@@ -1541,18 +1526,6 @@ std::string VonMisesDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double VonMisesDistribution::getMuAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicMu_.load(std::memory_order_acquire);
-    return getMu();
-}
-
-double VonMisesDistribution::getKappaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicKappa_.load(std::memory_order_acquire);
-    return getKappa();
-}
 
 double VonMisesDistribution::getCircularVariance() const {
     return getVariance();
@@ -1885,9 +1858,6 @@ void VonMisesDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicKappa_.store(kappa_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

@@ -102,71 +102,53 @@ void runOrHang(Fn&& fn, int seconds, const char* what) {
 }  // namespace
 
 //==============================================================================
-// F1 (AR D1/D8): copy- and move-assignment must not leave the lock-free atomic
-// parameter copy stale. Unfixed: Exponential/Gaussian/Poisson stale after both,
-// Uniform/Discrete after move-assign (and every moved-from source).
+// F1 (AR D1/D8): copy- and move-assignment must not leave values cached for the
+// old parameters. The first version of this gate read the lock-free parameter
+// copies, which v3.0.0 removed (#220); this one reads the cached values.
 //==============================================================================
 
 namespace {
-template <class D, class G>
-void checkAssignRefreshesAtomics(D a, D b, G atomicGet, G lockedGet) {
-    // Warm both objects so atomicParamsValid_ is true before the assignment.
-    (void)a.getProbability(0.5);
-    (void)a.getVariance();
-    (void)b.getProbability(0.5);
-    (void)b.getVariance();
+template <class D>
+void expectSameState(const D& got, const D& want, const char* what) {
+    for (const double x : {-1.0, 0.0, 0.5, 1.0, 2.0, 5.0, 6.0, 8.0}) {
+        EXPECT_EQ(got.getProbability(x), want.getProbability(x)) << what << " x=" << x;
+        EXPECT_EQ(got.getLogProbability(x), want.getLogProbability(x)) << what << " x=" << x;
+        EXPECT_EQ(got.getCumulativeProbability(x), want.getCumulativeProbability(x))
+            << what << " x=" << x;
+    }
+    EXPECT_EQ(got.getMean(), want.getMean()) << what;
+    EXPECT_EQ(got.getVariance(), want.getVariance()) << what;
+}
 
+template <class D>
+void checkAssignRefreshesCache(const D& a, const D& b) {
+    const D expected = b;
+    const auto warm = [](const D& d) {
+        (void)d.getProbability(0.5);
+        (void)d.getVariance();
+    };
     D c = a;
-    (void)c.getProbability(0.5);
-    (void)c.getVariance();
+    warm(c);
     c = b;
-    EXPECT_EQ(atomicGet(c), lockedGet(b)) << "copy-assign left the atomic parameter stale";
+    expectSameState(c, expected, "copy-assign");
 
     D m = a;
-    (void)m.getProbability(0.5);
-    (void)m.getVariance();
     D src = b;
-    (void)src.getProbability(0.5);
-    (void)src.getVariance();
+    warm(m);
+    warm(src);
     m = std::move(src);
-    EXPECT_EQ(atomicGet(m), lockedGet(b)) << "move-assign left the atomic parameter stale";
-    // The moved-from source was reset: its atomic getter must agree with its locked one.
-    EXPECT_EQ(atomicGet(src), lockedGet(src)) << "moved-from source kept a stale atomic";
+    expectSameState(m, expected, "move-assign");
+    // The moved-from source was reset to the default parameters.
+    expectSameState(src, D(), "moved-from source");
 }
 }  // namespace
 
-TEST(ContractGates, F1_AssignmentRefreshesAtomicParameters) {
-    using E = ExponentialDistribution;
-    checkAssignRefreshesAtomics<E>(
-        E(2.0), E(5.0), +[](const E& d) { return d.getLambdaAtomic(); },
-        +[](const E& d) { return d.getLambda(); });
-    using G = GaussianDistribution;
-    checkAssignRefreshesAtomics<G>(
-        G(1.0, 2.0), G(7.0, 3.0), +[](const G& d) { return d.getMeanAtomic(); },
-        +[](const G& d) { return d.getMean(); });
-    checkAssignRefreshesAtomics<G>(
-        G(1.0, 2.0), G(7.0, 3.0), +[](const G& d) { return d.getStandardDeviationAtomic(); },
-        +[](const G& d) { return d.getStandardDeviation(); });
-    using P = PoissonDistribution;
-    checkAssignRefreshesAtomics<P>(
-        P(2.0), P(9.0), +[](const P& d) { return d.getLambdaAtomic(); },
-        +[](const P& d) { return d.getLambda(); });
-    using U = UniformDistribution;
-    checkAssignRefreshesAtomics<U>(
-        U(0.0, 1.0), U(3.0, 9.0), +[](const U& d) { return d.getUpperBoundAtomic(); },
-        +[](const U& d) { return d.getUpperBound(); });
-    checkAssignRefreshesAtomics<U>(
-        U(0.0, 1.0), U(3.0, 9.0), +[](const U& d) { return d.getLowerBoundAtomic(); },
-        +[](const U& d) { return d.getLowerBound(); });
-    using Di = DiscreteDistribution;
-    checkAssignRefreshesAtomics<Di>(
-        Di(0, 3), Di(5, 9),
-        +[](const Di& d) { return static_cast<double>(d.getUpperBoundAtomic()); },
-        +[](const Di& d) { return static_cast<double>(d.getUpperBound()); });
-    checkAssignRefreshesAtomics<Di>(
-        Di(0, 3), Di(5, 9),
-        +[](const Di& d) { return static_cast<double>(d.getLowerBoundAtomic()); },
-        +[](const Di& d) { return static_cast<double>(d.getLowerBound()); });
+TEST(ContractGates, F1_AssignmentRefreshesCachedValues) {
+    checkAssignRefreshesCache(ExponentialDistribution(2.0), ExponentialDistribution(5.0));
+    checkAssignRefreshesCache(GaussianDistribution(1.0, 2.0), GaussianDistribution(7.0, 3.0));
+    checkAssignRefreshesCache(PoissonDistribution(2.0), PoissonDistribution(9.0));
+    checkAssignRefreshesCache(UniformDistribution(0.0, 1.0), UniformDistribution(3.0, 9.0));
+    checkAssignRefreshesCache(DiscreteDistribution(0, 3), DiscreteDistribution(5, 9));
 }
 
 //==============================================================================
@@ -3042,12 +3024,11 @@ TEST(ContractGates, Fix9_VonMisesCircularKurtosis) {
 
 // #268: ExponentialDistribution::setParameters(double) was declared in the header and defined
 // nowhere, so any caller failed to link. The gate is that this test links; it then checks the
-// setter does what setLambda does, the atomic copy included, and rejects what setLambda rejects.
+// setter does what setLambda does and rejects what setLambda rejects.
 TEST(ContractGates, Issue268_ExponentialSetParametersIsDefined) {
     auto d = stats::ExponentialDistribution::create(1.0).unwrap();
     d.setParameters(2.5);
     EXPECT_EQ(d.getLambda(), 2.5);
-    EXPECT_EQ(d.getLambdaAtomic(), 2.5);
     EXPECT_EQ(d.getMean(), 1.0 / 2.5);
     EXPECT_THROW(d.setParameters(0.0), std::invalid_argument);
     EXPECT_THROW(d.setParameters(-1.0), std::invalid_argument);

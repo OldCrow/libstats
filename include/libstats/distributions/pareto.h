@@ -126,18 +126,6 @@ class ParetoDistribution : public DistributionBase {
     }
 
     /**
-     * @brief Lock-free atomic getter for scale.
-     * Uses acquire-load from atomicScale_ for high-frequency access.
-     */
-    [[nodiscard]] double getScaleAtomic() const noexcept;
-
-    /**
-     * @brief Lock-free atomic getter for α.
-     * Uses acquire-load from atomicAlpha_ for high-frequency access.
-     */
-    [[nodiscard]] double getAlphaAtomic() const noexcept;
-
-    /**
      * @brief Set scale parameter x_m.
      * @throws std::invalid_argument if scale <= 0
      */
@@ -419,11 +407,6 @@ class ParetoDistribution : public DistributionBase {
 
     /** @brief Shape parameter α — must be positive. */
     double alpha_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicScale_{detail::ONE};
-    mutable std::atomic<double> atomicAlpha_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

@@ -47,11 +47,9 @@ namespace stats {
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
  * - Concurrent reads are optimized with std::shared_mutex
- * - Cache invalidation uses atomic operations for lock-free fast paths
  * - Deadlock prevention via ordered lock acquisition with std::lock()
  *
  * @par Performance Features:
- * - Atomic cache validity flags for lock-free fast path access
  * - Extensive caching of computed values (log(Γ(α)), log(β), etc.)
  * - Optimized PDF/CDF computation with precomputed gamma functions
  * - Fast parameter validation with IEEE 754 compliance
@@ -121,7 +119,6 @@ namespace stats {
  * - Complex constructors/operators moved to .cpp for faster compilation
  * - Exception-safe design with RAII principles
  * - Optimized parameter validation with comprehensive error messages
- * - Lock-free fast paths using atomic operations
  * - Specialized algorithms for different parameter regimes
  *
  * @author libstats Development Team
@@ -261,35 +258,6 @@ class GammaDistribution : public DistributionBase {
     }
 
     /**
-     * @brief Fast lock-free atomic getter for shape parameter α
-     *
-     * Provides high-performance access to the shape parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current shape parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     double alpha = dist.getAlphaAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], alpha);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] double getAlphaAtomic() const noexcept;
-
-    /**
      * @brief Set the shape parameter α
      *
      * @param alpha New shape parameter (must be positive)
@@ -307,35 +275,6 @@ class GammaDistribution : public DistributionBase {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return beta_;
     }
-
-    /**
-     * @brief Fast lock-free atomic getter for rate parameter β
-     *
-     * Provides high-performance access to the rate parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current rate parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     double beta = dist.getBetaAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], beta);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] double getBetaAtomic() const noexcept;
 
     /**
      * @brief Set the rate parameter β
@@ -914,11 +853,6 @@ class GammaDistribution : public DistributionBase {
 
         cache_valid_ = true;
         cacheValidAtomic_.store(true, std::memory_order_release);
-
-        // Update atomic parameters for lock-free access
-        atomicAlpha_.store(alpha_, std::memory_order_release);
-        atomicBeta_.store(beta_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
     }
 
     /**
@@ -952,11 +886,6 @@ class GammaDistribution : public DistributionBase {
 
     /** @brief Rate parameter β - must be positive (β = 1/scale) */
     double beta_{detail::ONE};
-
-    /** @brief C++20 atomic copies of parameters for lock-free access */
-    mutable std::atomic<double> atomicAlpha_{detail::ONE};
-    mutable std::atomic<double> atomicBeta_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

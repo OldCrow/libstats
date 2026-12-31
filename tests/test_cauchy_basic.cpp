@@ -63,8 +63,6 @@ int main() {
         auto c = CauchyDistribution::create(1.0, 2.0).unwrap();
         BasicTestFormatter::printProperty("getX0()", c.getX0());
         BasicTestFormatter::printProperty("getGamma()", c.getGamma());
-        BasicTestFormatter::printProperty("getX0Atomic()", c.getX0Atomic());
-        BasicTestFormatter::printProperty("getGammaAtomic()", c.getGammaAtomic());
 
         c.setX0(-1.0);
         BasicTestFormatter::printProperty("After setX0(-1)", c.getX0());

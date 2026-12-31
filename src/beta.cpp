@@ -55,8 +55,6 @@ BetaDistribution::BetaDistribution(const BetaDistribution& other) : Distribution
     isUniform_ = other.isUniform_;
     isSymmetric_ = other.isSymmetric_;
     isUnimodal_ = other.isUnimodal_;
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
 }
 
 BetaDistribution& BetaDistribution::operator=(const BetaDistribution& other) {
@@ -77,8 +75,6 @@ BetaDistribution& BetaDistribution::operator=(const BetaDistribution& other) {
         isUnimodal_ = other.isUnimodal_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicAlpha_.store(alpha_, std::memory_order_release);
-        atomicBeta_.store(beta_, std::memory_order_release);
     }
     return *this;
 }
@@ -100,8 +96,6 @@ BetaDistribution::BetaDistribution(BetaDistribution&& other) noexcept
     other.beta_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
 }
 
 BetaDistribution& BetaDistribution::operator=(BetaDistribution&& other) noexcept {
@@ -129,8 +123,6 @@ BetaDistribution& BetaDistribution::operator=(BetaDistribution&& other) noexcept
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicAlpha_.store(alpha_, std::memory_order_release);
-        atomicBeta_.store(beta_, std::memory_order_release);
     }
     return *this;
 }
@@ -158,7 +150,6 @@ void BetaDistribution::setAlpha(double alpha) {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -168,7 +159,6 @@ void BetaDistribution::setBeta(double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -179,7 +169,6 @@ void BetaDistribution::setParameters(double alpha, double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -191,7 +180,6 @@ VoidResult BetaDistribution::trySetAlpha(double alpha) noexcept {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -204,7 +192,6 @@ VoidResult BetaDistribution::trySetBeta(double beta) noexcept {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -218,7 +205,6 @@ VoidResult BetaDistribution::trySetParameters(double alpha, double beta) noexcep
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -713,7 +699,6 @@ void BetaDistribution::reset() noexcept {
     beta_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -1093,9 +1078,6 @@ void BetaDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

@@ -76,9 +76,6 @@ LogisticDistribution::LogisticDistribution(const LogisticDistribution& other)
     inv_s_ = other.inv_s_;
     neg_inv_s_ = other.neg_inv_s_;
     neg_log_s_ = other.neg_log_s_;
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicS_.store(s_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 LogisticDistribution& LogisticDistribution::operator=(const LogisticDistribution& other) {
@@ -93,9 +90,6 @@ LogisticDistribution& LogisticDistribution::operator=(const LogisticDistribution
         neg_log_s_ = other.neg_log_s_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicS_.store(s_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -111,10 +105,6 @@ LogisticDistribution::LogisticDistribution(LogisticDistribution&& other) noexcep
     other.s_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicS_.store(s_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 LogisticDistribution& LogisticDistribution::operator=(LogisticDistribution&& other) noexcept {
@@ -135,10 +125,6 @@ LogisticDistribution& LogisticDistribution::operator=(LogisticDistribution&& oth
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicS_.store(s_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -160,25 +146,12 @@ LogisticDistribution::LogisticDistribution(double mu, double s, bool /*bypassVal
 // 3. PARAMETER GETTERS AND SETTERS
 //==============================================================================
 
-double LogisticDistribution::getMuAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicMu_.load(std::memory_order_acquire);
-    return getMu();
-}
-
-double LogisticDistribution::getSAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicS_.load(std::memory_order_acquire);
-    return getS();
-}
-
 void LogisticDistribution::setMu(double mu) {
     std::unique_lock<std::shared_mutex> lock(cache_mutex_);
     validateParameters(mu, s_);
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -188,7 +161,6 @@ void LogisticDistribution::setS(double s) {
     s_ = s;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -199,7 +171,6 @@ void LogisticDistribution::setParameters(double mu, double s) {
     s_ = s;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -215,7 +186,6 @@ VoidResult LogisticDistribution::trySetMu(double mu) noexcept {
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -228,7 +198,6 @@ VoidResult LogisticDistribution::trySetS(double s) noexcept {
     s_ = s;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -242,7 +211,6 @@ VoidResult LogisticDistribution::trySetParameters(double mu, double s) noexcept 
     s_ = s;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -477,7 +445,6 @@ void LogisticDistribution::reset() noexcept {
     s_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -754,9 +721,6 @@ void LogisticDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicS_.store(s_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

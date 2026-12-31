@@ -148,12 +148,6 @@ class LogisticDistribution : public DistributionBase {
         return s_;
     }
 
-    /** @brief Lock-free atomic getter for μ. */
-    [[nodiscard]] double getMuAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for s. */
-    [[nodiscard]] double getSAtomic() const noexcept;
-
     /**
      * @brief Set location parameter μ.
      * @throws std::invalid_argument if μ is not finite
@@ -398,11 +392,6 @@ class LogisticDistribution : public DistributionBase {
 
     /** @brief Scale parameter s ≥ DBL_MIN: 1/s is cached. */
     double s_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free parameter access. */
-    mutable std::atomic<double> atomicMu_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicS_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 21. PERFORMANCE CACHE

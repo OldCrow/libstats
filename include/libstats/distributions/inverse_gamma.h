@@ -145,8 +145,7 @@ namespace stats {
  * (alpha_hat = shape, beta_hat = the fitted RATE, which is this class's SCALE).
  *
  * @par Thread Safety:
- * All methods are thread-safe via the reader-writer lock in DistributionBase
- * plus atomic parameter copies for the lock-free fast path.
+ * All methods are thread-safe via the reader-writer lock in DistributionBase.
  *
  * @author libstats Development Team
  * @version 2.4.0
@@ -222,12 +221,6 @@ class InverseGammaDistribution : public DistributionBase {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return beta_;
     }
-
-    /** @brief Lock-free read of alpha (falls back to the locked path if stale). */
-    [[nodiscard]] double getAlphaAtomic() const noexcept;
-
-    /** @brief Lock-free read of beta (falls back to the locked path if stale). */
-    [[nodiscard]] double getBetaAtomic() const noexcept;
 
     /**
      * @brief Set the shape parameter.
@@ -504,11 +497,6 @@ class InverseGammaDistribution : public DistributionBase {
      * and reset().
      */
     double beta_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free parameter access. */
-    mutable std::atomic<double> atomicAlpha_{detail::ONE};
-    mutable std::atomic<double> atomicBeta_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 25. PRIVATE DELEGATION MEMBER

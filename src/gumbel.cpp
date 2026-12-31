@@ -90,9 +90,6 @@ GumbelDistribution::GumbelDistribution(const GumbelDistribution& other) : Distri
     beta_ = other.beta_;
     inv_beta_ = other.inv_beta_;
     neg_log_beta_ = other.neg_log_beta_;
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 GumbelDistribution& GumbelDistribution::operator=(const GumbelDistribution& other) {
@@ -106,9 +103,6 @@ GumbelDistribution& GumbelDistribution::operator=(const GumbelDistribution& othe
         neg_log_beta_ = other.neg_log_beta_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicBeta_.store(beta_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -123,10 +117,6 @@ GumbelDistribution::GumbelDistribution(GumbelDistribution&& other) noexcept
     other.beta_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 GumbelDistribution& GumbelDistribution::operator=(GumbelDistribution&& other) noexcept {
@@ -146,10 +136,6 @@ GumbelDistribution& GumbelDistribution::operator=(GumbelDistribution&& other) no
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicBeta_.store(beta_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -171,25 +157,12 @@ GumbelDistribution::GumbelDistribution(double mu, double beta, bool /*bypassVali
 // 3. PARAMETER GETTERS AND SETTERS
 //==============================================================================
 
-double GumbelDistribution::getMuAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicMu_.load(std::memory_order_acquire);
-    return getMu();
-}
-
-double GumbelDistribution::getBetaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicBeta_.load(std::memory_order_acquire);
-    return getBeta();
-}
-
 void GumbelDistribution::setMu(double mu) {
     std::unique_lock<std::shared_mutex> lock(cache_mutex_);
     validateParameters(mu, beta_);
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -199,7 +172,6 @@ void GumbelDistribution::setBeta(double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -210,7 +182,6 @@ void GumbelDistribution::setParameters(double mu, double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -226,7 +197,6 @@ VoidResult GumbelDistribution::trySetMu(double mu) noexcept {
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -239,7 +209,6 @@ VoidResult GumbelDistribution::trySetBeta(double beta) noexcept {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -253,7 +222,6 @@ VoidResult GumbelDistribution::trySetParameters(double mu, double beta) noexcept
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -427,7 +395,6 @@ void GumbelDistribution::reset() noexcept {
     beta_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -715,9 +682,6 @@ void GumbelDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

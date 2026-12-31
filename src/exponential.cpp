@@ -61,7 +61,6 @@ ExponentialDistribution& ExponentialDistribution::operator=(const ExponentialDis
         lambda_ = other.lambda_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -72,7 +71,6 @@ ExponentialDistribution::ExponentialDistribution(ExponentialDistribution&& other
     other.lambda_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
     // Cache will be updated on first use
 }
 
@@ -90,9 +88,7 @@ ExponentialDistribution& ExponentialDistribution::operator=(
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -114,7 +110,6 @@ void ExponentialDistribution::setLambda(double lambda) {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void ExponentialDistribution::setParameters(double lambda) {
@@ -173,7 +168,6 @@ VoidResult ExponentialDistribution::trySetLambda(double lambda) noexcept {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -188,7 +182,6 @@ VoidResult ExponentialDistribution::trySetParameters(double lambda) noexcept {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -371,7 +364,6 @@ void ExponentialDistribution::reset() noexcept {
     lambda_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string ExponentialDistribution::toString() const {
@@ -405,18 +397,6 @@ std::string ExponentialDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-// Utility methods out-of-line to keep the header light
-double ExponentialDistribution::getLambdaAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicLambda_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getLambda();
-}
 
 double ExponentialDistribution::getSkewness() const {
     return 2.0;  // Exponential distribution is always right-skewed

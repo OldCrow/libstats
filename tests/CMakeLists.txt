@@ -445,8 +445,8 @@ create_libstats_gtest(test_exponential_enhanced test_exponential_enhanced.cpp)
 create_libstats_test(test_discrete_basic test_discrete_basic.cpp)
 create_libstats_gtest(test_discrete_enhanced test_discrete_enhanced.cpp)
 
-# Atomic parameters test - Test lock-free parameter access and invalidation for all distributions
-create_libstats_gtest(test_atomic_parameters test_atomic_parameters.cpp)
+# Parameter updates - setters followed by getters, and getters read during concurrent updates
+create_libstats_gtest(test_parameter_updates test_parameter_updates.cpp)
 
 # uniform.h - Uniform distribution implementation
 create_libstats_test(test_uniform_basic test_uniform_basic.cpp)
@@ -511,7 +511,7 @@ create_libstats_gtest(test_trig_ulp_gates test_trig_ulp_gates.cpp)
 # assertions, and a regression gate CI never runs guards nothing.
 create_libstats_gtest(test_log_special_gates test_log_special_gates.cpp)
 
-# #102 guard: batch-path NaN propagation across all 19 distributions (pdf/logpdf/cdf span overloads,
+# #102 guard: batch-path NaN propagation across 19 distributions (pdf/logpdf/cdf span overloads,
 # FORCE_VECTORIZED, NaN in vector body and scalar tail). Deliberately NOT added to the "timing"
 # label block below -- same reasoning as test_log_special_gates above.
 create_libstats_gtest(test_batch_nan_gates test_batch_nan_gates.cpp)
@@ -1017,7 +1017,7 @@ add_custom_target(
         test_von_mises_basic
         test_binomial_basic
         test_negative_binomial_basic
-        test_atomic_parameters
+        test_parameter_updates
         # Level 6: Enhanced distribution tests
         test_gaussian_enhanced
         test_exponential_enhanced

@@ -87,11 +87,6 @@ int main() {
         BasicTestFormatter::printProperty("Kurtosis", gauss_dist.getKurtosis());
         BasicTestFormatter::printPropertyInt("Num Parameters", gauss_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printProperty("Atomic Mean", gauss_dist.getMeanAtomic());
-        BasicTestFormatter::printProperty("Atomic Std Dev",
-                                          gauss_dist.getStandardDeviationAtomic());
-
         // Test setters
         gauss_dist.setMean(3.0);
         gauss_dist.setStandardDeviation(1.5);

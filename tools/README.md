@@ -21,7 +21,7 @@ Quick reference for the actively useful tools in `tools/`.
 - `accuracy_vs_mpmath.py` — the mpmath accuracy oracle (run with a python that has mpmath; regenerates the ACCURACY_CHARACTERIZATION generated blocks)
 - `math_cache_benchmark.py` — math-cache micro-benchmark
 - `parallel_batch_fitting_benchmark` — benchmark batch fitting behavior across distributions
-- `parallel_correctness_verification` — validate batch correctness under parallel execution
+- `parallel_correctness_verification` — compare scalar calls made from several threads with sequential ones (it runs no batch)
 - `gen_gauss_legendre_tables.py` — generates (or `--check`s) the Gauss–Legendre tables of the von Mises CDF and quantile in `src/von_mises.cpp`; needs mpmath
 
 ### Benches (`tools/bench/`)

@@ -67,15 +67,12 @@ class CacheValidFlag {
  * - cache_valid_ is the plain bool read under shared_lock; it serves as the
  *   ground-truth flag for code paths that already hold cache_mutex_.
  *
- * ### Per-parameter atomic fast paths (derived classes)
- * Some derived classes (e.g. GaussianDistribution) keep individual parameter
- * atomics (atomicMean_, atomicStdDev_) behind get*Atomic() getters, which only
- * tests call; getMean()/getStdDev() take the shared lock. Each atomic value is
- * individually consistent, but reading two atomics across separate calls does
- * not form an atomic pair: a concurrent setParameters() between the two reads
- * yields a torn snapshot. Callers that need a consistent pair of parameters
- * should use the snapshot pattern (withCacheSnapshot, or readConsistent for a
- * value built from several locked calls).
+ * ### Reading more than one parameter
+ * Each parameter getter takes the shared lock on its own, so two calls do not
+ * form a consistent pair: a concurrent setParameters() between them yields a
+ * torn snapshot. Callers that need a consistent pair should use the snapshot
+ * pattern (withCacheSnapshot, or readConsistent for a value built from several
+ * locked calls).
  *
  * v2.0.0 removed the old derived-class cacheValidAtomic_ shadows; this base
  * member is now the single atomic cache-validity flag for all distributions.

@@ -152,56 +152,6 @@ inline const char* execution_support_string() noexcept {
 // and defined in platform_constants_impl.cpp to avoid multiple definitions
 
 /**
- * @brief Get platform-adaptive grain size for specific operation types
- * @param operation_type Type of operation (0=memory, 1=computation, 2=mixed)
- * @param data_size Size of data being processed
- * @return Optimized grain size for the operation
- */
-inline std::size_t get_adaptive_grain_size(int operation_type = 0,
-                                           std::size_t data_size = 0) noexcept {
-    const auto& features = get_features();
-    const auto base_grain = stats::arch::get_default_grain_size();
-
-    // Adjust grain size based on operation type and platform capabilities
-    std::size_t adjusted_grain = base_grain;
-
-// Platform-specific adjustments
-#if defined(__APPLE__) && defined(__aarch64__)
-    // Apple Silicon: Fast thread creation, can handle smaller grains
-    adjusted_grain = base_grain / 2;
-#elif defined(__x86_64__) && (defined(__AVX2__) || defined(__AVX512F__))
-    // High-end x86_64: Larger grains for better SIMD utilization
-    adjusted_grain = base_grain * 2;
-#endif
-
-    // Operation type adjustments
-    switch (operation_type) {
-        case 0:  // Memory-bound operations
-            if (features.l3_cache_size > 0 && data_size > 0) {
-                // Adjust grain to fit well in cache hierarchy
-                const std::size_t cache_elements = static_cast<std::size_t>(
-                    std::round(features.l3_cache_size / (sizeof(double) * 4)));
-                if (data_size > cache_elements) {
-                    adjusted_grain =
-                        std::max(adjusted_grain, cache_elements / get_logical_core_count());
-                }
-            }
-            break;
-        case 1:  // Computation-bound operations
-            // Larger grains for computation to amortize thread overhead
-            adjusted_grain = adjusted_grain * 2;
-            break;
-        case 2:  // Mixed operations (default)
-        default:
-            // Use base grain size
-            break;
-    }
-
-    return std::max(adjusted_grain,
-                    stats::arch::get_simple_operation_grain_size());  // Minimum grain size
-}
-
-/**
  * @brief Get optimal number of threads for current platform
  * @param workload_size Total amount of work to be parallelized
  * @return Optimal number of threads to use
@@ -377,34 +327,6 @@ void gcd_fill(Iterator first, Iterator last, const T& value) {
               static_cast<typename std::iterator_traits<Iterator>::difference_type>(end_idx);
           std::fill(chunk_first, chunk_last, value);
         });
-}
-
-/// GCD-based parallel reduce implementation
-template <typename Iterator, typename T, typename BinaryOp>
-T gcd_reduce(Iterator first, Iterator last, T init, BinaryOp op) {
-    const size_t total_elements = static_cast<size_t>(std::distance(first, last));
-    const size_t chunk_size = get_gcd_chunk_size(total_elements);
-    const size_t num_chunks = (total_elements + chunk_size - 1) / chunk_size;
-
-    std::vector<T> partial_results(num_chunks, init);
-    T* results_ptr = partial_results.data();
-
-    dispatch_apply(
-        num_chunks, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0),
-        ^(size_t chunk_index) {
-          const size_t start_idx = chunk_index * chunk_size;
-          const size_t end_idx = std::min(start_idx + chunk_size, total_elements);
-          auto chunk_first =
-              first +
-              static_cast<typename std::iterator_traits<Iterator>::difference_type>(start_idx);
-          auto chunk_last =
-              first +
-              static_cast<typename std::iterator_traits<Iterator>::difference_type>(end_idx);
-          results_ptr[chunk_index] = std::accumulate(chunk_first, chunk_last, init, op);
-        });
-
-    // Combine partial results
-    return std::accumulate(partial_results.begin(), partial_results.end(), init, op);
 }
 
 /// GCD-based parallel count implementation
@@ -622,54 +544,6 @@ void wintp_transform(Iterator1 first1, Iterator1 last1, Iterator2 first2, UnaryO
     }
 }
 
-/// Windows Thread Pool-based parallel reduce implementation
-template <typename Iterator, typename T, typename BinaryOp>
-T wintp_reduce(Iterator first, Iterator last, T init, BinaryOp op) {
-    const size_t total_elements = static_cast<size_t>(std::distance(first, last));
-    const size_t chunk_size = get_wintp_chunk_size(total_elements);
-    const size_t num_chunks = calculate_num_chunks(total_elements, chunk_size);
-
-    if (num_chunks <= 1) {
-        return std::accumulate(first, last, init, op);
-    }
-
-    std::vector<T> partial_results(num_chunks, init);
-    std::vector<PTP_WORK> work_items(num_chunks);
-    std::vector<WorkItem> work_data(num_chunks);
-
-    // Create work items
-    for (size_t i = 0; i < num_chunks; ++i) {
-        const auto [start_idx, end_idx] = get_chunk_bounds(i, chunk_size, total_elements);
-        auto chunk_first =
-            first +
-            static_cast<typename std::iterator_traits<Iterator>::difference_type>(start_idx);
-        auto chunk_last =
-            first + static_cast<typename std::iterator_traits<Iterator>::difference_type>(end_idx);
-
-        work_data[i].work_function = [chunk_first, chunk_last, &partial_results, i, init, op]() {
-            partial_results[i] = std::accumulate(chunk_first, chunk_last, init, op);
-        };
-        work_data[i].completion_flag = nullptr;
-        work_data[i].completion_event = nullptr;
-
-        work_items[i] = CreateThreadpoolWork(ThreadPoolWorkCallback, &work_data[i], nullptr);
-        if (work_items[i]) {
-            SubmitThreadpoolWork(work_items[i]);
-        }
-    }
-
-    // Wait for completion
-    for (size_t i = 0; i < num_chunks; ++i) {
-        if (work_items[i]) {
-            WaitForThreadpoolWorkCallbacks(work_items[i], FALSE);
-            CloseThreadpoolWork(work_items[i]);
-        }
-    }
-
-    // Combine partial results
-    return std::accumulate(partial_results.begin(), partial_results.end(), init, op);
-}
-
 }  // namespace detail
 
 #endif  // LIBSTATS_HAS_WIN_THREADPOOL
@@ -740,45 +614,6 @@ void openmp_fill(Iterator first, Iterator last, const T& value) {
     for (size_t i = 0; i < total_elements; ++i) {
         *(first + static_cast<typename std::iterator_traits<Iterator>::difference_type>(i)) = value;
     }
-}
-
-/// OpenMP-based parallel reduce implementation
-///
-/// Uses manual per-thread partials instead of `reduction(+:result)` so that
-/// the caller's arbitrary BinaryOp is respected. The OpenMP reduction clause
-/// hard-codes additive identity (0) for each thread's private copy, which
-/// silently produces wrong answers for non-additive ops (multiply, min, max).
-template <typename Iterator, typename T, typename BinaryOp>
-T openmp_reduce(Iterator first, Iterator last, T init, BinaryOp op) {
-    const size_t total_elements = static_cast<size_t>(std::distance(first, last));
-
-    if (total_elements < get_min_elements_for_distribution_parallel()) {
-        return std::accumulate(first, last, init, op);
-    }
-
-    const int max_threads = omp_get_max_threads();
-    std::vector<T> partials(static_cast<size_t>(max_threads), init);
-
-    #pragma omp parallel
-    {
-        const int tid = omp_get_thread_num();
-        const int nthreads = omp_get_num_threads();
-        const size_t n = static_cast<size_t>(nthreads);
-        const size_t chunk = (total_elements + n - 1) / n;
-        const size_t lo = std::min(chunk * static_cast<size_t>(tid), total_elements);
-        const size_t hi = std::min(lo + chunk, total_elements);
-        T local = init;
-        for (size_t i = lo; i < hi; ++i)
-            local = op(local,
-                       *(first +
-                         static_cast<typename std::iterator_traits<Iterator>::difference_type>(i)));
-        partials[static_cast<size_t>(tid)] = local;
-    }
-
-    T result = init;
-    for (auto& p : partials)
-        result = op(result, p);
-    return result;
 }
 
 /// OpenMP-based parallel count implementation
@@ -978,51 +813,6 @@ void pthread_transform(Iterator1 first1, Iterator1 last1, Iterator2 first2, Unar
     join_all_then_rethrow(threads, work_items);
 }
 
-/// pthreads-based parallel reduce implementation
-template <typename Iterator, typename T, typename BinaryOp>
-T pthread_reduce(Iterator first, Iterator last, T init, BinaryOp op) {
-    const size_t total_elements = static_cast<size_t>(std::distance(first, last));
-    const size_t max_threads = std::min(total_elements / get_optimal_grain_size(),
-                                        static_cast<size_t>(get_logical_core_count()));
-
-    if (total_elements < get_min_elements_for_distribution_parallel() || max_threads <= 1) {
-        return std::accumulate(first, last, init, op);
-    }
-
-    std::vector<pthread_t> threads(max_threads);
-    std::vector<PThreadWorkItem> work_items(max_threads);
-    std::vector<T> partial_results(max_threads, init);
-
-    // Create threads
-    for (size_t t = 0; t < max_threads; ++t) {
-        const size_t start_idx = (t * total_elements) / max_threads;
-        const size_t end_idx = ((t + 1) * total_elements) / max_threads;
-        auto chunk_first =
-            first +
-            static_cast<typename std::iterator_traits<Iterator>::difference_type>(start_idx);
-        auto chunk_last =
-            first + static_cast<typename std::iterator_traits<Iterator>::difference_type>(end_idx);
-
-        work_items[t].work_function = [chunk_first, chunk_last, &partial_results, t, init, op]() {
-            partial_results[t] = std::accumulate(chunk_first, chunk_last, init, op);
-        };
-
-        if (pthread_create(&threads[t], nullptr, pthread_worker, &work_items[t]) != 0) {
-            // If thread creation fails, compute remaining serially
-            partial_results[t] = std::accumulate(chunk_first, last, init, op);
-            for (size_t j = 0; j < t; ++j) {
-                pthread_join(threads[j], nullptr);
-            }
-            break;
-        }
-    }
-
-    join_all_then_rethrow(threads, work_items);
-
-    // Combine partial results
-    return std::accumulate(partial_results.begin(), partial_results.end(), init, op);
-}
-
 }  // namespace detail
 
 #endif  // LIBSTATS_HAS_PTHREADS
@@ -1096,25 +886,6 @@ void safe_transform(Iterator1 first1, Iterator1 last1, Iterator2 first2, UnaryOp
 #endif
     } else {
         std::transform(first1, last1, first2, op);
-    }
-}
-
-/// Safe parallel reduce operation with Level 0-2 integration
-template <typename Iterator, typename T>
-T safe_reduce(Iterator first, Iterator last, T init) {
-    const auto count = std::distance(first, last);
-    ::stats::detail::check_finite(static_cast<double>(count), "element count");
-
-    if (should_use_parallel(static_cast<std::size_t>(count))) {
-#if defined(LIBSTATS_HAS_STD_EXECUTION)
-        return std::reduce(std::execution::par_unseq, first, last, init);
-#elif defined(LIBSTATS_HAS_GCD)
-        return detail::gcd_reduce(first, last, init, std::plus<T>{});
-#else
-        return std::accumulate(first, last, init);
-#endif
-    } else {
-        return std::accumulate(first, last, init);
     }
 }
 

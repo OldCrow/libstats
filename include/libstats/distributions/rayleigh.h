@@ -127,9 +127,6 @@ class RayleighDistribution : public DistributionBase {
         return sigma_;
     }
 
-    /** @brief Lock-free atomic getter for σ. */
-    [[nodiscard]] double getSigmaAtomic() const noexcept;
-
     /**
      * @brief Set scale parameter σ.
      * @throws std::invalid_argument if sigma is not in [MIN_SQUARABLE_SCALE,
@@ -367,10 +364,6 @@ class RayleighDistribution : public DistributionBase {
 
     /** @brief Scale parameter σ — must be positive. */
     double sigma_{detail::ONE};
-
-    /** @brief Atomic copy for lock-free access. */
-    mutable std::atomic<double> atomicSigma_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

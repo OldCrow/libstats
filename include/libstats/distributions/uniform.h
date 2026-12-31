@@ -35,11 +35,9 @@ namespace stats {
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
  * - Concurrent reads are optimized with std::shared_mutex
- * - Cache invalidation uses atomic operations for lock-free fast paths
  * - Deadlock prevention via ordered lock acquisition with std::lock()
  *
  * @par Performance Features:
- * - Atomic cache validity flags for lock-free fast path access
  * - Extensive caching of computed values (width, 1/width, midpoint, width²)
  * - Optimized PDF/CDF computation with branch-free interval checking
  * - Fast parameter validation with IEEE 754 compliance
@@ -101,7 +99,6 @@ namespace stats {
  * - Complex constructors/operators moved to .cpp for faster compilation
  * - Exception-safe design with RAII principles
  * - Optimized parameter validation with comprehensive error messages
- * - Lock-free fast paths using atomic operations
  * - Branch-free interval checking for performance
  *
  * @author libstats Development Team
@@ -148,7 +145,7 @@ class UniformDistribution : public DistributionBase {
 
     /**
      * @brief Move constructor
-     * Implementation in .cpp: Thread-safe move with lock-free atomic cache state.
+     * Implementation in .cpp: Thread-safe move.
      */
     UniformDistribution(UniformDistribution&& other) noexcept;
 
@@ -229,38 +226,6 @@ class UniformDistribution : public DistributionBase {
     [[nodiscard]] double getUpperBound() const noexcept {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return b_;
-    }
-
-    /**
-     * @brief Atomic lock-free getter for lower bound parameter a
-     *
-     * High-performance lock-free access for multi-threaded applications.
-     * Falls back to locked version if atomic copy is invalid.
-     *
-     * @return Current lower bound value (lock-free)
-     */
-    [[nodiscard]] double getLowerBoundAtomic() const noexcept {
-        if (atomicParamsValid_.load(std::memory_order_acquire)) {
-            return atomicA_.load(std::memory_order_acquire);
-        }
-        // Fallback to locked version if atomic copy not valid
-        return getLowerBound();
-    }
-
-    /**
-     * @brief Atomic lock-free getter for upper bound parameter b
-     *
-     * High-performance lock-free access for multi-threaded applications.
-     * Falls back to locked version if atomic copy is invalid.
-     *
-     * @return Current upper bound value (lock-free)
-     */
-    [[nodiscard]] double getUpperBoundAtomic() const noexcept {
-        if (atomicParamsValid_.load(std::memory_order_acquire)) {
-            return atomicB_.load(std::memory_order_acquire);
-        }
-        // Fallback to locked version if atomic copy not valid
-        return getUpperBound();
     }
 
     /**
@@ -424,7 +389,7 @@ class UniformDistribution : public DistributionBase {
      * @param b New upper bound parameter (must be > a)
      * @return VoidResult indicating success or failure
      *
-     * Implementation in .cpp: Complex thread-safe parameter validation and atomic state management
+     * Implementation in .cpp: Complex thread-safe parameter validation
      */
     [[nodiscard]] VoidResult trySetParameters(double a, double b) noexcept;
 
@@ -882,11 +847,6 @@ class UniformDistribution : public DistributionBase {
 
         cache_valid_ = true;
         cacheValidAtomic_.store(true, std::memory_order_release);
-
-        // Update atomic parameters for lock-free access
-        atomicA_.store(a_, std::memory_order_release);
-        atomicB_.store(b_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
     }
 
     /**
@@ -923,11 +883,6 @@ class UniformDistribution : public DistributionBase {
 
     /** @brief Upper bound parameter b */
     double b_{detail::ONE};
-
-    /** @brief C++20 atomic copies of parameters for lock-free access */
-    mutable std::atomic<double> atomicA_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicB_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

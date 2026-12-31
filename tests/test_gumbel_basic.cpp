@@ -65,8 +65,6 @@ int main() {
         auto g = GumbelDistribution::create(1.0, 2.0).unwrap();
         BasicTestFormatter::printProperty("getMu()", g.getMu());
         BasicTestFormatter::printProperty("getBeta()", g.getBeta());
-        BasicTestFormatter::printProperty("getMuAtomic()", g.getMuAtomic());
-        BasicTestFormatter::printProperty("getBetaAtomic()", g.getBetaAtomic());
 
         g.setMu(-1.0);
         BasicTestFormatter::printProperty("After setMu(-1)", g.getMu());

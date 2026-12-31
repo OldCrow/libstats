@@ -1087,7 +1087,7 @@ TEST_F(GaussianEnhancedTest, ParallelBatchFittingSpeedup) {
 // =============================================================================
 // FitWithDiagnostics: base-class virtual method that bundles fit() +
 // AIC/BIC + CDF residuals + validate(). Tested here on Gaussian because
-// the base-class implementation is shared by all 19 distributions.
+// the base-class implementation is shared by all 27 distributions.
 // Part 2D — API rationalization plan.
 // =============================================================================
 
