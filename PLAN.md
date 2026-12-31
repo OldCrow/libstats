@@ -324,8 +324,21 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
 
-**Decisions owed** [OPEN, user]: whether the crossover table ships (before the freeze); the work-figure
-rule (before Z's sitting).
+**Decisions owed** [OPEN, user]: the work-figure rule (before Z's sitting).
+
+**The crossover table is removed** [DECIDED, user, 2026-12-31], with `LIBSTATS_DISPATCH=table`,
+`selectStrategy` and the tools that served only the table: `threshold_validator`, `table_ab_bench` and
+its scripts, `derive_threshold_rows.py`, `make_candidate_header.py`, `summarize_dispatcher_profile.py`.
+Branch `v3/remove-crossover-table`. Why: on Z's trial capture, from 1,024 elements, the table's choices
+averaged 1.200× the better strategy (13.1% of cells over 1.25×, worst 4.59) and the work figure's 1.018×
+(1.3%, worst 1.72) [DERIVED: modelled from the forced arms, 2 ms gap, one run]; the recorded run of
+2026-12-26 says 1.166 against 1.023. What is lost: a row can no longer be marked "never parallel", as
+kNeon's Uniform was. K's, I's and M's figures are provisional, so their AUTO checks are what tests the
+choice there. The last tables and all their scripts are at `dda3a0bc`; the shipped tables are
+in tag v2.5.1.
+`analyze_crossovers.py` stays, as a reading of a capture.
+- [OPEN] The capture's PARALLEL cells now serve only that reading. Dropping most would save about 20 min
+  a run [estimate]; check first which documents quote VECTORIZED/PARALLEL ratios from it.
 
 ### What the probes decide [DERIVED, 2026-12-26; proposals OPEN, user]
 
@@ -385,8 +398,8 @@ two, over 81 rows, both with the 1.25× margin:
 1. *Dispatch by work (#353, #307): adopted, with Z at 40 µs* [DECIDED, user,
    2026-12-27]; merged into dev by #364 (`159e79ea`). K's, I's and M's W are
    provisional, from the old captures: step 5 sets every machine's, with 2, 20
-   and 60 ms gaps. The crossover table stays behind `LIBSTATS_DISPATCH=table`.
-   Step 5 no longer derives it, so whether it ships is [OPEN, user]. The timing-labelled
+   and 60 ms gaps. The crossover table was kept behind `LIBSTATS_DISPATCH=table`
+   until it was removed [DECIDED, user, 2026-12-31]. The timing-labelled
    tests have not run on the merged code.
 2. *F8: not in the capture, only in the run that sets the work figure.* The
    capture also gives the cost per element that AUTO multiplies by the count.
@@ -1187,7 +1200,7 @@ T3: the distribution object's placement does not matter.
 
 - **Placement rule [DECIDED, user, 2026-12-24]**: a bench fixes the
   placement of everything it times, code and data, and never leaves it to
-  the linker or the heap. `strategy_profile`, `table_ab_bench` and, since
+  the linker or the heap. `strategy_profile`, `dispatch_model_bench` and, since
   2026-12-24, `distributions_bench` and `elementary_bench` take their
   buffers from `bench_buffers.h`. The probes and the other benches in
   `tools/bench/` still use heap vectors: move one before relying on its
@@ -1631,8 +1644,9 @@ below `DBL_MIN` (`gamma_p_from_scaled`); libstats' own `exp`, `log`,
 
 Filed from this work: #314, #315 and #317 (since moved into v3.0.0),
 #316 (closed 2026-11-24), #318, #319 and #334. Small and unfiled:
-- `scripts/analyze_crossovers.py` reports Uniform and NegBinomial as "not
-  in table" (a wrapped row; a name mismatch). The derive script reads both.
+- `SystemCapabilities` reports fixed cache sizes (256 KB L2, 8 MB L3;
+  `src/system_capabilities.cpp:35`), where `cpu_detection` reads Z's 1 MB and
+  16 MB. AUTO does not use them; the dispatch demo prints them.
 - The clang-cl CI leg warns that `ilammy/msvc-dev-cmd` v1.13.0 targets
   Node 20 (the msvc leg no longer runs it). It is that action's latest
   release; harmless today. The fix is a script step calling `vcvars64.bat`
@@ -2000,7 +2014,8 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      under WSL2: Gaussian(0.7, 1.9) in the capture (proposal 3); the work-figure
      run for any tier, with the output read (proposal 2; from
      `dispatch_gap_run.py --figures`, which knows only Z's 40, 45 and 50 µs); a
-     script that fills both cost tables; the AUTO check's judge.
+     script that fills both cost tables. (The AUTO check's judge is done:
+     `dispatch_model_judge.py`, with the crossover table's removal.)
    - **Trial capture on Z [run 2026-12-31 at `dd5fbddd`, portable build; agreed, user,
      2026-12-25]**, read before any machine captures. Result:
      - *Retakes of PARALLEL cells mostly fail.* 905 of 2,268 cells were irregular at
@@ -2009,8 +2024,8 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
        without retakes. Half of the 676 have a median within 17% of the fastest call,
        three quarters within 22%.
      - *The costs do not use them.* `derive_row_costs.py` reads VECTORIZED cells only: at
-       10,000–100,000, 18 of 810 are irregular and none is coarse. PARALLEL cells matter
-       to the crossover table, if it ships.
+       10,000–100,000, 18 of 810 are irregular and none is coarse. PARALLEL cells mattered
+       only to the crossover table, since removed.
      - *Length:* 70 min a run, against 54–58 before. The 1,666 PARALLEL retakes take about
        13 of them [estimate, from the mean time per cell].
      - *Clock:* no single-threaded cell off its level. `check_run_clock.py` compares a
@@ -2023,8 +2038,9 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
        distributions differ too, so this does not show a cause.
 
      **PARALLEL cells are taken once and only flagged [DECIDED, user, 2026-12-31]**, in
-     `strategy_profile`. `table_ab_bench` keeps its retakes: its A/B and AUTO verdicts compare
-     PARALLEL medians, and it was not part of the trial. The trial's command:
+     `strategy_profile`. `dispatch_model_bench`, which runs the AUTO check, keeps its retakes: its
+     verdict compares PARALLEL medians, and it was not part of the trial. (Corrected
+     2026-12-31: this said `table_ab_bench`.) The trial's command:
 
      ```powershell
      .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -Smoke
@@ -2083,16 +2099,16 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    row costs. The large-parameter costs come from
    `python3 scripts/probe_run.py --machine <letter> --only params --out <dir>`.
    Put both in `dispatch_thresholds.h`: the machine's own tier only.
-7. **Work figure, then the AUTO check** (this replaces the crossover rows and
-   their A/B: AUTO no longer reads the table).
+7. **Work figure, then the AUTO check** (these replace the crossover rows and
+   their A/B).
    - *Work figure:* the run times forced VECTORIZED and forced PARALLEL around
      the tier's present figure, after 2, 20 and 60 ms gaps and 20 ms asleep, the
      output read in every call. Recommended rule [OPEN, user; fix it before the
      first sitting]: the figure whose mean slowdown in its worst gap is lowest,
      which is how Z's 40 µs was chosen. Set `kParallelWorkNs`.
    - *AUTO check:* `scripts/dispatch_model_run.py --machine <letter> --out <dir>`
-     times AUTO against both forced strategies over all rows. A cell where AUTO is
-     more than 1.25× slower than the better one goes to the user.
+     times AUTO against both forced strategies over all rows, and its judge lists each
+     cell where AUTO is more than 1.25× slower than the better one: those go to the user.
 8. **Floor spot-check, no sitting needed**: read the helpers at LogNormal
    PDF 4,096 from the new cost. E4's results stand while K wakes 1 (cost
    at least 6.10 ns) and I wakes 2 (at least 12.21). If a count changes,
@@ -2112,7 +2128,7 @@ finding: stop and report before the A/B. Retaking a run is the user's call.
 
 **spaced-v3** (2026-12-25) is what the recapture uses: spaced-v2 below, with
 fresh inputs at every size, Gaussian inputs from N(0, 1), PARALLEL cells
-flagged by the same test (retaken only in `table_ab_bench`), and a finer clock on Windows. Rebuild first: the
+flagged by the same test (retaken only in `dispatch_model_bench`), and a finer clock on Windows. Rebuild first: the
 capture stops on a stale program. Read the `multi-threaded cells` line of each
 run's log, and the rows `analyze_crossovers.py` lists as moving by more than
 2× between medians and minima.
@@ -2139,7 +2155,7 @@ spaced-v2; allow I and Z about 20% over their earlier captures. spaced-v3
 took 70 min a run on Z with PARALLEL retakes (trial, 2026-12-31); without them, about 57 [estimate].
 
 **Deriving** (the costs only; the parts on rows and the A/B criterion served
-the crossover table, which step 5 no longer derives) [user, 2026-12-16; the "Dry-run derivation",
+the crossover table, since removed, and stay as a record) [user, 2026-12-16; the "Dry-run derivation",
 `docs/bench-evidence/2026-12-16-step7-dry-derivation/`]
 - **Rows come from the new data alone**: rule 2 and the four decision sets
   are off, since all of them are back-to-back, polling-pool evidence. That
@@ -2153,8 +2169,6 @@ the crossover table, which step 5 no longer derives) [user, 2026-12-16; the "Dry
   user takes the table value or the A/B's crossover; DISPATCH when AUTO is
   more than 1.10× slower than the strategy its table means. UNTESTED rows
   lie below the fork.
-- `threshold_validator` stays as it is (first crossing, no margin) [user,
-  2026-12-13].
 
 **Why the method is built in** [user, 2026-12-17]: the library guarantees a
 consistent cost per element, within noise, with nothing for the user to
@@ -2313,8 +2327,8 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   over 28 documents, and not acted on [OPEN]:
   - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
     the like) that `CMakeLists.txt` no longer defines.
-  - `dispatch_thresholds.h` and `scripts/derive_threshold_rows.py` carry
-    runbook identifiers and machine letters in comments.
+  - `dispatch_thresholds.h` carries runbook identifiers and machine letters
+    in comments.
   - `docs/NEON_LOG_DERIVATION.md`: a bound near line 94 that may be a typo
     in the mathematics, and two measured figures for scalar `std::log`
     that differ slightly (2.72 and 2.75 ns). Not changed: it is a

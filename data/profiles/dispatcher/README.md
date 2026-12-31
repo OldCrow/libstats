@@ -1,7 +1,8 @@
 # Dispatcher Profiling Data
 
-This directory contains the profiling bundles behind the `constexpr`
-dispatch-threshold tables in `include/libstats/core/dispatch_thresholds.h`.
+This directory contains the profiling bundles behind the costs in
+`include/libstats/core/dispatch_thresholds.h` (the comment above each cost table
+names its bundle) and, up to v2.5.1, behind the crossover tables that file held.
 Each subdirectory is a timestamped bundle from a single architecture run,
 named `<timestamp>_<platform>_<branch>_sha-<sha>`. Bundles are committed so
 raw calibration data accumulates across machines via normal git workflow.
@@ -26,7 +27,7 @@ direct-capture layout below (spaced runs, `Gap_us` in every CSV row), with
 
 Captured via `strategy_profile --large -o <csv>` directly (three quiet
 runs), analyzed with the SUSTAINED-crossover rule
-(`scripts/PROFILING_METHOD.md`, 2026-09-04 amendment). The canonical tool
+(`scripts/PROFILING_METHOD.md`, "Reading crossovers"). The canonical tool
 is `scripts/analyze_crossovers.py` (#146); the `analyze_crossovers.py`
 copies inside these two bundles are historical record only:
 
@@ -37,7 +38,10 @@ copies inside these two bundles are historical record only:
 - `logs/*.txt` — suite/tier/configure logs (`.txt`, not `.log` — `.gitignore` excludes `*.log`)
 - the Kaby Lake bundle also carries that leg's `accuracy_sweep` CSV
 
-## Current table provenance (R8, re-derived 2026-10-14)
+## Provenance of the last crossover tables (R8, re-derived 2026-10-14)
+
+v3.0.0 removed these tables and the scripts that derived them; both are in tag
+v2.5.1, apart from the later rows marked v3.0.0 below.
 
 Three quiet `--large` runs per bundle, code head `d1adc95` (Zen 4's bundles
 carry `df78931`, a docs-only descendant). `scripts/derive_threshold_rows.py`

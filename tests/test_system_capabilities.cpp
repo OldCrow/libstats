@@ -62,7 +62,7 @@ TEST_F(SystemCapabilitiesIntegrationTest, ReasonableSystemValues) {
     // Core and cache counts verified above; benchmark metrics removed
     // (simd_efficiency, threading_overhead_ns, memory_bandwidth_gb_s were produced
     // by benchmarkPerformance() which was removed as it ran at cold-start but
-    // its results were never consulted by selectStrategy()).
+    // its results were never consulted by the dispatcher).
 }
 
 TEST_F(SystemCapabilitiesIntegrationTest, SIMDCapabilityConsistency) {
@@ -164,27 +164,12 @@ TEST_F(SystemCapabilitiesIntegrationTest, IntegrationWithDispatcher) {
     // Test that SystemCapabilities integrates properly with PerformanceDispatcher
     PerformanceDispatcher dispatcher;
 
-    // The dispatcher should be able to use the capabilities
-    auto strategy = dispatcher.selectStrategy(1000, DistributionType::GAUSSIAN, OperationType::PDF,
-                                              capabilities);
-
-    // Should return a valid strategy
-    EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::PARALLEL);
-
-    // Test with different parameters
-    auto small_strategy =
-        dispatcher.selectStrategy(10, DistributionType::UNIFORM, OperationType::PDF, capabilities);
-    // Accept either SCALAR or VECTORIZED for small batches (depends on SIMD policy)
-    EXPECT_TRUE(small_strategy == Strategy::SCALAR || small_strategy == Strategy::VECTORIZED);
-
-    // Large batch should consider parallel strategies (if we have multiple cores)
-    if (capabilities.physical_cores() > 1) {
-        auto large_strategy = dispatcher.selectStrategy(100000, DistributionType::GAMMA,
-                                                        OperationType::CDF, capabilities);
-        const auto threshold = getParallelThreshold(stats::arch::simd::SIMDPolicy::getBestLevel(),
-                                                    DistributionType::GAMMA, OperationType::CDF);
-        EXPECT_EQ(large_strategy, threshold <= 100000 ? Strategy::PARALLEL : Strategy::VECTORIZED);
-    }
+    EXPECT_EQ(
+        dispatcher.selectByWork(10, {DistributionType::UNIFORM}, OperationType::PDF, capabilities),
+        Strategy::VECTORIZED);
+    EXPECT_EQ(dispatcher.selectByWork(100000, {DistributionType::GAMMA}, OperationType::CDF,
+                                      capabilities),
+              Strategy::PARALLEL);
 }
 
 TEST_F(SystemCapabilitiesIntegrationTest, CacheHierarchyLogical) {

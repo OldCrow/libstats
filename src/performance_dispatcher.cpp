@@ -1,6 +1,7 @@
 #include "libstats/core/performance_dispatcher.h"
 
 #include "libstats/core/dispatch_thresholds.h"
+#include "libstats/platform/dispatch_switch.h"
 #include "libstats/platform/simd_policy.h"
 
 namespace stats {
@@ -8,22 +9,6 @@ namespace detail {  // Performance utilities
 
 PerformanceDispatcher::PerformanceDispatcher()
     : simd_level_(arch::simd::SIMDPolicy::getBestLevel()) {}
-
-// ── Profiling-derived dispatch ───────────────────────────────────────────────────
-
-Strategy PerformanceDispatcher::selectStrategy(size_t batch_size, DistributionType dist_type,
-                                               OperationType op_type,
-                                               const SystemCapabilities& system) const {
-    // Below the parallel threshold → VECTORIZED, however small the batch: its elements then have
-    // the bits they have in a long one, and one parameter state.
-    const size_t parallel_threshold = getParallelThreshold(simd_level_, dist_type, op_type);
-    if (batch_size < parallel_threshold) {
-        return Strategy::VECTORIZED;
-    }
-
-    // At or above it → the multi-threaded strategy (PARALLEL)
-    return selectMultiThreadedStrategy(dist_type, system);
-}
 
 Strategy PerformanceDispatcher::selectByWork(size_t batch_size, const CostKey& key,
                                              OperationType op_type,

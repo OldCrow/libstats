@@ -1,19 +1,29 @@
-# Dispatcher Threshold Profiling Method
+# Dispatcher Profiling Method
 
-This document is the authoritative reference for how dispatch thresholds in
-`include/libstats/core/dispatch_thresholds.h` are measured and derived.  Follow this method exactly when you capture profiling runs or encode table
-values, so the tables stay consistent across architectures.
+This document is the authoritative reference for how the numbers in
+`include/libstats/core/dispatch_thresholds.h` are measured. Follow it exactly
+when you capture profiling runs or enter values, so the tiers stay consistent.
 
 ---
 
 ## Overview
 
-The dispatch table encodes, for each (SIMD tier, distribution, operation)
-triple, the minimum batch size at which PARALLEL sustainably outperforms
-VECTORIZED (bundles from before v3.0.0 also hold WORK_STEALING, since removed).  Below that
-threshold the library uses VECTORIZED; at or above it, it dispatches to the
-parallel strategy chosen at runtime by `selectMultiThreadedStrategy()`
-(PARALLEL on every platform since v3.0.0).
+AUTO goes parallel when batch size × cost per element reaches the SIMD tier's
+work figure; a PARALLEL batch wakes one helper per 25 µs of work. Three
+numbers are measured on each tier's machine:
+
+| Number | Where it goes | How |
+|---|---|---|
+| Cost per element of each (distribution, operation) | `kXxxCost` | Steps 1 and 2 |
+| Cost at large parameters, where the kernel changes path | `kXxxLargeCost` | Step 2 |
+| Work figure | `kParallelWorkNs` | Step 3 |
+
+Step 4 then checks AUTO against both forced strategies.
+
+Up to v2.5.1 the file held a table of crossovers instead: per distribution and
+operation, the batch size at which PARALLEL overtakes VECTORIZED. How those
+were derived is in this document at tag v2.5.1; "Reading crossovers" below
+keeps what the remaining script needs.
 
 ---
 
@@ -25,17 +35,15 @@ parallel strategy chosen at runtime by `selectMultiThreadedStrategy()`
   Time Machine, Spotlight indexing, and any sync processes during runs.
 - **No cross-contamination.**  Run on the target architecture only.  Do not
   profile a Kaby Lake binary on an M1 or vice versa.
-- **Three runs minimum.**  The aggregation rules require at least three runs
-  to apply the outlier-discard check.  Use `--runs 5` when bimodal instability
-  is suspected on a particular distribution/operation.
+- **Three runs.**  A cost is the median over them, so one disturbed run does
+  not set it.
 
 ---
 
 ## Measurement artifacts and warm-state bias
 
 Two distinct artifact classes affect profiler measurements.  Understanding
-them is necessary to interpret crossover data correctly and to recognise when
-a threshold was derived from noise rather than a real performance difference.
+them is necessary to read PARALLEL against VECTORIZED correctly.
 
 ### Timer jitter and the sub-64 measurement floor
 
@@ -52,21 +60,12 @@ time for any strategy:
   when the pool is warm.
 
 When the per-sample jitter exceeds the signal, comparisons are dominated by
-noise.  A false "PARALLEL wins" outcome at batch=8 is then detected as a
-crossover, which the Step 2 rule clamps to the minimum encodable threshold
-(64).  The resulting table entry of 64 has no physical meaning — it reflects
-timer granularity, not an actual performance advantage at that batch size.
+noise, and a "PARALLEL wins" at batch=8 means nothing.
 
 **The grid floor requirement**: the profiler's measurement grid must start at
 no lower than 64 elements.  The grid lives in `strategy_profile.cpp`
 (`initialize_batch_sizes`), which is what enforces this.  Do not add sub-64
 batch sizes to it.
-
-**Effect on historical data**: the kNeon table encoded from sha-2904d63
-bundles (2026-06-22) used a grid starting at 8 elements.  Approximately 12
-entries were encoded as 64 from clamped sub-floor crossovers.  The fb8e8b6
-recalibration (2026-06-24) with a 64-element grid floor revealed the true
-crossovers, which range from 128 to 75 000 for the affected distributions.
 
 ### Warm-state bias and how it compounds the floor problem
 
@@ -107,25 +106,15 @@ following simultaneously:
 3. Warm cache reduces compute time for both strategies → signal-to-noise
    ratio falls further (warm-cache condition).
 
-In this combined state, false crossovers at batch=8–32 are highly probable.
-The three-run sequential protocol spreads runs across time: by R2 or R3 the
-GCD pool may have shed idle workers (cold-pool outlier in the opposite
-direction) and cache state has changed.  This produces the run-to-run spread
-that the Step 3 outlier-discard rule is designed to handle.
-
-Warm-state bias at ≥64 is a separate, less severe phenomenon (covered in
-Step 4 as the bimodal flag): pool-warm runs show earlier crossovers (e.g.,
-64 or 256) while pool-cold runs show later crossovers (e.g., 500 000).  The
-three-run rule discards the outlier; the resulting threshold is conservative
-but valid.  This is expected and does not require a grid floor change.
+In this combined state, false PARALLEL wins at batch=8–32 are highly probable.
+Three runs spread over time, each spaced and after a warm-up of its own,
+reduce the effect; the grid floor removes the sizes where it is worst.
 
 **Practical implication**: always wait at least 30 seconds after a build
 before starting a profiling session.  This allows GCD workers to idle down,
 bringing the pool closer to the cold-start state that production callers
-experience.  The capture script's built-in `--sleep 30` default handles this
-automatically — it sleeps 30 seconds before each run.  Increase with
-`--sleep 60` if bimodal instability persists; use `--sleep 0` only for
-smoke tests where measurement accuracy is not required.
+experience.  The capture scripts do this: each run waits for the machine's
+quiet gate and then runs a discarded warm-up.
 
 ### Per-cell timing (`sustained-v1`, #320)
 
@@ -139,7 +128,7 @@ Each cell now runs its own work for 0.15 s (discarded), then is timed in
 blocks of about 0.5 ms for at least 0.25 s (`tools/bench/sustained_timing.h`).
 The CSV keeps `MedianTime_us` in the fifth column, now the median block per
 call, and adds `MinTime_us`, `MeanTime_us` and `Blocks`; the analysis scripts
-read columns by name and `threshold_validator` reads the first five. The log
+read columns by name. The log
 header prints `Timing method: sustained-v1` with the two durations, which
 `LIBSTATS_BENCH_CELL_WARMUP_SECONDS` and `LIBSTATS_BENCH_CELL_SECONDS` change.
 Bundles captured with the earlier method are not comparable cell for cell.
@@ -151,7 +140,7 @@ after every call (`--gap-us N` for another gap) and counts only the time
 inside the call. Back to back, the thread pool's workers never sleep between
 parallel sections; with a gap they do, and a parallel batch pays for waking
 them and for the clock their cores dropped to. That is the caller v3.0.0's
-thresholds are set for. The warm-up and timed budgets are wall time of the
+numbers are set for. The warm-up and timed budgets are wall time of the
 pattern, gaps included, so a run takes about as long as a back-to-back one.
 The log header prints `Timing method: spaced-v2` with the gap, and the CSV's
 column `Gap_us` holds it (0 for a back-to-back capture). The last column,
@@ -178,7 +167,7 @@ are not comparable cell for cell with it
   after a gap). Each gap redraws the inputs from the same generator, from a
   second seed stream, for batches up to `LIBSTATS_BENCH_REFILL_MAX` (default
   16,384; larger ones exceed what a predictor can learn). Every cell's first
-  input is the one `spaced-v1` drew. `table_ab_bench` does the same.
+  input is the one `spaced-v1` drew.
 
 The log prints a `spaced gap:` line with both settings.
 
@@ -195,7 +184,7 @@ cell reads. `spaced-v2` cells are not comparable with these.
 - **PARALLEL cells are flagged** by the irregularity test below (`Irregular`)
   and counted on the log's `multi-threaded cells` line. `strategy_profile` takes
   them once: in Z's trial of 2026-12-31 two more tries rescued 229 of 905
-  irregular cells. `table_ab_bench` still retakes them, up to three tries.
+  irregular cells.
 - **A finer clock.** On Windows x64 the bench reads the time-stamp counter:
   `steady_clock` steps by 100 ns there. A cell whose median is under 20 clock
   steps reports the mean of its middle half of calls in `MedianTime_us`.
@@ -209,7 +198,7 @@ On x86-64 a single-threaded cell's clock follows the turbo limit for the
 number of active cores. Background wakeups change that number about 1,000
 times a second, too fast for any per-cell correction (K: 3.9, 3.7, 3.6 and
 3.5 GHz for 1 to 4 active cores; `docs/bench-evidence/2026-12-18-k-turbo-bins/`).
-`strategy_profile` and `table_ab_bench` therefore hold every other physical
+`strategy_profile` and `dispatch_model_bench` therefore hold every other physical
 core busy with a spinner thread while a single-threaded cell is timed, and
 park the spinners for a parallel cell. Every cell then runs at the all-core
 limit, the clock a parallel cell already runs at. Each cell also records a
@@ -259,8 +248,7 @@ for a targeted re-check.
 
 From v3.0.0 (step 7 of PLAN.md's pool design) the capture scripts write one
 bundle of N runs, `strategy_profile_run{1..N}.csv`, the layout
-`analyze_crossovers.py`, `derive_threshold_rows.py` and `derive_row_costs.py`
-read. Each run is spaced (`--gap-us`, default 2000), gated on the machine
+`derive_row_costs.py` and `analyze_crossovers.py` read. Each run is spaced (`--gap-us`, default 2000), gated on the machine
 being quiet, and preceded by a discarded warm-up. Each script's header lists
 every option.
 
@@ -289,193 +277,84 @@ A gate that does not settle, a failed run or (Windows) a standby inside a run
 aborts the capture and leaves the partial bundle under the build directory.
 A complete bundle is copied into `data/profiles/dispatcher/` (it is NOT
 committed); fill in its manifest's capture notes.
-**Commit the bundles before deriving the table** so the raw data is always
+**Commit the bundles before deriving the costs** so the raw data is always
 available for re-analysis.
 
 ---
 
-## Step 2 — Per-run threshold computation
+## Step 2 — Costs per element
 
-For each (distribution, operation) pair in `crossovers.csv`:
+A cost is the VECTORIZED time per element: the median over the bundle's runs
+and the sizes from 10,000 to 100,000.
 
-```
-V2P  = vectorized_to_parallel column
-BEST = best_strategy_at_max_size column
-
-if BEST == "VECTORIZED":
-    threshold = NEVER          # Crossover was transient — parallel did not sustain
-elif BEST == "SCALAR":
-    threshold = NEVER          # Measurement anomaly / scheduler artifact; discard
-elif V2P is blank (empty string):
-    threshold = 64             # Parallel wins at max_size but crossover below floor
-else:
-    threshold = max(64, int(V2P))   # Clamp any value below 64 to 64
+```bash
+scripts/derive_row_costs.py kAvx512=data/profiles/dispatcher/<bundle>
 ```
 
-> **Why BEST matters:** A V→P crossover at a small batch size can reflect a
-> brief parallel win that is reversed at larger sizes (e.g., GCD's warm-pool
-> effect).  Only encoding the crossover when BEST is a parallel strategy
-> ensures the threshold represents a *sustainable* advantage.
+It prints the tier's `kXxxCost` table, to paste over the one in the header with
+a comment that names the bundle. PARALLEL cells play no part in it.
 
-> **Why blank V→P with a parallel BEST is 64:** The profiler's measurement
-> resolution floors out below 64 elements.  If parallel wins at max_size but
-> no explicit crossover was detected, the real crossover is at or below the
-> measurement floor; encoding 64 is the correct conservative value.
+The capture times each distribution at one set of parameters. Seven rows take
+another code path at large ones; their costs come from the placement probe:
 
-> **SCALAR BEST:** SCALAR winning at max_size indicates a scheduler anomaly
-> (e.g., GCD put all 500k elements on the calling thread).  Treat as NEVER.
+```bash
+python3 scripts/probe_run.py --machine <letter> --only params --out <dir>
+```
+
+Enter only the tier of the machine measured. SSE2 and builds without SIMD read
+`kAvxCost`.
 
 ---
 
-### Amendment 2026-09-04 — sustained-crossover extraction (supersedes the V2P read above)
+## Step 3 — Work figure
 
-The v2.4.0 recalibrations (kAvx512/kAvx2/kNeon/kAvx, bundles of
-2026-09-03/04) replaced the V2P-column read with the **sustained
-crossover**: the smallest batch size at which PARALLEL beats VECTORIZED
-*at that size and at every larger size in the grid*; NEVER when no such
-suffix exists. The BEST-at-max guard above is necessary but not
-sufficient — it still encodes a threshold from an early transient win
-that reverses through the mid-range (observed as 64-element noise ties
-in `threshold_validator` output), whereas the sustained rule cannot.
-Multi-run combination stays per Step 3, read on the sustained values
-(the v2.4.0 legs used median-of-3 with a conservative max pick when the
-spread exceeds 2×, plus the sub-64 clamp). Reference implementation:
-`analyze_crossovers.py` inside the v2.4.0 bundles; #146 tracks folding
-this rule into `threshold_validator` so the extraction is tool-enforced
-rather than script-copied.
-
-### Amendment 2026-12-12 — the 1.25× margin (v3.0.0's capture on)
-
-PARALLEL beats VECTORIZED in a cell only when PARALLEL × 1.25 ≤
-VECTORIZED (gate (6)(d) of the pool design, PLAN.md). The sustained rule
-is otherwise unchanged: the smallest size where PARALLEL wins at it and at
-every larger size. The margin is meant for bundles taken with
-`strategy_profile --spaced` (2 ms gap), the caller v3.0.0's thresholds
-serve. `scripts/analyze_crossovers.py` and
-`scripts/derive_threshold_rows.py` apply it by default; the derive script
-refuses it on a back-to-back bundle. `--margin 1` is the earlier rule
-(PARALLEL < VECTORIZED) and reproduces every table derived before the
-v3.0.0 capture. `threshold_validator` still reads the first crossing,
-without the margin; `analyze_crossovers.py` is the canonical extraction
-(#146, closed).
-
-## Step 3 — Three-run aggregation
-
-Given per-run thresholds `{t1, t2, t3}` where NEVER is represented as `None`:
-
-```python
-finite   = [t for t in (t1, t2, t3) if t is not None]
-n_never  = (t1, t2, t3).count(None)
-
-if len(finite) == 0 or n_never >= 2:
-    result = NEVER
-
-elif len(finite) == 3:
-    lo, hi = min(finite), max(finite)
-    if hi / lo <= 10:
-        result = hi           # All three within one OOM → take max (conservative)
-    else:
-        a, b, c = sorted(finite)
-        if b / a <= 10:
-            result = b        # Lower two agree → discard high outlier
-        elif c / b <= 10:
-            result = c        # Upper two agree → discard low outlier
-        else:
-            result = NEVER    # All three mutually incoherent
-
-elif len(finite) == 2:
-    lo, hi = min(finite), max(finite)
-    result = hi if hi / lo <= 10 else NEVER
-
-else:  # 1 finite, 2 NEVER
-    result = NEVER
-```
+The figure is the work, in ns, at which waking the pool pays for itself.
+`scripts/dispatch_gap_run.py` times forced VECTORIZED, forced PARALLEL and AUTO
+around the present figure, after gaps of different lengths, because the longer
+the pool has slept the more a wake costs. Set `kParallelWorkNs` for the tier.
+So far its `--figures` mode knows only AVX-512's candidates.
+The rule that picks the figure from the run is in `PLAN.md`, "Step 7 runbook".
 
 ---
 
-## Step 4 — Bimodal flag and manual override
+## Step 4 — Check AUTO
 
-**Bimodal flag:** When two finite values differ by more than 2 orders of
-magnitude (>100×), flag the entry for human review.  The algorithm still
-produces a result, but the encoded value must include a comment in
-`dispatch_thresholds.h` explaining the decision.
+```bash
+python scripts/dispatch_model_run.py --machine <letter> --out <dir outside the checkout>
+```
 
-**Common bimodal cause:** GCD (macOS) and Windows Thread Pool exhibit
-warm-pool / cold-pool behaviour.  If the thread pool is warm from a prior
-batch, parallel wins at small batch sizes (crossover at 64).  On a cold pool,
-the startup overhead dominates until 500k or beyond (crossover at 500k).
-These two conditions produce the bimodal distribution.  In such cases, the
-conservative approach is to use NEVER (or the larger of the coherent pair)
-because encoding 64 would dispatch to parallel when the pool is cold and
-parallel is actually slower.
-
-**Manual override rule:** After the algorithm produces a result, a human
-reviewer may override it when:
-1. The bimodal flag is set and the instability is clearly GCD scheduling, not
-   a real performance crossover.
-2. The change vs. the previous table value looks physically implausible for the
-   SIMD tier (e.g., an entry moving from 64 to NEVER when the underlying code
-   path is unchanged and identical distributions on the same SIMD tier moved to
-   64).
-
-Every manual override **must** be documented in the table comment with the raw
-values and the reason.
+It times AUTO and both forced strategies over every distribution, spaced by
+2 ms, and `scripts/dispatch_model_judge.py` lists each cell where AUTO is more
+than 1.25× slower than the better one. Such a cell is a finding for a person to
+decide on, not a value to enter: the cost and the figure are the only inputs,
+and a wrong one shows at many sizes.
 
 ---
 
-## Step 5 — Ceiling advisory and --large
+## Reading crossovers
 
-If the summarizer prints a ceiling advisory:
+AUTO does not use crossovers, but they summarise a capture, and every bundle
+from before v3.0.0 was read by them. `scripts/analyze_crossovers.py` prints:
 
-```
-⚠  V→P crossover at measurement ceiling — re-run with --large to resolve:
-   Gaussian CDF: V→P = 500000
-```
+- **The sustained crossover** (2026-09-04): the smallest batch size at which
+  PARALLEL beats VECTORIZED at that size and at every larger size in the grid;
+  NEVER when there is none. A first crossing is not enough: at 64 elements it
+  is often a noise tie that reverses at larger sizes.
+- **With a margin** (2026-12-12): PARALLEL beats VECTORIZED only when
+  PARALLEL × 1.25 ≤ VECTORIZED. The margin is for spaced bundles. `--margin 1`
+  is the earlier rule, which every crossover up to v2.5.1 was derived with.
+- **Across runs**: the median, or the largest when they differ by more than 2×.
 
-Re-run with `--large` and apply the same three-run method to the extended
-data.  The `--large` flag adds batch sizes 750000, 1000000, 1500000, and
-2000000.
-
-The `--large` re-run is **advisory** (not mandatory) because:
-- It adds ~50% to per-run wall-clock time.
-- A V→P at 500000 with BEST = parallel is still a valid conservative threshold
-  (it encodes "do not dispatch to parallel below 500k"), even if the true
-  crossover is slightly above 500000.
-- Use `--large` when precision matters (e.g., the entry affects a hot path in
-  production use) or when the current encoding seems implausibly conservative.
-
----
-
-## Step 6 — Encoding in dispatch_thresholds.h
-
-Update the `kXxx` table for the relevant SIMD tier:
-
-```cpp
-// --- ARCH (CPU description, width, cores, OS/scheduler) ---
-// data/profiles/dispatcher/TIMESTAMP_arch_branch_sha-SHA/  (run 1)
-// data/profiles/dispatcher/TIMESTAMP_arch_branch_sha-SHA/  (run 2)
-// data/profiles/dispatcher/TIMESTAMP_arch_branch_sha-SHA/  (run 3)
-//
-// Three sequential Release-mode bundles on BRANCH (SHA).
-// Method: see scripts/PROFILING_METHOD.md.
-//
-// Key changes vs prior table:
-//   - DistributionName Op: OLD → NEW  (reason)
-//   ...
-// Manual overrides:
-//   - DistributionName Op: rule gave X from {a,b,c}; held at Y because REASON.
-constexpr ArchTable kArch = {
-    /* uniform     */ {PDF, LogPDF, CDF},
-    ...
-};
-```
+A capture whose largest crossovers sit at 500,000, the end of the grid, can be
+repeated with `--large`, which adds 750,000 to 2,000,000 elements and about
+half the time.
 
 ---
 
 ## Architecture status
 
-Each table's measurement provenance is recorded in the comment above it in
-`include/libstats/core/dispatch_thresholds.h`. kSse2 shares kAvx by design.
+The comment above each cost table in
+`include/libstats/core/dispatch_thresholds.h` names its bundle.
 
 ---
 
@@ -493,7 +372,7 @@ PowerShell 5.x which lacks the `utf8NoBOM` encoding identifier.
 
 Keep the screen unlocked, or opt each measured process out of Windows power
 throttling. A locked screen runs a process at base clock (~1.5× slower scalar
-and vectorized, 1.3× parallel), which shifts crossovers toward PARALLEL. The
+and vectorized, 1.3× parallel), which raises every cost. The
 opt-out is per process and not inherited by children. Hold the display on
 for the whole capture as well, locked or not: the display turning off enters
 Modern Standby, which can suspend the run. Helpers for both:

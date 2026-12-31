@@ -185,16 +185,14 @@ Since v3.0.0 `AUTO` goes parallel by work: when batch size × cost per element
 reaches one figure per SIMD tier (`detail::kParallelWorkNs`: AVX-512 40 µs,
 NEON 65, AVX2 115, AVX and below 95; all but AVX-512's provisional). Seven
 rows have a second cost for large parameters, where their kernels leave the
-usual path; `costKey` on the distribution picks it. Setting
-`LIBSTATS_DISPATCH=table` in the environment restores the per-row crossover
-table and the element gate, for comparison.
+usual path; `costKey` on the distribution picks it.
 
 How much work a wake needs depends on how long the pool has rested: on Zen 4
 PARALLEL breaks even at about 30 µs after 2 ms and 50 µs after 60. So a batch
 just above the figure can run slower than `FORCE_VECTORIZED` when calls
 are far apart.
 
-The figures, costs and tables live in:
+The figures and costs live in:
 
 ```text
 include/libstats/core/dispatch_thresholds.h

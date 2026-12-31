@@ -1,8 +1,8 @@
-// Input generators for the dispatcher capture (tools/strategy_profile.cpp) and the table A/B
-// (tools/bench/table_ab_bench.cpp). One source, so the A/B times the workload the tables were
-// derived from: the input values set a row's per-element cost, and with it its crossover
-// (step 7, K's first A/B: Exponential CDF cost 12 ns on the profiler's exp(1) draws and 5.9 ns on
-// the bench's old uniform [0, 6]). Each generator draws `count` values from `gen`.
+// Input generators for the dispatcher capture (tools/strategy_profile.cpp) and the check of AUTO
+// (tools/bench/dispatch_model_bench.cpp). One source, so the check times the workload the costs
+// were derived from: the input values set a row's per-element cost (step 7, K's first A/B:
+// Exponential CDF cost 12 ns on the profiler's exp(1) draws and 5.9 ns on the bench's old uniform
+// [0, 6]). Each generator draws `count` values from `gen`.
 //
 // Gaussian draws from N(0, 1) since 2026-12-25. Until then it was a sorted ramp from -4 to 4, the
 // same on every call: CDF read 6.6 ns on it against 3.7 on N(0, 1), because its scalar tail pass

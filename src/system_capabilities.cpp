@@ -12,7 +12,7 @@ SystemCapabilities::SystemCapabilities() {
     // benchmarkPerformance() removed: the three microbenchmarks (SIMD efficiency,
     // threading overhead, memory bandwidth) ran at every first-call cold-start and
     // allocated up to 256MB of scratch memory, but their results were never read by
-    // selectStrategy() or selectMultiThreadedStrategy(). detectCapabilities() is
+    // the dispatcher. detectCapabilities() is
     // the only load-bearing initialisation step; it sets SIMD flags and core counts.
 }
 

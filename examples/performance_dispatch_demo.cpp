@@ -10,8 +10,8 @@
  * - Auto-dispatch: no hint, minimal_latency, maximum_throughput
  * - Forced strategies: FORCE_SCALAR, FORCE_VECTORIZED, FORCE_PARALLEL
  * - Hardware capability detection via SystemCapabilities
- * - Per-distribution threshold differences (dispatch thresholds vary
- *   by distribution type — Gaussian PDF != Exponential PDF != Binomial CDF)
+ * - Dispatch by work: the size at which AUTO goes parallel follows from the cost per element
+ *   (Gaussian PDF != Exponential PDF != Binomial CDF)
  */
 
 #define LIBSTATS_FULL_INTERFACE
@@ -159,7 +159,7 @@ void demonstrate_forced_strategies() {
     std::cout << "\nBeyond minimal_latency/maximum_throughput, each strategy can be forced\n"
               << "explicitly. Use forced hints to benchmark individual strategies or to\n"
               << "lock a strategy for a specific workload that you have profiled.\n\n"
-              << "Caution: forced strategies bypass the dispatch threshold logic and can\n"
+              << "Caution: forced strategies bypass that choice and can\n"
               << "be slower than auto-dispatch for the given batch size.\n\n";
 
     auto normal = stats::GaussianDistribution::create(0.0, 1.0).unwrap();
@@ -212,13 +212,11 @@ void demonstrate_forced_strategies() {
 }
 
 void demonstrate_performance_dispatcher() {
-    print_separator("Dispatch Thresholds Vary by Distribution");
+    print_separator("AUTO Decides by Work");
 
-    std::cout << "\nThe dispatcher chooses SCALAR/VECTORIZED/PARALLEL based on batch size,\n"
-              << "but the crossover thresholds are per-distribution and per-operation.\n"
-              << "A batch size that triggers VECTORIZED for Gaussian PDF may still use\n"
-              << "SCALAR for Binomial CDF. This is why dispatch_thresholds.h has one\n"
-              << "row per distribution per architecture.\n\n";
+    std::cout << "\nAUTO goes parallel when batch size x cost per element reaches one figure of\n"
+              << "work. The cost is per distribution and operation, so a batch of Binomial CDFs\n"
+              << "goes parallel at a smaller size than one of Gaussian PDFs.\n\n";
 
     // Get system capabilities
     const auto& capabilities = stats::detail::SystemCapabilities::current();
@@ -252,17 +250,17 @@ void demonstrate_performance_dispatcher() {
 
     std::vector<size_t> problem_sizes = {50, 500, 5000, 50000, 500000};
     for (auto size : problem_sizes) {
-        auto sg = dispatcher.selectStrategy(size, stats::DistributionType::GAUSSIAN,
-                                            stats::detail::OperationType::PDF, capabilities);
-        auto se = dispatcher.selectStrategy(size, stats::DistributionType::EXPONENTIAL,
-                                            stats::detail::OperationType::PDF, capabilities);
-        auto sb = dispatcher.selectStrategy(size, stats::DistributionType::BINOMIAL,
-                                            stats::detail::OperationType::CDF, capabilities);
+        auto sg = dispatcher.selectByWork(size, {stats::DistributionType::GAUSSIAN},
+                                          stats::detail::OperationType::PDF, capabilities);
+        auto se = dispatcher.selectByWork(size, {stats::DistributionType::EXPONENTIAL},
+                                          stats::detail::OperationType::PDF, capabilities);
+        auto sb = dispatcher.selectByWork(size, {stats::DistributionType::BINOMIAL},
+                                          stats::detail::OperationType::CDF, capabilities);
         std::cout << std::setw(15) << size << std::setw(22) << strategyToString(sg) << std::setw(22)
                   << strategyToString(se) << std::setw(22) << strategyToString(sb) << "\n";
     }
-    std::cout << "\nThresholds are in include/libstats/core/dispatch_thresholds.h and are tuned\n"
-              << "per architecture using the strategy_profile tool.\n";
+    std::cout << "\nThe costs and the figure are in include/libstats/core/dispatch_thresholds.h,\n"
+              << "one set per SIMD tier, measured with the strategy_profile tool.\n";
 }
 
 int main() {
@@ -277,7 +275,7 @@ int main() {
         print_separator("Summary");
         std::cout << "\u2705 Auto-dispatch (no hint, minimal_latency, maximum_throughput)\n";
         std::cout << "\u2705 Forced strategies (FORCE_SCALAR, FORCE_VECTORIZED, FORCE_PARALLEL)\n";
-        std::cout << "\u2705 Per-distribution dispatch threshold differences shown\n";
+        std::cout << "\u2705 Dispatch by work shown for three distributions\n";
         std::cout
             << "\nSee also: logpdf_and_likelihood_demo for actual distribution batch calls.\n";
 

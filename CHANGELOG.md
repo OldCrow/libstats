@@ -170,6 +170,12 @@ and only its special-function calls were re-pointed at corvus.
   `docs/bench-evidence/`.
 
 ### Removed
+- The per-distribution crossover tables, `PerformanceDispatcher::selectStrategy`
+  and `detail::getParallelThreshold` with its relatives. AUTO goes parallel when
+  batch size × cost per element reaches one figure of work per SIMD tier
+  (`PerformanceDispatcher::selectByWork`; #307, #353), and never picks SCALAR.
+  The tool `threshold_validator`, which compared a capture with the tables, goes
+  with them.
 - Tools `toctou_validator`, `parallel_correctness_verification` and
   `quantile_accuracy`. The test suite caught each of four planted defects of the
   kinds they look for; the tools missed three (`test_concurrency_stress`,
@@ -234,7 +240,7 @@ and only its special-function calls were re-pointed at corvus.
 
 ### Pending before release
 - Regenerate `docs/ACCURACY_CHARACTERIZATION.md` on all
-  three ISAs, re-derive the dispatch tables (R8 → derive script → A/B), the
+  three ISAs, re-measure the dispatch costs and work figures, the
   native M1 / Kaby Lake / Zen 4 record legs, and the pylibstats pin.
 ## [2.5.1] - 2026-11-25
 

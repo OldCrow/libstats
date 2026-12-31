@@ -1,6 +1,6 @@
 ---
 name: add-distribution
-description: Step-by-step checklist for adding a new statistical distribution to libstats (enum registration, dispatch thresholds, header/source implementation, test files, CMake/libstats.h registration, threshold profiling, and docs). Use this whenever asked to add, implement, or register a new distribution in libstats.
+description: Step-by-step checklist for adding a new statistical distribution to libstats (enum registration, dispatch costs, header/source implementation, test files, CMake/libstats.h registration, cost profiling, and docs). Use this whenever asked to add, implement, or register a new distribution in libstats.
 ---
 
 # Creating New Distributions in libstats
@@ -16,13 +16,11 @@ recently implemented (2026-09-03); for any future distribution (N+1), follow all
 2. **Append** a `DistributionMeta` row to `kDistributionMeta[]` in `include/libstats/core/distribution_meta.h`
    (enum name, display name, `is_discrete`). Bump the
    `static_assert(kDistributionTypeCount >= N, ...)` minimum to match the new count.
-3. **Append** one `ThresholdRow` to each of the five `kXxx` tables in
-   `include/libstats/core/dispatch_thresholds.h` (use `{NEVER, NEVER, NEVER}` until profiled;
-   the fifth table, `kNone`, takes a T1/T2/T3 tier value per its header comment, not NEVER).
-   For delegation wrappers (e.g. Geometric→NegBinomial, Cauchy→StudentT), the delegate's
-   thresholds apply — copy them or leave NEVER and profile after implementation.
-   **Append** a `RowCost` to each cost table there too (`kNeonCost`, `kAvxCost`, `kAvx2Cost`,
+3. **Append** a `RowCost` to each of the four cost tables in
+   `include/libstats/core/dispatch_thresholds.h` (`kNeonCost`, `kAvxCost`, `kAvx2Cost`,
    `kAvx512Cost`): `AUTO` dispatches by count × cost, so a row with no cost never goes parallel.
+   Until it is profiled, use the cost of the delegate (e.g. Geometric→NegBinomial,
+   Cauchy→StudentT) or of a row with a similar kernel.
    If large parameters take another code path, add a `LargeCost` row and a `costKey(op)`.
 
 4. **Implement** the distribution:
@@ -87,20 +85,18 @@ recently implemented (2026-09-03); for any future distribution (N+1), follow all
    - Add `#include "distributions/dist.h"`
    - Add `using DistName = DistNameDistribution;` in the `namespace stats { ... }` type-alias block.
 
-6. **Profile and calibrate thresholds** (after correctness tests pass on all target machines):
-   - Run `./build-release/tools/strategy_profile --large -o <path.csv>` (release build;
-     there is no `--export` flag) to produce a CSV — three quiet-machine runs, read with
-     sustained V→P crossovers, not the validator's first-crossing heuristic.
-   - For a tier with no native hardware in the fleet (kAvx since the 2012 MBP retired):
-     configure a capped Release build (`-DLIBSTATS_MAX_SIMD_TIER=AVX`) on the closest
-     machine class, ASSERT the tier before profiling (`system_inspector --quick` active
-     tier + no higher-tier `vector_*` kernel symbols in the archive), then profile as
-     above. Label the rows as a capped-build measurement — precedent: the 2026-09-04
-     kAvx leg (bundle `2026-09-04T23-51-14Z_…`).
-   - Run `./build/tools/threshold_validator <csv>` to compare measured crossovers against
-     the current NEVER entries and identify which need updating.
-   - Update the five `kXxx` tables in `dispatch_thresholds.h` accordingly.
-   - For delegation wrappers, verify the delegate's thresholds apply (skip if identical).
+6. **Profile the costs** (after correctness tests pass on all target machines):
+   - Add the distribution to `tools/strategy_profile.cpp`, `tools/bench/profile_inputs.h` and
+     `ROWS` in `scripts/derive_row_costs.py`.
+   - Run the capture script (`scripts/capture_dispatcher_profile.sh`, `.ps1` on Windows;
+     Release build, quiet machine) on each machine: three runs, 2 ms apart.
+     `scripts/PROFILING_METHOD.md` is the method.
+   - For a tier with no native hardware in the fleet: configure a capped Release build
+     (`-DLIBSTATS_MAX_SIMD_TIER=…`) on the closest machine class, ASSERT the tier before profiling
+     (`system_inspector --quick` active tier + no higher-tier `vector_*` kernel symbols in the
+     archive), and label the costs as a capped-build measurement.
+   - Derive the costs with `scripts/derive_row_costs.py` and put them in the tier's table.
+   - Check AUTO with `scripts/dispatch_model_run.py` (add the distribution to its `GROUPS`).
 
 7. **Extend the user-facing docs and examples**: add the distribution to the
    README roster (family placement + count) and to

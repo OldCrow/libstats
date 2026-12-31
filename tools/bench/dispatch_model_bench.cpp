@@ -1,12 +1,10 @@
-// dispatch_model_bench: PROTOTYPE (proto/dispatch-by-work). Does AUTO choose better by work
-// (count x cost per element against one figure) than by the crossover table?
+// dispatch_model_bench: does AUTO choose the faster of the two forced strategies? The AUTO check of
+// a capture sitting (PLAN.md, "Step 7 runbook"; scripts/dispatch_model_run.py runs it).
 //
-// One program holds both rules and switches between them per cell (dispatch_switch.h), so both are
-// timed in one process on the same buffers. Four arms per (case, op, n):
+// Three arms per (case, op, n), timed in one process on the same buffers:
 //   vectorized   forced
-//   parallel     forced, by work: no element gate, helpers at the cost of the batch's path
-//   auto-table   AUTO by the table derived from Z's spaced bundle, with today's element gate
-//   auto-work    AUTO by work
+//   parallel     forced, helpers at the cost of the batch's path
+//   auto         AUTO
 // `helpers` is what one untimed call woke; 0 means the call stayed on one thread.
 //
 // Timing is spaced-v3 (sustained_timing.h): a 2 ms gap of serial work, new inputs in each gap, the
@@ -17,7 +15,6 @@
 #include "bench_buffers.h"
 #include "libstats/libstats.h"
 #include "libstats/platform/cpu_detection.h"
-#include "libstats/platform/dispatch_switch.h"
 #include "libstats/platform/thread_pool.h"
 #include "profile_inputs.h"
 #include "sustained_timing.h"
@@ -55,12 +52,10 @@ std::unique_ptr<bench_timing::ClockPin> gPin;
 struct Arm {
     const char* name;
     Preferred strategy;
-    bool by_work;
 };
-constexpr Arm kArms[] = {{"vectorized", Preferred::FORCE_VECTORIZED, true},
-                         {"parallel", Preferred::FORCE_PARALLEL, true},
-                         {"auto-table", Preferred::AUTO, false},
-                         {"auto-work", Preferred::AUTO, true}};
+constexpr Arm kArms[] = {{"vectorized", Preferred::FORCE_VECTORIZED},
+                         {"parallel", Preferred::FORCE_PARALLEL},
+                         {"auto", Preferred::AUTO}};
 constexpr std::size_t kArmCount = std::size(kArms);
 
 unsigned spinners() {
@@ -96,7 +91,6 @@ void bench(const char* name, const char* params, bool profiled, const R& result)
         for (const char* op : {"PDF", "LogPDF", "CDF"})
             for (std::size_t k = 0; k < kArmCount; ++k) {
                 const Arm& arm = kArms[(k + gRound) % kArmCount];
-                stats::detail::setDispatchByWork(arm.by_work);
                 bench_buffers::InOut buffers(n);
                 const Out x = buffers.in();
                 const Out y = buffers.out();
@@ -174,7 +168,7 @@ int main(int argc, char** argv) {
     std::printf("case,params,op,n,arm,helpers,ns,min_ns,ref_step_ns,tput_step_ns\n");
 
     using namespace stats;
-    // The profiler's parameters (table_ab_bench.cpp).
+    // The profiler's parameters (strategy_profile.cpp).
     bench("Uniform", "profiled", true, UniformDistribution::create(0.0, 1.0));
     bench("Gaussian", "profiled", true, GaussianDistribution::create(0.0, 1.0));
     bench("Exponential", "profiled", true, ExponentialDistribution::create(1.0));

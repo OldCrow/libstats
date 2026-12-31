@@ -11,7 +11,7 @@ Resolved work from v1.4.0 through v2.5.0:
 - high-accuracy x86 `vector_erf` based on musl-style rational polynomial regions
 - NEON native `vector_exp`, `vector_log`, and table-based `vector_erf`
 - AVX-512 native `vector_exp`, `vector_log`, `vector_erf`, and `vector_cos`
-- dispatch thresholds calibrated per architecture and operation
+- dispatch costs measured per architecture, distribution and operation
 - v2.4.0: all four threshold tables (kAvx512/kAvx2/kAvx/kNeon) re-measured
   with sustained crossovers after the parallelForSlices fork repair (#143);
   kAvx measured for the first time via a `LIBSTATS_MAX_SIMD_TIER=AVX`
@@ -41,12 +41,12 @@ Resolved work from v1.4.0 through v2.5.0:
   (`kNeonCost`, `kAvxCost`, `kAvx2Cost`, `kAvx512Cost` in
   `dispatch_thresholds.h`; SSE2 and no-SIMD builds read `kAvxCost`). The
   costs are provisional, taken from the dispatcher bundles captured before
-  the pool change, and the crossover tables predate it too: the release
-  capture replaces both.
+  the pool change: the release capture replaces them.
 - v3.0.0 dispatch by work: `AUTO` compares count × cost per element with
-  `kParallelWorkNs` instead of reading the crossover tables, which now serve
-  only `LIBSTATS_DISPATCH=table` (#307, #353;
-  `PARALLEL_BATCH_PROCESSING_GUIDE.md`, "Strategy selection").
+  `kParallelWorkNs` (#307, #353; `PARALLEL_BATCH_PROCESSING_GUIDE.md`,
+  "Strategy selection"). The crossover tables the entries above describe,
+  and the tools that derived them, are gone; the shipped ones are in tag
+  v2.5.1.
 
 Which `simd_*.cpp` files compile for each tier, and how
 `LIBSTATS_MAX_SIMD_TIER` caps them, is in `cmake/SIMDDetection.cmake`
@@ -74,121 +74,26 @@ Which `simd_*.cpp` files compile for each tier, and how
   lookup is nearly free. Table kernels are a NEON technique here, not an x86
   one.
 
-## Detecting threshold miscalibration via external benchmarks
+## Detecting dispatch miscalibration from outside
 
-`scripts/PROFILING_METHOD.md` documents the authoritative `strategy_profile`-based calibration procedure. External language bindings (e.g. `pylibstats`) provide a complementary and faster signal: run a throughput sweep across a dense size grid and look for throughput troughs.
+`scripts/PROFILING_METHOD.md` is the calibration procedure. A throughput sweep over a dense size grid, for example through a language binding, is a faster signal. The crossover tables this section used to tune are gone (tag v2.5.1 has them, and this section's worked examples); what the sweeps taught still applies to dispatch by work.
 
-### The trough-at-threshold signature
+### A trough where AUTO goes parallel
 
-When a dispatch threshold is too low, the parallel strategy fires before its overhead is amortised. The benchmark exposes this as a V-shaped throughput trough whose minimum occurs at the threshold value:
+If a row's cost is too high, or the tier's work figure too low, AUTO goes parallel before the wake is paid for, and throughput drops at exactly that size and recovers as the batch grows. Compare `AUTO` with `FORCE_VECTORIZED` at the trough:
 
-- Throughput rises with N up to just below the threshold (pure SIMD).
-- At the threshold, throughput drops sharply as threading overhead dominates.
-- Throughput recovers as N grows and parallel work amortises the overhead.
+- **AUTO slower:** a dispatch effect. Measure the row's cost again first; the figure serves every row of the tier.
+- **Both slow:** a cache boundary, which no dispatch choice removes. The input and output together leave L1 at about 4,096 doubles on the M1 (64 KB) and L2 at about 50,000 on Zen 4.
 
-Example from the v2.0.2 AVX-512 recalibration:
-
-| Distribution / Op | Threshold | Trough N | Trough throughput | Pre-trough |
-|---|---|---|---|---|
-| Laplace log_PDF | 64 (profiler floor) | 10k | 129M/s | 229M/s at N=5k |
-| Laplace log_PDF | 25k (first pass) | 25k | 170M/s | 433M/s at N=20k |
-| Laplace log_PDF | 50k (final) | none | — | monotone above N=50k |
-| Uniform CDF | 128 | 10k | 109M/s | 833M/s at N=5k |
-| Uniform PDF/LogPDF | 50k | 50k | 438M/s | 1.3G/s at N=40k |
-
-The Laplace log_PDF case illustrates the diagnostic loop: a first-pass threshold of 25k moved the trough from N=10k to N=25k rather than eliminating it. A finer sweep (5k resolution) pinpointed that the threshold only amortises at N=45–50k, motivating the final value of 50k.
-
-### Dispatch effect vs cache boundary effect
-
-A cache hierarchy boundary produces a visually similar throughput drop but cannot be eliminated by adjusting thresholds:
-
-- **Dispatch effect**: trough disappears when threshold is set to NEVER.
-- **Cache boundary**: trough persists even with NEVER threshold.
-
-Example: Uniform CDF on Zen4 (AVX-512) shows a throughput drop from ~880M/s at N=45k to ~550M/s at N=50k with NEVER threshold. This is the L2→L3 boundary: two-array footprint (input + output) of 45k doubles = 720KB (fits in Zen4 L2), 50k doubles = 800KB (does not). No threshold change can raise throughput above the L2 ceiling at sizes that exceed L2 capacity.
-
-A 50k threshold previously placed parallel overhead on top of a cache miss (463M/s instead of 552M/s). Setting NEVER removes the overhead and exposes the true cache-limited floor.
-
-### Profiler floor artefacts in the threshold table
-
-A threshold of 64 in `kAvx512` or any architecture table is a strong signal that the profiler measurement floor was hit rather than a real crossover being measured. See `scripts/PROFILING_METHOD.md §Timer jitter and the sub-64 measurement floor` for the mechanism. When a 64 threshold produces a trough in an external benchmark, replace it with a measured amortisation point from either a fine-grained sweep or a fresh `strategy_profile --large` run.
-
-In the v2.0.2 recalibration, `kAvx512` Laplace PDF/LogPDF thresholds of 64 were both documented as profiler floor artefacts and confirmed by the external benchmark trough at N=10k.
-
-### L1 data cache boundary on NEON/M1
-
-The M1 performance core has a 64KB L1 data cache. The two-array footprint (input + output doubles) crosses the L1→L2 boundary at N ≈ 64KB ÷ 16 bytes = 4096 elements. Throughput sweeps on M1 show a systematic drop at N ≈ 5k regardless of dispatch threshold — this mimics a dispatch trough but is cache-driven and cannot be fixed by raising thresholds.
-
-Two indicators distinguish L1 cache effects from dispatch troughs:
-
-- **Trough position**: L1 boundary troughs are pinned at N ≈ 5k on M1 regardless of threshold. A genuine dispatch trough minimum shifts to match the threshold value.
-- **NEVER test**: set the threshold to NEVER and re-sweep. A dispatch trough disappears; an L1 cache trough persists.
-
-Up to v2.4.x, operations with `kNeon` threshold=64 (profiler floor artefact) had parallel always active, so their N=5k throughput drop was entirely the L1→L2 transition and did not warrant recalibration. See `SIMD_BENCHMARK_RESULTS.md §NEON threshold recalibration sweep` for a worked example. Since ee11e62, PARALLEL below the fork threshold runs the VECTORIZED kernel, and since 2026-10-14 no table holds a value below 2048.
-
-### NEVER thresholds for trivial SIMD operations
-
-Distributions whose per-element SIMD cost is very low (Uniform, Laplace at small N) may show that parallel never sustains an advantage within practical batch sizes. For these, NEVER is correct regardless of what the profiler reports at its measurement ceiling. Indicators:
-
-- Parallel never recovers to pre-threshold SIMD throughput across a 1k–100k sweep.
-- The distribution performs arithmetic or a single transcendental per element with no iterative path.
-- The trough-at-threshold depth exceeds 50% throughput loss.
-
-For AVX-512 v2.0.2, Uniform PDF, Uniform LogPDF, and Uniform CDF were all NEVER; the 2026-10-14 `kAvx512` rows are 300k/300k/100k. Of the Uniform rows, only `kNeon` PDF remains NEVER (`kAvx2` CDF took 25k in 4c3a133).
+A trough also moves with the cost or the figure; a cache boundary stays where it is.
 
 ### The secretly-serial parallel path signature (v2.4.0)
 
-If forced-PARALLEL timings are **bitwise identical to VECTORIZED at every
-batch size**, the parallel path never actually forked — every threshold
-derived from that data calibrates a serial path and is invalid. The v2.4.0
-instance (#143): 18 sliced batch sites passed slice COUNTS (~N/1024) to
-element-denominated `parallelFor` gates, so PARALLEL ran serial below
-~8.4M elements, and the June tables encoded exactly that. Check for this
-signature FIRST when profiling: a genuine parallel path differs from
-VECTORIZED at least in noise.
+If forced-PARALLEL timings match VECTORIZED at every batch size, to less than the noise, the parallel path never forked, and nothing measured on it says anything about PARALLEL. The v2.4.0 instance (#143): 18 sliced batch sites passed slice COUNTS (~N/1024) to element-denominated `parallelFor` gates, so PARALLEL ran serial below ~8.4M elements. Check for this FIRST when profiling. `dispatch_model_bench` prints the helpers each cell woke, which shows it directly.
 
-### NEVER for memory-bound kernels (v2.4.0)
+### Memory-bound kernels
 
-Distinct from the trivial-op class above: a kernel can be expensive enough
-to vectorise well and still lose under a REAL fork because it is
-memory-bound — the fork adds coordination without adding usable bandwidth.
-In the v2.4.0 measurement Beta PDF/LogPDF ran 0.65–0.92× at 2M on every
-tier (AVX-512, AVX2, capped AVX, NEON), and von Mises batch CDF fell in the
-same class (#111/#144); both were encoded NEVER. The 2026-10-14
-re-derivation took them off NEVER: Beta PDF/LogPDF are 8192/10000 on
-`kNeon`, 4096/25000 on `kAvx`, 4096/8192 on `kAvx2` and 8192/8192 on
-`kAvx512`, and the quadrature CDF (96b157f) has no full-array sweep left
-(see "VonMises CDF" below). The diagnosis still holds for a kernel that
-measures below 1× at every size. Corollary: per-tier kernel economics can
-flip the verdict for compute-bound kernels — in v2.4.0 HalfNormal CDF was
-NEVER on NEON (2.2 ns/elem `vector_erf`, nothing left for 8 cores to win)
-but 1.3–2.1× parallel on x86, whose `vector_erf` is ~5× slower per element
-(corvus#37); its 2026-10-14 `kNeon` row is 75000.
-
-### Extraction rule: sustained crossovers (v2.4.0)
-
-Read profiles with the sustained V→P crossover — parallel wins at that
-size AND every larger size — not the first crossing, which reports
-64-element noise ties. Binding statement: the 2026-09-04 amendment in
-`scripts/PROFILING_METHOD.md`. `scripts/analyze_crossovers.py` computes it
-(#146); `scripts/derive_threshold_rows.py` builds on it to turn a three-run
-bundle into table rows. Use these, not `threshold_validator`. The profiling
-data lives in `data/profiles/dispatcher/`; the recipe is in
-`data/profiles/dispatcher/README.md`.
-
-### Clean-entry criterion for iterative calibration
-
-When iterating threshold values, the target state is a parallel entry that exceeds the last VECTORIZED point in the sweep. If the first benchmark measurement at the new threshold T falls below the VECTORIZED level just below T, the parallel path has not yet amortised its threading overhead — raise the threshold further.
-
-Example from the v2.0.2 NEON Laplace PDF recalibration (M1):
-
-| Threshold | Last VECTORIZED | Parallel entry (N=T) | Entry delta |
-|---|---|---|---|
-| 25k | 327M/s at N=20k | 316M/s | −3% (parallel losing — raise threshold) |
-| 30k | 385M/s at N=25k | 363M/s | −6% (parallel losing — raise threshold) |
-| 35k | 383M/s at N=30k | 460M/s | +20% (parallel winning — correct threshold) |
-
-At 25k and 30k the parallel entry was below VECTORIZED, meaning the threshold fired before overhead amortised. At 35k parallel immediately exceeded VECTORIZED; 35k is the encoded value.
+A kernel can vectorise well and still lose under a real fork, because it waits for memory and more threads add no bandwidth. Dispatch by work does not see this: a cost per element says how long the work takes, not whether it divides. In v2.4.0 Beta PDF/LogPDF and the von Mises batch CDF were such kernels; rewriting them removed the full-array sweeps behind it. The AUTO check (`scripts/dispatch_model_run.py`) finds such a row: AUTO loses to VECTORIZED at every size above the figure.
 
 ---
 

@@ -10,9 +10,8 @@ Quick reference for the actively useful tools in `tools/`.
 
 ### SIMD and performance validation
 - `simd_verification` — validate SIMD correctness and measure speedups across distributions
-- `strategy_profile` — canonical forced-strategy profiler for dispatcher threshold tuning across distributions, operations, and batch sizes (flags: `-l/--large`, `-o/--output-csv PATH`; there is no `--runs` — that belongs to the capture script)
+- `strategy_profile` — canonical forced-strategy profiler, the source of the dispatcher's costs, across distributions, operations, and batch sizes (flags: `-l/--large`, `-o/--output-csv PATH`; there is no `--runs` — that belongs to the capture script)
 - `accuracy_sweep` — deterministic bit-exact accuracy sweep over all 27 distributions: pdf, logpdf, cdf, quantile and survival rows (CSV consumed by `accuracy_vs_mpmath.py`)
-- `threshold_validator` — compares measured crossovers against `dispatch_thresholds.h` (first-crossing heuristic; derive thresholds with `scripts/analyze_crossovers.py`, the sustained-crossover rule, #146)
 - `copy_move_stress` — concurrent copy/move stress over all 27 distributions (replaced `test_copy_move_stress.cpp`)
 - `parameter_recovery_benchmark` — MLE parameter-recovery benchmark
 - `gather_throughput_probe`, `neon_table_transcendental_probe` — SIMD design probes (#33-era, kept for re-measurement)
@@ -24,7 +23,7 @@ Quick reference for the actively useful tools in `tools/`.
 ### Benches (`tools/bench/`)
 - `v242_cost_bench.cpp` — per-element cost of the paths v2.5.0 changed, built once against a v2.4.1 tree and once against this branch (build steps in its header comment)
 - `v242_compare.py` — joins the two CSVs and reports the rows that moved
-- `table_ab_bench.cpp` — AUTO against forced VECTORIZED and PARALLEL for every distribution's batch pdf/logpdf/cdf on the profiler's 28-size grid, built against two trees that differ only in `dispatch_thresholds.h`, to check a threshold-table change; `--gap-us 2000` times it spaced, as the v3.0.0 tables were captured. `scripts/table_ab_run.sh` builds and runs it behind the quiet gate and `scripts/table_ab_judge.py` rules on each changed row (build steps in its header comment)
+- `dispatch_model_bench.cpp` — AUTO against forced VECTORIZED and PARALLEL, spaced by 2 ms, for every distribution's batch pdf/logpdf/cdf at the profiled and other parameters. Not in the default build; `scripts/dispatch_model_run.py` builds and runs it behind the quiet gate and `scripts/dispatch_model_judge.py` lists the cells where AUTO is more than 1.25× slower than the better strategy
 - `probes/placement_probe.cpp` — the timing probes of `PLAN.md`, "Way ahead to v3.0.0", step 2: aliasing, blocking, edge passes, scratch placement, the slice job's cache line, data ownership and cost across parameters. Not in the default build; `scripts/probe_run.py` builds and runs it
 
 ### Header-analysis tools
@@ -55,6 +54,6 @@ part of the active development workflow:
 ## Guidance
 
 - Prefer the compiled C++ tools for release validation and performance checks.
-- For dispatcher threshold tuning, prefer `strategy_profile` as the canonical raw data source, read with `scripts/analyze_crossovers.py`.
+- For the dispatcher's costs, use `strategy_profile` through the capture scripts, read with `scripts/derive_row_costs.py`.
 - Prefer the Python analysis tools for repo-maintenance work.
 - Do not treat every file in `tools/` as part of the primary supported workflow; some are archival.

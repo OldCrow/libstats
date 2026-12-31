@@ -214,10 +214,9 @@ class StrategyProfiler {
     void initialize_batch_sizes(bool include_large) {
         // Standard grid: powers-of-2 to L1/L2 cache boundary (8 doubles per
         // cache line; L1 boundary ~4-8 KiB on all target CPUs), then
-        // geometrically spaced large-batch points for precise V→P threshold
-        // resolution.  Sizes < 64 are excluded: timing resolution (~0.1-0.2 µs)
-        // is too coarse to distinguish strategies at those batch sizes, and
-        // the dispatch table clamps all thresholds to a minimum of 64.
+        // geometrically spaced large-batch points to resolve where PARALLEL
+        // overtakes.  Sizes < 64 are excluded: timing resolution (~0.1-0.2 µs)
+        // is too coarse to distinguish strategies at those batch sizes.
         //
         // From 3072 to 32768 the grid steps by whole kBatchSlice (1024) slices:
         // that is where most V→P crossovers fall on a 4-core machine, and a
@@ -517,9 +516,8 @@ class StrategyProfiler {
     // v2.4.0 distributions — all eight, matching the existing convention
     // (Chi-squared, Geometric, and Cauchy above are delegation wrappers and
     // have always been profiled): wrappers carry real end-to-end cost, and
-    // threshold_validator compares measured crossovers against the wrapper's
-    // own table rows. Names must match kDistributionMeta display names —
-    // that is how threshold_validator maps rows back to DistributionType.
+    // each has its own cost row. scripts/derive_row_costs.py finds the rows by
+    // these names.
 
     void profile_logistic_distribution() {
         // Logistic(mu=0, s=1): full real line, ~99.99% of mass within ±10s.
@@ -684,8 +682,8 @@ class StrategyProfiler {
 
     void save_results(const std::string& output_csv_path) const {
         std::ofstream csv_file(output_csv_path);
-        // The first five columns are the format every reader knows (threshold_validator reads
-        // them by position, the scripts by name); the rest are appended and optional.
+        // The first five columns are the format every reader knows (the
+        // scripts, by name); the rest are appended and optional.
         // Gap_us is the serial work between calls: 0 for a back-to-back capture. RefStep_ns is the
         // cell's reference-clock sample, for comparing runs on one machine
         // (scripts/check_run_clock.py), and TputStep_ns its throughput reference, which a busy

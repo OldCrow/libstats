@@ -29,8 +29,8 @@ code paths, thresholds and test results all depend on it:
   to confirm the active SIMD capabilities before interpreting any performance or test result.
 - If the machine changed since the last session, say so explicitly, and
   reconfigure — the build directory may not be current for this architecture.
-- Benchmark results are **not** comparable across architectures, and dispatch
-  thresholds in `include/libstats/core/dispatch_thresholds.h` are
+- Benchmark results are **not** comparable across architectures, and the costs
+  and work figures in `include/libstats/core/dispatch_thresholds.h` are
   architecture-specific.
 
 ## Build Commands
@@ -184,7 +184,7 @@ on 2026-11-21 it read as AUTO 1.7× slower than either forced strategy
 (InverseGamma PDF), a 1.44× lognormal regression and a 0.72× kernel gain, none
 of them real. Before trusting an odd ratio, time the cell again after 0.15 s or
 more of the same work. `strategy_profile` and the `tools/bench` programs that
-time cells (`distributions_bench`, `elementary_bench`, `table_ab_bench`) do
+time cells (`distributions_bench`, `elementary_bench`, `dispatch_model_bench`) do
 this per cell through `tools/bench/sustained_timing.h` (#320); the Zen 4 boost
 step-down and power throttling (`docs/VALIDATION_HISTORY.md`) are the same class.
 
