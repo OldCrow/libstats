@@ -54,9 +54,6 @@ inline constexpr std::size_t OPT_ALIGNMENT_BENEFIT_THRESHOLD = 32;
 /// Minimum size for AVX-512 aligned datasets
 inline constexpr std::size_t OPT_AVX512_MIN_ALIGNED_SIZE = 8;
 
-/// Aggressive SIMD threshold for Apple Silicon
-inline constexpr std::size_t OPT_APPLE_SILICON_AGGRESSIVE_THRESHOLD = 6;
-
 /// Minimum size threshold for AVX-512 small benefit
 inline constexpr std::size_t OPT_AVX512_SMALL_BENEFIT_THRESHOLD = 4;
 }  // namespace simd

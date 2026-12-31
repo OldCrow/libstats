@@ -7,8 +7,8 @@
  * @brief Lightweight forward declarations for platform constants
  *
  * This header provides a minimal interface to platform constants without pulling in
- * heavy STL dependencies. It holds declarations and the SIMD register widths, which the kernel
- * files need: they may not include platform_constants.h (see simd_implementation_common.h).
+ * heavy STL dependencies. It holds declarations and the SIMD constants the kernel files need:
+ * they may not include platform_constants.h (see simd_implementation_common.h).
  *
  * Usage:
  *   - Include this header when you only need constant value access
@@ -36,6 +36,9 @@ inline constexpr std::size_t NEON_DOUBLES = 2;
 
 /// ARM NEON unroll factor
 inline constexpr std::size_t NEON_UNROLL = 2;
+
+/// Aggressive SIMD threshold for Apple Silicon
+inline constexpr std::size_t OPT_APPLE_SILICON_AGGRESSIVE_THRESHOLD = 6;
 }  // namespace simd
 
 /// Get platform-optimized parallel processing thresholds
