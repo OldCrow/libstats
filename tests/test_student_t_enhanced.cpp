@@ -83,9 +83,9 @@ TEST_F(StudentTEnhancedTest, MomentProperties) {
     EXPECT_TRUE(std::isinf(t2.getVariance()));
     EXPECT_GT(t2.getVariance(), 0.0);
 
-    // nu=4: kurtosis is undefined (nu <= 4)
+    // nu=4: the fourth moment diverges
     auto t4 = StudentTDistribution::create(4.0).unwrap();
-    EXPECT_TRUE(std::isnan(t4.getKurtosis()));
+    EXPECT_EQ(t4.getKurtosis(), std::numeric_limits<double>::infinity());
 }
 
 // log(PDF(x)) must equal LogPDF(x) everywhere

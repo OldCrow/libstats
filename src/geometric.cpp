@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -173,10 +174,7 @@ void GeometricDistribution::reset() noexcept {
 
 std::string GeometricDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "GeometricDistribution(p=" << p_ << ")";
-    return oss.str();
+    return detail::writeText("GeometricDistribution", {{"p", p_}});
 }
 
 //==============================================================================
@@ -230,36 +228,8 @@ std::ostream& operator<<(std::ostream& os, const GeometricDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, GeometricDistribution& dist) {
-    std::string token;
-    double p;
-
-    is >> token;
-    if (!token.starts_with("GeometricDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t p_pos = token.find("p=");
-    if (p_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t close = token.find(")", p_pos);
-    if (close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        p = detail::parse_double(token.substr(p_pos + 2, close - p_pos - 2));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetP(p);
-    if (result.isError())
+    const auto v = detail::readText<1>(is, "GeometricDistribution", {"p"});
+    if (!v || dist.trySetP((*v)[0]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

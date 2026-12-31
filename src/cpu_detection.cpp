@@ -25,13 +25,12 @@
 #include "libstats/platform/platform_constants.h"
 
 #include <array>
-#include <atomic>
 #include <chrono>
 #include <cstring>  // For memcpy
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
-#include <version>  // for __cpp_lib_atomic...
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386) || defined(_M_IX86)
     #if defined(_MSC_VER)
@@ -62,59 +61,15 @@
 namespace stats::arch {
 
 namespace {
-// Thread-safe singleton for cached features with C++20 atomic enhancements
+// The CPU's features, detected by the first caller. A thread that saw no result before the winner
+// stored one could win the old flag in its turn and detect again (docs/SIMD_THREADING_AUDIT.md
+// S10).
 struct FeaturesSingleton {
-    std::atomic<Features*> ptr{nullptr};
-    std::atomic<bool> initializing{false};
-
-    ~FeaturesSingleton() {
-        Features* features = ptr.load(std::memory_order_relaxed);
-        delete features;
-    }
-
-    // Non-copyable, non-movable: std::atomic members are non-copyable,
-    // but the intent must be explicit (Rule of Five).
-    FeaturesSingleton() = default;
-    FeaturesSingleton(const FeaturesSingleton&) = delete;
-    FeaturesSingleton& operator=(const FeaturesSingleton&) = delete;
-    FeaturesSingleton(FeaturesSingleton&&) = delete;
-    FeaturesSingleton& operator=(FeaturesSingleton&&) = delete;
+    std::once_flag once;
+    std::optional<Features> features;
 
     const Features& get() {
-        Features* features = ptr.load(std::memory_order_acquire);
-        if (features == nullptr) {
-            // C++20 atomic wait/notify pattern for efficient initialization
-            bool expected = false;
-            if (initializing.compare_exchange_strong(expected, true, std::memory_order_acquire)) {
-                // We won the race - initialize
-                Features* new_features = new Features(detect_features());
-                ptr.store(new_features, std::memory_order_release);
-                initializing.store(false, std::memory_order_release);
-
-// C++20 feature: notify waiting threads
-#if __cplusplus >= 202002L && defined(__cpp_lib_atomic_wait)
-                ptr.notify_all();
-#endif
-
-                features = new_features;
-            } else {
-// Another thread is initializing - wait for completion
-#if __cplusplus >= 202002L && defined(__cpp_lib_atomic_wait)
-                ptr.wait(nullptr, std::memory_order_acquire);
-                features = ptr.load(std::memory_order_acquire);
-#else
-                // Fallback: busy wait with exponential backoff
-                int backoff = 1;
-                while ((features = ptr.load(std::memory_order_acquire)) == nullptr) {
-                    std::this_thread::sleep_for(std::chrono::nanoseconds(backoff));
-                    backoff =
-                        std::min(backoff * detail::TWO_INT,
-                                 static_cast<int>(
-                                     arch::simd::CPU_MAX_BACKOFF_NANOSECONDS));  // Max 1μs backoff
-                }
-#endif
-            }
-        }
+        std::call_once(once, [this] { features.emplace(detect_features()); });
         return *features;
     }
 };

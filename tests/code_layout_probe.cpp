@@ -97,7 +97,7 @@ int main() {
         positive[i] = 5.0 * u;
     }
     const std::span<double> yu = ub.out(), yw = wb.out(), yp = pb.out();
-    const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+    const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED};
 
     const auto cauchy = stats::CauchyDistribution::create(0.0, 1.0).unwrap();
     const auto uniform = stats::UniformDistribution::create(0.0, 1.0).unwrap();

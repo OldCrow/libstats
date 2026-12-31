@@ -103,8 +103,7 @@ namespace stats {
 class ChiSquaredDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<ChiSquaredDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::CHI_SQUARED;
+    static constexpr DistributionType kDistributionType = DistributionType::CHI_SQUARED;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -409,7 +408,7 @@ class ChiSquaredDistribution : public DistributionBase {
      * @param hint Performance hint (default: AUTO)
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const {
+                        const PerformanceHint& hint = {}) const {
         gamma_.getProbability(values, results, hint);
     }
 
@@ -417,7 +416,7 @@ class ChiSquaredDistribution : public DistributionBase {
      * @brief Batch log-PDF — delegates SIMD/parallel dispatch to GammaDistribution.
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const {
+                           const PerformanceHint& hint = {}) const {
         gamma_.getLogProbability(values, results, hint);
     }
 
@@ -425,7 +424,7 @@ class ChiSquaredDistribution : public DistributionBase {
      * @brief Batch CDF — delegates SIMD/parallel dispatch to GammaDistribution.
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const {
+                                  const PerformanceHint& hint = {}) const {
         gamma_.getCumulativeProbability(values, results, hint);
     }
 

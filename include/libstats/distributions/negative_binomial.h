@@ -53,8 +53,7 @@ namespace stats {
 class NegativeBinomialDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<NegativeBinomialDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::NEGATIVE_BINOMIAL;
+    static constexpr DistributionType kDistributionType = DistributionType::NEGATIVE_BINOMIAL;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -261,6 +260,9 @@ class NegativeBinomialDistribution : public DistributionBase {
     /** @brief Mode = floor((r−1)(1−p)/p) for r > 1; 0 otherwise. */
     [[nodiscard]] double getMode() const;
 
+    /** @brief Median = getQuantile(0.5): the smallest k with CDF(k) ≥ ½. */
+    [[nodiscard]] double getMedian() const override { return getQuantile(detail::HALF); }
+
     /** @brief Entropy (nats) — Sterling approximation for large r. */
     [[nodiscard]] double getEntropy() const override;
 
@@ -274,13 +276,13 @@ class NegativeBinomialDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

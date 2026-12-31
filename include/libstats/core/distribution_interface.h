@@ -83,6 +83,9 @@ class DistributionInterface {
     /**
      * @brief Distribution mean (first moment)
      * @return Expected value E[X]
+     * @note For every moment here: +∞ where it diverges upwards, NaN where it has no value
+     *       (Cauchy; Student-t where both tails diverge). Skewness and kurtosis are NaN where
+     *       the variance is infinite: they are ∞/∞ there.
      */
     virtual double getMean() const = 0;
 
@@ -96,14 +99,12 @@ class DistributionInterface {
     /**
      * @brief Distribution skewness (third standardized moment)
      * @return Skewness coefficient
-     * @note Return NaN if undefined for distribution
      */
     virtual double getSkewness() const = 0;
 
     /**
      * @brief Distribution kurtosis (fourth standardized moment)
      * @return Excess kurtosis (kurtosis - 3)
-     * @note Return NaN if undefined for distribution
      */
     virtual double getKurtosis() const = 0;
 
@@ -123,7 +124,10 @@ class DistributionInterface {
      * @param rng Random number generator
      * @param n Number of samples to generate
      * @return Vector of random samples
-     * @note Base implementation in DistributionBase calls sample() n times; override for efficiency
+     * @note This implementation calls sample(rng) n times. Most classes override it, and an
+     *       override may draw from @p rng in another order: from the same generator state,
+     *       sample(rng, n) need not equal n calls of sample(rng). The distribution of the values
+     *       is the same, and either call repeats exactly for the same state.
      */
     virtual std::vector<double> sample(std::mt19937& rng, size_t n) const {
         std::vector<double> samples;
@@ -210,7 +214,7 @@ class DistributionInterface {
 
     /**
      * @brief Median of the distribution.
-     * @return Median value; NaN if not analytically available (default: getQuantile(0.5)).
+     * @return Median value; every libstats distribution overrides this.
      * @note Added to the interface so Laplace, Cauchy, and future distributions can expose
      *       a well-defined median even when the mean is undefined.
      *       Distributions that do not override this return NaN.

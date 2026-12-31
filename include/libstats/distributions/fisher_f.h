@@ -26,12 +26,12 @@ namespace stats {
  * - CDF:  F(x) = I_y(d1/2, d2/2),  y = d1 x / (d1 x + d2)
  * - Parameters: d1 > 0, d2 > 0 (degrees of freedom, real-valued)
  * - Support: x in [0, infinity)
- * - Mean:     d2/(d2-2)                          for d2 > 2,  else NaN
- * - Variance: 2 d2^2 (d1+d2-2) / (d1 (d2-2)^2 (d2-4))   for d2 > 4,  else NaN
+ * - Mean:     d2/(d2-2)                          for d2 > 2,  else +infinity
+ * - Variance: 2 d2^2 (d1+d2-2) / (d1 (d2-2)^2 (d2-4))   for d2 > 4,  else +infinity
  * - Skewness: (2d1+d2-2) sqrt(8(d2-4)) /
- *             ((d2-6) sqrt(d1) sqrt(d1+d2-2))    for d2 > 6,  else NaN
+ *             ((d2-6) sqrt(d1) sqrt(d1+d2-2))    for d2 > 6; +infinity for d2 > 4; else NaN
  * - Excess kurtosis: 12 [d1(5d2-22)(d1+d2-2) + (d2-4)(d2-2)^2] /
- *                    [d1 (d2-6)(d2-8)(d1+d2-2)]  for d2 > 8,  else NaN
+ *                    [d1 (d2-6)(d2-8)(d1+d2-2)]  for d2 > 8; +infinity for d2 > 4; else NaN
  * - Mode:     ((d1-2)/d1) * (d2/(d2+2))          for d1 > 2,  else 0
  * - Median:   no closed form -- getMedian() returns getQuantile(0.5)
  *
@@ -140,8 +140,7 @@ namespace stats {
 class FDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::FISHER_F;
+    static constexpr DistributionType kDistributionType = DistributionType::FISHER_F;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -227,16 +226,16 @@ class FDistribution : public DistributionBase {
      */
     void setParameters(double d1, double d2);
 
-    /** @brief Mean = d2/(d2-2) for d2 > 2; NaN otherwise (undefined). */
+    /** @brief Mean = d2/(d2-2) for d2 > 2; +infinity otherwise. */
     [[nodiscard]] double getMean() const override;
 
-    /** @brief Variance for d2 > 4; NaN otherwise (undefined). */
+    /** @brief Variance for d2 > 4; +infinity otherwise. */
     [[nodiscard]] double getVariance() const override;
 
-    /** @brief Skewness for d2 > 6; NaN otherwise (undefined). */
+    /** @brief Skewness for d2 > 6; +infinity for 4 < d2 <= 6; NaN otherwise. */
     [[nodiscard]] double getSkewness() const override;
 
-    /** @brief Excess kurtosis for d2 > 8; NaN otherwise (undefined). */
+    /** @brief Excess kurtosis for d2 > 8; +infinity for 4 < d2 <= 8; NaN otherwise. */
     [[nodiscard]] double getKurtosis() const override;
 
     /** @brief Number of parameters (always 2 for F). */
@@ -388,15 +387,15 @@ class FDistribution : public DistributionBase {
 
     /** @brief Batch PDF with automatic strategy selection. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF with automatic strategy selection. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF with automatic strategy selection. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

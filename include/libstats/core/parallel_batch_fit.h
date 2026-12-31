@@ -40,9 +40,10 @@ namespace detail {
  * @param results  In/out: resized to datasets.size() if needed; each element
  *                 receives the parameters fitted to the corresponding dataset.
  *
- * @note Serial fallback is attempted only when the thread pool cannot be
- *       acquired or tasks cannot be submitted. Task-level fit errors are
- *       reported immediately without re-running successful fits.
+ * @note If the pool cannot be acquired or a submission fails, the calling
+ *       thread fits the datasets that no queued task has, after those tasks
+ *       finish. Each dataset is fitted once (#181). A fit that throws inside a
+ *       task is reported once every task has finished.
  */
 template <concepts::FittableDistribution DistT>
 void batchFitParallel(const std::vector<std::vector<double>>& datasets,
@@ -64,11 +65,15 @@ void batchFitParallel(const std::vector<std::vector<double>>& datasets,
         // across concurrent callers without blocking unrelated distribution types.
         static std::mutex pool_access_mutex;
 
-        // Declared outside the try block so the catch can inspect them (NEW-AR-2).
         std::atomic<bool> has_error{false};
         std::mutex error_mutex;
         std::string error_message;
-        bool tasks_submitted = false;
+
+        // The tasks refer to the variables above and to `results`, so every one that was queued is
+        // waited for before anything below runs or this call returns.
+        std::vector<std::future<void>> futures;
+        std::size_t num_queued = 0;  // datasets [0, num_queued) belong to a task
+        std::string submit_error;
 
         try {
             ThreadPool* pool_ptr = nullptr;
@@ -80,7 +85,6 @@ void batchFitParallel(const std::vector<std::vector<double>>& datasets,
             const std::size_t grain_size = std::max(std::size_t{1}, num_datasets / 8);
             const std::size_t num_chunks = (num_datasets + grain_size - 1) / grain_size;
 
-            std::vector<std::future<void>> futures;
             futures.reserve(num_chunks);
 
             for (std::size_t i = 0; i < num_datasets; i += grain_size) {
@@ -111,49 +115,29 @@ void batchFitParallel(const std::vector<std::vector<double>>& datasets,
                         }
                     }
                 }));
+                num_queued = chunk_end;
             }
-            tasks_submitted = true;
-
-            bool all_completed = true;
-            for (auto& f : futures) {
-                try {
-                    f.wait();
-                } catch (const std::exception& e) {
-                    std::lock_guard<std::mutex> lk(error_mutex);
-                    if (!has_error.load()) {
-                        error_message = "Future wait error: " + std::string(e.what());
-                        has_error.store(true, std::memory_order_release);
-                    }
-                    all_completed = false;
-                }
-            }
-
-            if (has_error.load()) {
-                std::lock_guard<std::mutex> lk(error_mutex);
-                throw std::runtime_error("Parallel batch fitting failed: " + error_message);
-            }
-            if (!all_completed) {
-                throw std::runtime_error(
-                    "Some parallel batch fitting tasks failed to complete properly");
-            }
-
         } catch (const std::exception& e) {
-            // If tasks were already submitted, the fits ran (some may have
-            // written results, others failed). Do not silently re-run the
-            // whole batch: propagate the error as-is (NEW-AR-2).
-            if (tasks_submitted) {
-                throw;
-            }
-            // Pool acquisition or submission failed before any task ran;
-            // fall back to a serial pass with per-dataset error wrapping.
-            for (std::size_t i = 0; i < num_datasets; ++i) {
-                try {
-                    results[i].fit(datasets[i]);
-                } catch (const std::exception& fit_error) {
-                    throw std::runtime_error("Serial fallback failed for dataset " +
-                                             std::to_string(i) + ": " + fit_error.what() +
-                                             " (pool setup error: " + e.what() + ")");
-                }
+            submit_error = e.what();
+        } catch (...) {
+            submit_error = "unknown error";
+        }
+
+        for (auto& future : futures) {
+            future.wait();
+        }
+        if (has_error.load()) {
+            throw std::runtime_error("Parallel batch fitting failed: " + error_message);
+        }
+
+        // The pool or a submission failed: fit here the datasets that no task has.
+        for (std::size_t i = num_queued; i < num_datasets; ++i) {
+            try {
+                results[i].fit(datasets[i]);
+            } catch (const std::exception& fit_error) {
+                throw std::runtime_error("Serial fallback failed for dataset " + std::to_string(i) +
+                                         ": " + fit_error.what() + " (pool error: " + submit_error +
+                                         ")");
             }
         }
     } else {

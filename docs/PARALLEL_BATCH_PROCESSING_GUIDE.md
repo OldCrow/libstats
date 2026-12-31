@@ -11,7 +11,7 @@ Batch APIs use C++20 spans:
 
 The caller owns storage. The distribution writes results into the output span. Input and output spans must have the same size.
 
-Manual strategy-specific v1.x methods were removed in v2.0.0. Use the unified span API plus `detail::PerformanceHint`.
+Manual strategy-specific v1.x methods were removed in v2.0.0. Use the unified span API plus `stats::PerformanceHint`.
 
 ## Basic usage
 
@@ -103,11 +103,11 @@ its futures in order and rethrows the first exception.
 
 ## PerformanceHint
 
-`detail::PerformanceHint` lets advanced callers influence dispatch without using removed strategy-specific APIs.
+`stats::PerformanceHint` lets advanced callers influence dispatch without using removed strategy-specific APIs.
 
 ```cpp
-stats::detail::PerformanceHint hint;
-hint.strategy = stats::detail::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT;
+stats::PerformanceHint hint;
+hint.strategy = stats::PerformanceHint::PreferredStrategy::MAXIMIZE_THROUGHPUT;
 
 dist.getProbability(std::span<const double>(values),
                     std::span<double>(results),
@@ -318,8 +318,8 @@ Removed v1.x API:
 v2.x replacement:
 
 ```cpp
-stats::detail::PerformanceHint hint;
-hint.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
+stats::PerformanceHint hint;
+hint.strategy = stats::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
 
 dist.getProbability(std::span<const double>(values),
                     std::span<double>(results),

@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <array>
@@ -209,7 +210,7 @@ double FDistribution::getMean() const {
     double d2;
     withCacheSnapshot([&] { d2 = d2_; });
     if (d2 <= detail::TWO)
-        return kNaN;  // undefined
+        return kInf;
     return d2 / (d2 - detail::TWO);
 }
 
@@ -220,10 +221,11 @@ double FDistribution::getVariance() const {
         d2 = d2_;
     });
     if (d2 <= 4.0)
-        return kNaN;  // undefined
-    const double num = detail::TWO * d2 * d2 * (d1 + d2 - detail::TWO);
-    const double den = d1 * (d2 - detail::TWO) * (d2 - detail::TWO) * (d2 - 4.0);
-    return num / den;
+        return kInf;
+    // Ratios, not products, here and below: the products overflow from degrees of freedom near
+    // 1e77, where every moment is finite.
+    const double mean = d2 / (d2 - detail::TWO);
+    return detail::TWO * mean * mean * ((d1 + d2 - detail::TWO) / (d2 - 4.0)) / d1;
 }
 
 double FDistribution::getSkewness() const {
@@ -232,11 +234,12 @@ double FDistribution::getSkewness() const {
         d1 = d1_;
         d2 = d2_;
     });
+    if (d2 <= 4.0)
+        return kNaN;  // the variance is infinite
     if (d2 <= 6.0)
-        return kNaN;  // undefined
-    const double num = (detail::TWO * d1 + d2 - detail::TWO) * std::sqrt(8.0 * (d2 - 4.0));
-    const double den = (d2 - 6.0) * std::sqrt(d1) * std::sqrt(d1 + d2 - detail::TWO);
-    return num / den;
+        return kInf;
+    return (detail::TWO * d1 + d2 - detail::TWO) / (d2 - 6.0) *
+           std::sqrt(8.0 * ((d2 - 4.0) / (d1 + d2 - detail::TWO)) / d1);
 }
 
 double FDistribution::getKurtosis() const {
@@ -245,12 +248,14 @@ double FDistribution::getKurtosis() const {
         d1 = d1_;
         d2 = d2_;
     });
+    if (d2 <= 4.0)
+        return kNaN;  // the variance is infinite
     if (d2 <= 8.0)
-        return kNaN;  // undefined
-    const double num = 12.0 * (d1 * (5.0 * d2 - 22.0) * (d1 + d2 - detail::TWO) +
-                               (d2 - 4.0) * (d2 - detail::TWO) * (d2 - detail::TWO));
-    const double den = d1 * (d2 - 6.0) * (d2 - 8.0) * (d1 + d2 - detail::TWO);
-    return num / den;
+        return kInf;
+    const double tail = (5.0 * d2 - 22.0) / (d2 - 6.0) / (d2 - 8.0);
+    const double body = (d2 - 4.0) / (d2 - 6.0) * ((d2 - detail::TWO) / (d2 - 8.0)) *
+                        ((d2 - detail::TWO) / (d1 + d2 - detail::TWO)) / d1;
+    return 12.0 * (tail + body);
 }
 
 double FDistribution::getMode() const {
@@ -920,10 +925,7 @@ void FDistribution::reset() noexcept {
 
 std::string FDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "FDistribution(d1=" << d1_ << ",d2=" << d2_ << ")";
-    return oss.str();
+    return detail::writeText("FDistribution", {{"d1", d1_}, {"d2", d2_}});
 }
 
 //==============================================================================
@@ -1205,39 +1207,8 @@ std::ostream& operator<<(std::ostream& os, const FDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, FDistribution& dist) {
-    std::string token;
-
-    is >> token;
-    if (!token.starts_with("FDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t d1_pos = token.find("d1=");
-    const size_t d2_pos = token.find("d2=");
-    if (d1_pos == std::string::npos || d2_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t d1_comma = token.find(",", d1_pos);
-    const size_t d2_close = token.find(")", d2_pos);
-    if (d1_comma == std::string::npos || d2_close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    double d1, d2;
-    try {
-        d1 = detail::parse_double(token.substr(d1_pos + 3, d1_comma - d1_pos - 3));
-        d2 = detail::parse_double(token.substr(d2_pos + 3, d2_close - d2_pos - 3));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(d1, d2);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "FDistribution", {"d1", "d2"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

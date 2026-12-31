@@ -130,7 +130,7 @@ void bench(const char* name, const char* params, const R& result,
                 at += n;
             };
             const auto call = [&](Preferred strategy) {
-                const Hint hint{strategy, std::nullopt};
+                const Hint hint{strategy};
                 const std::span<const double> in(x);
                 const double t0 = bench_timing::nowNs();
                 if (type == Op::PDF)

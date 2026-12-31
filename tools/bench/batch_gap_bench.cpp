@@ -288,7 +288,7 @@ int main(int argc, char** argv) {
                 const std::span<const double> xs(row->input->data(), n);
                 const std::span<double> ys(y.data(), n);
                 for (const auto& s : strategies) {
-                    const Hint hint{s.strategy, std::nullopt};
+                    const Hint hint{s.strategy};
                     const double ns =
                         timeCell([&] { row->call(xs, ys, hint); }, gap_us, sleep, wide);
                     const double per_element = ns / static_cast<double>(n);

@@ -67,7 +67,7 @@ void expectSameAs(const std::string& what, const Dist& got, const Dist& ref,
         xs[i] = probes[i % probes.size()];
     std::vector<double> a(kN), b(kN);
     const detail::PerformanceHint force_simd{
-        detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+        detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED};
     const auto batch = [&](const char* op, auto&& call) {
         call(got, std::span<double>(a));
         call(ref, std::span<double>(b));

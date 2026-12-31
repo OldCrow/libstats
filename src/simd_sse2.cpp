@@ -410,9 +410,7 @@ void VectorOps::vector_pow_elementwise_sse2(const double* base, const double* ex
 #include "trig_cleanroom_data.inc"
 
 // SSE2 blend helper — no _mm_blendv_pd before SSE4.1. Selects trueValue where
-// mask = all-ones, falseValue where mask = all-zeros (distinct from the
-// SSE2_BLEND macro above, which is scoped to vector_log_sse2/vector_erf_sse2
-// and already #undef'd by this point in the file).
+// mask = all-ones, falseValue where mask = all-zeros.
 [[nodiscard]] static inline __m128d sse2_blend(__m128d mask, __m128d trueValue,
                                                __m128d falseValue) noexcept {
     return _mm_or_pd(_mm_and_pd(mask, trueValue), _mm_andnot_pd(mask, falseValue));

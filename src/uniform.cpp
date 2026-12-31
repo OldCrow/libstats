@@ -15,6 +15,7 @@
 
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
+#include "text_format.h"
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 
@@ -477,10 +478,7 @@ void UniformDistribution::reset() noexcept {
 
 std::string UniformDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "UniformDistribution(a=" << a_ << ", b=" << b_ << ")";
-    return oss.str();
+    return detail::writeText("UniformDistribution", {{"a", a_}, {"b", b_}});
 }
 
 //==============================================================================
@@ -831,79 +829,9 @@ std::ostream& operator<<(std::ostream& os, const UniformDistribution& distributi
 }
 
 std::istream& operator>>(std::istream& is, UniformDistribution& distribution) {
-    std::string line;
-    double a, b;
-
-    // Expected format: "UniformDistribution(a=<value>, b=<value>)"
-    // Read the entire line to handle spaces in the format
-
-    // Skip leading whitespace and read the entire formatted string
-    if (!std::getline(is, line)) {
+    const auto v = detail::readText<2>(is, "UniformDistribution", {"a", "b"});
+    if (!v || distribution.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Trim leading whitespace
-    size_t start = line.find_first_not_of(" \t\n\r");
-    if (start == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    line = line.substr(start);
-
-    if (!line.starts_with("UniformDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract 'a' value
-    if (line.find("a=") == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t a_pos = line.find("a=") + 2;
-    size_t comma_pos = line.find(",", a_pos);
-    if (comma_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string a_str = line.substr(a_pos, comma_pos - a_pos);
-        a = detail::parse_double(a_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract 'b' value
-    if (line.find("b=") == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t b_pos = line.find("b=") + 2;
-    size_t close_paren = line.find(")", b_pos);
-    if (close_paren == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string b_str = line.substr(b_pos, close_paren - b_pos);
-        b = detail::parse_double(b_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Validate and set parameters using the safe API
-    auto result = distribution.trySetParameters(a, b);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
-
     return is;
 }
 

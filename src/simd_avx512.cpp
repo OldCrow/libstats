@@ -164,15 +164,8 @@ void VectorOps::scalar_add_avx512(const double* a, double scalar, double* result
 
 // AVX-512 transcendental functions
 //
-// vector_exp, vector_log, and vector_erf are implemented natively at full 8-wide
-// AVX-512 width using hand-rolled minimax polynomial approximations (Phase 4,
-// v1.5.0). No SVML dependency; zero-external-dependency mandate preserved.
-//
-// vector_pow and vector_pow_elementwise still delegate to the AVX (4-wide) path:
-// pow(x,y) = exp(y*log(x)) incurs two transcendental calls and the added
-// complexity of 8-wide special-case handling is deferred until profiling shows
-// a net gain. exp and log are now natively 8-wide so the delegation cost is
-// reduced, but a dedicated native pow path is not yet warranted.
+// exp, log, cos and sin take 8 elements at a time. pow is std::pow per element, and erf is
+// corvus's (simd_dispatch.cpp).
 
 void VectorOps::vector_exp_avx512(const double* values, double* results,
                                   std::size_t size) noexcept {

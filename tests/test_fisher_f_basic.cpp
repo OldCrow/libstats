@@ -92,14 +92,14 @@ int main() {
         auto bad_result = f.trySetD1(-1.0);
         cout << "trySetD1(-1) error (expected): " << bad_result.message() << endl;
 
-        // Undefined moments must be NaN, not a silently wrong number.
+        // Moments that diverge must be +infinity.
         auto f_1_1 = stats::FDistribution::create(1.0, 1.0).unwrap();
-        cout << "F(1,1) mean is NaN (d2 <= 2): " << (std::isnan(f_1_1.getMean()) ? "YES" : "NO")
-             << endl;
-        cout << "F(1,1) variance is NaN (d2 <= 4): "
-             << (std::isnan(f_1_1.getVariance()) ? "YES" : "NO") << endl;
-        if (!std::isnan(f_1_1.getMean()) || !std::isnan(f_1_1.getVariance()))
-            throw std::runtime_error("Undefined moments must return NaN");
+        cout << "F(1,1) mean is infinite (d2 <= 2): "
+             << (std::isinf(f_1_1.getMean()) ? "YES" : "NO") << endl;
+        cout << "F(1,1) variance is infinite (d2 <= 4): "
+             << (std::isinf(f_1_1.getVariance()) ? "YES" : "NO") << endl;
+        if (!std::isinf(f_1_1.getMean()) || !std::isinf(f_1_1.getVariance()))
+            throw std::runtime_error("Infinite moments must return +infinity");
 
         BasicTestFormatter::printTestSuccess("All setter/getter tests passed");
         BasicTestFormatter::printNewline();

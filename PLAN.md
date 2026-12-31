@@ -282,8 +282,15 @@ the double CPU detection fix, which has no test.
   Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
   TBB and OpenMP detection with two CMake options, and also `get_optimal_thread_count`,
   `should_use_parallel` and `should_use_distribution_parallel`, which no library code calls.
-- *Still open* [OPEN, user]: Cauchy's `fit` throws where one value is half the sample or more (holds piece
-  2); skewness and kurtosis are +inf where they diverge upward, even at infinite variance (holds piece 1).
+- *Cauchy `fit`* [DECIDED, user, 2026-12-31]: throws where one value is half the sample or more; R's VGAM
+  documents the same condition for a unique solution.
+- *Moments* [DECIDED, user, 2026-12-31]: skewness and kurtosis are NaN where the variance is infinite
+  (infinity over infinity), Pareto included, and +inf where only the third or fourth moment diverges.
+- *`parallelBatchFit`* [DECIDED, user, 2026-12-31]: fit every dataset that can be fitted, then throw once
+  with the number of failures and the first failing index. Goes in `fit-rules` after #387, same file.
+- *Merged*: #387 `thread-safety`, #388 `detail-types`. *In review*: #386 `text-format`, #389 `moments`.
+  *New branches*: `v3/4.6-f-fit` (F by maximum likelihood) and `v3/4.6-retire-tools`. *Next*: `fit-rules`
+  onto the merged dev, then `safe-wrappers` (which also removes `platform/parallel_execution.h`) and `includes`.
 - *NegativeBinomial `fit`* [DECIDED, user, 2026-12-31]: with no more variance than its mean, data has no finite `r`; the
   limit is Poisson. The fit returns where the search stopped, and that moves with the sample size:
   605,069 for 20 fives, 3,062,068 for 2,000. It gets a fixed, documented upper limit, as Student-t has.

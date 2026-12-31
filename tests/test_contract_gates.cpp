@@ -1001,14 +1001,14 @@ TEST(ContractGates, F22_GammaCdfOneWhereRateTimesXOverflows) {
     for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL}) {
         std::vector<double> out(xs.size(), -1.0);
         g.getCumulativeProbability(std::span<const double>(xs), std::span<double>(out),
-                                   detail::PerformanceHint{s, std::nullopt});
+                                   detail::PerformanceHint{s});
         EXPECT_EQ(out[0], 1.0) << static_cast<int>(s);
         EXPECT_EQ(out[1], 1.0) << static_cast<int>(s);
         EXPECT_EQ(out[68], 1.0) << static_cast<int>(s);
         EXPECT_EQ(out[2], g.getCumulativeProbability(1.0)) << static_cast<int>(s);
         std::vector<double> eout(xs.size(), -1.0);
         e.getCumulativeProbability(std::span<const double>(xs), std::span<double>(eout),
-                                   detail::PerformanceHint{s, std::nullopt});
+                                   detail::PerformanceHint{s});
         EXPECT_EQ(eout[0], 1.0) << static_cast<int>(s);
         EXPECT_EQ(eout[2], 1.0) << static_cast<int>(s);  // 1e300 * 1 = 1e300: Q(1, 1e300) = 0
     }
@@ -1280,13 +1280,13 @@ TEST(ContractGates, DH2_S2_UniformWidthOverflow) {
     using PS = detail::PerformanceHint::PreferredStrategy;
     for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL}) {
         u.getCumulativeProbability(std::span<const double>(in), std::span<double>(out),
-                                   detail::PerformanceHint{s, std::nullopt});
+                                   detail::PerformanceHint{s});
         EXPECT_EQ(out[0], 0.75) << static_cast<int>(s);
         EXPECT_EQ(out[1], 0.0) << static_cast<int>(s);
         EXPECT_EQ(out[2], 1.0) << static_cast<int>(s);
         EXPECT_EQ(out[68], 0.75) << static_cast<int>(s);
         u.getLogProbability(std::span<const double>(in), std::span<double>(out),
-                            detail::PerformanceHint{s, std::nullopt});
+                            detail::PerformanceHint{s});
         EXPECT_NEAR(out[0], -709.88935582272602, 1e-12) << static_cast<int>(s);
     }
     // Ordinary widths: the half-width form reproduces the direct one exactly.
@@ -1318,7 +1318,7 @@ TEST(ContractGates, DH2_Issue216_CdfArgumentUnderOverflow) {
         xs[3] = 1.0;  // an ordinary element among the extreme ones
         for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL}) {
             d.getCumulativeProbability(std::span<const double>(xs), std::span<double>(out),
-                                       detail::PerformanceHint{s, std::nullopt});
+                                       detail::PerformanceHint{s});
             EXPECT_LT(relErr(out[0], want), tol) << who << " strategy " << static_cast<int>(s);
             EXPECT_LT(relErr(out[68], want), tol) << who << " strategy " << static_cast<int>(s);
             // The ordinary element agrees with the scalar path to the vector kernels' ulp.
@@ -1428,7 +1428,7 @@ TEST(ContractGates, Issue110_NormalCdfShortBatchGivesLongBatchBits) {
         for (double& v : x)
             v = draw(gen);
         const detail::PerformanceHint hint{
-            detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+            detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED};
         d.getCumulativeProbability(std::span<const double>(x), std::span<double>(whole), hint);
         int differ = 0;
         double worst = 0.0;
@@ -1464,8 +1464,7 @@ void expectAllStrategies(const D& d, double x, double want, double tol, Op op, c
     std::vector<double> in(69, x), out(69, -1.0);
     for (PS s :
          {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL, PS::MAXIMIZE_THROUGHPUT}) {
-        op(d, std::span<const double>(in), std::span<double>(out),
-           detail::PerformanceHint{s, std::nullopt});
+        op(d, std::span<const double>(in), std::span<double>(out), detail::PerformanceHint{s});
         for (std::size_t i : {std::size_t{0}, std::size_t{68}}) {
             if (tol == 0.0 || std::isinf(want)) {
                 EXPECT_EQ(out[i], want) << who << " strategy " << static_cast<int>(s);
@@ -1920,7 +1919,7 @@ TEST(ContractGates, DH3_P1_PoissonCdfFloorsNonIntegerX) {
     using PS = detail::PerformanceHint::PreferredStrategy;
     for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL}) {
         d.getCumulativeProbability(std::span<const double>(in), std::span<double>(out),
-                                   detail::PerformanceHint{s, std::nullopt});
+                                   detail::PerformanceHint{s});
         for (size_t i = 0; i < in.size(); ++i)
             EXPECT_EQ(out[i], d.getCumulativeProbability(in[i]))
                 << "x = " << in[i] << ", strategy " << static_cast<int>(s);
@@ -2028,7 +2027,7 @@ TEST(ContractGates, H5_GammaRateProductRoundingAtHugeShape) {
                 for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL,
                              PS::MAXIMIZE_THROUGHPUT}) {
                     g.getLogProbability(std::span<const double>(in), std::span<double>(out),
-                                        detail::PerformanceHint{s, std::nullopt});
+                                        detail::PerformanceHint{s});
                     EXPECT_LE(ulpsApart(out[0], g.getLogProbability(r.x)), 2.0)
                         << static_cast<int>(s);
                     EXPECT_LE(ulpsApart(out[68], g.getLogProbability(r.x)), 2.0)
@@ -2044,7 +2043,7 @@ TEST(ContractGates, H5_GammaRateProductRoundingAtHugeShape) {
                 for (PS s : {PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL,
                              PS::MAXIMIZE_THROUGHPUT}) {
                     g.getCumulativeProbability(std::span<const double>(in), std::span<double>(out),
-                                               detail::PerformanceHint{s, std::nullopt});
+                                               detail::PerformanceHint{s});
                     EXPECT_LE(ulpsApart(out[0], g.getCumulativeProbability(r.x)), 2.0)
                         << static_cast<int>(s);
                     EXPECT_LE(ulpsApart(out[68], g.getCumulativeProbability(r.x)), 2.0)
@@ -2272,13 +2271,11 @@ TEST(ContractGates, M1_VonMisesDensityAtLargeKappa) {
                       1e-13 * std::fabs(logWant) + 1e-15)
                 << "logpdf kappa " << k << " " << where;
             std::vector<double> xs(64, x), r(64);
-            d.getProbability(
-                std::span<const double>(xs), std::span<double>(r),
-                {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt});
+            d.getProbability(std::span<const double>(xs), std::span<double>(r),
+                             {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED});
             EXPECT_LT(relErr(r[0], want), 1e-13) << "batch pdf kappa " << k << " " << where;
-            d.getLogProbability(
-                std::span<const double>(xs), std::span<double>(r),
-                {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt});
+            d.getLogProbability(std::span<const double>(xs), std::span<double>(r),
+                                {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED});
             EXPECT_LT(std::fabs(r[0] - logWant), 1e-13 * std::fabs(logWant) + 1e-15)
                 << "batch logpdf kappa " << k << " " << where;
         }
@@ -2362,9 +2359,8 @@ TEST(ContractGates, M1_FisherFLogDensityAtLargeDf) {
         EXPECT_LT(std::fabs(d.getLogProbability(r.x) - r.logf), tol)
             << "F(" << r.d1 << ", " << r.d2 << ").logpdf(" << r.x << ")";
         std::vector<double> xs(16, r.x), out(16);
-        d.getLogProbability(
-            std::span<const double>(xs), std::span<double>(out),
-            {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt});
+        d.getLogProbability(std::span<const double>(xs), std::span<double>(out),
+                            {detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED});
         EXPECT_LT(std::fabs(out[0] - r.logf), tol)
             << "batch F(" << r.d1 << ", " << r.d2 << ").logpdf(" << r.x << ")";
     }
@@ -2395,9 +2391,9 @@ TEST(ContractGates, M1_GammaRateCorrectionAtSubnormalResult) {
 // the exact integer quantile rounded up to the next double.
 namespace {
 const stats::detail::PerformanceHint kFix7Vectorized{
-    stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+    stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED};
 const stats::detail::PerformanceHint kFix7Parallel{
-    stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL, std::nullopt};
+    stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL};
 
 // The documented rule, checked on the distribution's own F and S at the returned count and at
 // the representable count just below it.
@@ -3325,5 +3321,93 @@ TEST(ContractGates, Issue314_StudentTTailNearTheBody) {
         EXPECT_LT(relErr(d.getCumulativeProbability(r.t), r.cdf), kTol) << r.nu << " " << r.t;
         EXPECT_LT(relErr(d.getSurvival(-r.t), r.cdf), kTol) << r.nu << " " << -r.t;
         expectAllStrategies(d, r.t, r.cdf, kTol, kCdfBatch, "Student-t cdf");
+    }
+}
+
+//==============================================================================
+// #220: a moment that diverges is +inf; NaN means it has no value, as skewness and kurtosis have
+// none where the variance is infinite. Unfixed, InverseGamma and F returned NaN for all four,
+// Student-t for the kurtosis up to 4, and Pareto +inf for all four.
+//==============================================================================
+
+namespace {
+constexpr double kInf = std::numeric_limits<double>::infinity();
+
+void expectMoments(const DistributionInterface& d, double mean, double variance, double skewness,
+                   double kurtosis) {
+    const auto same = [](double got, double want) {
+        return std::isnan(want)   ? std::isnan(got)
+               : std::isinf(want) ? got == want
+                                  : std::abs(got - want) <= 1e-14 * std::abs(want);
+    };
+    EXPECT_PRED2(same, d.getMean(), mean) << d.toString();
+    EXPECT_PRED2(same, d.getVariance(), variance) << d.toString();
+    EXPECT_PRED2(same, d.getSkewness(), skewness) << d.toString();
+    EXPECT_PRED2(same, d.getKurtosis(), kurtosis) << d.toString();
+}
+}  // namespace
+
+TEST(ContractGates, Issue220_InfiniteMomentsAreInfinite) {
+    // On and either side of every order at which a moment starts to exist.
+    expectMoments(InverseGammaDistribution(0.5, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(1.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(2.0, 3.0), 3.0, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(3.0, 2.0), 1.0, 1.0, kInf, kInf);
+    expectMoments(InverseGammaDistribution(4.0, 3.0), 1.0, 0.5, 4.0 * std::sqrt(2.0), kInf);
+    expectMoments(InverseGammaDistribution(6.0, 5.0), 1.0, 0.25, 8.0 / 3.0, 19.0);
+
+    expectMoments(FDistribution(5.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 2.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 4.0), 2.0, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 6.0), 1.5, 4.05, kInf, kInf);
+    expectMoments(FDistribution(5.0, 8.0), 4.0 / 3.0, 88.0 / 45.0, 8.0 * std::sqrt(32.0 / 55.0),
+                  kInf);
+    expectMoments(FDistribution(5.0, 10.0), 1.25, 65.0 / 48.0, 4.5 * std::sqrt(48.0 / 65.0),
+                  12.0 * (28.0 / 8.0 + 384.0 / 520.0));
+
+    expectMoments(ParetoDistribution(1.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(ParetoDistribution(1.0, 2.0), 2.0, kInf, kNaN, kNaN);
+    expectMoments(ParetoDistribution(1.0, 3.0), 1.5, 0.75, kInf, kInf);
+    expectMoments(ParetoDistribution(1.0, 4.0), 4.0 / 3.0, 2.0 / 9.0, 10.0 * std::sqrt(0.5), kInf);
+    expectMoments(ParetoDistribution(1.0, 5.0), 1.25, 5.0 / 48.0, 6.0 * std::sqrt(0.6), 70.8);
+
+    // Student-t: the mean and the third moment diverge in both tails, so they have no value.
+    expectMoments(StudentTDistribution(1.0), kNaN, kNaN, kNaN, kNaN);
+    expectMoments(StudentTDistribution(1.5), 0.0, kInf, kNaN, kNaN);
+    expectMoments(StudentTDistribution(2.0), 0.0, kInf, kNaN, kNaN);
+    expectMoments(StudentTDistribution(3.0), 0.0, 3.0, kNaN, kInf);
+    expectMoments(StudentTDistribution(4.0), 0.0, 2.0, 0.0, kInf);
+    expectMoments(StudentTDistribution(5.0), 0.0, 5.0 / 3.0, 0.0, 6.0);
+
+    StudentTDistribution t(5.0);
+    t.setNu(4.0);
+    EXPECT_EQ(t.getKurtosis(), kInf);
+}
+
+// A finite moment must not read as infinite or NaN because a product in its formula overflows.
+// Unfixed: +inf for InverseGamma's variance, NaN for F's and for Pareto's kurtosis.
+TEST(ContractGates, Issue220_FiniteMomentsDoNotOverflow) {
+    expectMoments(InverseGammaDistribution(1e10, 1e160), 1.0000000001e150,
+                  1.0000000004000000001e290, 4.0000000008000000002e-5, 3.0000000014400000006e-9);
+    EXPECT_GT(InverseGammaDistribution(1e200, 1.0).getKurtosis(), 0.0);
+    expectMoments(FDistribution(5.0, 1e160), 1.0, 0.4, std::sqrt(1.6), 2.4);
+    expectMoments(FDistribution(1e160, 1e160), 1.0, 4e-160, 3.0 * std::sqrt(4e-160), 6.6e-159);
+    EXPECT_DOUBLE_EQ(ParetoDistribution(1.0, 1e150).getKurtosis(), 6.0);
+}
+
+// #220: Binomial and NegativeBinomial inherited the interface's NaN median.
+TEST(ContractGates, Issue220_CountMediansAreTheQuantileAtHalf) {
+    EXPECT_EQ(BinomialDistribution(10, 0.3).getMedian(), 3.0);
+    EXPECT_EQ(BinomialDistribution(1, 0.75).getMedian(), 1.0);
+    EXPECT_EQ(BinomialDistribution(100, 0.5).getMedian(), 50.0);
+    EXPECT_EQ(NegativeBinomialDistribution(1.0, 0.5).getMedian(), 0.0);
+    EXPECT_EQ(NegativeBinomialDistribution(3.0, 0.4).getMedian(), 4.0);
+    for (const int n : {1, 7, 40}) {
+        for (const double p : {0.1, 0.5, 0.93}) {
+            const BinomialDistribution b(n, p);
+            EXPECT_EQ(b.getMedian(), b.getQuantile(0.5)) << n << " " << p;
+            const NegativeBinomialDistribution nb(n, p);
+            EXPECT_EQ(nb.getMedian(), nb.getQuantile(0.5)) << n << " " << p;
+        }
     }
 }

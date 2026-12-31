@@ -78,8 +78,7 @@ namespace stats {
 class BernoulliDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::BERNOULLI;
+    static constexpr DistributionType kDistributionType = DistributionType::BERNOULLI;
     static constexpr bool kIsDiscrete = true;
 
    public:
@@ -281,19 +280,19 @@ class BernoulliDistribution : public DistributionBase {
 
     /** @brief Batch PMF — SIMD/parallel dispatch via BinomialDistribution. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const {
+                        const PerformanceHint& hint = {}) const {
         binomial_.getProbability(values, results, hint);
     }
 
     /** @brief Batch log-PMF — SIMD/parallel dispatch via BinomialDistribution. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const {
+                           const PerformanceHint& hint = {}) const {
         binomial_.getLogProbability(values, results, hint);
     }
 
     /** @brief Batch CDF — SIMD/parallel dispatch via BinomialDistribution. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const {
+                                  const PerformanceHint& hint = {}) const {
         binomial_.getCumulativeProbability(values, results, hint);
     }
 
