@@ -71,8 +71,7 @@ namespace stats {
 class HalfNormalDistribution : public DistributionBase {
    public:
     // Dispatch metadata — must match the kDistributionMeta[] row
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::HALF_NORMAL;
+    static constexpr DistributionType kDistributionType = DistributionType::HALF_NORMAL;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -285,13 +284,13 @@ class HalfNormalDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

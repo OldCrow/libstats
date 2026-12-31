@@ -43,7 +43,7 @@ void expectDensity(const std::string& what, const Dist& d, double x, double logp
     for (Strategy s :
          {Strategy::FORCE_SCALAR, Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL}) {
         std::vector<double> xs(kN, x), out(kN);
-        const detail::PerformanceHint hint{s, std::nullopt};
+        const detail::PerformanceHint hint{s};
         const std::string tag = " batch strategy " + std::to_string(static_cast<int>(s));
         d.getLogProbability(std::span<const double>(xs), std::span<double>(out), hint);
         for (std::size_t i : {std::size_t{0}, kN - 1})

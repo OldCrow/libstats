@@ -94,7 +94,7 @@ void demonstrate_smart_dispatch() {
                                 .count();
 
         start = std::chrono::high_resolution_clock::now();
-        auto hint_latency = stats::detail::PerformanceHint::minimal_latency();
+        auto hint_latency = stats::PerformanceHint::minimal_latency();
         normal.getProbability(std::span<const double>(input_data), std::span<double>(output_data),
                               hint_latency);
         auto time_accuracy = std::chrono::duration_cast<std::chrono::microseconds>(
@@ -102,7 +102,7 @@ void demonstrate_smart_dispatch() {
                                  .count();
 
         start = std::chrono::high_resolution_clock::now();
-        auto hint_throughput = stats::detail::PerformanceHint::maximum_throughput();
+        auto hint_throughput = stats::PerformanceHint::maximum_throughput();
         normal.getProbability(std::span<const double>(input_data), std::span<double>(output_data),
                               hint_throughput);
         auto time_speed = std::chrono::duration_cast<std::chrono::microseconds>(
@@ -170,10 +170,10 @@ void demonstrate_forced_strategies() {
     for (auto& v : xs)
         v = gen(rng);
 
-    stats::detail::PerformanceHint hint_scalar, hint_vec, hint_par;
-    hint_scalar.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_SCALAR;
-    hint_vec.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
-    hint_par.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
+    stats::PerformanceHint hint_scalar, hint_vec, hint_par;
+    hint_scalar.strategy = stats::PerformanceHint::PreferredStrategy::FORCE_SCALAR;
+    hint_vec.strategy = stats::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
+    hint_par.strategy = stats::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
 
     auto time_us = [&](auto& hint, auto& output) {
         auto t0 = std::chrono::high_resolution_clock::now();
@@ -252,11 +252,11 @@ void demonstrate_performance_dispatcher() {
 
     std::vector<size_t> problem_sizes = {50, 500, 5000, 50000, 500000};
     for (auto size : problem_sizes) {
-        auto sg = dispatcher.selectStrategy(size, stats::detail::DistributionType::GAUSSIAN,
+        auto sg = dispatcher.selectStrategy(size, stats::DistributionType::GAUSSIAN,
                                             stats::detail::OperationType::PDF, capabilities);
-        auto se = dispatcher.selectStrategy(size, stats::detail::DistributionType::EXPONENTIAL,
+        auto se = dispatcher.selectStrategy(size, stats::DistributionType::EXPONENTIAL,
                                             stats::detail::OperationType::PDF, capabilities);
-        auto sb = dispatcher.selectStrategy(size, stats::detail::DistributionType::BINOMIAL,
+        auto sb = dispatcher.selectStrategy(size, stats::DistributionType::BINOMIAL,
                                             stats::detail::OperationType::CDF, capabilities);
         std::cout << std::setw(15) << size << std::setw(22) << strategyToString(sg) << std::setw(22)
                   << strategyToString(se) << std::setw(22) << strategyToString(sb) << "\n";

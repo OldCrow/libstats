@@ -108,7 +108,7 @@ void bench(const char* name, const char* params, bool profiled, const R& result)
                     at += n;
                 };
                 refill();
-                const Hint hint{arm.strategy, std::nullopt};
+                const Hint hint{arm.strategy};
                 const auto call = [&] {
                     if (op[0] == 'P')
                         d.getProbability(In(x), y, hint);

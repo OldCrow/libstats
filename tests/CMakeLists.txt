@@ -305,6 +305,12 @@ if(TEST test_pool_nested_concurrent)
     set_tests_properties(test_pool_nested_concurrent PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
 
+# #181, S10, S15 guard: a submission that fails part way leaves no task behind and repeats no work.
+create_libstats_gtest(test_submit_failure test_submit_failure.cpp)
+if(TEST test_submit_failure)
+    set_tests_properties(test_submit_failure PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+endif()
+
 # A batch that fails to queue runs nothing (E4, gap 2 of the pool review). Replaces the global
 # operator new in its own executable to inject std::bad_alloc.
 create_libstats_gtest(test_pool_submit_batch_rollback test_pool_submit_batch_rollback.cpp)

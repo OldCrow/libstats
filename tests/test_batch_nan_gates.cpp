@@ -49,7 +49,7 @@ void checkBatchNaNWith(const std::string& name, Dist& dist, double benign, Strat
     for (const std::size_t i : nans)
         xs[i] = kNaN;
     std::vector<double> out(n);
-    const detail::PerformanceHint forced{strategy, std::nullopt};
+    const detail::PerformanceHint forced{strategy};
 
     const auto check = [&](const char* op) {
         std::size_t benignNaNs = 0;

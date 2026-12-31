@@ -413,16 +413,25 @@ class ParallelUtils {
         std::vector<std::future<void>> futures;
         futures.reserve((range + optimalGrainSize - 1) / optimalGrainSize);
 
-        for (std::size_t i = start; i < end; i += optimalGrainSize) {
-            const std::size_t chunkEnd = std::min(i + optimalGrainSize, end);
+        try {
+            for (std::size_t i = start; i < end; i += optimalGrainSize) {
+                const std::size_t chunkEnd = std::min(i + optimalGrainSize, end);
 
-            auto future = pool.submit([&task, i, chunkEnd]() {
-                for (std::size_t j = i; j < chunkEnd; ++j) {
-                    task(j);
-                }
-            });
+                auto future = pool.submit([&task, i, chunkEnd]() {
+                    for (std::size_t j = i; j < chunkEnd; ++j) {
+                        task(j);
+                    }
+                });
 
-            futures.push_back(std::move(future));
+                futures.push_back(std::move(future));
+            }
+        } catch (...) {
+            // The chunks already queued hold a reference to `task`: wait for them before the
+            // failed submission unwinds the caller (docs/SIMD_THREADING_AUDIT.md S10).
+            for (auto& future : futures) {
+                future.wait();
+            }
+            throw;
         }
 
         waitAllThenRethrowFirst(futures);
