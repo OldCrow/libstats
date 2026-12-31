@@ -72,6 +72,12 @@ and only its special-function calls were re-pointed at corvus.
   `platform/parallel_execution.h` goes with them, and so do its unused
   `get_optimal_thread_count`, `should_use_parallel` and
   `should_use_distribution_parallel`. See `MIGRATION_GUIDE.md`.
+- Removed installed headers that hold no libstats API: `common/platform_common.h`,
+  `common/libstats_container_common.h`, `common/libstats_string_common.h` and
+  `common/libstats_vector_common.h`, with `stats::platform_utils` (#343).
+  `platform/simd.h` and `libstats.h` in its default mode no longer bring in OS
+  or threading headers (`<windows.h>` among them): include what your own code
+  uses.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
@@ -190,6 +196,10 @@ and only its special-function calls were re-pointed at corvus.
   detection could repeat it and leak the first result.
 - A Cauchy or InverseGamma batch of more than 1,048,576 elements no longer
   leaves its scratch buffer, as large as the batch, with the thread.
+- `platform/simd.h` takes the SIMD tiers from the build of libstats, not from
+  the flags of the file that includes it. A consumer compiled for another tier
+  than the library saw another `SIMD_ALIGNMENT` and vector width, a violation
+  of the one-definition rule.
 - Poisson batch CDF floored its count like the scalar path only in the
   scalar strategy; the corvus block path rounded it (DH3 P1).
 - Batch kernels no longer allocate a temporary on every call. Beta, Cauchy,

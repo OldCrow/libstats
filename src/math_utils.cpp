@@ -1,13 +1,13 @@
 #include "libstats/core/math_utils.h"
 
-#include "libstats/common/cpu_detection_fwd.h"         // CPU feature queries (lightweight)
-#include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
-#include "libstats/common/simd_policy_fwd.h"           // SIMD policy decisions (lightweight)
+#include "libstats/common/cpu_detection_fwd.h"  // CPU feature queries (lightweight)
+#include "libstats/common/simd_policy_fwd.h"    // SIMD policy decisions (lightweight)
 #include "libstats/core/bessel.h"
 #include "libstats/core/distribution_base.h"
 #include "libstats/core/math_constants.h"
 #include "libstats/core/safety.h"
 #include "libstats/core/statistical_constants.h"
+#include "libstats/platform/simd.h"
 #include "libstats/stats/analysis/statistical_utilities.h"
 #include "portable_fma.h"
 

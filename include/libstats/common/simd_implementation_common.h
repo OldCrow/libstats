@@ -1,6 +1,10 @@
 // simd_implementation_common.h
 // Common includes and declarations for SIMD implementation files
-// This header reduces compilation time by consolidating frequently used includes
+//
+// Each kernel file is compiled for its own tier. An inline function of any header it includes is
+// too, and the linker may keep that copy for the whole program (#343). So nothing here includes
+// <chrono> or a stream, which on Windows bring such functions: hence the forward headers.
+// test_portable_kernels checks the result.
 
 #pragma once
 
@@ -37,7 +41,7 @@ inline bool is_aligned(const void* ptr, std::size_t alignment) noexcept {
     return (reinterpret_cast<std::uintptr_t>(ptr) & (alignment - 1)) == 0;
 }
 
-// Common SIMD width constants are already in platform_constants_fwd.h
+// Common SIMD width constants are in platform_constants_fwd.h
 // Additional implementation-specific helpers can be added here as needed
 
 }  // namespace ops

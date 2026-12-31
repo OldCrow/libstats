@@ -293,19 +293,6 @@ def provide_action_plan():
             'impact': '20-30% compilation speedup'
         },
         {
-            'priority': 'MEDIUM',
-            'title': 'Consolidate Most Redundant STL Headers',
-            'description': 'Create common headers for vector, string, algorithm',
-            'steps': [
-                'Create libstats_vector_common.h (already done!)',
-                'Create libstats_string_common.h',
-                'Update headers to use consolidated versions',
-                'Test build and measure impact'
-            ],
-            'time': '3-5 hours',
-            'impact': '10-15% compilation speedup'
-        },
-        {
             'priority': 'LOW',
             'title': 'Template Instantiation Optimization',
             'description': 'Add explicit instantiation for common template patterns',

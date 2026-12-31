@@ -7,6 +7,7 @@
 #include "libstats/common/simd_policy_fwd.h"           // SIMD policy decisions (lightweight)
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"
+#include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 #include "libstats/core/debug_flags.h"  // for kDebugOptimizations

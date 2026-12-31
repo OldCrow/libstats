@@ -9,7 +9,7 @@
 // and VL today, but a hypervisor can mask CPUID subsets (docs/SIMD_THREADING_AUDIT.md S6).
 // AVX2: simd_avx2.cpp assumes FMA, a separate CPUID bit.
 
-#include "libstats/platform/cpu_detection.h"
+#include "libstats/common/cpu_detection_fwd.h"
 
 namespace stats::arch::simd_gates {
 

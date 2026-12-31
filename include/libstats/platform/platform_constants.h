@@ -10,6 +10,7 @@
 // Forward declaration for platform-specific tuning
 #include "cpu_detection.h"
 #include "cpu_vendor_constants.h"
+#include "libstats/common/platform_constants_fwd.h"
 
 /**
  * @file platform/platform_constants.h
@@ -33,23 +34,6 @@ inline constexpr std::size_t MIN_SIMD_SIZE = 4;
 /// Maximum block size for cache optimization
 inline constexpr std::size_t MAX_BLOCK_SIZE = 64;
 
-/// Platform-specific SIMD register widths (in number of doubles)
-/// AVX-512: 8 doubles per register
-inline constexpr std::size_t AVX512_DOUBLES = 8;
-
-/// AVX/AVX2: 4 doubles per register
-inline constexpr std::size_t AVX_DOUBLES = 4;
-inline constexpr std::size_t AVX2_DOUBLES = 4;
-
-/// SSE2: 2 doubles per register
-inline constexpr std::size_t SSE_DOUBLES = 2;
-
-/// ARM NEON: 2 doubles per register
-inline constexpr std::size_t NEON_DOUBLES = 2;
-
-/// ARM NEON unroll factor
-inline constexpr std::size_t NEON_UNROLL = 2;
-
 /// CPU detection and runtime constants
 /// Default cache line size fallback (bytes)
 inline constexpr uint32_t CPU_DEFAULT_CACHE_LINE_SIZE = 64;
@@ -69,9 +53,6 @@ inline constexpr std::size_t OPT_ALIGNMENT_BENEFIT_THRESHOLD = 32;
 
 /// Minimum size for AVX-512 aligned datasets
 inline constexpr std::size_t OPT_AVX512_MIN_ALIGNED_SIZE = 8;
-
-/// Aggressive SIMD threshold for Apple Silicon
-inline constexpr std::size_t OPT_APPLE_SILICON_AGGRESSIVE_THRESHOLD = 6;
 
 /// Minimum size threshold for AVX-512 small benefit
 inline constexpr std::size_t OPT_AVX512_SMALL_BENEFIT_THRESHOLD = 4;

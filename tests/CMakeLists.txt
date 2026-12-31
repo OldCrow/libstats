@@ -376,6 +376,35 @@ endif()
 # platform_constants.h - grain sizes and the parallel threshold
 create_libstats_gtest(test_grain_sizes test_grain_sizes.cpp)
 
+# S10, #343 guard: what a consumer's file sees in the headers. Built by hand, because
+# create_libstats_gtest gives a test the library's own SIMD definitions.
+if(GTEST_FOUND)
+    add_executable(test_header_facts test_header_facts.cpp)
+    target_include_directories(test_header_facts PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
+    target_link_libraries(test_header_facts PRIVATE GTest::gtest GTest::gtest_main)
+    libstats_apply_warnings(test_header_facts)
+    get_property(_libstats_simd_definitions CACHE LIBSTATS_SIMD_DEFINITIONS PROPERTY VALUE)
+    foreach(
+        _tier
+        SSE2
+        AVX
+        AVX2
+        AVX512
+        NEON
+    )
+        if("LIBSTATS_HAS_${_tier}=1" IN_LIST _libstats_simd_definitions)
+            target_compile_definitions(test_header_facts PRIVATE EXPECT_${_tier}=true)
+        else()
+            target_compile_definitions(test_header_facts PRIVATE EXPECT_${_tier}=false)
+        endif()
+    endforeach()
+    set_target_properties(
+        test_header_facts
+        PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+    )
+    add_test(NAME test_header_facts COMMAND $<TARGET_FILE:test_header_facts>)
+endif()
+
 # benchmark.h - Performance measurement utilities
 create_libstats_test(test_benchmark_basic test_benchmark_basic.cpp)
 
@@ -587,6 +616,16 @@ if(
             ${LIBSTATS_OBJDUMP} "$<FILTER:${_portable_objects},EXCLUDE,simd_avx>"
         COMMAND_EXPAND_LISTS
     )
+    if(LIBSTATS_HAS_AVX)
+        add_test(
+            NAME test_portable_kernels
+            COMMAND
+                ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/check_portable_objects.py
+                --kernels ${LIBSTATS_OBJDUMP}
+                "$<FILTER:$<TARGET_OBJECTS:libstats_simd_obj>,INCLUDE,simd_avx>"
+            COMMAND_EXPAND_LISTS
+        )
+    endif()
 endif()
 
 # Guards for defects the corvus adoption removed (#126, #136, #214, #247, #248, #262, #266, #270,

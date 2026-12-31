@@ -20,6 +20,12 @@
 namespace stats::detail {
 namespace {
 
+// Named constants, so no kernel calls std::numeric_limits: cl.exe emits what is called as a function
+// of its own, compiled for this file's tier, which the linker may give to the whole program (#343).
+[[maybe_unused]] constexpr double kInf = std::numeric_limits<double>::infinity();
+[[maybe_unused]] constexpr double kMinNormal = std::numeric_limits<double>::min();
+[[maybe_unused]] constexpr double kMaxFinite = std::numeric_limits<double>::max();
+
 // One element: the tails, and the whole batch without SIMD.
 struct ScalarVec {
     using R = double;
@@ -481,8 +487,6 @@ inline typename V::R log1pmxEither(typename V::R t, typename V::R l) {
 #if defined(LIBSTATS_BATCH_KERNELS_FMA)
 void gammaFinishKernel(const double* series, const double* lx, const double* x, double* r,
                        std::size_t n, double alpha, double beta, double k) {
-    constexpr double kMin = std::numeric_limits<double>::min();
-    constexpr double kMax = std::numeric_limits<double>::max();
     forEach(n, r, [=]<class V>(V, std::size_t i) {
         const auto v = V::load(x + i);
         const auto a = V::set(alpha);
@@ -494,8 +498,8 @@ void gammaFinishKernel(const double* series, const double* lx, const double* x, 
         const auto q = V::fma(rel, V::sub(a, y), V::sub(l, second));
         // l itself where y is not a normal double, the product was exact or l is not finite
         const auto keep =
-            V::either(V::either(V::lt(y, V::set(kMin)), V::lt(V::set(kMax), y)),
-                      V::either(V::eq(e, V::set(0.0)), V::lt(V::set(kMax), V::abs(l))));
+            V::either(V::either(V::lt(y, V::set(kMinNormal)), V::lt(V::set(kMaxFinite), y)),
+                      V::either(V::eq(e, V::set(0.0)), V::lt(V::set(kMaxFinite), V::abs(l))));
         V::store(r + i, V::select(keep, l, q));
     });
 }
@@ -541,7 +545,7 @@ template <class V>
 inline bool allOrdinary(typename V::R x) {
     const auto a = V::abs(x);
     return V::all(V::lt(V::set(0.0), a)) &&
-           V::all(V::lt(a, V::set(std::numeric_limits<double>::infinity())));
+           V::all(V::lt(a, V::set(kInf)));
 }
 
 bool log1pFinishKernel(const double* lu, const double* u, const double* x, double* r,
@@ -603,8 +607,8 @@ void addReciprocalCorrectionKernel(const double* y, const double* inv_x, const d
             q = V::mul(e, V::sub(V::add(first, second), product));
         }
         // 0 where t is not a normal double: the delegate's own edge handling stands
-        const auto skip = V::either(V::lt(t, V::set(std::numeric_limits<double>::min())),
-                                    V::lt(V::set(std::numeric_limits<double>::max()), t));
+        const auto skip = V::either(V::lt(t, V::set(kMinNormal)),
+                                    V::lt(V::set(kMaxFinite), t));
         V::store(r + i, V::add(V::load(y + i), V::select(skip, V::set(0.0), q)));
     });
 }

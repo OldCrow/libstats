@@ -9,9 +9,6 @@
 #include <string>
 #include <vector>
 
-// Level 1 infrastructure
-#include "libstats/core/math_utils.h"
-
 namespace stats {
 
 /// High-resolution timer for performance measurements

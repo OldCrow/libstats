@@ -6,5 +6,12 @@
 // library's own, the tests', and an installed consumer's. A header does that by construction;
 // a compile definition on a target does not reach a consumer that links through
 // $<LINK_ONLY:...>, pkg-config or a plain include path (#97).
-//
-// There are none today.
+
+// The SIMD tiers this build compiled (cmake/SIMDDetection.cmake, after LIBSTATS_MAX_SIMD_TIER).
+// libstats/platform/simd.h derives alignments and vector widths from them. The library's own files
+// also get them as compile definitions, with the same value, which is not a redefinition error.
+#cmakedefine LIBSTATS_HAS_SSE2 1
+#cmakedefine LIBSTATS_HAS_AVX 1
+#cmakedefine LIBSTATS_HAS_AVX2 1
+#cmakedefine LIBSTATS_HAS_AVX512 1
+#cmakedefine LIBSTATS_HAS_NEON 1

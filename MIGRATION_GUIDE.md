@@ -632,6 +632,18 @@ Write `stats::PerformanceHint` and `stats::DistributionType`. The
 `PerformanceHint::thread_count` is gone; it never had an effect. Where you
 wrote `{strategy, std::nullopt}`, write `{strategy}`.
 
+### Headers no longer bring in OS and threading headers
+
+`libstats.h` without `LIBSTATS_FULL_INTERFACE` and `platform/simd.h` stopped
+including `<windows.h>`,
+`<sys/sysctl.h>`, `<thread>`, `<mutex>` and others. If a file of yours no
+longer compiles, include the header it uses. `common/platform_common.h` and
+the unused `common/libstats_{container,string,vector}_common.h` are gone.
+
+`LIBSTATS_HAS_AVX` and its siblings now state what the libstats build contains,
+not what your compiler flags allow. To guard your own intrinsics, test
+`__AVX__` or the like.
+
 ### Windows builds are portable by default
 
 `LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the

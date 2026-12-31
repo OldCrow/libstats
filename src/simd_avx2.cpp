@@ -6,10 +6,17 @@
 
 #include <cmath>
 #include <immintrin.h>  // AVX2 intrinsics
+#include <limits>
 
 namespace stats {
 namespace simd {
 namespace ops {
+
+// Named constants, so no kernel calls std::numeric_limits: cl.exe emits what is called as a
+// function of its own, compiled for this file's tier, which the linker may give to the whole
+// program (#343).
+static constexpr double kInf = std::numeric_limits<double>::infinity();
+static constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 // All AVX2 functions use double-precision (64-bit) values
 // AVX2 processes 4 doubles per 256-bit register (same as AVX but with better integer support)
@@ -207,7 +214,7 @@ void VectorOps::vector_exp_avx2(const double* input, double* output, std::size_t
     const __m256d exp_min = _mm256_set1_pd(-746.0);
     const __m256d half = _mm256_set1_pd(0.5);
     const __m256d one = _mm256_set1_pd(1.0);
-    const __m256d pos_inf = _mm256_set1_pd(std::numeric_limits<double>::infinity());
+    const __m256d pos_inf = _mm256_set1_pd(kInf);
 
     const __m256d c1 = _mm256_set1_pd(0.1666666666666669072e+0);
     const __m256d c2 = _mm256_set1_pd(0.4166666666666602598e-1);
@@ -311,8 +318,8 @@ void VectorOps::vector_log_avx2(const double* input, double* output, std::size_t
     const __m256d c7 = _mm256_set1_pd(0.1532076988502701353e+0);
 
     const __m256d zero = _mm256_setzero_pd();
-    const __m256d neg_inf = _mm256_set1_pd(-std::numeric_limits<double>::infinity());
-    const __m256d pos_inf = _mm256_set1_pd(std::numeric_limits<double>::infinity());
+    const __m256d neg_inf = _mm256_set1_pd(-kInf);
+    const __m256d pos_inf = _mm256_set1_pd(kInf);
 
     constexpr std::size_t W = arch::simd::AVX2_DOUBLES;
     const std::size_t simd_end = (size / W) * W;
@@ -388,8 +395,7 @@ void VectorOps::vector_log_avx2(const double* input, double* output, std::size_t
 
         result = _mm256_blendv_pd(result, neg_inf, is_zero);
         result = _mm256_blendv_pd(result, pos_inf, is_inf);
-        result = _mm256_blendv_pd(result, _mm256_set1_pd(std::numeric_limits<double>::quiet_NaN()),
-                                  is_negative);
+        result = _mm256_blendv_pd(result, _mm256_set1_pd(kNaN), is_negative);
         result = _mm256_blendv_pd(result, x, _mm256_cmp_pd(x, x, _CMP_UNORD_Q));
 
         _mm256_storeu_pd(&output[i], result);

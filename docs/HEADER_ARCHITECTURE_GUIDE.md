@@ -23,9 +23,9 @@ Without `LIBSTATS_FULL_INTERFACE`, `libstats.h` includes only forward
 declarations, the essential constants and `platform/simd.h`: enough to hold a
 pointer or reference to a distribution, not to construct one or call a member
 (the compiler reports an incomplete type). Define the macro before the include
-in every translation unit that uses distribution objects. The default mode is
-not free either: `platform/simd.h` pulls in `<thread>`, `<mutex>` and OS
-headers. For a minimal include in your own headers, use
+in every translation unit that uses distribution objects. The default mode
+includes the compiler's intrinsics header, but no OS or threading header. For a
+minimal include in your own headers, use
 `libstats/common/forward_declarations.h`.
 
 Focused include:
