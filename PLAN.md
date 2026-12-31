@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Next: merge step 4.5, then 4.6. K, I and M make one joint visit, just before the freeze ("One visit
+AVX tier. Step 4.5 is in dev; 4.6 is in progress. K, I and M make one joint visit, just before the freeze ("One visit
 before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
@@ -242,15 +242,32 @@ No release marked them deprecated, so the migration guide says it. `parallelRedu
 when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, all of it; the
 four backend reductions behind `safe_reduce` went too.
 
-**Order:** #283 first, on its own branch.
+**#319** [DECIDED, user, 2026-12-30]: remove every `safe_*` wrapper, with all its backends. No
+library code has called one since #283. It takes the unreachable Windows thread-pool and OpenMP
+code, and the per-backend exception rule, with it. The exceptions question stays only for
+`ParallelUtils`, which already rethrows on the caller.
+
+**Smallest spread `fit` accepts** [DECIDED, user, 2026-12-30]: reject only data with zero spread,
+not a standard deviation of 1e-12 or less. Goes with #220 item 4.
+
+**Order:** #283 [in dev, #383], then the unused helpers [in dev, #384]. The rest is seven pull
+requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
+
+| # | Branch | Holds |
+|---|---|---|
+| 1 | `moments` | #220 item 1 |
+| 2 | `fit-rules` | #220 item 4, the smallest spread |
+| 3 | `text-format` | #220 item 2 |
+| 4 | `thread-safety` | S10: failed `submit`, double CPU detection; #181; S15; S17 |
+| 5 | `detail-types` | #220 items 6 and 3 |
+| 6 | `safe-wrappers` | #319 |
+| 7 | `includes` | #343, #344, S10's header macros; last, it touches what the others edit |
 
 **#283** [built on Z, 2026-12-30, on `fix/v3.0.0-gaussian-fit`]: `src/sample_moments.h`, two serial
 passes over 1,024-element blocks in 8 lanes, for the Gaussian and LogNormal fits.
 `test_fit_reproducible` pins the bits; cl.exe and clang-cl on Z and GCC 15 and Clang 23 in WSL
 agree, and it fails on the old code. K, I and M run it at the joint visit. Desk times, clang-cl,
 Gaussian: 1,000 values 4.2 to 0.35 us, 1,000,000 values 388 to 323 us, 2 values 22 to 46 ns.
-`fit` still rejects a standard deviation of 1e-12 or less whatever the data's scale: settle it with
-#220 item 4.
 
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 
@@ -275,6 +292,7 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; look again before the freeze |
 | M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
+| Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
 
 **Decisions owed** [OPEN, user]: whether the crossover table ships (before the freeze); the work-figure
