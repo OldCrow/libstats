@@ -105,9 +105,6 @@ cmake --build build-strict --parallel
 # Verbose configure messages
 cmake -B build -DLIBSTATS_VERBOSE_BUILD=ON
 
-# Force TBB even on platforms with native threading support
-cmake -B build -DLIBSTATS_FORCE_TBB=ON
-
 # Enable runtime CPU checks when cross-compiling
 cmake -B build -DLIBSTATS_ENABLE_RUNTIME_CHECKS=ON
 
@@ -117,10 +114,6 @@ cmake -B build -DLIBSTATS_BUILD_TOOLS=OFF -DLIBSTATS_BUILD_TESTS=OFF -DLIBSTATS_
 # Windows: add a global /arch: flag for the build machine's tier. The binary then needs a CPU
 # of that tier or above. The default, ON, runs on any x86-64 CPU ("SIMD detection", below)
 cmake -B build -DLIBSTATS_PORTABLE=OFF
-
-# Disable OpenMP when GCD (macOS) or the Windows Thread Pool is available, so two
-# thread pools do not oversubscribe the cores
-cmake -B build -DLIBSTATS_PREFER_PLATFORM_THREADING=ON
 
 # Doxygen documentation target
 cmake -B build -DBUILD_DOCS=ON
@@ -191,11 +184,8 @@ package: `<src>/include` (for `#include "libstats/core/foo.h"`),
 A second generated header, `libstats_config.h` (template
 `cmake/libstats_config.h.in`), is the place for configure-time facts that
 public headers branch on, installed beside the hand-written headers so every
-consumer sees the same values. v3.0.0 has one: `LIBSTATS_HAS_TBB`, defined
-when the build found TBB and links it. `platform/parallel_execution.h` reads
-it to choose its backend on libstdc++, whose `std::execution` policies run in
-parallel only on TBB (#179). The earlier fact, `LIBSTATS_HAS_CXX17_BESSEL`,
-went with the Bessel tiers.
+consumer sees the same values. It holds none today: `LIBSTATS_HAS_CXX17_BESSEL`
+went with the Bessel tiers and `LIBSTATS_HAS_TBB` with the `safe_*` wrappers (#319).
 
 ## SIMD detection
 
@@ -286,28 +276,12 @@ every run on K (Cauchy PDF 1.30×); with them on the largest difference was
 1.03×. On AArch64, where no options are applied, it checks that none are
 needed.
 
-## Threading detection
-
-Threading detection lives in `cmake/Threading.cmake` (`detect_threading_systems()` plus `detect_tbb_unified()`) and sets cache variables for:
-
-- OpenMP
-- POSIX threads
-- Grand Central Dispatch
-- Windows Thread Pool API
-- Win32 threads
-- TBB
-
-macOS prefers Grand Central Dispatch unless `LIBSTATS_FORCE_TBB=ON` is set.
+## Threads
 
 Batch `PARALLEL` runs on the library's own `std::thread` pool on every
-platform. The detected backends serve the `safe_*` wrappers
-in `parallel_execution.h`, which pick one at compile time, the same in every
-translation unit (#179): `std::execution` where its policies run in parallel
-(on libstdc++ only when the build links TBB), else GCD (macOS), else pthreads.
-Only `safe_for_each` and `safe_transform` call the pthreads implementations.
-The Windows Thread Pool and OpenMP implementations in that header are
-unreachable: nothing selects them, and `_OPENMP` in particular must not, being
-a per-file compiler flag (#319 has the plan).
+platform. The build needs only `Threads::Threads` for it, and looks it up on
+every configure pass (#90). libstats uses no OpenMP, TBB, GCD or Windows
+thread pool, and does not detect them (#319).
 
 ## macOS deployment target
 
@@ -402,9 +376,8 @@ conforms: GNUInstallDirs, the `libstats-targets` export (namespace
 deviations are the grandfathered `Dev`/`Strict` build types ("Build types")
 and the `release` preset directory ("Presets").
 
-Threading detection, compiler-flag/warning-set logic and the x86-64 code-layout
-options live in `cmake/Threading.cmake`, `cmake/CompilerFlags.cmake` and
-`cmake/CodeLayout.cmake`; tests and tools are registered from their own
+Compiler-flag/warning-set logic and the x86-64 code-layout options live in
+`cmake/CompilerFlags.cmake` and `cmake/CodeLayout.cmake`; tests and tools are registered from their own
 `tests/CMakeLists.txt` and `tools/CMakeLists.txt` via `add_subdirectory`.
 Warnings are applied PRIVATE per-target through `libstats_apply_warnings(target)`
 (defined in `cmake/CompilerFlags.cmake`), called on every object library,
@@ -427,6 +400,5 @@ House Style §7). Breaking it caused #97:
   macro from the installed export, so every consumer compiled Tier 2 Bessel
   and an ODR violation against the library's own TUs.
 
-v3.0.0 retired the Bessel tiers and, for a while, the generated
-`libstats_config.h` with them; #179 brought the header back for
-`LIBSTATS_HAS_TBB`.
+v3.0.0 retired the Bessel tiers. The generated `libstats_config.h` stays as the
+place for such facts.

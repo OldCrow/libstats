@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <execution>
 #include <functional>
 #include <iomanip>
 #include <iostream>

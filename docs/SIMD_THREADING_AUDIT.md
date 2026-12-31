@@ -399,7 +399,7 @@ named in §6 (`kernels/FINDINGS.md`, K1–K12).
   (above). INFERRED ODR violations; harmless today because every aligned
   load in the kernels targets an `alignas` stack buffer. Library: move
   these facts into `libstats_config.h`, the rule AGENTS.md already
-  states for `LIBSTATS_HAS_TBB`.
+  states.
 
 ### S11. `LIBSTATS_MAX_SIMD_TIER` does not cap corvus
 

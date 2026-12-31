@@ -14,8 +14,7 @@
 
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
-// Note: parallel_execution.h is transitively included via dispatch_utils.h
-#include "libstats/common/simd_policy_fwd.h"  // Lightweight SIMD policy
+#include "libstats/common/simd_policy_fwd.h"    // Lightweight SIMD policy
 #include "text_format.h"
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 

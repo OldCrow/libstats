@@ -18,20 +18,6 @@ option(
     ON
 )
 
-# Threading system preference control
-option(
-    LIBSTATS_FORCE_TBB
-    "Force TBB usage even on platforms with native threading (e.g., GCD on macOS)"
-    OFF
-)
-option(
-    LIBSTATS_PREFER_PLATFORM_THREADING
-    "Disable OpenMP when a platform-native threading system (GCD on macOS, Windows Thread Pool \
-on Windows) is available, preventing over-subscription from two independent thread pools. \
-Default OFF preserves the existing behaviour."
-    OFF
-)
-
 # Automatic parallel job detection for optimal build performance
 include(ProcessorCount)
 include(CheckCXXSourceCompiles)
@@ -191,7 +177,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(APPLE)
     add_compile_options(-stdlib=libc++)
     add_link_options(-stdlib=libc++)
-    message(STATUS "macOS: system AppleClang with libc++ (GCD parallel path active)")
+    message(STATUS "macOS: system AppleClang with libc++")
 elseif(UNIX AND NOT APPLE)
     # -fPIC is required for shared library compilation on Linux.
     add_compile_options(-fPIC)
@@ -204,13 +190,13 @@ elseif(WIN32)
     set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 endif()
 
-# Threading system detection (detect_threading_systems, detect_tbb_unified) lives in
-# cmake/Threading.cmake — included here (function definitions only; call sites and the macOS
-# GCD-preference logic below remain inline at their original positions so that configure-time
-# message ordering relative to SIMD detection is unchanged).
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/Threading.cmake")
+# The thread library behind std::thread, which the pool runs on. The lookup runs on every configure
+# pass (#90): the imported target does not persist in the cache, and without it a reconfigure would
+# drop -pthread from the PUBLIC link and from the installed export.
+if(NOT WIN32)
+    find_package(Threads REQUIRED)
+endif()
 
-detect_threading_systems()
 # SIMD feature detection and compilation flags Use our comprehensive SIMD detection system
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/SIMDDetection.cmake")
 
@@ -238,25 +224,6 @@ set_property(
 )
 # Perform comprehensive SIMD detection
 detect_simd_features()
-
-# Execute unified TBB detection with platform preference On macOS, prefer GCD over TBB for better
-# integration with the platform unless explicitly overridden by LIBSTATS_FORCE_TBB
-if(APPLE AND LIBSTATS_HAS_GCD AND NOT LIBSTATS_FORCE_TBB)
-    message(STATUS "macOS detected with GCD available - TBB detection skipped (GCD preferred)")
-    message(STATUS "  To force TBB usage on macOS, set -DLIBSTATS_FORCE_TBB=ON")
-    set(LIBSTATS_HAS_TBB FALSE CACHE BOOL "TBB disabled in favor of GCD on macOS" FORCE)
-    set(LIBSTATS_TBB_DETECTION_COMPLETE
-        TRUE
-        CACHE BOOL
-        "TBB detection skipped for GCD preference"
-        FORCE
-    )
-else()
-    if(LIBSTATS_FORCE_TBB AND APPLE)
-        message(STATUS "LIBSTATS_FORCE_TBB=ON - forcing TBB detection even on macOS with GCD")
-    endif()
-    detect_tbb_unified()
-endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CompilerFlags.cmake")
 # FP contraction off for everything libstats compiles (AGENTS.md, "FP-contraction rule"): a fused
@@ -524,9 +491,8 @@ configure_file(
 )
 
 # Configure-time facts a public header branches on travel in a generated header, never in
-# target_compile_definitions (#97; AGENTS.md, "CMake standard"). Today: whether this build links
-# TBB, which parallel_execution.h needs to choose its backend on libstdc++ (#179). TBB detection
-# has already run above.
+# target_compile_definitions (#97; AGENTS.md, "CMake standard"). None today: the one it held,
+# LIBSTATS_HAS_TBB, went with the safe_* wrappers (#319).
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/libstats_config.h.in"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/libstats_config.h"
@@ -710,78 +676,17 @@ configure_simd_target(libstats_shared)
 # platform_obj whose sources (thread_pool) reference pthread directly and may be
 # consumed without the final library targets.
 #
-# #90: this gate used to fail silently. Threads::Threads is an imported target, so it exists only if
-# find_package(Threads) ran during THIS configure pass — and detect_threading_systems() used to skip
-# that on any reconfigure of an existing build dir. The PUBLIC links here are exactly what
-# install(EXPORT) writes into libstats-targets.cmake, so the installed package's
-# INTERFACE_LINK_LIBRARIES silently depended on how many times its build dir had been configured.
-# Threading.cmake now always runs the lookup; the elseif asserts that postcondition instead of
-# trusting it, because the failure mode leaves no trace in the build log.
-if(TARGET Threads::Threads)
+# The PUBLIC links are what install(EXPORT) writes into libstats-targets.cmake, so they must not
+# depend on how often the build dir was configured (#90): find_package(Threads) above runs on every
+# pass, and REQUIRED makes a missing Threads::Threads an error there.
+if(NOT WIN32)
     target_link_libraries(libstats_platform_obj PRIVATE Threads::Threads)
     target_link_libraries(libstats_static PUBLIC Threads::Threads)
     target_link_libraries(libstats_shared PUBLIC Threads::Threads)
-elseif(LIBSTATS_HAS_PTHREADS)
-    message(
-        FATAL_ERROR
-        "Threading detection reports pthreads available, but the imported target "
-        "Threads::Threads does not exist in this configure pass. Continuing would omit it "
-        "from the PUBLIC link and from the installed export without any diagnostic — see #90."
-    )
 endif()
 
 # Platform-specific library linking: rpath and signing are handled per-target above. -stdlib=libc++
 # is set via add_compile_options/add_link_options in the platform block.
-
-# LP-2 / BS-4: target-scope TBB includes, link-dirs, compile flags, and transitive linkage. C++20
-# parallel STL implementations on GCC/Linux route execution-policy algorithms through TBB's backend.
-# Link TBB through the final library targets PUBLICLY so every libstats consumer receives the
-# required TBB dependency transitively.  Modern find_package(TBB) provides TBB::tbb; pkg-config is
-# retained as a fallback for package managers that do not ship CMake config files.
-if(LIBSTATS_HAS_TBB)
-    if(TARGET TBB::tbb)
-        target_link_libraries(libstats_static PUBLIC TBB::tbb)
-        target_link_libraries(libstats_shared PUBLIC TBB::tbb)
-    else()
-        if(DEFINED LIBSTATS_TBB_INCLUDE_DIRS_INTERNAL)
-            target_include_directories(libstats_static PUBLIC ${LIBSTATS_TBB_INCLUDE_DIRS_INTERNAL})
-            target_include_directories(libstats_shared PUBLIC ${LIBSTATS_TBB_INCLUDE_DIRS_INTERNAL})
-        endif()
-        if(
-            DEFINED LIBSTATS_TBB_LIBRARY_DIRS_INTERNAL
-            AND NOT "${LIBSTATS_TBB_LIBRARY_DIRS_INTERNAL}" STREQUAL ""
-        )
-            target_link_directories(libstats_static PUBLIC ${LIBSTATS_TBB_LIBRARY_DIRS_INTERNAL})
-            target_link_directories(libstats_shared PUBLIC ${LIBSTATS_TBB_LIBRARY_DIRS_INTERNAL})
-        endif()
-        if(
-            DEFINED LIBSTATS_TBB_LIBRARIES_INTERNAL
-            AND NOT "${LIBSTATS_TBB_LIBRARIES_INTERNAL}" STREQUAL ""
-        )
-            target_link_libraries(libstats_static PUBLIC ${LIBSTATS_TBB_LIBRARIES_INTERNAL})
-            target_link_libraries(libstats_shared PUBLIC ${LIBSTATS_TBB_LIBRARIES_INTERNAL})
-        else()
-            # #90, TBB half: LIBSTATS_HAS_TBB is cached, but neither the imported target nor the
-            # pkg-config variables are — so a reconfigure could enter this block believing TBB was
-            # available and then link nothing at all. Warn rather than fail: unlike pthreads this is
-            # a performance path, and a stale cache from a since-removed TBB is a plausible way to
-            # arrive here legitimately.
-            message(
-                WARNING
-                "LIBSTATS_HAS_TBB is set, but this configure pass produced neither the "
-                "TBB::tbb target nor pkg-config results — TBB will not be linked. Delete the "
-                "build directory's cache to re-detect. See #90."
-            )
-        endif()
-    endif()
-
-    # BS-4: apply any pkg-config compile flags (e.g. -DTBB_USE_GCC_BUILTINS) to the library targets
-    # only, not globally via CMAKE_CXX_FLAGS.
-    if(DEFINED LIBSTATS_TBB_CFLAGS_INTERNAL AND NOT "${LIBSTATS_TBB_CFLAGS_INTERNAL}" STREQUAL "")
-        target_compile_options(libstats_static PRIVATE ${LIBSTATS_TBB_CFLAGS_INTERNAL})
-        target_compile_options(libstats_shared PRIVATE ${LIBSTATS_TBB_CFLAGS_INTERNAL})
-    endif()
-endif()
 
 # Create aliases for easier consumption
 add_library(libstats::headers ALIAS libstats_headers)
@@ -871,8 +776,7 @@ if(LIBSTATS_CORVUS_PROVIDER STREQUAL "system")
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libstats
     )
 
-    # The generated config header goes beside it: parallel_execution.h includes it
-    # unconditionally, so an install tree without it does not compile (#179).
+    # The generated config header goes beside it, for any public header that includes it.
     install(
         FILES "${CMAKE_CURRENT_BINARY_DIR}/generated/libstats_config.h"
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libstats
@@ -961,22 +865,10 @@ file(
     "${CMAKE_INSTALL_PREFIX}"
 )
 string(REGEX REPLACE "/$" "" LIBSTATS_PC_PREFIX_REL "${LIBSTATS_PC_PREFIX_REL}")
-# TBB goes in the .pc file's public Libs, not Libs.private (#290). The safe_* wrappers in
-# libstats/platform/parallel_execution.h are inline templates, and on a build that links TBB they
-# call libstdc++'s TBB-backed parallel algorithms from the CONSUMER's translation units, so the
-# consumer needs libtbb even when it links libstats as a shared library. This mirrors the PUBLIC
-# TBB::tbb link on the CMake targets.
-set(LIBSTATS_PC_LIBS_PUBLIC "")
-macro(libstats_pc_tbb_libs)
-    if(LIBSTATS_HAS_TBB)
-        set(LIBSTATS_PC_LIBS_PUBLIC " -ltbb")
-    endif()
-endmacro()
 if(NOT LIBSTATS_CORVUS_PROVIDER STREQUAL "system")
     # No install without a system corvus (see above); no .pc either.
 elseif(UNIX AND NOT APPLE) # pkg-config is primarily used on Linux
     set(LIBSTATS_PC_LIBS_PRIVATE "-pthread -lcorvus -lhwy")
-    libstats_pc_tbb_libs()
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/libstats.pc.in"
         "${CMAKE_CURRENT_BINARY_DIR}/libstats.pc"
@@ -992,7 +884,6 @@ elseif(UNIX AND NOT APPLE) # pkg-config is primarily used on Linux
 elseif(APPLE)
     # On macOS with Homebrew, also generate pkg-config
     set(LIBSTATS_PC_LIBS_PRIVATE "-lcorvus -lhwy")
-    libstats_pc_tbb_libs()
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/libstats.pc.in"
         "${CMAKE_CURRENT_BINARY_DIR}/libstats.pc"

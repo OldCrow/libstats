@@ -532,8 +532,28 @@ deprecated.
 - `stats::arch::get_adaptive_grain_size` is gone too. Pass 0 as the grain
   size of `parallelFor` for the default, or read it from
   `stats::arch::get_default_grain_size()`.
-- `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
-  other `safe_*` wrappers.
+- `parallelFor`, `parallelForSlices` and `parallelTransform` stay.
+
+### `safe_*` algorithm wrappers removed
+
+`stats::arch::safe_fill`, `safe_transform`, `safe_for_each`, `safe_sort`,
+`safe_partial_sort`, `safe_inclusive_scan`, `safe_exclusive_scan`,
+`safe_find`, `safe_find_if`, `safe_count` and `safe_count_if` are gone, with
+`has_execution_policies()`, `execution_support_string()` and the
+`LIBSTATS_PAR`, `LIBSTATS_PAR_UNSEQ`, `LIBSTATS_SEQ` and `LIBSTATS_HAS_*`
+macros of the backends they chose from. So is `platform/parallel_execution.h`,
+with `get_optimal_thread_count`, `should_use_parallel` and
+`should_use_distribution_parallel`; libstats chooses its own thread use. No
+earlier release marked any of them deprecated.
+
+- Use the standard algorithm of the same name, with a `std::execution` policy
+  if your standard library runs it in parallel, or
+  `stats::ParallelUtils::parallelFor` for a loop on the library's pool.
+- libstats no longer looks for or links TBB or OpenMP. If your code relied on
+  libstats to bring in TBB, link it yourself.
+- The CMake options `LIBSTATS_FORCE_TBB` and
+  `LIBSTATS_PREFER_PLATFORM_THREADING` are gone; CMake warns that they are
+  unused if you still pass them.
 
 ### `fit` throws where the data gives no estimate
 

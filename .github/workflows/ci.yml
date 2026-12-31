@@ -142,10 +142,8 @@ jobs:
       run: |
         sudo apt-get update
         if [[ "$CC_PKG" == gcc* ]]; then
-          # libtbb-dev on the GCC leg only (#290, #179): with TBB's headers present libstdc++'s
-          # parallel algorithms take its TBB backend, parallel_execution.h selects
-          # std::execution, and the install-contract steps below must carry libtbb to the
-          # consumer. The Clang leg stays without TBB and covers the pthreads backend.
+          # libtbb-dev on the GCC leg only: libstats uses no TBB (#319), and the install-contract
+          # steps below show that a consumer needs none even where its headers are present.
           sudo apt-get install -y "$CC_PKG" "$CXX_PKG" libtbb-dev
         elif [[ "$CC_PKG" == clang* ]]; then
           sudo apt-get install -y "$CC_PKG"
@@ -381,8 +379,7 @@ jobs:
         pkg-config --exists --print-errors libstats
         pkg-config --cflags --libs libstats
         # Compile and link the consumer through pkg-config alone, against the shared library:
-        # its own call to a parallel wrapper needs libtbb, which must come from the .pc file's
-        # public Libs (#290), and libstats_config.h must be found from -I<prefix>/include (#179).
+        # the .pc file must bring everything a parallel batch needs.
         # shellcheck disable=SC2046
         "$CXX" -O1 consumer_example/main.cpp $(pkg-config --cflags --libs libstats) -o /tmp/pc_consumer
         LD_LIBRARY_PATH="$GITHUB_WORKSPACE/_install/lib" /tmp/pc_consumer

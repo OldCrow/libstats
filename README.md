@@ -118,7 +118,6 @@ A modern C++20 statistical distributions library demonstrating how to build stat
 ### 🚀 **Performance Features**
 - **SIMD Operations**: Vectorized statistical computations with cross-platform detection
 - **Parallel Processing**: a thread pool that balances each batch across its workers
-- **C++20 Parallel Algorithms**: Safe wrappers for `std::execution` policies
 - **Cache Optimization**: Thread-safe caching under a reader-writer lock; batch calls evaluate on one parameter snapshot
 
 **📖 Cross-Platform SIMD Support**: Automatic detection and optimization for SSE2/AVX/AVX2/AVX-512/NEON instruction sets with runtime safety verification. Validated natively on Intel Ivy Bridge (AVX), Intel Kaby Lake (AVX2+FMA), Apple Silicon (M1/NEON) and AMD Ryzen Zen 4 (AVX-512), and in Linux CI.

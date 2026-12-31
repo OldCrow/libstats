@@ -12,7 +12,7 @@ This document describes the v2.x test organisation.
 
 At v2.5.1, `ctest -N` lists 148 tests: 132 correctness, 14 `timing` and 2
 `benchmark`. The `run_tests_correctness` target runs 122 of the 132: it also
-excludes tests whose names match `stress|comprehensive|dynamic|_fix|parallel_compilation`.
+excludes tests whose names match `stress|comprehensive|dynamic|_fix`.
 
 ## Standard correctness command
 

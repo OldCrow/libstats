@@ -120,7 +120,6 @@ def find_optimization_opportunities():
         'core/performance_history.h',
         'platform/benchmark.h',
         'platform/thread_pool.h',
-        'platform/parallel_execution.h',
         'core/dispatch_utils.h'
     ]
 

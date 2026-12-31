@@ -59,8 +59,7 @@ libstats deviations: `docs/BUILD_SYSTEM_GUIDE.md`, "Where the build logic lives"
   because an export can drop the definition and leave consumers compiling a
   different branch than the library (#97: an ODR violation). Template
   `cmake/libstats_config.h.in`; incident: `docs/BUILD_SYSTEM_GUIDE.md`.
-  v3.0.0 has one such fact: `LIBSTATS_HAS_TBB`, read by
-  `platform/parallel_execution.h` (#179).
+  It holds none today.
 
 ## Platform-Specific Notes
 
@@ -103,10 +102,6 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
   `parallelForSlices`, which runs every PARALLEL batch, lets the other pieces
   finish and rethrows the exception of the piece that starts lowest in the
   range.
-  The `safe_*` wrappers in `parallel_execution.h` are a third case: a callable
-  passed to one must not throw. Under `std::execution` and GCD an exception
-  ends the program; under pthreads, and for a range below the parallel
-  threshold, it reaches the caller (#179).
 - **One parameter state per batch holds for every strategy but SCALAR.**
   The VECTORIZED and PARALLEL lambdas take one snapshot;
   `executeStrategy`'s SCALAR case calls the locking scalar method per
