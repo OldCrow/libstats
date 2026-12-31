@@ -120,6 +120,10 @@ and only its special-function calls were re-pointed at corvus.
   `docs/bench-evidence/`.
 
 ### Removed
+- Tools `toctou_validator`, `parallel_correctness_verification` and
+  `quantile_accuracy`. The test suite caught each of four planted defects of the
+  kinds they look for; the tools missed three (`test_concurrency_stress`,
+  `test_distribution_identities` and the per-distribution tests cover them).
 - The local special-function cores (series, continued fractions, Temme
   tails, the logit-Newton beta inverse; the gamma inverse's closure stays
   until the pin bump), the Bessel tiers (`std::cyl_bessel_i` / A&S) with

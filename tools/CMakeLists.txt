@@ -79,11 +79,8 @@ add_standalone_tool(cpp20_features_inspector cpp20_features_inspector.cpp)
 add_libstats_tool(parallel_batch_fitting_benchmark parallel_batch_fitting_benchmark.cpp)
 add_libstats_tool(strategy_profile strategy_profile.cpp)
 add_libstats_tool(simd_verification simd_verification.cpp)
-add_libstats_tool(parallel_correctness_verification parallel_correctness_verification.cpp)
-add_libstats_tool(quantile_accuracy quantile_accuracy.cpp)
 add_libstats_tool(parameter_recovery_benchmark parameter_recovery_benchmark.cpp)
 add_libstats_tool(threshold_validator threshold_validator.cpp)
-add_libstats_tool(toctou_validator toctou_validator.cpp)
 add_libstats_tool(copy_move_stress copy_move_stress.cpp)
 add_libstats_tool(accuracy_sweep accuracy_sweep.cpp)
 
@@ -188,14 +185,6 @@ message(
 message(
     STATUS
     "  - simd_verification: Architecture-agnostic SIMD operations correctness verification across all distributions and edge cases"
-)
-message(
-    STATUS
-    "  - parallel_correctness_verification: Platform-aware parallel execution correctness validation across different threading systems (GCD, OpenMP, ThreadPool)"
-)
-message(
-    STATUS
-    "  - toctou_validator: Concurrent writer/reader race stress test for TOCTOU cache inconsistency detection across 19 distributions"
 )
 message(
     STATUS

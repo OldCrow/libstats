@@ -11,7 +11,7 @@
  *   - The factory singleton and cache initialisation machinery are
  *     thread-safe under concurrent construction
  *
- * This complements toctou_validator (which tests concurrent reads + parameter
+ * This complements test_concurrency_stress (which tests concurrent reads + parameter
  * mutations on a *shared* object) by stressing concurrent copy/move of
  * *independently-created* distribution objects across all 27 distributions.
  *
