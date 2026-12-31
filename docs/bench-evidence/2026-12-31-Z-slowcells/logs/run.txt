@@ -1,0 +1,20 @@
+2026-12-31 11:49:50 machine Z, old ce9a9429, new 21ab2c36, modes ['slowcells']
+2026-12-31 11:51:42 built build-old: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-31 11:53:25 built build-new: 0 warnings, Clang 23.1.7 with MSVC-like command-line
+2026-12-31 11:53:27 pass 1/5: slowcells
+2026-12-31 11:53:47   gate cpu 6.78, 5.05: quiet
+2026-12-31 11:58:21   slowcells-new_1.csv: exit 0, 2698 rows, 248 s
+2026-12-31 11:58:21 pass 2/5: slowcells
+2026-12-31 11:58:41   gate cpu 3.48, 3.75: quiet
+2026-12-31 12:03:35   slowcells-new_2.csv: exit 0, 1855 rows, 269 s
+2026-12-31 12:03:35 pass 3/5: slowcells
+2026-12-31 12:03:55   gate cpu 5.16, 4.93: quiet
+2026-12-31 12:08:29   slowcells-new_3.csv: exit 0, 1972 rows, 249 s
+2026-12-31 12:08:29 pass 4/5: slowcells
+2026-12-31 12:08:49   gate cpu 4.87, 5.41: quiet
+2026-12-31 12:13:17   slowcells-new_4.csv: exit 0, 1676 rows, 242 s
+2026-12-31 12:13:17 pass 5/5: slowcells
+2026-12-31 12:13:37   gate cpu 4.47, 3.76: quiet
+2026-12-31 12:18:07   slowcells-new_5.csv: exit 0, 1837 rows, 246 s
+2026-12-31 12:18:08 report: results/report.md
+2026-12-31 12:18:08 RESULT: complete

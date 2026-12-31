@@ -43,7 +43,7 @@ before the freeze", below).
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
-| Trial capture and slow-cell check ("Step 7 runbook", 0) | **next**, any evening | – | – | – | – |
+| Trial capture and slow-cell check ("Step 7 runbook", 0) | slow cells done 2026-12-31; trial capture **next**, any evening | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | One visit before the freeze (below) | – | after 4.6 and the test audit | after 4.6 and the test audit | after 4.6 and the test audit | optional |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
@@ -573,8 +573,8 @@ Slower than the best path, mean / cells over 1.25×:
 - InverseGamma densities gained at most 1.3× from 11 helpers in this run; 4.2
   moved their serial passes into the slices (#321, #178).
 
-**Owed:** the trial capture and the slow-cell check on Z (any evening). K's slow-cell
-test is done, in its 4.4 check.
+**Owed:** the trial capture on Z (any evening). Its slow-cell check is done
+(2026-12-31), as is K's, in its 4.4 check.
 
 ### Step 4.3 plan [DECIDED, user, 2026-12-28]
 
@@ -802,7 +802,7 @@ pass, 0 warnings.
   - *A number against a NaN*, or any other bit, fails as before.
   - Tested on a real sweep of Z with 13 planted cases: K's six rows pass with two notes, and every case
     that must fail does. The `batch_bits` hashes still ignore a NaN's sign.
-- *Z's trial capture and slow-cell check* need Z quiet, so not beside a build here.
+- *Z's trial capture* needs Z quiet, so not beside a build here.
 
 #### F9 check on I [run 2026-12-30; result under "Item 4", above]
 
@@ -2022,19 +2022,13 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      still do, the retakes buy nothing: stop and decide first); its length,
      for "Time" below; that the clock check says OK; how many cells are
      `Coarse`.
-   - **Slow-cell check on Z [OPEN; decided, user, 2026-12-29]**, the same evening.
-     The trial's one run cannot show a cell that is slow from start to finish, which
-     the retake rule misses; this test can. Two builds, then five passes of about
-     four minutes each and their gates:
-
-     ```powershell
-     python scripts/step44_run.py --machine Z --only slowcells --out ~/libstats-slowcells
-     ```
-
-     Wake the display first: on 2026-12-31 the script refused to start in Modern Standby.
-     Read "Slow cells" in `results/report.md`. If a spell reaches 250 ms, or a
-     250 ms cell is *slow throughout*, propose capture cells of 0.4 s to the user
-     (0 of 750 were slow on C) before any machine captures. If neither, 0.25 s stands.
+   - **Slow-cell check on Z [done 2026-12-31, `21ab2c36`]: 0.25 s cells stand.** The
+     longest slow spell was 27 ms, against a limit of 250 ms, and none of 791 cells of
+     250 ms was *slow throughout*, the kind the retake rule misses; one was slow in
+     part. In pass 4 the clock pin stood down, so its clock is not held.
+     Evidence: `docs/bench-evidence/2026-12-31-Z-slowcells/`. Command:
+     `python scripts/step44_run.py --machine Z --only slowcells --out DIR`; wake the
+     display first, as the script refuses to start in Modern Standby.
 1. **Sync and build** Release at the frozen head. Configure prints `Code
    layout:` and the options: Z
    `/clang:-mbranches-within-32B-boundaries;/clang:-falign-loops=64`, I
