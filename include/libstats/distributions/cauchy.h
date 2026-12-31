@@ -49,9 +49,7 @@ namespace stats {
  *   independent mutexes on distinct objects; acquiring the outer lock and then
  *   calling the `student_t_` batch methods (which acquire the inner lock) has
  *   no lock-ordering conflict because `student_t_` is private and never exposed.
- * - CauchyDistribution keeps `atomicX0_`/`atomicGamma_`/`atomicParamsValid_`
- *   for the atomic getters, which no library path reads; scalar and batch
- *   methods read the parameters under `withCacheSnapshot`.
+ * - Scalar and batch methods read the parameters under `withCacheSnapshot`.
  *
  * @par Batch Operations:
  * The batch log-PDF allocates a temporary aligned buffer z of size n,
@@ -137,12 +135,6 @@ class CauchyDistribution : public DistributionBase {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return gamma_;
     }
-
-    /** @brief Lock-free atomic getter for x₀. */
-    [[nodiscard]] double getX0Atomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for γ. */
-    [[nodiscard]] double getGammaAtomic() const noexcept;
 
     /**
      * @brief Set location parameter x₀.
@@ -398,11 +390,6 @@ class CauchyDistribution : public DistributionBase {
     /** @brief Scale parameter γ — finite and at least DBL_MIN. */
     double gamma_{detail::ONE};
 
-    /** @brief Atomic copies for lock-free parameter access. */
-    mutable std::atomic<double> atomicX0_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicGamma_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
-
     //==========================================================================
     // 24. PERFORMANCE CACHE
     //==========================================================================
@@ -424,7 +411,7 @@ class CauchyDistribution : public DistributionBase {
      * here with input transform z=(x−x₀)/γ. Unlike ChiSquared→Gamma, the
      * delegate parameters never change; only the Cauchy-level x₀ and γ vary.
      *
-     * This member owns its own thread-safety (cache_mutex_, atomics) independent
+     * This member owns its own thread-safety (cache_mutex_) independent
      * of the outer CauchyDistribution::cache_mutex_.
      */
     mutable StudentTDistribution student_t_{detail::ONE};

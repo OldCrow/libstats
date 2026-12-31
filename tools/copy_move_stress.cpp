@@ -13,7 +13,7 @@
  *
  * This complements toctou_validator (which tests concurrent reads + parameter
  * mutations on a *shared* object) by stressing concurrent copy/move of
- * *independently-created* distribution objects across all 19 distributions.
+ * *independently-created* distribution objects across all 27 distributions.
  *
  * @par Usage
  * @code
@@ -486,7 +486,7 @@ int main(int argc, char** argv) {
 
     stats::detail::detail::displayToolHeader(
         "Copy / Move Semantics Stress",
-        "Concurrent copy/move race-condition correctness test across all 19 distributions");
+        "Concurrent copy/move race-condition correctness test across all 27 distributions");
 
     std::cout << "Configuration: " << duration_ms << " ms/distribution"
               << ", " << n_threads << " thread(s) per distribution\n\n";

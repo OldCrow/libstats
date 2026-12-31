@@ -159,12 +159,6 @@ class VonMisesDistribution : public DistributionBase {
         return kappa_;
     }
 
-    /** @brief Lock-free atomic getter for μ. */
-    [[nodiscard]] double getMuAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for κ. */
-    [[nodiscard]] double getKappaAtomic() const noexcept;
-
     /**
      * @brief Set mean direction μ (will be wrapped to (−π, π]).
      * @throws std::invalid_argument if mu is non-finite
@@ -455,11 +449,6 @@ class VonMisesDistribution : public DistributionBase {
 
     /** @brief Concentration κ — must be ≥ 0. */
     double kappa_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicMu_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicKappa_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

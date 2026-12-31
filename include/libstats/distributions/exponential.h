@@ -34,11 +34,9 @@ namespace stats {
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
  * - Concurrent reads are optimized with std::shared_mutex
- * - Cache invalidation uses atomic operations for lock-free fast paths
  * - Deadlock prevention via ordered lock acquisition with std::lock()
  *
  * @par Performance Features:
- * - Atomic cache validity flags for lock-free fast path access
  * - Extensive caching of computed values (log(λ), 1/λ, -λ, 1/λ²)
  * - Optimized PDF/CDF computation avoiding repeated calculations
  * - Fast parameter validation with IEEE 754 compliance
@@ -85,7 +83,6 @@ namespace stats {
  * - Complex constructors/operators moved to .cpp for faster compilation
  * - Exception-safe design with RAII principles
  * - Optimized parameter validation with comprehensive error messages
- * - Lock-free fast paths using atomic operations
  * - IEEE 754 compliant floating-point handling
  *
  * @author libstats Development Team
@@ -203,35 +200,6 @@ class ExponentialDistribution : public DistributionBase {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return lambda_;
     }
-
-    /**
-     * @brief Fast lock-free atomic getter for rate parameter λ
-     *
-     * Provides high-performance access to the rate parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current rate parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     double lambda = dist.getLambdaAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], lambda);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] double getLambdaAtomic() const noexcept;
 
     /**
      * Sets the rate parameter λ (exception-based API).
@@ -357,7 +325,7 @@ class ExponentialDistribution : public DistributionBase {
      * @param lambda New rate parameter
      * @return VoidResult indicating success or failure
      *
-     * Implementation in .cpp: Complex thread-safe parameter validation and atomic state management
+     * Implementation in .cpp: Complex thread-safe parameter validation
      */
     [[nodiscard]] VoidResult trySetParameters(double lambda) noexcept;
 
@@ -712,10 +680,6 @@ class ExponentialDistribution : public DistributionBase {
         // Cache will be updated on first use
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-
-        // Initialize atomic parameters to invalid state
-        atomicLambda_.store(lambda, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
 
     //==========================================================================
@@ -763,10 +727,6 @@ class ExponentialDistribution : public DistributionBase {
 
         cache_valid_ = true;
         cacheValidAtomic_.store(true, std::memory_order_release);
-
-        // Update atomic parameters for lock-free access
-        atomicLambda_.store(lambda_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
     }
 
     /**
@@ -793,10 +753,6 @@ class ExponentialDistribution : public DistributionBase {
 
     /** @brief Rate parameter λ - must be positive */
     double lambda_{detail::ONE};
-
-    /** @brief C++20 atomic copy of parameter for lock-free access */
-    mutable std::atomic<double> atomicLambda_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

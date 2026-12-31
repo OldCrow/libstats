@@ -264,7 +264,7 @@ int main() {
     }
 
     std::cout << "\nKey points:\n"
-              << "  \u2022 getLogProbability() is available for all 19 distributions\n"
+              << "  \u2022 getLogProbability() is available for all 27 distributions\n"
               << "  • Batch span API routes through SIMD for large inputs\n"
               << "  • Always use log-space when multiplying > ~100 densities\n"
               << "  • Log-likelihood is the natural objective for MLE and model selection\n";

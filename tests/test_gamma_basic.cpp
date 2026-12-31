@@ -88,10 +88,6 @@ int main() {
         BasicTestFormatter::printProperty("Kurtosis", gamma_dist.getKurtosis());
         BasicTestFormatter::printPropertyInt("Num Parameters", gamma_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printProperty("Atomic Alpha", gamma_dist.getAlphaAtomic());
-        BasicTestFormatter::printProperty("Atomic Beta", gamma_dist.getBetaAtomic());
-
         // Test setters
         gamma_dist.setAlpha(3.0);
         gamma_dist.setBeta(2.0);

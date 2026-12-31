@@ -454,7 +454,7 @@ std::vector<double> buildDiscreteKGrid(Dist& dist) {
 }
 
 //==============================================================================
-// Generic row emission (identical method surface across all 19 distributions)
+// Generic row emission (identical method surface across all 27 distributions)
 //==============================================================================
 
 // --strategy-identity: instead of emitting rows, each instance's pdf, logpdf and cdf grid is

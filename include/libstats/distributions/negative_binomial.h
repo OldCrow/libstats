@@ -116,12 +116,6 @@ class NegativeBinomialDistribution : public DistributionBase {
         return p_;
     }
 
-    /** @brief Lock-free atomic getter for r. */
-    [[nodiscard]] double getRAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for p. */
-    [[nodiscard]] double getPAtomic() const noexcept;
-
     /**
      * @brief Set r (number of successes).
      * @throws std::invalid_argument if r ≤ 0
@@ -360,11 +354,6 @@ class NegativeBinomialDistribution : public DistributionBase {
 
     /** @brief Success probability p — must be in (0, 1]. */
     double p_{detail::HALF};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicR_{detail::ONE};
-    mutable std::atomic<double> atomicP_{detail::HALF};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

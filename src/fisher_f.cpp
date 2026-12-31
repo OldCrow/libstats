@@ -75,7 +75,6 @@ FDistribution& FDistribution::operator=(const FDistribution& other) {
         beta_ = other.beta_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -88,8 +87,6 @@ FDistribution::FDistribution(FDistribution&& other) noexcept : DistributionBase(
     other.d2_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 FDistribution& FDistribution::operator=(FDistribution&& other) noexcept {
@@ -109,8 +106,6 @@ FDistribution& FDistribution::operator=(FDistribution&& other) noexcept {
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -127,24 +122,11 @@ FDistribution::FDistribution(double d1, double d2, bool /*bypassValidation*/) no
     : DistributionBase(), d1_(d1), d2_(d2), beta_(d1 * detail::HALF, d2 * detail::HALF) {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 //==============================================================================
 // 3. PARAMETER SETTERS
 //==============================================================================
-
-double FDistribution::getD1Atomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicD1_.load(std::memory_order_acquire);
-    return getD1();
-}
-
-double FDistribution::getD2Atomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicD2_.load(std::memory_order_acquire);
-    return getD2();
-}
 
 void FDistribution::setD1(double d1) {
     {
@@ -153,7 +135,6 @@ void FDistribution::setD1(double d1) {
         d1_ = d1;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
 }
 
@@ -164,7 +145,6 @@ void FDistribution::setD2(double d2) {
         d2_ = d2;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
 }
 
@@ -176,7 +156,6 @@ void FDistribution::setParameters(double d1, double d2) {
         d2_ = d2;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
 }
 
@@ -191,7 +170,6 @@ VoidResult FDistribution::trySetD1(double d1) noexcept {
     d1_ = d1;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     return VoidResult::ok({});
 }
 
@@ -203,7 +181,6 @@ VoidResult FDistribution::trySetD2(double d2) noexcept {
     d2_ = d2;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     return VoidResult::ok({});
 }
 
@@ -216,7 +193,6 @@ VoidResult FDistribution::trySetParameters(double d1, double d2) noexcept {
     d2_ = d2;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     return VoidResult::ok({});
 }
 
@@ -831,7 +807,6 @@ void FDistribution::reset() noexcept {
     d2_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string FDistribution::toString() const {
@@ -1180,9 +1155,6 @@ void FDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicD1_.store(d1_, std::memory_order_release);
-    atomicD2_.store(d2_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

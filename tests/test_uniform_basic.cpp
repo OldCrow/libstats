@@ -89,10 +89,6 @@ int main() {
         BasicTestFormatter::printProperty("Kurtosis", uniform_dist.getKurtosis());
         BasicTestFormatter::printPropertyInt("Num Parameters", uniform_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printProperty("Atomic Lower Bound", uniform_dist.getLowerBoundAtomic());
-        BasicTestFormatter::printProperty("Atomic Upper Bound", uniform_dist.getUpperBoundAtomic());
-
         // Test setters
         uniform_dist.setLowerBound(-1.0);
         uniform_dist.setUpperBound(2.0);

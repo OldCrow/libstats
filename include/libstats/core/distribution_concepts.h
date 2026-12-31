@@ -50,7 +50,7 @@ concept AnyDistribution = requires(const D& d, double x, std::span<const double>
     { d.getQuantile(x) } -> std::convertible_to<double>;
 
     // Statistical moments (AR-2: getSkewness/getKurtosis added; pure virtual
-    // on DistributionInterface, implemented by all 19 distributions)
+    // on DistributionInterface, implemented by all 27 distributions)
     { d.getMean() } -> std::convertible_to<double>;
     { d.getVariance() } -> std::convertible_to<double>;
     { d.getSkewness() } -> std::convertible_to<double>;

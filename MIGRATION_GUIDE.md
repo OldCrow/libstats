@@ -507,6 +507,34 @@ holds up a batch, which was the pool's purpose.
 - Strategy profiles (`strategy_profile`) no longer have a `WORK_STEALING`
   column.
 
+### Atomic getters removed
+
+`getMeanAtomic()`, `getLambdaAtomic()` and the other 37 `get*Atomic()`
+getters are gone. No earlier release marked them deprecated. Drop the
+suffix: `getMean()` returns the same value and is safe to call from any
+thread. It takes a shared lock, about 2 ns more per uncontended call. In a
+loop, read the parameter once before the loop.
+
+### Parallel reductions removed
+
+`stats::ParallelUtils::parallelReduce`, `parallelSum`, `parallelMean`,
+`parallelVariance` and `parallelStatOperation`, and
+`stats::arch::safe_reduce`, are gone. No earlier release marked them
+deprecated.
+
+- Use `std::reduce`, `std::transform_reduce` or `std::accumulate`, or sum
+  each slice inside `stats::ParallelUtils::parallelForSlices` and combine
+  the slice sums yourself.
+- **Check old results if you passed `parallelReduce` a start value other
+  than the operation's identity** (0 for a sum, 1 for a product). It applied
+  that value once per chunk and once more at the end: summing 1,000 ones
+  from 10 gave 1,510 on one machine, not 1,010.
+- `stats::arch::get_adaptive_grain_size` is gone too. Pass 0 as the grain
+  size of `parallelFor` for the default, or read it from
+  `stats::arch::get_default_grain_size()`.
+- `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
+  other `safe_*` wrappers.
+
 ### Windows builds are portable by default
 
 `LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the

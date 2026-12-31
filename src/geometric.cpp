@@ -27,18 +27,13 @@ static double requireValidP(double p) {
 }
 
 GeometricDistribution::GeometricDistribution(double p)
-    : DistributionBase(), p_(requireValidP(p)), negbinom_(detail::ONE, p) {
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
-}
+    : DistributionBase(), p_(requireValidP(p)), negbinom_(detail::ONE, p) {}
 
 GeometricDistribution::GeometricDistribution(const GeometricDistribution& other)
     : DistributionBase(other) {
     std::shared_lock<std::shared_mutex> lock(other.cache_mutex_);
     p_ = other.p_;
     negbinom_ = other.negbinom_;
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 GeometricDistribution& GeometricDistribution::operator=(const GeometricDistribution& other) {
@@ -50,8 +45,6 @@ GeometricDistribution& GeometricDistribution::operator=(const GeometricDistribut
         negbinom_ = other.negbinom_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -63,9 +56,6 @@ GeometricDistribution::GeometricDistribution(GeometricDistribution&& other) noex
     other.p_ = detail::HALF;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 GeometricDistribution& GeometricDistribution::operator=(GeometricDistribution&& other) noexcept {
@@ -82,9 +72,6 @@ GeometricDistribution& GeometricDistribution::operator=(GeometricDistribution&& 
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -98,20 +85,11 @@ GeometricDistribution GeometricDistribution::createUnchecked(double p) noexcept 
 }
 
 GeometricDistribution::GeometricDistribution(double p, bool /*bypassValidation*/) noexcept
-    : DistributionBase(), p_(p), negbinom_(detail::ONE, p) {
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
-}
+    : DistributionBase(), p_(p), negbinom_(detail::ONE, p) {}
 
 //==============================================================================
 // 3. PARAMETER GETTERS AND SETTERS
 //==============================================================================
-
-double GeometricDistribution::getPAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicP_.load(std::memory_order_acquire);
-    return getP();
-}
 
 void GeometricDistribution::setP(double p) {
     validateParameters(p);
@@ -120,8 +98,6 @@ void GeometricDistribution::setP(double p) {
         p_ = p;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)negbinom_.trySetP(p);
@@ -141,8 +117,6 @@ VoidResult GeometricDistribution::trySetP(double p) noexcept {
         p_ = p;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)negbinom_.trySetP(p);
@@ -191,8 +165,6 @@ void GeometricDistribution::reset() noexcept {
         p_ = detail::HALF;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicP_.store(detail::HALF, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)negbinom_.trySetP(detail::HALF);
@@ -302,8 +274,6 @@ void GeometricDistribution::updateCacheUnsafe() const noexcept {
     (void)negbinom_.trySetP(p_);
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

@@ -72,7 +72,6 @@ GaussianDistribution& GaussianDistribution::operator=(const GaussianDistribution
         standardDeviation_ = other.standardDeviation_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -85,7 +84,6 @@ GaussianDistribution::GaussianDistribution(GaussianDistribution&& other) noexcep
     other.standardDeviation_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 GaussianDistribution& GaussianDistribution::operator=(GaussianDistribution&& other) noexcept {
@@ -103,9 +101,7 @@ GaussianDistribution& GaussianDistribution::operator=(GaussianDistribution&& oth
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -129,7 +125,6 @@ void GaussianDistribution::setMean(double mean) {
     mean_ = mean;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void GaussianDistribution::setStandardDeviation(double stdDev) {
@@ -139,7 +134,6 @@ void GaussianDistribution::setStandardDeviation(double stdDev) {
     standardDeviation_ = stdDev;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 // Parameter setters with validation (for existing exception-based API)
@@ -151,9 +145,6 @@ void GaussianDistribution::setParameters(double mean, double standardDeviation) 
     standardDeviation_ = standardDeviation;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 //==============================================================================
@@ -170,7 +161,6 @@ VoidResult GaussianDistribution::trySetMean(double mean) noexcept {
     mean_ = mean;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     return VoidResult::ok({});
 }
 
@@ -184,7 +174,6 @@ VoidResult GaussianDistribution::trySetStandardDeviation(double stdDev) noexcept
     standardDeviation_ = stdDev;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     return VoidResult::ok({});
 }
 
@@ -199,9 +188,6 @@ VoidResult GaussianDistribution::trySetParameters(double mean, double standardDe
     standardDeviation_ = standardDeviation;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -485,7 +471,6 @@ void GaussianDistribution::reset() noexcept {
     standardDeviation_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string GaussianDistribution::toString() const {
@@ -958,11 +943,6 @@ void GaussianDistribution::updateCacheUnsafe() const noexcept {
     isHighPrecision_ = standardDeviation_ < detail::HIGH_PRECISION_TOLERANCE ||
                        standardDeviation_ > detail::HIGH_PRECISION_UPPER_BOUND;
     isLowVariance_ = cachedSigmaSquared_ < 0.0625;  // σ² < 1/16
-
-    // Update atomic parameters for lock-free access
-    atomicMean_.store(mean_, std::memory_order_release);
-    atomicStandardDeviation_.store(standardDeviation_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 
     // Cache is now valid
     cache_valid_ = true;

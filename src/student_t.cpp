@@ -115,7 +115,6 @@ StudentTDistribution::StudentTDistribution(const StudentTDistribution& other)
     isCauchy_ = other.isCauchy_;
     isMeanDefined_ = other.isMeanDefined_;
     isVarianceDefined_ = other.isVarianceDefined_;
-    atomicNu_.store(nu_, std::memory_order_release);
 }
 
 StudentTDistribution& StudentTDistribution::operator=(const StudentTDistribution& other) {
@@ -136,7 +135,6 @@ StudentTDistribution& StudentTDistribution::operator=(const StudentTDistribution
         isVarianceDefined_ = other.isVarianceDefined_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicNu_.store(nu_, std::memory_order_release);
     }
     return *this;
 }
@@ -157,7 +155,6 @@ StudentTDistribution::StudentTDistribution(StudentTDistribution&& other) noexcep
     other.nu_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicNu_.store(nu_, std::memory_order_release);
 }
 
 StudentTDistribution& StudentTDistribution::operator=(StudentTDistribution&& other) noexcept {
@@ -184,7 +181,6 @@ StudentTDistribution& StudentTDistribution::operator=(StudentTDistribution&& oth
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicNu_.store(nu_, std::memory_order_release);
     }
     return *this;
 }
@@ -212,7 +208,6 @@ void StudentTDistribution::setNu(double nu) {
     nu_ = nu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -225,7 +220,6 @@ VoidResult StudentTDistribution::trySetNu(double nu) noexcept {
     nu_ = nu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -519,7 +513,6 @@ void StudentTDistribution::reset() noexcept {
     nu_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -874,8 +867,6 @@ void StudentTDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicNu_.store(nu_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

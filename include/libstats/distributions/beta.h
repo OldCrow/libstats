@@ -402,11 +402,6 @@ class BetaDistribution : public DistributionBase {
     /** @brief Shape parameter β — must be positive. */
     double beta_{detail::ONE};
 
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicAlpha_{detail::ONE};
-    mutable std::atomic<double> atomicBeta_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
-
     //==========================================================================
     // 22. PERFORMANCE CACHE
     //==========================================================================
@@ -441,8 +436,6 @@ class BetaDistribution : public DistributionBase {
 
     /** @brief True if α > 1 and β > 1 (unimodal bell shape). */
     mutable bool isUnimodal_{false};
-
-    /** @brief Atomic cache validity flag for lock-free fast path. */
 };
 
 }  // namespace stats

@@ -95,7 +95,6 @@ UniformDistribution& UniformDistribution::operator=(const UniformDistribution& o
         b_ = other.b_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -108,7 +107,6 @@ UniformDistribution::UniformDistribution(UniformDistribution&& other) noexcept
     other.b_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
     // Cache will be updated on first use
 }
 
@@ -127,9 +125,7 @@ UniformDistribution& UniformDistribution::operator=(UniformDistribution&& other)
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -153,9 +149,6 @@ void UniformDistribution::setLowerBound(double a) {
     a_ = a;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // CRITICAL: Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void UniformDistribution::setUpperBound(double b) {
@@ -166,9 +159,6 @@ void UniformDistribution::setUpperBound(double b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // CRITICAL: Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void UniformDistribution::setBounds(double a, double b) {
@@ -178,9 +168,6 @@ void UniformDistribution::setBounds(double a, double b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // CRITICAL: Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void UniformDistribution::setParameters(double a, double b) {
@@ -190,9 +177,6 @@ void UniformDistribution::setParameters(double a, double b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // CRITICAL: Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 double UniformDistribution::getMean() const {
@@ -245,7 +229,6 @@ VoidResult UniformDistribution::trySetLowerBound(double a) noexcept {
     a_ = a;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -260,7 +243,6 @@ VoidResult UniformDistribution::trySetUpperBound(double b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -276,9 +258,6 @@ VoidResult UniformDistribution::trySetParameters(double a, double b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -494,7 +473,6 @@ void UniformDistribution::reset() noexcept {
     b_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string UniformDistribution::toString() const {

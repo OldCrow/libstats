@@ -136,30 +136,6 @@ TEST(AuditRegressions, NestedParallelForCompletes) {
     EXPECT_EQ(inner_done.load(), outer / 4096);
 }
 
-// S3: a reduction run from a worker runs its chunks on that worker, in order, so it returns the
-// same bits as the same call from outside the pool.
-TEST(AuditRegressions, NestedParallelReduceHasTheSameBits) {
-    Watchdog guard(120);
-    const auto term = [](std::size_t j) { return 1.0 / static_cast<double>(j + 1); };
-    const auto add = [](double a, double b) { return a + b; };
-    const std::size_t n = std::size_t{1} << 18;
-    const double outside =
-        stats::ParallelUtils::parallelReduce(std::size_t{0}, n, 0.0, term, add, 256);
-
-    const std::size_t workers = stats::ThreadPool::getOptimalThreadCount();
-    std::vector<double> inside(4 * workers, 0.0);
-    stats::ParallelUtils::parallelFor(
-        0, inside.size() * 4096,
-        [&](std::size_t i) {
-            if (i % 4096 == 0)
-                inside[i / 4096] =
-                    stats::ParallelUtils::parallelReduce(std::size_t{0}, n, 0.0, term, add, 256);
-        },
-        4096);
-    for (std::size_t k = 0; k < inside.size(); ++k)
-        EXPECT_TRUE(sameValue(inside[k], outside)) << "k=" << k;
-}
-
 // The build turns FP contraction off (CMakeLists.txt), so an unspelled a*b + c rounds twice: with
 // p = fl(x*x), x*x - p is exactly 0, and 2^-60 where the compiler fused it. Checked in this file
 // and inside the library, whose dot_product tail is a plain sum += a*b. It can fail only where the

@@ -137,7 +137,7 @@
     <div class="index-card" onclick="show('cache', document.querySelectorAll('.tab')[3])">
       <div class="badge badge-orange">Concurrency diagram</div>
       <h3>Thread safety &amp; cache model</h3>
-      <p>The dual-flag pattern (<code>cache_valid_</code> + <code>cacheValidAtomic_</code>), lock-free fast path vs. shared/unique-lock slow path, lazy cache rebuild, write → invalidate cycle, and deadlock-safe move semantics.</p>
+      <p>The dual-flag pattern (<code>cache_valid_</code> + <code>cacheValidAtomic_</code>), shared-lock reads vs. the unique-lock rebuild, lazy cache rebuild, write → invalidate cycle, and deadlock-safe move semantics.</p>
     </div>
     <div class="index-card" onclick="show('result', document.querySelectorAll('.tab')[4])">
       <div class="badge badge-red">Flow diagram</div>
@@ -169,7 +169,7 @@
 <div class="panel" id="cache">
   <div class="diagram-card">
     <h2>Thread safety &amp; cache model</h2>
-    <p>Each distribution object holds canonical parameters (guarded by std::shared_mutex), lock-free atomic copies for hot-path reads, a mutable computed cache of derived values, and two validity flags (plain bool + atomic bool). Reads check the atomic flag first (~2–5 ns); on miss they fall through to shared_lock and lazy cache rebuild. Writes acquire unique_lock, validate, update the parameter, and clear all three flags (cache_valid_, cacheValidAtomic_, atomicParamsValid_). Copy and move assignment lock both objects with std::lock() and defer_lock to prevent deadlock.</p>
+    <p>Each distribution object holds canonical parameters (guarded by std::shared_mutex), a mutable computed cache of derived values, and two validity flags (plain bool + atomic bool). A parameter getter takes a shared_lock. A read of a cached value takes a shared_lock and, when the cache is stale, a unique_lock to rebuild it. Writes acquire unique_lock, validate, update the parameter, and clear both flags (cache_valid_, cacheValidAtomic_). Copy and move assignment lock both objects with std::lock() and defer_lock to prevent deadlock.</p>
     <img src="thread-safety-cache.svg" alt="libstats thread safety and cache model diagram">
   </div>
 </div>

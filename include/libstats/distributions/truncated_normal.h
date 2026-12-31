@@ -517,13 +517,6 @@ class TruncatedNormalDistribution : public DistributionBase {
     /** @brief Upper truncation bound b (may be +∞). */
     double upperBound_{std::numeric_limits<double>::infinity()};
 
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicMean_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicStandardDeviation_{detail::ONE};
-    mutable std::atomic<double> atomicLowerBound_{-std::numeric_limits<double>::infinity()};
-    mutable std::atomic<double> atomicUpperBound_{std::numeric_limits<double>::infinity()};
-    mutable std::atomic<bool> atomicParamsValid_{false};
-
     //==========================================================================
     // 22. PERFORMANCE CACHE (all invalidated when ANY of μ/σ/a/b changes)
     //==========================================================================

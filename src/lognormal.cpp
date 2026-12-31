@@ -77,8 +77,6 @@ LogNormalDistribution::LogNormalDistribution(const LogNormalDistribution& other)
     mean_ = other.mean_;
     variance_ = other.variance_;
     isStandard_ = other.isStandard_;
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 LogNormalDistribution& LogNormalDistribution::operator=(const LogNormalDistribution& other) {
@@ -97,8 +95,6 @@ LogNormalDistribution& LogNormalDistribution::operator=(const LogNormalDistribut
         isStandard_ = other.isStandard_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -118,8 +114,6 @@ LogNormalDistribution::LogNormalDistribution(LogNormalDistribution&& other) noex
     other.sigma_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 LogNormalDistribution& LogNormalDistribution::operator=(LogNormalDistribution&& other) noexcept {
@@ -145,8 +139,6 @@ LogNormalDistribution& LogNormalDistribution::operator=(LogNormalDistribution&& 
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -176,7 +168,6 @@ void LogNormalDistribution::setMu(double mu) {
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -187,7 +178,6 @@ void LogNormalDistribution::setSigma(double sigma) {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -198,7 +188,6 @@ void LogNormalDistribution::setParameters(double mu, double sigma) {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -242,7 +231,6 @@ VoidResult LogNormalDistribution::trySetMu(double mu) noexcept {
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -256,7 +244,6 @@ VoidResult LogNormalDistribution::trySetSigma(double sigma) noexcept {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -270,7 +257,6 @@ VoidResult LogNormalDistribution::trySetParameters(double mu, double sigma) noex
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -425,7 +411,6 @@ void LogNormalDistribution::reset() noexcept {
     sigma_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);  // NEW-TS-4
     updateCacheUnsafe();
 }
 
@@ -440,20 +425,6 @@ std::string LogNormalDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double LogNormalDistribution::getMuAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicMu_.load(std::memory_order_acquire);
-    }
-    return getMu();
-}
-
-double LogNormalDistribution::getSigmaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicSigma_.load(std::memory_order_acquire);
-    }
-    return getSigma();
-}
 
 double LogNormalDistribution::getMode() const {
     double mu, sigma;
@@ -785,9 +756,6 @@ void LogNormalDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

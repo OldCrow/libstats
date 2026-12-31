@@ -227,8 +227,6 @@ NegativeBinomialDistribution::NegativeBinomialDistribution(
     logGammaR_ = other.logGammaR_;
     logP_ = other.logP_;
     log1mP_ = other.log1mP_;
-    atomicR_.store(r_, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
 }
 
 NegativeBinomialDistribution& NegativeBinomialDistribution::operator=(
@@ -244,8 +242,6 @@ NegativeBinomialDistribution& NegativeBinomialDistribution::operator=(
         log1mP_ = other.log1mP_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicR_.store(r_, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
     }
     return *this;
 }
@@ -262,8 +258,6 @@ NegativeBinomialDistribution::NegativeBinomialDistribution(
     other.p_ = detail::HALF;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicR_.store(r_, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
 }
 
 NegativeBinomialDistribution& NegativeBinomialDistribution::operator=(
@@ -286,8 +280,6 @@ NegativeBinomialDistribution& NegativeBinomialDistribution::operator=(
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicR_.store(r_, std::memory_order_release);
-        atomicP_.store(p_, std::memory_order_release);
     }
     return *this;
 }
@@ -321,7 +313,6 @@ void NegativeBinomialDistribution::setR(double r) {
     r_ = r;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -335,7 +326,6 @@ void NegativeBinomialDistribution::setP(double p) {
     p_ = p;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -346,7 +336,6 @@ void NegativeBinomialDistribution::setParameters(double r, double p) {
     p_ = p;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -392,7 +381,6 @@ VoidResult NegativeBinomialDistribution::trySetR(double r) noexcept {
     r_ = r;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -405,7 +393,6 @@ VoidResult NegativeBinomialDistribution::trySetP(double p) noexcept {
     p_ = p;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -420,7 +407,6 @@ VoidResult NegativeBinomialDistribution::trySetParameters(double r, double p) no
     p_ = p;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -692,7 +678,6 @@ void NegativeBinomialDistribution::reset() noexcept {
     p_ = detail::HALF;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -707,18 +692,6 @@ std::string NegativeBinomialDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double NegativeBinomialDistribution::getRAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicR_.load(std::memory_order_acquire);
-    return getR();
-}
-
-double NegativeBinomialDistribution::getPAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicP_.load(std::memory_order_acquire);
-    return getP();
-}
 
 double NegativeBinomialDistribution::getMode() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
@@ -1010,9 +983,6 @@ void NegativeBinomialDistribution::updateCacheUnsafe() const noexcept {
     log1mP_ = (p_ < detail::ONE) ? std::log1p(-p_) : detail::NEGATIVE_INFINITY;
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicR_.store(r_, std::memory_order_release);
-    atomicP_.store(p_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

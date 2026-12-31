@@ -65,15 +65,10 @@ DiscreteDistribution::DiscreteDistribution(const DiscreteDistribution& other)
         cache_valid_ = true;
         cacheValidAtomic_.store(true, std::memory_order_release);
 
-        // Update atomic parameters
-        atomicA_.store(a_, std::memory_order_release);
-        atomicB_.store(b_, std::memory_order_release);
-        atomicParamsValid_.store(true, std::memory_order_release);
     } else {
         // Cache will be updated on first use
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
 }
 
@@ -103,15 +98,10 @@ DiscreteDistribution& DiscreteDistribution::operator=(const DiscreteDistribution
             cache_valid_ = true;
             cacheValidAtomic_.store(true, std::memory_order_release);
 
-            // Update atomic parameters
-            atomicA_.store(a_, std::memory_order_release);
-            atomicB_.store(b_, std::memory_order_release);
-            atomicParamsValid_.store(true, std::memory_order_release);
         } else {
             // Cache will be updated on first use
             cache_valid_ = false;
             cacheValidAtomic_.store(false, std::memory_order_release);
-            atomicParamsValid_.store(false, std::memory_order_release);
         }
     }
     return *this;
@@ -125,7 +115,6 @@ DiscreteDistribution::DiscreteDistribution(DiscreteDistribution&& other) noexcep
     other.b_ = detail::ONE_INT;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
     // Cache will be updated on first use
 }
 
@@ -144,9 +133,7 @@ DiscreteDistribution& DiscreteDistribution::operator=(DiscreteDistribution&& oth
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -182,7 +169,6 @@ void DiscreteDistribution::setLowerBound(int a) {
     a_ = a;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void DiscreteDistribution::setUpperBound(int b) {
@@ -193,7 +179,6 @@ void DiscreteDistribution::setUpperBound(int b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void DiscreteDistribution::setBounds(int a, int b) {
@@ -203,7 +188,6 @@ void DiscreteDistribution::setBounds(int a, int b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void DiscreteDistribution::setParameters(int a, int b) {
@@ -213,9 +197,6 @@ void DiscreteDistribution::setParameters(int a, int b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // CRITICAL: Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 // Implementation moved from header - no longer inline
@@ -309,9 +290,6 @@ VoidResult DiscreteDistribution::trySetLowerBound(int a) noexcept {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
 
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
-
     return VoidResult::ok({});
 }
 
@@ -325,9 +303,6 @@ VoidResult DiscreteDistribution::trySetUpperBound(int b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -344,9 +319,6 @@ VoidResult DiscreteDistribution::trySetBounds(int a, int b) noexcept {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
 
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
-
     return VoidResult::ok({});
 }
 
@@ -361,9 +333,6 @@ VoidResult DiscreteDistribution::trySetParameters(int a, int b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -579,8 +548,6 @@ void DiscreteDistribution::fit(const std::vector<double>& values) {
     b_ = new_b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false,
-                             std::memory_order_release);  // R5-D2: prevent stale atomic reads
 }
 
 void DiscreteDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,
@@ -594,7 +561,6 @@ void DiscreteDistribution::reset() noexcept {
     b_ = detail::ONE_INT;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -809,28 +775,6 @@ std::vector<int> DiscreteDistribution::getAllOutcomes() const {
 VoidResult DiscreteDistribution::validateCurrentParameters() const noexcept {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     return validateDiscreteParameters(a_, b_);
-}
-
-int DiscreteDistribution::getLowerBoundAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicA_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getLowerBound();
-}
-
-int DiscreteDistribution::getUpperBoundAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicB_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getUpperBound();
 }
 
 //==============================================================================
@@ -1149,11 +1093,6 @@ void DiscreteDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-
-    // Update atomic parameters for lock-free access
-    atomicA_.store(a_, std::memory_order_release);
-    atomicB_.store(b_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 // Static validation method moved from header for better compile times

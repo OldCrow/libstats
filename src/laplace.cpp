@@ -41,9 +41,6 @@ LaplaceDistribution::LaplaceDistribution(const LaplaceDistribution& other)
     neg_inv_b_ = other.neg_inv_b_;
     neg_log2b_ = other.neg_log2b_;
     half_inv_b_ = other.half_inv_b_;
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicB_.store(b_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 LaplaceDistribution& LaplaceDistribution::operator=(const LaplaceDistribution& other) {
@@ -58,9 +55,6 @@ LaplaceDistribution& LaplaceDistribution::operator=(const LaplaceDistribution& o
         half_inv_b_ = other.half_inv_b_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicB_.store(b_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -76,10 +70,6 @@ LaplaceDistribution::LaplaceDistribution(LaplaceDistribution&& other) noexcept
     other.b_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicB_.store(b_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 LaplaceDistribution& LaplaceDistribution::operator=(LaplaceDistribution&& other) noexcept {
@@ -100,10 +90,6 @@ LaplaceDistribution& LaplaceDistribution::operator=(LaplaceDistribution&& other)
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicMu_.store(mu_, std::memory_order_release);
-        atomicB_.store(b_, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -125,25 +111,12 @@ LaplaceDistribution::LaplaceDistribution(double mu, double b, bool /*bypassValid
 // 3. PARAMETER GETTERS AND SETTERS
 //==============================================================================
 
-double LaplaceDistribution::getMuAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicMu_.load(std::memory_order_acquire);
-    return getMu();
-}
-
-double LaplaceDistribution::getBAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicB_.load(std::memory_order_acquire);
-    return getB();
-}
-
 void LaplaceDistribution::setMu(double mu) {
     std::unique_lock<std::shared_mutex> lock(cache_mutex_);
     validateParameters(mu, b_);
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -153,7 +126,6 @@ void LaplaceDistribution::setB(double b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -164,7 +136,6 @@ void LaplaceDistribution::setParameters(double mu, double b) {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -180,7 +151,6 @@ VoidResult LaplaceDistribution::trySetMu(double mu) noexcept {
     mu_ = mu;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -193,7 +163,6 @@ VoidResult LaplaceDistribution::trySetB(double b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -207,7 +176,6 @@ VoidResult LaplaceDistribution::trySetParameters(double mu, double b) noexcept {
     b_ = b;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -392,7 +360,6 @@ void LaplaceDistribution::reset() noexcept {
     b_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -648,9 +615,6 @@ void LaplaceDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMu_.store(mu_, std::memory_order_release);
-    atomicB_.store(b_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

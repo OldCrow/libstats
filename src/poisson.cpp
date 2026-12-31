@@ -65,7 +65,6 @@ PoissonDistribution& PoissonDistribution::operator=(const PoissonDistribution& o
         lambda_ = other.lambda_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -76,7 +75,6 @@ PoissonDistribution::PoissonDistribution(PoissonDistribution&& other) noexcept
     other.lambda_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
     // Cache will be updated on first use
 }
 
@@ -93,9 +91,7 @@ PoissonDistribution& PoissonDistribution::operator=(PoissonDistribution&& other)
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -118,7 +114,6 @@ void PoissonDistribution::setLambda(double lambda) {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void PoissonDistribution::setParameters(double lambda) {
@@ -128,7 +123,6 @@ void PoissonDistribution::setParameters(double lambda) {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 double PoissonDistribution::getMean() const {
@@ -151,17 +145,6 @@ double PoissonDistribution::getKurtosis() const {
     double invL;
     withCacheSnapshot([&] { invL = invLambda_; });
     return invL;
-}
-
-double PoissonDistribution::getLambdaAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicLambda_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getLambda();
 }
 
 int PoissonDistribution::getNumParameters() const noexcept {
@@ -235,7 +218,6 @@ VoidResult PoissonDistribution::trySetLambda(double lambda) noexcept {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -250,7 +232,6 @@ VoidResult PoissonDistribution::trySetParameters(double lambda) noexcept {
     lambda_ = lambda;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -469,7 +450,6 @@ void PoissonDistribution::reset() noexcept {
     lambda_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string PoissonDistribution::toString() const {
@@ -919,10 +899,6 @@ void PoissonDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-
-    // Update atomic parameters for lock-free access
-    atomicLambda_.store(lambda_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 // Static validation method moved from header for better compile times

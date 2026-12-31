@@ -4,9 +4,7 @@
  *
  * This example showcases the advanced parallel execution capabilities including:
  * - Automatic platform detection and CPU capability analysis
- * - Adaptive grain sizing based on workload characteristics
  * - Intelligent thread count optimization
- * - Cache-aware memory access patterns
  * - Performance benchmarking of parallel algorithms
  * - Real-world optimization strategies for statistical computing
  */
@@ -67,38 +65,14 @@ void demonstrate_platform_detection() {
     std::cout << "    ✓ libstats automatically selects the best SIMD implementation" << std::endl;
 }
 
-void demonstrate_adaptive_grain_sizing() {
-    print_separator("2. Adaptive Grain Sizing");
-    std::cout << "\nOptimal work unit sizing based on operation characteristics:\n"
-              << "(Grain size = elements per thread for best performance)\n"
-              << std::endl;
-
-    std::vector<std::size_t> data_sizes = {1000, 10000, 100000, 1000000};
-    std::vector<std::string> operation_types = {"Memory-bound", "Computation-bound", "Mixed"};
-
-    std::cout << "📊 Adaptive grain sizes by workload type:" << std::endl;
-    std::cout << std::left << std::setw(12) << "Data Size" << std::setw(18) << "Memory-bound"
-              << std::setw(18) << "Computation-bound" << std::setw(12) << "Mixed" << std::endl;
-    std::cout << std::string(60, '-') << std::endl;
-
-    for (auto size : data_sizes) {
-        std::cout << std::setw(12) << size;
-        for (int op_type = 0; op_type < 3; ++op_type) {
-            auto grain = stats::arch::get_adaptive_grain_size(op_type, size);
-            std::cout << std::setw(18) << grain;
-        }
-        std::cout << std::endl;
-    }
-
+void demonstrate_parallel_thresholds() {
+    print_separator("2. Grain Size and Parallel Threshold");
     std::cout << "\n🔧 Configuration parameters:" << std::endl;
     std::cout << "   Base grain size: " << stats::arch::get_optimal_grain_size()
               << " elements [Default work unit size]" << std::endl;
     std::cout << "   Parallel threshold: "
               << stats::arch::get_min_elements_for_distribution_parallel()
               << " elements [Minimum size for parallel execution]" << std::endl;
-    std::cout << "\n   ℹ️ Memory-bound: Larger grains reduce cache misses" << std::endl;
-    std::cout << "   ℹ️ Computation-bound: Smaller grains improve load balancing" << std::endl;
-    std::cout << "   ℹ️ Mixed: Balanced approach for typical statistical operations" << std::endl;
 }
 
 void demonstrate_thread_optimization() {
@@ -168,19 +142,6 @@ void benchmark_parallel_operations() {
         std::cout << "  Transform operation: " << duration.count() << " μs" << std::endl;
     }
 
-    // Reduce benchmark
-    {
-        auto start = std::chrono::high_resolution_clock::now();
-
-        auto sum = stats::arch::safe_reduce(data.begin(), data.end(), 0.0);
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        std::cout << "  Reduce operation: " << duration.count() << " μs (result: " << std::fixed
-                  << std::setprecision(2) << sum << ")" << std::endl;
-    }
-
     // Count benchmark
     {
         auto start = std::chrono::high_resolution_clock::now();
@@ -193,41 +154,6 @@ void benchmark_parallel_operations() {
 
         std::cout << "  Count_if operation: " << duration.count() << " μs (result: " << count << ")"
                   << std::endl;
-    }
-}
-
-void demonstrate_cache_optimization() {
-    print_separator("Cache-Aware Optimization");
-
-    const auto& cpu_features = stats::arch::get_features();
-
-    if (cpu_features.l3_cache_size > 0) {
-        std::size_t cache_size_mb = cpu_features.l3_cache_size / (1024 * 1024);
-        std::size_t elements_in_cache = cpu_features.l3_cache_size / sizeof(double);
-
-        std::cout << "L3 Cache size: " << cache_size_mb << " MB" << std::endl;
-        std::cout << "Approximate double elements in cache: " << elements_in_cache << std::endl;
-
-        // Test different data sizes relative to cache
-        std::vector<std::size_t> test_sizes = {
-            elements_in_cache / 4,  // Fits easily in cache
-            elements_in_cache / 2,  // Half cache
-            elements_in_cache,      // Full cache
-            elements_in_cache * 2,  // Exceeds cache
-            elements_in_cache * 4   // Much larger than cache
-        };
-
-        std::cout << "\nCache-aware grain sizing:" << std::endl;
-        for (auto size : test_sizes) {
-            auto grain = stats::arch::get_adaptive_grain_size(0, size);  // Memory-bound
-            double cache_ratio = static_cast<double>(size) / static_cast<double>(elements_in_cache);
-
-            std::cout << "  " << std::setw(10) << size << " elements (" << std::fixed
-                      << std::setprecision(1) << cache_ratio << "x cache): grain = " << grain
-                      << std::endl;
-        }
-    } else {
-        std::cout << "Cache size information not available on this platform." << std::endl;
     }
 }
 
@@ -318,7 +244,7 @@ void demonstrate_parallel_batch_fit() {
         std::cout << "  Parallel fit: " << t_par << " us\n";
     }
 
-    std::cout << "\nparallelBatchFit() is available on all 19 distributions.\n"
+    std::cout << "\nparallelBatchFit() is available on all 27 distributions.\n"
               << "For batch PDF/LogPDF/CDF dispatch, see performance_dispatch_demo.\n";
 }
 
@@ -329,18 +255,15 @@ int main() {
 
     try {
         demonstrate_platform_detection();
-        demonstrate_adaptive_grain_sizing();
+        demonstrate_parallel_thresholds();
         demonstrate_thread_optimization();
         benchmark_parallel_operations();
-        demonstrate_cache_optimization();
         demonstrate_parallel_batch_fit();
 
         print_separator("Summary");
         std::cout << "✅ Platform detection working correctly" << std::endl;
-        std::cout << "✅ Adaptive grain sizing optimized for workload types" << std::endl;
         std::cout << "✅ Thread count optimization based on workload size" << std::endl;
         std::cout << "✅ Performance benchmarks completed successfully" << std::endl;
-        std::cout << "✅ Cache-aware optimizations functioning" << std::endl;
         std::cout << "✅ parallelBatchFit() demonstrated on Gaussian and Exponential" << std::endl;
         std::cout << "\nFor SIMD/parallel PDF batch dispatch, see performance_dispatch_demo.\n";
 

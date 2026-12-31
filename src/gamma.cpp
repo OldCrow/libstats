@@ -60,8 +60,6 @@ GammaDistribution::GammaDistribution(const GammaDistribution& other) : Distribut
     beta_ = other.beta_;
     // The cache starts invalid and is rebuilt on first read: copying other's validity flag
     // without its cached members made a copy compute with the default cache (#163).
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
 }
 
 GammaDistribution& GammaDistribution::operator=(const GammaDistribution& other) {
@@ -81,8 +79,6 @@ GammaDistribution::GammaDistribution(GammaDistribution&& other) noexcept
     alpha_ = other.alpha_;
     beta_ = other.beta_;
     // Cache starts invalid, as in the copy constructor (#163).
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
 }
 
 GammaDistribution& GammaDistribution::operator=(GammaDistribution&& other) noexcept {
@@ -97,7 +93,6 @@ GammaDistribution& GammaDistribution::operator=(GammaDistribution&& other) noexc
         // The cache is invalidated and rebuilt on the next read.
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -159,7 +154,6 @@ void GammaDistribution::setAlpha(double alpha) {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void GammaDistribution::setBeta(double beta) {
@@ -169,7 +163,6 @@ void GammaDistribution::setBeta(double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void GammaDistribution::setParameters(double alpha, double beta) {
@@ -182,7 +175,6 @@ void GammaDistribution::setParameters(double alpha, double beta) {
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 //==========================================================================
@@ -201,9 +193,6 @@ VoidResult GammaDistribution::trySetAlpha(double alpha) noexcept {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
 
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
-
     return VoidResult::ok({});
 }
 
@@ -219,9 +208,6 @@ VoidResult GammaDistribution::trySetBeta(double beta) noexcept {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
 
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
-
     return VoidResult::ok({});
 }
 
@@ -236,9 +222,6 @@ VoidResult GammaDistribution::trySetParameters(double alpha, double beta) noexce
     beta_ = beta;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters when parameters change
-    atomicParamsValid_.store(false, std::memory_order_release);
 
     return VoidResult::ok({});
 }
@@ -778,9 +761,6 @@ void GammaDistribution::reset() noexcept {
     beta_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Invalidate atomic parameters
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 std::string GammaDistribution::toString() const {
@@ -816,28 +796,6 @@ std::string GammaDistribution::toString() const {
 //==========================================================================
 
 // Moved from inline methods in header for better compilation speed
-
-double GammaDistribution::getAlphaAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicAlpha_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getAlpha();
-}
-
-double GammaDistribution::getBetaAtomic() const noexcept {
-    // Fast path: check if atomic parameters are valid
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        // Lock-free atomic access with proper memory ordering
-        return atomicBeta_.load(std::memory_order_acquire);
-    }
-
-    // Fallback: use traditional locked getter if atomic parameters are stale
-    return getBeta();
-}
 
 int GammaDistribution::getNumParameters() const noexcept {
     return 2;
@@ -878,11 +836,6 @@ GammaDistribution::GammaDistribution(double alpha, double beta, bool /*bypassVal
     // Cache will be updated on first use
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-
-    // Initialize atomic parameters to invalid state
-    atomicAlpha_.store(alpha, std::memory_order_release);
-    atomicBeta_.store(beta, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 bool GammaDistribution::isExponentialDistribution() const noexcept {
@@ -1396,7 +1349,6 @@ void GammaDistribution::fitMethodOfMoments(const std::vector<double>& values) {
     beta_ = beta_hat;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) {
@@ -1453,7 +1405,6 @@ void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) 
     beta_ = beta_est;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 //==============================================================================

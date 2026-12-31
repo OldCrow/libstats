@@ -158,12 +158,6 @@ class GumbelDistribution : public DistributionBase {
         return beta_;
     }
 
-    /** @brief Lock-free atomic getter for μ. */
-    [[nodiscard]] double getMuAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for β. */
-    [[nodiscard]] double getBetaAtomic() const noexcept;
-
     /**
      * @brief Set location parameter μ.
      * @throws std::invalid_argument if μ is not finite
@@ -404,11 +398,6 @@ class GumbelDistribution : public DistributionBase {
 
     /** @brief Scale parameter β ≥ DBL_MIN: 1/β is cached. */
     double beta_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free parameter access. */
-    mutable std::atomic<double> atomicMu_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicBeta_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 21. PERFORMANCE CACHE

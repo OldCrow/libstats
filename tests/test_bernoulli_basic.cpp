@@ -66,7 +66,6 @@ int main() {
         BasicTestFormatter::printTestStart(2, "Parameter Getters and Setters");
         auto b = BernoulliDistribution::create(0.3).unwrap();
         BasicTestFormatter::printProperty("getP()", b.getP());
-        BasicTestFormatter::printProperty("getPAtomic()", b.getPAtomic());
 
         b.setP(0.7);
         BasicTestFormatter::printProperty("After setP(0.7)", b.getP());

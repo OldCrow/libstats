@@ -63,8 +63,6 @@ int main() {
         auto l = LogisticDistribution::create(1.0, 2.0).unwrap();
         BasicTestFormatter::printProperty("getMu()", l.getMu());
         BasicTestFormatter::printProperty("getS()", l.getS());
-        BasicTestFormatter::printProperty("getMuAtomic()", l.getMuAtomic());
-        BasicTestFormatter::printProperty("getSAtomic()", l.getSAtomic());
 
         l.setMu(-1.0);
         BasicTestFormatter::printProperty("After setMu(-1)", l.getMu());

@@ -74,8 +74,6 @@ class ThreadPoolTest {
         testBasicThreadPoolFunctionality();
         testParallelForIntegration();
         testParallelTransformSIMD();
-        testParallelReduceIntegration();
-        testParallelStatOperation();
         testOptimalThreadCountCalculation();
         testPerformanceScaling();
         testDocumentationExamples();
@@ -438,125 +436,8 @@ class ThreadPoolTest {
         std::cout << "  ✓ SIMD-aware parallel transform working correctly" << std::endl;
     }
 
-    void testParallelReduceIntegration() {
-        std::cout << "\n=== Test 9: Parallel Reduce Integration ===" << std::endl;
-
-        const std::size_t size = LARGE_SIZE;
-        std::vector<double> data(size);
-        std::iota(data.begin(), data.end(), 1.0);
-
-        auto start = std::chrono::high_resolution_clock::now();
-
-        // Test parallel reduce with Level 0-2 integration
-        double sum = ParallelUtils::parallelReduce(
-            0, size, 0.0, [&](std::size_t i) { return data[i]; },
-            [](double a, double b) { return a + b; });
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        // Verify result
-        double expected = static_cast<double>(size) * (size + 1) / 2.0;
-        bool correct = std::abs(sum - expected) < 1e-6;
-
-        std::cout << "  Processed " << size << " elements in " << duration.count() << " μs"
-                  << std::endl;
-        std::cout << "  Sum: " << sum << " (expected: " << expected << ")" << std::endl;
-        std::cout << "  Results correct: " << (correct ? "Yes" : "No") << std::endl;
-
-        EXPECT_TRUE(correct);
-
-        // Test with different operation (product of first N natural numbers)
-        const std::size_t smallSize = 10;
-        double product = ParallelUtils::parallelReduce(
-            0, smallSize, 1.0, [](std::size_t i) { return static_cast<double>(i + 1); },
-            [](double a, double b) { return a * b; });
-
-        double expectedProduct = 1.0;
-        for (std::size_t i = 1; i <= smallSize; ++i) {
-            expectedProduct *= static_cast<double>(i);
-        }
-
-        correct = std::abs(product - expectedProduct) < 1e-6;
-        std::cout << "  Product test: " << product << " (expected: " << expectedProduct << ")"
-                  << std::endl;
-
-        EXPECT_TRUE(correct);
-        std::cout << "  ✓ Parallel reduce integration working correctly" << std::endl;
-    }
-
-    void testParallelStatOperation() {
-        std::cout << "\n=== Test 10: Parallel Statistical Operation ===" << std::endl;
-
-        const std::size_t size = LARGE_SIZE;
-        std::vector<double> data(size);
-
-        // Initialize with normal distribution
-        std::random_device rd;
-        std::mt19937 gen(rd());
-        std::normal_distribution<double> dis(0.0, 1.0);
-
-        for (std::size_t i = 0; i < size; ++i) {
-            data[i] = dis(gen);
-        }
-
-        auto start = std::chrono::high_resolution_clock::now();
-
-        // Test the new corrected parallel mean calculation
-        double parallelMean = ParallelUtils::parallelMean(std::span<const double>(data));
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        // Calculate sequential mean for comparison
-        double sequentialMean =
-            std::accumulate(data.begin(), data.end(), 0.0) / static_cast<double>(data.size());
-
-        // Verify the parallel mean is close to sequential mean
-        bool correct = std::abs(parallelMean - sequentialMean) < TOLERANCE;
-
-        // Also test that both are reasonable for normal distribution (close to 0)
-        bool reasonable = std::abs(parallelMean) < 0.2 && std::abs(sequentialMean) < 0.2;
-
-        std::cout << "  Processed " << size << " elements in " << duration.count() << " μs"
-                  << std::endl;
-        std::cout << "  Parallel mean: " << parallelMean << std::endl;
-        std::cout << "  Sequential mean: " << sequentialMean << std::endl;
-        std::cout << "  Mean difference: " << std::abs(parallelMean - sequentialMean) << std::endl;
-        std::cout << "  Results match: " << (correct ? "Yes" : "No") << std::endl;
-        std::cout << "  Results reasonable: " << (reasonable ? "Yes" : "No") << std::endl;
-
-        EXPECT_TRUE(correct);
-
-        // Test parallel sum as well
-        double parallelSum = ParallelUtils::parallelSum(std::span<const double>(data));
-        double sequentialSum = std::accumulate(data.begin(), data.end(), 0.0);
-        bool sumCorrect = std::abs(parallelSum - sequentialSum) < 1e-6;
-
-        std::cout << "  Parallel sum test: " << (sumCorrect ? "Passed" : "Failed") << std::endl;
-        EXPECT_TRUE(sumCorrect);
-
-        // Test parallel variance
-        double parallelVar = ParallelUtils::parallelVariance(std::span<const double>(data));
-
-        // Calculate sequential variance
-        double sumSquaredDiffs = 0.0;
-        for (double val : data) {
-            double diff = val - sequentialMean;
-            sumSquaredDiffs += diff * diff;
-        }
-        double sequentialVar = sumSquaredDiffs / static_cast<double>(data.size());
-
-        bool varCorrect = std::abs(parallelVar - sequentialVar) < 1e-6;
-        std::cout << "  Parallel variance test: " << (varCorrect ? "Passed" : "Failed")
-                  << std::endl;
-        EXPECT_TRUE(varCorrect);
-
-        std::cout << "  ✓ Parallel statistical operations working correctly" << std::endl;
-    }
-
     void testOptimalThreadCountCalculation() {
-        std::cout << "\n=== Test 11: Optimal Thread Count Calculation ===" << std::endl;
+        std::cout << "\n=== Test 9: Optimal Thread Count Calculation ===" << std::endl;
 
         auto optimalThreads = ThreadPool::getOptimalThreadCount();
         const auto& features = arch::get_features();
@@ -582,8 +463,24 @@ class ThreadPoolTest {
         std::cout << "  ✓ Optimal thread count calculation working correctly" << std::endl;
     }
 
+    /// The data here are integers whose sum is exact in double, so the order the slices finish in
+    /// does not change the result.
+    static double slicedSum(const std::vector<double>& data) {
+        std::mutex mutex;
+        double total = 0.0;
+        ParallelUtils::parallelForSlices(data.size(), 1024,
+                                         [&](std::size_t start, std::size_t len) {
+                                             double local = 0.0;
+                                             for (std::size_t i = start; i < start + len; ++i)
+                                                 local += data[i];
+                                             const std::lock_guard<std::mutex> lock(mutex);
+                                             total += local;
+                                         });
+        return total;
+    }
+
     void testPerformanceScaling() {
-        std::cout << "\n=== Test 12: Performance Scaling ===" << std::endl;
+        std::cout << "\n=== Test 10: Performance Scaling ===" << std::endl;
 
         const std::size_t size = LARGE_SIZE * 10;
         std::vector<double> data(size);
@@ -603,9 +500,7 @@ class ThreadPoolTest {
 
         start = std::chrono::high_resolution_clock::now();
 
-        double parallelSum = ParallelUtils::parallelReduce(
-            0, size, 0.0, [&](std::size_t i) { return data[i]; },
-            [](double a, double b) { return a + b; });
+        double parallelSum = slicedSum(data);
 
         auto parallel_end = std::chrono::high_resolution_clock::now();
         auto parallel_duration =
@@ -649,9 +544,7 @@ class ThreadPoolTest {
 
         start = std::chrono::high_resolution_clock::now();
 
-        double parallelLargeSum = ParallelUtils::parallelReduce(
-            0, largeSize, 0.0, [&](std::size_t i) { return largeData[i]; },
-            [](double a, double b) { return a + b; });
+        double parallelLargeSum = slicedSum(largeData);
 
         parallel_end = std::chrono::high_resolution_clock::now();
         parallel_duration =
@@ -689,7 +582,7 @@ class ThreadPoolTest {
     }
 
     void testDocumentationExamples() {
-        std::cout << "\n=== Test 13: Documentation Examples ===" << std::endl;
+        std::cout << "\n=== Test 11: Documentation Examples ===" << std::endl;
 
         // Test the examples from the documentation
 
@@ -740,25 +633,6 @@ class ThreadPoolTest {
                       << std::endl;
         }
 
-        // Example 3: Parallel statistical computation
-        {
-            std::vector<double> data(1000);
-            std::iota(data.begin(), data.end(), 1.0);
-
-            // Parallel mean calculation
-            double sum = ParallelUtils::parallelReduce(
-                0, data.size(), 0.0, [&](std::size_t i) { return data[i]; },
-                [](double a, double b) { return a + b; });
-            double mean = sum / static_cast<double>(data.size());
-
-            double expected = (1.0 + 1000.0) / 2.0;
-            [[maybe_unused]] bool correct = std::abs(mean - expected) < TOLERANCE;
-
-            EXPECT_TRUE(correct);
-            std::cout << "  Example 3 parallel mean: " << mean << " (expected: " << expected << ")"
-                      << std::endl;
-        }
-
         std::cout << "  ✓ Documentation examples working correctly" << std::endl;
     }
 };
@@ -794,14 +668,6 @@ TEST(ThreadPoolIntegration, ParallelFor) {
 TEST(ThreadPoolIntegration, ParallelTransformSIMD) {
     ThreadPoolTest t;
     t.testParallelTransformSIMD();
-}
-TEST(ThreadPoolIntegration, ParallelReduce) {
-    ThreadPoolTest t;
-    t.testParallelReduceIntegration();
-}
-TEST(ThreadPoolIntegration, ParallelStatOperation) {
-    ThreadPoolTest t;
-    t.testParallelStatOperation();
 }
 TEST(ThreadPoolIntegration, OptimalThreadCount) {
     ThreadPoolTest t;

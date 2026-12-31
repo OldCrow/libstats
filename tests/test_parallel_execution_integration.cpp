@@ -39,13 +39,6 @@ TEST(ParallelExecutionIntegration, BasicAlgorithms) {
     EXPECT_EQ(output[999], 2000.0);
     std::cout << "  - safe_transform: PASSED" << std::endl;
 
-    // safe_reduce
-    std::vector<double> values(100);
-    std::fill(values.begin(), values.end(), 1.0);
-    double sum = stats::arch::safe_reduce(values.begin(), values.end(), 0.0);
-    EXPECT_EQ(sum, 100.0);
-    std::cout << "  - safe_reduce: PASSED" << std::endl;
-
     // safe_for_each
     std::vector<int> counters(10, 0);
     stats::arch::safe_for_each(counters.begin(), counters.end(), [](int& x) { x = 1; });

@@ -78,8 +78,6 @@ ParetoDistribution::ParetoDistribution(const ParetoDistribution& other) : Distri
     invAlpha_ = other.invAlpha_;
     mean_ = other.mean_;
     variance_ = other.variance_;
-    atomicScale_.store(scale_, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
 }
 
 ParetoDistribution& ParetoDistribution::operator=(const ParetoDistribution& other) {
@@ -99,8 +97,6 @@ ParetoDistribution& ParetoDistribution::operator=(const ParetoDistribution& othe
         variance_ = other.variance_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicScale_.store(scale_, std::memory_order_release);
-        atomicAlpha_.store(alpha_, std::memory_order_release);
     }
     return *this;
 }
@@ -121,8 +117,6 @@ ParetoDistribution::ParetoDistribution(ParetoDistribution&& other) noexcept
     other.alpha_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicScale_.store(scale_, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
 }
 
 ParetoDistribution& ParetoDistribution::operator=(ParetoDistribution&& other) noexcept {
@@ -149,8 +143,6 @@ ParetoDistribution& ParetoDistribution::operator=(ParetoDistribution&& other) no
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicScale_.store(scale_, std::memory_order_release);
-        atomicAlpha_.store(alpha_, std::memory_order_release);
     }
     return *this;
 }
@@ -179,7 +171,6 @@ void ParetoDistribution::setScale(double scale) {
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -189,7 +180,6 @@ void ParetoDistribution::setAlpha(double alpha) {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -200,7 +190,6 @@ void ParetoDistribution::setParameters(double scale, double alpha) {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -248,7 +237,6 @@ VoidResult ParetoDistribution::trySetScale(double scale) noexcept {
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -261,7 +249,6 @@ VoidResult ParetoDistribution::trySetAlpha(double alpha) noexcept {
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -275,7 +262,6 @@ VoidResult ParetoDistribution::trySetParameters(double scale, double alpha) noex
     alpha_ = alpha;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -431,7 +417,6 @@ void ParetoDistribution::reset() noexcept {
     alpha_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -446,20 +431,6 @@ std::string ParetoDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double ParetoDistribution::getScaleAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicScale_.load(std::memory_order_acquire);
-    }
-    return getScale();
-}
-
-double ParetoDistribution::getAlphaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicAlpha_.load(std::memory_order_acquire);
-    }
-    return getAlpha();
-}
 
 double ParetoDistribution::getMode() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
@@ -766,9 +737,6 @@ void ParetoDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicScale_.store(scale_, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

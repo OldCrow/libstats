@@ -82,7 +82,7 @@
  *       [](double x) { return x * x; });
  *
  * 3. AVAILABLE PARALLEL ALGORITHMS:
- *    - safe_fill, safe_transform, safe_reduce, safe_for_each
+ *    - safe_fill, safe_transform, safe_for_each
  *    - safe_sort, safe_partial_sort, safe_find, safe_find_if
  *    - safe_count, safe_count_if, safe_inclusive_scan, safe_exclusive_scan
  *
