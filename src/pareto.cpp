@@ -209,6 +209,8 @@ double ParetoDistribution::getVariance() const {
 double ParetoDistribution::getSkewness() const {
     double alpha;
     withCacheSnapshot([&] { alpha = alpha_; });
+    if (alpha <= detail::TWO)
+        return std::numeric_limits<double>::quiet_NaN();  // the variance is infinite
     if (alpha <= detail::THREE)
         return std::numeric_limits<double>::infinity();
     return detail::TWO * (detail::ONE + alpha) / (alpha - detail::THREE) *
@@ -218,12 +220,15 @@ double ParetoDistribution::getSkewness() const {
 double ParetoDistribution::getKurtosis() const {
     double alpha;
     withCacheSnapshot([&] { alpha = alpha_; });
+    if (alpha <= detail::TWO)
+        return std::numeric_limits<double>::quiet_NaN();  // the variance is infinite
     if (alpha <= detail::FOUR)
         return std::numeric_limits<double>::infinity();
-    const double a2 = alpha * alpha;
-    const double a3 = a2 * alpha;
-    return detail::SIX * (a3 + a2 - detail::SIX * alpha - detail::TWO) /
-           (alpha * (alpha - detail::THREE) * (alpha - detail::FOUR));
+    // 6(α³ + α² − 6α − 2) / (α(α−3)(α−4)), without the cube, which overflows from α near 1e103.
+    return detail::SIX *
+           ((alpha + detail::ONE - (detail::SIX + detail::TWO / alpha) / alpha) /
+            (alpha - detail::THREE)) *
+           (alpha / (alpha - detail::FOUR));
 }
 
 //==============================================================================

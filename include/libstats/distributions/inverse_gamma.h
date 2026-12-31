@@ -41,10 +41,12 @@ namespace stats {
  * - CDF:  F(x) = Q(alpha, beta/x)   (regularized UPPER incomplete gamma)
  * - Parameters: alpha > 0 (shape), beta > 0 (scale)
  * - Support: x in (0, infinity)
- * - Mean:     beta/(alpha-1)                        for alpha > 1, else NaN
- * - Variance: beta^2 / ((alpha-1)^2 (alpha-2))      for alpha > 2, else NaN
- * - Skewness: 4 sqrt(alpha-2)/(alpha-3)             for alpha > 3, else NaN
- * - Excess kurtosis: (30 alpha - 66)/((alpha-3)(alpha-4)) for alpha > 4, else NaN
+ * - Mean:     beta/(alpha-1)                        for alpha > 1, else +infinity
+ * - Variance: beta^2 / ((alpha-1)^2 (alpha-2))      for alpha > 2, else +infinity
+ * - Skewness: 4 sqrt(alpha-2)/(alpha-3)             for alpha > 3; +infinity for alpha > 2; else
+ * NaN
+ * - Excess kurtosis: (30 alpha - 66)/((alpha-3)(alpha-4)) for alpha > 4; +infinity for alpha > 2;
+ * else NaN
  * - Mode:     beta/(alpha+1)
  * - Median:   no closed form -- getMedian() returns getQuantile(0.5)
  * - Entropy:  alpha + ln(beta) + lnGamma(alpha) - (1+alpha) psi(alpha)
@@ -239,16 +241,17 @@ class InverseGammaDistribution : public DistributionBase {
      */
     void setParameters(double alpha, double beta);
 
-    /** @brief Mean = beta/(alpha-1) for alpha > 1; NaN otherwise (undefined). */
+    /** @brief Mean = beta/(alpha-1) for alpha > 1; +infinity otherwise. */
     [[nodiscard]] double getMean() const override;
 
-    /** @brief Variance for alpha > 2; NaN otherwise (undefined). */
+    /** @brief Variance for alpha > 2; +infinity otherwise. */
     [[nodiscard]] double getVariance() const override;
 
-    /** @brief Skewness = 4 sqrt(alpha-2)/(alpha-3) for alpha > 3; NaN otherwise. */
+    /** @brief Skewness = 4 sqrt(alpha-2)/(alpha-3) for alpha > 3; +infinity for 2 < alpha <= 3;
+     *         NaN otherwise. */
     [[nodiscard]] double getSkewness() const override;
 
-    /** @brief Excess kurtosis for alpha > 4; NaN otherwise (undefined). */
+    /** @brief Excess kurtosis for alpha > 4; +infinity for 2 < alpha <= 4; NaN otherwise. */
     [[nodiscard]] double getKurtosis() const override;
 
     /** @brief Number of parameters (always 2). */

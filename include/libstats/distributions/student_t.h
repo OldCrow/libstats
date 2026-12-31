@@ -158,10 +158,10 @@ class StudentTDistribution : public DistributionBase {
     /** @brief Variance = ν/(ν−2) for ν > 2; +∞ for 1 < ν ≤ 2; NaN for ν ≤ 1. */
     [[nodiscard]] double getVariance() const override;
 
-    /** @brief Skewness = 0 for ν > 3; NaN otherwise. */
+    /** @brief Skewness = 0 for ν > 3; NaN otherwise (both tails diverge). */
     [[nodiscard]] double getSkewness() const override;
 
-    /** @brief Excess kurtosis = 6/(ν−4) for ν > 4; NaN otherwise. */
+    /** @brief Excess kurtosis = 6/(ν−4) for ν > 4; +∞ for 2 < ν ≤ 4; NaN for ν ≤ 2. */
     [[nodiscard]] double getKurtosis() const override;
 
     /** @brief Number of parameters (always 1). */
@@ -426,7 +426,7 @@ class StudentTDistribution : public DistributionBase {
     /** @brief Cached variance: ν/(ν−2) for ν>2, else ∞ or NaN */
     mutable double variance_{std::numeric_limits<double>::quiet_NaN()};
 
-    /** @brief Cached excess kurtosis: 6/(ν−4) for ν>4 */
+    /** @brief Cached excess kurtosis: 6/(ν−4) for ν>4, else ∞ or NaN */
     mutable double kurtosis_{std::numeric_limits<double>::quiet_NaN()};
 
     //==========================================================================

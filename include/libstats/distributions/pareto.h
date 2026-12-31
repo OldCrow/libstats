@@ -154,12 +154,12 @@ class ParetoDistribution : public DistributionBase {
     [[nodiscard]] double getVariance() const override;
 
     /**
-     * @brief Skewness = 2(1+α)/(α−3)·√((α−2)/α) for α > 3; returns +∞ otherwise.
+     * @brief Skewness = 2(1+α)/(α−3)·√((α−2)/α) for α > 3; +∞ for 2 < α ≤ 3; NaN for α ≤ 2.
      */
     [[nodiscard]] double getSkewness() const override;
 
     /**
-     * @brief Excess kurtosis for α > 4; returns +∞ otherwise.
+     * @brief Excess kurtosis for α > 4; +∞ for 2 < α ≤ 4; NaN for α ≤ 2.
      */
     [[nodiscard]] double getKurtosis() const override;
 

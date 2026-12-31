@@ -260,6 +260,9 @@ class NegativeBinomialDistribution : public DistributionBase {
     /** @brief Mode = floor((r−1)(1−p)/p) for r > 1; 0 otherwise. */
     [[nodiscard]] double getMode() const;
 
+    /** @brief Median = getQuantile(0.5): the smallest k with CDF(k) ≥ ½. */
+    [[nodiscard]] double getMedian() const override { return getQuantile(detail::HALF); }
+
     /** @brief Entropy (nats) — Sterling approximation for large r. */
     [[nodiscard]] double getEntropy() const override;
 
