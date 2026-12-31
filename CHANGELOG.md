@@ -37,6 +37,12 @@ and only its special-function calls were re-pointed at corvus.
   calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
+- A moment that diverges is `+inf`; `NaN` means it has no value, as skewness and
+  kurtosis have none where the variance is infinite (#220).
+  `InverseGammaDistribution` and `FDistribution` returned `NaN` for every
+  divergent moment, `StudentTDistribution` for the kurtosis at `2 < nu <= 4`,
+  and `ParetoDistribution` `+inf` for all of them. Code that tested these with
+  `std::isnan` must test `std::isfinite`; see `MIGRATION_GUIDE.md`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
@@ -127,6 +133,12 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- `BinomialDistribution::getMedian` and `NegativeBinomialDistribution::getMedian`
+  return the median; they inherited a `NaN` (#220).
+- `FDistribution`'s variance, skewness and kurtosis and
+  `InverseGammaDistribution`'s variance no longer overflow in an intermediate
+  product: F(5, 1e160) returned `NaN` for a variance of 0.4. Nor does
+  `ParetoDistribution`'s kurtosis, `NaN` from `alpha` near 1e103.
 - Poisson batch CDF floored its count like the scalar path only in the
   scalar strategy; the corvus block path rounded it (DH3 P1).
 - Batch kernels no longer allocate a temporary on every call. Beta, Cauchy,

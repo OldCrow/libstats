@@ -535,6 +535,25 @@ deprecated.
 - `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
   other `safe_*` wrappers.
 
+### Infinite moments are infinite
+
+`getMean`, `getVariance`, `getSkewness` and `getKurtosis` return `+inf` where
+the moment diverges and `NaN` only where it has no value. Skewness and kurtosis
+have none where the variance is infinite. These returned `NaN` before:
+
+| Class | Now `+inf` |
+|---|---|
+| `InverseGammaDistribution` | mean at `alpha <= 1`, variance at `<= 2`, skewness at `2 < alpha <= 3`, kurtosis at `2 < alpha <= 4` |
+| `FDistribution` | mean at `d2 <= 2`, variance at `<= 4`, skewness at `4 < d2 <= 6`, kurtosis at `4 < d2 <= 8` |
+| `StudentTDistribution` | kurtosis at `2 < nu <= 4` |
+
+`ParetoDistribution`'s skewness and kurtosis at `alpha <= 2` change the other way,
+from `+inf` to `NaN`.
+
+Replace a `std::isnan` test on these with `!std::isfinite`. `NaN` remains for
+every Cauchy moment and for Student-t's mean and
+variance at `nu <= 1`, kurtosis at `nu <= 2`, and skewness at `nu <= 3`.
+
 ### Windows builds are portable by default
 
 `LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the

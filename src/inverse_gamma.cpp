@@ -318,7 +318,7 @@ double InverseGammaDistribution::getMean() const {
         b = beta_;
     });
     if (a <= detail::ONE)
-        return kNaN;  // undefined
+        return kInf;
     return b / (a - detail::ONE);
 }
 
@@ -329,25 +329,30 @@ double InverseGammaDistribution::getVariance() const {
         b = beta_;
     });
     if (a <= detail::TWO)
-        return kNaN;  // undefined
-    const double am1 = a - detail::ONE;
-    return (b * b) / (am1 * am1 * (a - detail::TWO));
+        return kInf;
+    // No square of β or α: either can overflow where the variance is finite.
+    const double mean = b / (a - detail::ONE);
+    return mean / (a - detail::TWO) * mean;
 }
 
 double InverseGammaDistribution::getSkewness() const {
     double a;
     withCacheSnapshot([&] { a = alpha_; });
+    if (a <= detail::TWO)
+        return kNaN;  // the variance is infinite
     if (a <= 3.0)
-        return kNaN;  // undefined
+        return kInf;
     return 4.0 * std::sqrt(a - detail::TWO) / (a - 3.0);
 }
 
 double InverseGammaDistribution::getKurtosis() const {
     double a;
     withCacheSnapshot([&] { a = alpha_; });
+    if (a <= detail::TWO)
+        return kNaN;  // the variance is infinite
     if (a <= 4.0)
-        return kNaN;  // undefined
-    return (30.0 * a - 66.0) / ((a - 3.0) * (a - 4.0));
+        return kInf;
+    return (30.0 * a - 66.0) / (a - 3.0) / (a - 4.0);
 }
 
 double InverseGammaDistribution::getMode() const {

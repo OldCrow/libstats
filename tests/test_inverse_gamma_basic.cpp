@@ -93,12 +93,12 @@ int main() {
         auto bad_result = ig.trySetAlpha(-1.0);
         cout << "trySetAlpha(-1) error (expected): " << bad_result.message() << endl;
 
-        // Undefined moments must be NaN, not a silently wrong number.
+        // Moments that diverge must be +infinity.
         auto ig_flat = stats::InverseGammaDistribution::create(1.0, 1.0).unwrap();
-        cout << "InvGamma(1,1) mean is NaN (alpha <= 1): "
-             << (std::isnan(ig_flat.getMean()) ? "YES" : "NO") << endl;
-        if (!std::isnan(ig_flat.getMean()))
-            throw std::runtime_error("Undefined mean must return NaN");
+        cout << "InvGamma(1,1) mean is infinite (alpha <= 1): "
+             << (std::isinf(ig_flat.getMean()) ? "YES" : "NO") << endl;
+        if (!std::isinf(ig_flat.getMean()))
+            throw std::runtime_error("Infinite mean must return +infinity");
 
         BasicTestFormatter::printTestSuccess("All setter/getter tests passed");
         BasicTestFormatter::printNewline();

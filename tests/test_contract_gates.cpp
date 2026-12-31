@@ -3327,3 +3327,91 @@ TEST(ContractGates, Issue314_StudentTTailNearTheBody) {
         expectAllStrategies(d, r.t, r.cdf, kTol, kCdfBatch, "Student-t cdf");
     }
 }
+
+//==============================================================================
+// #220: a moment that diverges is +inf; NaN means it has no value, as skewness and kurtosis have
+// none where the variance is infinite. Unfixed, InverseGamma and F returned NaN for all four,
+// Student-t for the kurtosis up to 4, and Pareto +inf for all four.
+//==============================================================================
+
+namespace {
+constexpr double kInf = std::numeric_limits<double>::infinity();
+
+void expectMoments(const DistributionInterface& d, double mean, double variance, double skewness,
+                   double kurtosis) {
+    const auto same = [](double got, double want) {
+        return std::isnan(want)   ? std::isnan(got)
+               : std::isinf(want) ? got == want
+                                  : std::abs(got - want) <= 1e-14 * std::abs(want);
+    };
+    EXPECT_PRED2(same, d.getMean(), mean) << d.toString();
+    EXPECT_PRED2(same, d.getVariance(), variance) << d.toString();
+    EXPECT_PRED2(same, d.getSkewness(), skewness) << d.toString();
+    EXPECT_PRED2(same, d.getKurtosis(), kurtosis) << d.toString();
+}
+}  // namespace
+
+TEST(ContractGates, Issue220_InfiniteMomentsAreInfinite) {
+    // On and either side of every order at which a moment starts to exist.
+    expectMoments(InverseGammaDistribution(0.5, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(1.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(2.0, 3.0), 3.0, kInf, kNaN, kNaN);
+    expectMoments(InverseGammaDistribution(3.0, 2.0), 1.0, 1.0, kInf, kInf);
+    expectMoments(InverseGammaDistribution(4.0, 3.0), 1.0, 0.5, 4.0 * std::sqrt(2.0), kInf);
+    expectMoments(InverseGammaDistribution(6.0, 5.0), 1.0, 0.25, 8.0 / 3.0, 19.0);
+
+    expectMoments(FDistribution(5.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 2.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 4.0), 2.0, kInf, kNaN, kNaN);
+    expectMoments(FDistribution(5.0, 6.0), 1.5, 4.05, kInf, kInf);
+    expectMoments(FDistribution(5.0, 8.0), 4.0 / 3.0, 88.0 / 45.0, 8.0 * std::sqrt(32.0 / 55.0),
+                  kInf);
+    expectMoments(FDistribution(5.0, 10.0), 1.25, 65.0 / 48.0, 4.5 * std::sqrt(48.0 / 65.0),
+                  12.0 * (28.0 / 8.0 + 384.0 / 520.0));
+
+    expectMoments(ParetoDistribution(1.0, 1.0), kInf, kInf, kNaN, kNaN);
+    expectMoments(ParetoDistribution(1.0, 2.0), 2.0, kInf, kNaN, kNaN);
+    expectMoments(ParetoDistribution(1.0, 3.0), 1.5, 0.75, kInf, kInf);
+    expectMoments(ParetoDistribution(1.0, 4.0), 4.0 / 3.0, 2.0 / 9.0, 10.0 * std::sqrt(0.5), kInf);
+    expectMoments(ParetoDistribution(1.0, 5.0), 1.25, 5.0 / 48.0, 6.0 * std::sqrt(0.6), 70.8);
+
+    // Student-t: the mean and the third moment diverge in both tails, so they have no value.
+    expectMoments(StudentTDistribution(1.0), kNaN, kNaN, kNaN, kNaN);
+    expectMoments(StudentTDistribution(1.5), 0.0, kInf, kNaN, kNaN);
+    expectMoments(StudentTDistribution(2.0), 0.0, kInf, kNaN, kNaN);
+    expectMoments(StudentTDistribution(3.0), 0.0, 3.0, kNaN, kInf);
+    expectMoments(StudentTDistribution(4.0), 0.0, 2.0, 0.0, kInf);
+    expectMoments(StudentTDistribution(5.0), 0.0, 5.0 / 3.0, 0.0, 6.0);
+
+    StudentTDistribution t(5.0);
+    t.setNu(4.0);
+    EXPECT_EQ(t.getKurtosis(), kInf);
+}
+
+// A finite moment must not read as infinite or NaN because a product in its formula overflows.
+// Unfixed: +inf for InverseGamma's variance, NaN for F's and for Pareto's kurtosis.
+TEST(ContractGates, Issue220_FiniteMomentsDoNotOverflow) {
+    expectMoments(InverseGammaDistribution(1e10, 1e160), 1.0000000001e150,
+                  1.0000000004000000001e290, 4.0000000008000000002e-5, 3.0000000014400000006e-9);
+    EXPECT_GT(InverseGammaDistribution(1e200, 1.0).getKurtosis(), 0.0);
+    expectMoments(FDistribution(5.0, 1e160), 1.0, 0.4, std::sqrt(1.6), 2.4);
+    expectMoments(FDistribution(1e160, 1e160), 1.0, 4e-160, 3.0 * std::sqrt(4e-160), 6.6e-159);
+    EXPECT_DOUBLE_EQ(ParetoDistribution(1.0, 1e150).getKurtosis(), 6.0);
+}
+
+// #220: Binomial and NegativeBinomial inherited the interface's NaN median.
+TEST(ContractGates, Issue220_CountMediansAreTheQuantileAtHalf) {
+    EXPECT_EQ(BinomialDistribution(10, 0.3).getMedian(), 3.0);
+    EXPECT_EQ(BinomialDistribution(1, 0.75).getMedian(), 1.0);
+    EXPECT_EQ(BinomialDistribution(100, 0.5).getMedian(), 50.0);
+    EXPECT_EQ(NegativeBinomialDistribution(1.0, 0.5).getMedian(), 0.0);
+    EXPECT_EQ(NegativeBinomialDistribution(3.0, 0.4).getMedian(), 4.0);
+    for (const int n : {1, 7, 40}) {
+        for (const double p : {0.1, 0.5, 0.93}) {
+            const BinomialDistribution b(n, p);
+            EXPECT_EQ(b.getMedian(), b.getQuantile(0.5)) << n << " " << p;
+            const NegativeBinomialDistribution nb(n, p);
+            EXPECT_EQ(nb.getMedian(), nb.getQuantile(0.5)) << n << " " << p;
+        }
+    }
+}

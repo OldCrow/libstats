@@ -209,7 +209,7 @@ double FDistribution::getMean() const {
     double d2;
     withCacheSnapshot([&] { d2 = d2_; });
     if (d2 <= detail::TWO)
-        return kNaN;  // undefined
+        return kInf;
     return d2 / (d2 - detail::TWO);
 }
 
@@ -220,10 +220,11 @@ double FDistribution::getVariance() const {
         d2 = d2_;
     });
     if (d2 <= 4.0)
-        return kNaN;  // undefined
-    const double num = detail::TWO * d2 * d2 * (d1 + d2 - detail::TWO);
-    const double den = d1 * (d2 - detail::TWO) * (d2 - detail::TWO) * (d2 - 4.0);
-    return num / den;
+        return kInf;
+    // Ratios, not products, here and below: the products overflow from degrees of freedom near
+    // 1e77, where every moment is finite.
+    const double mean = d2 / (d2 - detail::TWO);
+    return detail::TWO * mean * mean * ((d1 + d2 - detail::TWO) / (d2 - 4.0)) / d1;
 }
 
 double FDistribution::getSkewness() const {
@@ -232,11 +233,12 @@ double FDistribution::getSkewness() const {
         d1 = d1_;
         d2 = d2_;
     });
+    if (d2 <= 4.0)
+        return kNaN;  // the variance is infinite
     if (d2 <= 6.0)
-        return kNaN;  // undefined
-    const double num = (detail::TWO * d1 + d2 - detail::TWO) * std::sqrt(8.0 * (d2 - 4.0));
-    const double den = (d2 - 6.0) * std::sqrt(d1) * std::sqrt(d1 + d2 - detail::TWO);
-    return num / den;
+        return kInf;
+    return (detail::TWO * d1 + d2 - detail::TWO) / (d2 - 6.0) *
+           std::sqrt(8.0 * ((d2 - 4.0) / (d1 + d2 - detail::TWO)) / d1);
 }
 
 double FDistribution::getKurtosis() const {
@@ -245,12 +247,14 @@ double FDistribution::getKurtosis() const {
         d1 = d1_;
         d2 = d2_;
     });
+    if (d2 <= 4.0)
+        return kNaN;  // the variance is infinite
     if (d2 <= 8.0)
-        return kNaN;  // undefined
-    const double num = 12.0 * (d1 * (5.0 * d2 - 22.0) * (d1 + d2 - detail::TWO) +
-                               (d2 - 4.0) * (d2 - detail::TWO) * (d2 - detail::TWO));
-    const double den = d1 * (d2 - 6.0) * (d2 - 8.0) * (d1 + d2 - detail::TWO);
-    return num / den;
+        return kInf;
+    const double tail = (5.0 * d2 - 22.0) / (d2 - 6.0) / (d2 - 8.0);
+    const double body = (d2 - 4.0) / (d2 - 6.0) * ((d2 - detail::TWO) / (d2 - 8.0)) *
+                        ((d2 - detail::TWO) / (d1 + d2 - detail::TWO)) / d1;
+    return 12.0 * (tail + body);
 }
 
 double FDistribution::getMode() const {

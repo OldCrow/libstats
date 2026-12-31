@@ -856,6 +856,8 @@ void StudentTDistribution::updateCacheUnsafe() const noexcept {
 
     if (nu_ > 4.0) {
         kurtosis_ = 6.0 / (nu_ - 4.0);
+    } else if (nu_ > detail::TWO) {
+        kurtosis_ = std::numeric_limits<double>::infinity();
     } else {
         kurtosis_ = std::numeric_limits<double>::quiet_NaN();
     }

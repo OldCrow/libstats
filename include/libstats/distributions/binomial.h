@@ -260,6 +260,9 @@ class BinomialDistribution : public DistributionBase {
     /** @brief Mode = floor((n+1)·p) — with tie-breaking for exact integers. */
     [[nodiscard]] double getMode() const;
 
+    /** @brief Median = getQuantile(0.5): the smallest k with CDF(k) ≥ ½. */
+    [[nodiscard]] double getMedian() const override { return getQuantile(detail::HALF); }
+
     /**
      * @brief Entropy in nats.
      *

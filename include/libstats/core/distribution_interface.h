@@ -83,6 +83,9 @@ class DistributionInterface {
     /**
      * @brief Distribution mean (first moment)
      * @return Expected value E[X]
+     * @note For every moment here: +∞ where it diverges upwards, NaN where it has no value
+     *       (Cauchy; Student-t where both tails diverge). Skewness and kurtosis are NaN where
+     *       the variance is infinite: they are ∞/∞ there.
      */
     virtual double getMean() const = 0;
 
@@ -96,14 +99,12 @@ class DistributionInterface {
     /**
      * @brief Distribution skewness (third standardized moment)
      * @return Skewness coefficient
-     * @note Return NaN if undefined for distribution
      */
     virtual double getSkewness() const = 0;
 
     /**
      * @brief Distribution kurtosis (fourth standardized moment)
      * @return Excess kurtosis (kurtosis - 3)
-     * @note Return NaN if undefined for distribution
      */
     virtual double getKurtosis() const = 0;
 
@@ -210,7 +211,7 @@ class DistributionInterface {
 
     /**
      * @brief Median of the distribution.
-     * @return Median value; NaN if not analytically available (default: getQuantile(0.5)).
+     * @return Median value; every libstats distribution overrides this.
      * @note Added to the interface so Laplace, Cauchy, and future distributions can expose
      *       a well-defined median even when the mean is undefined.
      *       Distributions that do not override this return NaN.

@@ -277,8 +277,8 @@ TEST_F(InverseGammaEnhancedTest, ShapeBelowOne) {
     EXPECT_LT(relErr(h.getCumulativeProbability(1.0), ref::kHalfCdf_1_0), kCdfRelTol);
     EXPECT_LT(relErr(h.getCumulativeProbability(4.0), ref::kHalfCdf_4_0), kCdfRelTol);
 
-    EXPECT_TRUE(std::isnan(h.getMean()));
-    EXPECT_TRUE(std::isnan(h.getVariance()));
+    EXPECT_EQ(h.getMean(), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(h.getVariance(), std::numeric_limits<double>::infinity());
     EXPECT_NEAR(h.getMode(), 1.0 / 1.5, 1e-14);
 
     // The alpha < 1 branch is exactly where the delegate's own log density
@@ -293,7 +293,7 @@ TEST_F(InverseGammaEnhancedTest, ShapeBelowOne) {
 }
 
 //==============================================================================
-// MOMENTS — including the NaN regimes
+// MOMENTS — including the infinite regimes
 //==============================================================================
 
 TEST_F(InverseGammaEnhancedTest, MomentProperties) {
@@ -311,25 +311,25 @@ TEST_F(InverseGammaEnhancedTest, MomentProperties) {
     // digamma is corvus's since v3.0.0.
     EXPECT_NEAR(ig_.getEntropy(), ref::kEntropy_3_2, 1e-12);
 
-    // Undefined-moment regimes must be NaN.
+    // Moments that diverge are +infinity, not NaN (#220).
     auto a1 = InverseGammaDistribution::create(1.0, 1.0).unwrap();
-    EXPECT_TRUE(std::isnan(a1.getMean()));
-    EXPECT_TRUE(std::isnan(a1.getVariance()));
+    EXPECT_EQ(a1.getMean(), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(a1.getVariance(), std::numeric_limits<double>::infinity());
 
     auto a2 = InverseGammaDistribution::create(2.0, 1.0).unwrap();
-    EXPECT_FALSE(std::isnan(a2.getMean()));
-    EXPECT_TRUE(std::isnan(a2.getVariance()));
+    EXPECT_TRUE(std::isfinite(a2.getMean()));
+    EXPECT_EQ(a2.getVariance(), std::numeric_limits<double>::infinity());
 
     auto a3 = InverseGammaDistribution::create(3.0, 1.0).unwrap();
-    EXPECT_FALSE(std::isnan(a3.getVariance()));
-    EXPECT_TRUE(std::isnan(a3.getSkewness()));
+    EXPECT_TRUE(std::isfinite(a3.getVariance()));
+    EXPECT_EQ(a3.getSkewness(), std::numeric_limits<double>::infinity());
 
     auto a4 = InverseGammaDistribution::create(4.0, 1.0).unwrap();
-    EXPECT_FALSE(std::isnan(a4.getSkewness()));
-    EXPECT_TRUE(std::isnan(a4.getKurtosis()));
+    EXPECT_TRUE(std::isfinite(a4.getSkewness()));
+    EXPECT_EQ(a4.getKurtosis(), std::numeric_limits<double>::infinity());
 
     auto a6 = InverseGammaDistribution::create(6.0, 2.0).unwrap();
-    EXPECT_FALSE(std::isnan(a6.getKurtosis()));
+    EXPECT_TRUE(std::isfinite(a6.getKurtosis()));
     EXPECT_NEAR(a6.getSkewness(), 4.0 * std::sqrt(4.0) / 3.0, 1e-13);
     EXPECT_NEAR(a6.getKurtosis(), (30.0 * 6.0 - 66.0) / (3.0 * 2.0), 1e-13);
 
