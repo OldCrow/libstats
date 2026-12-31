@@ -801,6 +801,7 @@ create_libstats_gtest(test_erlang_enhanced test_erlang_enhanced.cpp)
 # fisher_f.h - F (Fisher-Snedecor) distribution (Beta(d1/2,d2/2) transform wrapper)
 create_libstats_test(test_fisher_f_basic test_fisher_f_basic.cpp)
 create_libstats_gtest(test_fisher_f_enhanced test_fisher_f_enhanced.cpp)
+create_libstats_gtest(test_fisher_f_fit test_fisher_f_fit.cpp)
 
 # inverse_gamma.h - Inverse Gamma distribution (reciprocal-transform wrapper over Gamma)
 create_libstats_test(test_inverse_gamma_basic test_inverse_gamma_basic.cpp)
@@ -1056,6 +1057,7 @@ add_custom_target(
         test_truncated_normal_enhanced
         test_fisher_f_basic
         test_fisher_f_enhanced
+        test_fisher_f_fit
         test_inverse_gamma_basic
         test_inverse_gamma_enhanced
         # Level 6: Integration tests

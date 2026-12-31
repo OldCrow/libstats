@@ -675,26 +675,12 @@ TEST_F(FisherFEnhancedTest, MLEFit) {
     auto fitted = FDistribution::create(1.0, 1.0).unwrap();
     fitted.fit(data);
 
-    // The estimator is deliberately weak (see fisher_f.h); assert that it lands
-    // in a sane region and produces a usable distribution, not that it recovers
-    // the generating parameters closely.
-    EXPECT_GT(fitted.getD1(), 0.0);
-    EXPECT_GT(fitted.getD2(), 4.0);
+    // Three standard errors at n = 5000.
+    EXPECT_NEAR(fitted.getD1(), 10.0, 1.0);
+    EXPECT_NEAR(fitted.getD2(), 40.0, 14.0);
     EXPECT_TRUE(std::isfinite(fitted.getMean()));
     EXPECT_GT(fitted.getMean(), 0.0);
     EXPECT_GT(fitted.getProbability(1.0), 0.0);
-}
-
-TEST_F(FisherFEnhancedTest, FitFallsBackWhenMomentsAreUninformative) {
-    // Sample mean <= 1 leaves the mean equation with no valid d2 > 2 root; the
-    // documented fallback keeps the fit total instead of throwing.
-    auto fitted = FDistribution::create(3.0, 9.0).unwrap();
-    // NB: not named `small` — <windef.h> defines that as a macro for `char`.
-    std::vector<double> shrunk(100, 0.25);
-    EXPECT_NO_THROW(fitted.fit(shrunk));
-    EXPECT_GT(fitted.getD1(), 0.0);
-    EXPECT_GT(fitted.getD2(), 0.0);
-    EXPECT_TRUE(fitted.validateCurrentParameters().isOk());
 }
 
 TEST_F(FisherFEnhancedTest, FitRejectsInvalidData) {
