@@ -269,14 +269,14 @@ requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
 | 6 | `safe-wrappers` | #319 |
 | 7 | `includes` | #343, #344, S10's header macros; last, it touches what the others edit |
 
-**All seven are built and tested on Z, not committed** [2026-12-31]. Each passes the correctness suites of
-clang-cl, cl.exe, GCC 15 and Clang 23 without a warning, and so do all seven combined. The accuracy
-sweep's 26,885 rows are bit-identical to dev for each. Each new guard fails on the old code, except
-the double CPU detection fix, which has no test.
-- *Order and stacking*: 1 to 7. `includes` holds `safe-wrappers`' changes too: once 6 is committed, run
-  `git reset --mixed v3/4.6-safe-wrappers` there. 6 edits comments in `.github/workflows/ci.yml`, so it
-  merges with a local signed `git merge --no-ff`. Conflicts are lists where both sides stay:
-  CHANGELOG, MIGRATION_GUIDE, `tests/CMakeLists.txt`, `#include` lines and the audit's S10 line.
+**State** [2026-12-31]: merged into dev: `thread-safety` #387, `detail-types` #388, `text-format` #386,
+`moments` #389, `fit-rules` #392, and two branches added on the way, `v3/4.6-f-fit` #390 (F by maximum
+likelihood) and `v3/4.6-retire-tools` #391. In review, to merge
+in this order: `safe-wrappers` #393, `includes` #394 (contains #393). Both pass the correctness suites of
+clang-cl, cl.exe, GCC 15 and Clang 23 on the merged dev without a warning. Each new guard fails on the old
+code, except the double CPU detection fix, which has no test.
+- *Merging*: `safe-wrappers` edits comments in `.github/workflows/ci.yml`, so it merges with a local signed
+  `git merge --no-ff`.
 - *Not run here*: macOS and NEON, and the installed package. CI covers both.
 - *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
   Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
@@ -288,9 +288,6 @@ the double CPU detection fix, which has no test.
   (infinity over infinity), Pareto included, and +inf where only the third or fourth moment diverges.
 - *`parallelBatchFit`* [DECIDED, user, 2026-12-31]: fit every dataset that can be fitted, then throw once
   with the number of failures and the first failing index. Goes in `fit-rules` after #387, same file.
-- *Merged*: #387 `thread-safety`, #388 `detail-types`. *In review*: #386 `text-format`, #389 `moments`.
-  *New branches*: `v3/4.6-f-fit` (F by maximum likelihood) and `v3/4.6-retire-tools`. *Next*: `fit-rules`
-  onto the merged dev, then `safe-wrappers` (which also removes `platform/parallel_execution.h`) and `includes`.
 - *NegativeBinomial `fit`* [DECIDED, user, 2026-12-31]: with no more variance than its mean, data has no finite `r`; the
   limit is Poisson. The fit returns where the search stopped, and that moves with the sample size:
   605,069 for 20 fives, 3,062,068 for 2,000. It gets a fixed, documented upper limit, as Student-t has.
