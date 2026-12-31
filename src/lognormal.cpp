@@ -9,6 +9,7 @@
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
 #include "portable_fma.h"
+#include "sample_moments.h"
 
 #include <algorithm>
 #include <cmath>
@@ -400,24 +401,17 @@ void LogNormalDistribution::fit(const std::vector<double>& values) {
             throw std::invalid_argument(
                 "Log-normal distribution requires strictly positive finite values");
 
-    // A-11: replicate GaussianDistribution::fit() logic on log-transformed data.
-    // Using the same Welford one-pass algorithm as GaussianDistribution::fit()
-    // ensures future improvements to that algorithm propagate here when reviewed.
-    const std::size_t n = values.size();
-    double running_mean = 0.0, running_m2 = 0.0;
-    std::size_t count = 0;
-    for (double v : values) {
-        const double lv = std::log(v);
-        ++count;
-        const double delta = lv - running_mean;
-        running_mean += delta / static_cast<double>(count);
-        running_m2 += delta * (lv - running_mean);
-    }
+    // The Gaussian fit of the logarithms.
+    std::vector<double> logs(values.size());
+    std::transform(values.begin(), values.end(), logs.begin(),
+                   [](double v) { return std::log(v); });
+    const detail::SampleMoments moments = detail::sampleMoments(logs);
     // Sample standard deviation (n-1), matching GaussianDistribution::fit()
+    const std::size_t n = values.size();
     const double sigma_hat =
-        (n > 1) ? std::sqrt(running_m2 / static_cast<double>(n - 1)) : detail::MIN_STD_DEV;
+        (n > 1) ? std::sqrt(moments.sumSquares / static_cast<double>(n - 1)) : detail::MIN_STD_DEV;
 
-    setParameters(running_mean, sigma_hat > detail::ZERO_DOUBLE ? sigma_hat : detail::MIN_STD_DEV);
+    setParameters(moments.mean, sigma_hat > detail::ZERO_DOUBLE ? sigma_hat : detail::MIN_STD_DEV);
 }
 
 void LogNormalDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,
