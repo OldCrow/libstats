@@ -165,7 +165,9 @@ changed.
   and from minima differ by more than 2× in 1 of 81 rows on I, 11 on K, 23 on M
   and 15 on Z. Which is right is not known.
 - **Fix.** Retake and flag PARALLEL cells by the same test. Derive rows both
-  ways and list the rows that move by more than 2×.
+  ways and list the rows that move by more than 2×. *Changed 2026-12-31:*
+  `strategy_profile` flags them but no longer retakes them; two more tries
+  rescued 229 of 905 irregular cells in Z's trial capture.
 
 ### M6. Small batches are timed in clock ticks [bench; demonstrated]
 

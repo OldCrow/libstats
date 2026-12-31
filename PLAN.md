@@ -43,10 +43,10 @@ before the freeze", below).
 |---|---|---|---|---|---|
 | 1. Baseline | done | done | done | done | done |
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
-| Trial capture and slow-cell check ("Step 7 runbook", 0) | slow cells done 2026-12-31; trial capture **next**, any evening | – | – | – | – |
+| Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | One visit before the freeze (below) | – | after 4.6 and the test audit | after 4.6 and the test audit | after 4.6 and the test audit | optional |
-| 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 and the trial | after Z | after K | after I | – |
+| 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
 
@@ -567,8 +567,8 @@ Slower than the best path, mean / cells over 1.25×:
 - InverseGamma densities gained at most 1.3× from 11 helpers in this run; 4.2
   moved their serial passes into the slices (#321, #178).
 
-**Owed:** the trial capture on Z (any evening). Its slow-cell check is done
-(2026-12-31), as is K's, in its 4.4 check.
+The trial capture on Z and its slow-cell check are done (2026-12-31), as is
+K's, in its 4.4 check.
 
 ### Step 4.3 plan [DECIDED, user, 2026-12-28]
 
@@ -2001,10 +2001,30 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      run for any tier, with the output read (proposal 2; from
      `dispatch_gap_run.py --figures`, which knows only Z's 40, 45 and 50 µs); a
      script that fills both cost tables; the AUTO check's judge.
-   - **Trial capture on Z [OPEN; agreed, user, 2026-12-25]**, read before
-     any machine captures. It waits for nothing: any evening, display on,
-     nothing else running, `build-clangcl` up to date. spaced-v3 has only
-     been smoke-tested, on a machine in use.
+   - **Trial capture on Z [run 2026-12-31 at `dd5fbddd`, portable build; agreed, user,
+     2026-12-25]**, read before any machine captures. Result:
+     - *Retakes of PARALLEL cells mostly fail.* 905 of 2,268 cells were irregular at
+       first; two more tries rescued 229 (25%) and left 676 (30% of all). From 4,096
+       elements 34.5% stay irregular, against 42–43% in Z's captures of 2026-12-20,
+       without retakes. Half of the 676 have a median within 17% of the fastest call,
+       three quarters within 22%.
+     - *The costs do not use them.* `derive_row_costs.py` reads VECTORIZED cells only: at
+       10,000–100,000, 18 of 810 are irregular and none is coarse. PARALLEL cells matter
+       to the crossover table, if it ships.
+     - *Length:* 70 min a run, against 54–58 before. The 1,666 PARALLEL retakes take about
+       13 of them [estimate, from the mean time per cell].
+     - *Clock:* no single-threaded cell off its level. `check_run_clock.py` compares a
+       single file with itself, so its "0 of 6804 cells" means nothing for one run.
+     - *Coarse:* 269 of 6,804 (125 VECTORIZED, 144 PARALLEL), PARALLEL ones at 2,048
+       elements or fewer.
+     - *The script rejected the bundle* (exit 3): a power-button event put Z in Modern
+       Standby for 0.19 s at 14:04:54. All cells were captured, so the counts above
+       stand; the bundle is in no record. More cells were irregular after the event, but the
+       distributions differ too, so this does not show a cause.
+
+     **PARALLEL cells are taken once and only flagged [DECIDED, user, 2026-12-31]**, in
+     `strategy_profile`. `table_ab_bench` keeps its retakes: its A/B and AUTO verdicts compare
+     PARALLEL medians, and it was not part of the trial. The trial's command:
 
      ```powershell
      .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -Smoke
@@ -2092,7 +2112,7 @@ finding: stop and report before the A/B. Retaking a run is the user's call.
 
 **spaced-v3** (2026-12-25) is what the recapture uses: spaced-v2 below, with
 fresh inputs at every size, Gaussian inputs from N(0, 1), PARALLEL cells
-retaken like the others, and a finer clock on Windows. Rebuild first: the
+flagged by the same test (retaken only in `table_ab_bench`), and a finer clock on Windows. Rebuild first: the
 capture stops on a stale program. Read the `multi-threaded cells` line of each
 run's log, and the rows `analyze_crossovers.py` lists as moving by more than
 2× between medians and minima.
@@ -2116,7 +2136,7 @@ to two decimals cannot decide 300,000.
 **Time** under spaced-v2: K's capture 3 h 48 min and A/B 2 h 21 min; M's
 2 h 52 min and 2 h 42 min. Z's run was estimated at 46 minutes before
 spaced-v2; allow I and Z about 20% over their earlier captures. spaced-v3
-takes longer, by its PARALLEL retakes; the trial capture on Z will tell.
+took 70 min a run on Z with PARALLEL retakes (trial, 2026-12-31); without them, about 57 [estimate].
 
 **Deriving** (the costs only; the parts on rows and the A/B criterion served
 the crossover table, which step 5 no longer derives) [user, 2026-12-16; the "Dry-run derivation",
