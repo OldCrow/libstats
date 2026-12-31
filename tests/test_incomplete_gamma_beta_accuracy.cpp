@@ -36,8 +36,8 @@ void expectCdf(const std::string& name, const Dist& d, double x, double want, do
         << name << " scalar cdf(" << x << ") = " << got << ", want " << want;
 
     std::vector<double> xs(kN, x), out(kN);
-    const detail::PerformanceHint simd{detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED,
-                                       std::nullopt};
+    const detail::PerformanceHint simd{
+        detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED};
     d.getCumulativeProbability(std::span<const double>(xs), std::span<double>(out), simd);
     for (std::size_t i : {std::size_t{0}, kN - 1})
         EXPECT_LE(std::fabs(out[i] - want) / want, budget)

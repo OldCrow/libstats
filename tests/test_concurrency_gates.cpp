@@ -214,8 +214,8 @@ TEST(ConcurrencyGates, ParallelBelowForkThresholdTakesTheBatchPath) {
     // path's results, not the scalar loop's.
     const std::size_t n = arch::get_min_elements_for_parallel() - 1;
     using Strategy = detail::PerformanceHint::PreferredStrategy;
-    const detail::PerformanceHint vec{Strategy::FORCE_VECTORIZED, std::nullopt};
-    const detail::PerformanceHint par{Strategy::FORCE_PARALLEL, std::nullopt};
+    const detail::PerformanceHint vec{Strategy::FORCE_VECTORIZED};
+    const detail::PerformanceHint par{Strategy::FORCE_PARALLEL};
     std::vector<double> xs(n);
     for (std::size_t i = 0; i < n; ++i)
         xs[i] = -4.0 + 8.0 * static_cast<double>(i) / static_cast<double>(n);

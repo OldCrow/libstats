@@ -79,7 +79,7 @@ platform detection) → Core Utilities (math, safety, validation) + Platform
 (SIMD, threading) → Advanced Infrastructure (caching, performance framework) →
 Distribution Framework (base classes, interfaces) → Concrete Distributions →
 Complete Library Interface (`libstats.h`). One batch API: the span overloads
-with an optional `detail::PerformanceHint`; the strategies are SCALAR,
+with an optional `stats::PerformanceHint`; the strategies are SCALAR,
 VECTORIZED and PARALLEL (WORK_STEALING and its pool were removed in v3.0.0).
 A PARALLEL batch is one job on the global pool (`ParallelUtils::parallelForSlices`):
 the caller and the helpers it wakes claim pieces, and a per-row work floor

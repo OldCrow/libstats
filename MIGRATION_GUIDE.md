@@ -535,6 +535,14 @@ deprecated.
 - `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
   other `safe_*` wrappers.
 
+### `PerformanceHint` and `DistributionType` leave `detail`
+
+Write `stats::PerformanceHint` and `stats::DistributionType`. The
+`stats::detail` names are aliases of the same types, so existing code compiles.
+
+`PerformanceHint::thread_count` is gone; it never had an effect. Where you
+wrote `{strategy, std::nullopt}`, write `{strategy}`.
+
 ### Windows builds are portable by default
 
 `LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the

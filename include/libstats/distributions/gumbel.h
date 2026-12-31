@@ -87,7 +87,7 @@ namespace stats {
 class GumbelDistribution : public DistributionBase {
    public:
     // Dispatch metadata — must agree with kDistributionMeta[GUMBEL].
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::GUMBEL;
+    static constexpr DistributionType kDistributionType = DistributionType::GUMBEL;
     static constexpr bool kIsDiscrete = false;
 
     /// Skewness of every Gumbel distribution: 12·√6·ζ(3)/π³ (parameter-free).
@@ -325,15 +325,15 @@ class GumbelDistribution : public DistributionBase {
 
     /** @brief Batch PDF — LogPDF pipeline plus a closing vector_exp. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF via one vector_exp and three linear ops. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF via the double-exponential chain (two vector_exp calls). */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

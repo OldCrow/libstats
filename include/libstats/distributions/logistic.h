@@ -82,8 +82,7 @@ namespace stats {
 class LogisticDistribution : public DistributionBase {
    public:
     // Dispatch metadata — must agree with kDistributionMeta[LOGISTIC].
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::LOGISTIC;
+    static constexpr DistributionType kDistributionType = DistributionType::LOGISTIC;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -319,15 +318,15 @@ class LogisticDistribution : public DistributionBase {
 
     /** @brief Batch PDF — LogPDF pipeline plus a closing vector_exp. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF via the eight-step vector_exp/vector_log pipeline. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF via e^(−|z|) followed by a sign-selected reciprocal. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

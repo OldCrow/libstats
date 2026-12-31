@@ -127,7 +127,7 @@ namespace stats {
 class PoissonDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<PoissonDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::POISSON;
+    static constexpr DistributionType kDistributionType = DistributionType::POISSON;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -645,7 +645,7 @@ class PoissonDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch log probability calculation
@@ -657,7 +657,7 @@ class PoissonDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch cumulative probability calculation
@@ -669,7 +669,7 @@ class PoissonDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

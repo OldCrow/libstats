@@ -80,7 +80,7 @@ void expectDensityAt(const std::string& name, const Dist& d, double x, double be
 
     for (Strategy s :
          {Strategy::FORCE_SCALAR, Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL}) {
-        const detail::PerformanceHint hint{s, std::nullopt};
+        const detail::PerformanceHint hint{s};
         const std::string where = name + " batch " + strategyName(s);
 
         d.getProbability(std::span<const double>(xs), std::span<double>(out), hint);

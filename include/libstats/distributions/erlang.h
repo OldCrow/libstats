@@ -80,7 +80,7 @@ namespace stats {
 class ErlangDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::ERLANG;
+    static constexpr DistributionType kDistributionType = DistributionType::ERLANG;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -313,15 +313,15 @@ class ErlangDistribution : public DistributionBase {
 
     /** @brief Batch PDF — ±inf/NaN-guarded dispatch via GammaDistribution. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF — ±inf/NaN-guarded dispatch via GammaDistribution. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF — pure delegate to GammaDistribution (already ±inf/NaN-safe). */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const {
+                                  const PerformanceHint& hint = {}) const {
         gamma_.getCumulativeProbability(values, results, hint);
     }
 

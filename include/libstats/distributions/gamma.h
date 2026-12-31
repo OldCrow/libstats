@@ -128,7 +128,7 @@ namespace stats {
 class GammaDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<GammaDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::GAMMA;
+    static constexpr DistributionType kDistributionType = DistributionType::GAMMA;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -693,7 +693,7 @@ class GammaDistribution : public DistributionBase {
      * @throws std::invalid_argument if spans have different sizes
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch log probability calculation with performance hints
@@ -708,7 +708,7 @@ class GammaDistribution : public DistributionBase {
      * @throws std::invalid_argument if spans have different sizes
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch cumulative probability calculation with performance hints
@@ -724,7 +724,7 @@ class GammaDistribution : public DistributionBase {
      * @throws std::invalid_argument if spans have different sizes
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

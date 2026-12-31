@@ -50,7 +50,7 @@ std::size_t helpersFor(const D& d, std::size_t n, Preferred strategy) {
     ThreadPool& pool = ParallelUtils::getGlobalThreadPool();
     const std::size_t before = pool.getSubmittedTaskCount();
     d.getCumulativeProbability(std::span<const double>(x), std::span<double>(y),
-                               detail::PerformanceHint{strategy, std::nullopt});
+                               detail::PerformanceHint{strategy});
     return pool.getSubmittedTaskCount() - before;
 }
 
@@ -63,9 +63,9 @@ void expectSameBits(const D& d, const std::string& what) {
         for (double& v : x)
             v = d.sample(gen);
         const std::span<const double> in(x);
-        const detail::PerformanceHint vec{Preferred::FORCE_VECTORIZED, std::nullopt};
+        const detail::PerformanceHint vec{Preferred::FORCE_VECTORIZED};
         for (const Preferred s : {Preferred::FORCE_PARALLEL, Preferred::AUTO}) {
-            const detail::PerformanceHint hint{s, std::nullopt};
+            const detail::PerformanceHint hint{s};
             d.getProbability(in, std::span<double>(a), vec);
             d.getProbability(in, std::span<double>(b), hint);
             EXPECT_EQ(0, std::memcmp(a.data(), b.data(), n * sizeof(double)))

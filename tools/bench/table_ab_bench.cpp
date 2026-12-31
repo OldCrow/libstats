@@ -182,7 +182,7 @@ void bench(const char* name, const D& d) {
                     if (rotation)
                         rotation->next(x);
                 };
-                const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
+                const stats::detail::PerformanceHint hint{f.strategy};
                 const std::span<double> y = buffers.out();
                 const std::span<double> ys(y);
                 const char o = op[0] == 'p' ? 'p' : op[0] == 'l' ? 'l' : 'c';

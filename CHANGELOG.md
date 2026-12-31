@@ -37,6 +37,8 @@ and only its special-function calls were re-pointed at corvus.
   calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
+- `PerformanceHint::thread_count` is removed: it never had an effect (#220).
+  `{strategy, std::nullopt}` becomes `{strategy}`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
@@ -46,6 +48,11 @@ and only its special-function calls were re-pointed at corvus.
   GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- `PerformanceHint` and `DistributionType` are now `stats::PerformanceHint` and
+  `stats::DistributionType`; the `stats::detail` names remain as aliases
+  (#220).
+- Documented: `sample(rng, n)` need not equal n calls of `sample(rng)` from the
+  same generator state. It never did in nine classes (#220).
 - `GaussianDistribution::fit` uses one algorithm at every size: two passes over
   fixed blocks, on the calling thread. The same data gives the same bits on
   every platform, build and thread count (#283), and the result is more
