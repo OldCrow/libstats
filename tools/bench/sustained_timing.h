@@ -55,7 +55,9 @@
 // most of a cell, its median moves and its minimum does not: a single-threaded cell whose median
 // exceeds its minimum by more than 10% is retaken, pin or no pin. Multi-threaded cells are retaken
 // and counted by the same test since 2026-12-25: they are compared with the single-threaded ones,
-// and 43-65% of them had a median more than 10% above their minimum.
+// and 43-65% of them had a median more than 10% above their minimum. strategy_profile takes them
+// once and only flags them: on Z two more tries rescued 229 of 905 irregular cells and took about
+// 13 of a run's 70 minutes (2026-12-31).
 //
 // The clock's step. steady_clock ticks every 100 ns on Windows and about 42 ns on Apple silicon. A
 // spaced cell times one call, so a small batch read a few ticks, and one throughput-reference
@@ -807,15 +809,16 @@ class ClockPin {
     /// aside. Before retaking an off-level try, it waits for the level (waitForLevel), so the
     /// retake does not land in the same disturbance. A cell still failing is counted in
     /// offLevel() or irregular(). A multi-threaded cell runs with the spinners parked and is
-    /// retaken by the same regularity test; the most regular try is kept (multiIrregular()).
+    /// retaken by the same regularity test, up to `multi_tries` in all; the most regular try is
+    /// kept, flagged and counted (multiIrregular()).
+    static constexpr int kMaxTries = 3;
     template <class TimeFn>
-    CellTiming time(bool single_threaded, TimeFn&& time_cell) {
-        constexpr int kMaxTries = 3;
+    CellTiming time(bool single_threaded, TimeFn&& time_cell, int multi_tries = kMaxTries) {
         hold(single_threaded);  // places the measuring thread; spinners too when active
         if (!single_threaded) {
             ++multi_cells_;
             CellTiming most_regular;
-            for (int attempt = 1; attempt <= kMaxTries; ++attempt) {
+            for (int attempt = 1; attempt <= multi_tries; ++attempt) {
                 multi_retakes_ += attempt > 1 ? 1 : 0;
                 CellTiming t = time_cell();
                 t.tries = attempt;
@@ -825,7 +828,7 @@ class ClockPin {
                     most_regular = t;
             }
             ++multi_irregular_;
-            most_regular.tries = kMaxTries;
+            most_regular.tries = multi_tries;
             most_regular.irregular = true;
             return most_regular;
         }
@@ -961,8 +964,8 @@ class ClockPin {
                          kLevelWaitS);
         }
         std::fprintf(f,
-                     "multi-threaded cells (%s): %zu cells, %zu retakes, %zu irregular after 3 "
-                     "tries (same test)\n",
+                     "multi-threaded cells (%s): %zu cells, %zu retakes, %zu irregular after "
+                     "the last try (same test)\n",
                      when, multi_cells_, multi_retakes_, multi_irregular_);
         std::fflush(f);
     }

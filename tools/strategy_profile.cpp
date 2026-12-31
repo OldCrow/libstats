@@ -340,7 +340,8 @@ class StrategyProfiler {
             return gap_us_ > 0.0 ? bench_timing::timeCellSpaced(call, gap_us_, budget_, refill)
                                  : bench_timing::timeCell(call, budget_);
         };
-        return pin_ ? pin_->time(strategy != Strategy::PARALLEL, time_cell) : time_cell();
+        // PARALLEL cells are taken once and flagged: retakes rescued few (sustained_timing.h).
+        return pin_ ? pin_->time(strategy != Strategy::PARALLEL, time_cell, 1) : time_cell();
     }
 
     template <typename Distribution>

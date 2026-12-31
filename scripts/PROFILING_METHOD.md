@@ -192,8 +192,10 @@ cell reads. `spaced-v2` cells are not comparable with these.
   (`profile_inputs::Rotation`). `LIBSTATS_BENCH_REFILL_MAX` now defaults to no
   limit; 0 repeats one input on purpose.
 - **Gaussian inputs are N(0, 1)**, not a sorted ramp from −4 to 4.
-- **PARALLEL cells are retaken** by the irregularity test below, up to three
-  tries, and counted on the log's `multi-threaded cells` line.
+- **PARALLEL cells are flagged** by the irregularity test below (`Irregular`)
+  and counted on the log's `multi-threaded cells` line. `strategy_profile` takes
+  them once: in Z's trial of 2026-12-31 two more tries rescued 229 of 905
+  irregular cells. `table_ab_bench` still retakes them, up to three tries.
 - **A finer clock.** On Windows x64 the bench reads the time-stamp counter:
   `steady_clock` steps by 100 ns there. A cell whose median is under 20 clock
   steps reports the mean of its middle half of calls in `MedianTime_us`.
