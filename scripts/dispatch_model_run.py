@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""PROTOTYPE (proto/dispatch-by-work): the quiet run of AUTO by work against AUTO by table.
+"""The AUTO check of a capture sitting: AUTO timed against both forced strategies.
 
 Builds dispatch_model_bench and times it --passes times, in groups of distributions, each group
 behind the machine's quiet gate and after a warm-up; then scripts/dispatch_model_judge.py scores the
 passes. The gate, the builds' environment and the standby checks are scripts/probe_run.py's.
 
-Run it from a clean checkout of the branch, with --out outside it:
-  python scripts/dispatch_model_run.py --machine Z --out ../dispatch-by-work-Z
-  python scripts/dispatch_model_run.py --machine Z --out ../dbw-smoke --smoke
+Run it from a clean checkout, with --out outside it:
+  python scripts/dispatch_model_run.py --machine Z --out ../auto-check-Z
+  python scripts/dispatch_model_run.py --machine Z --out ../auto-check-smoke --smoke
 Everything worth keeping is in <out>/results. Exit code: 0 complete, 1 setup error, 2 incomplete.
 """
 import argparse

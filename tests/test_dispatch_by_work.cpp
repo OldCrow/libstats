@@ -25,15 +25,7 @@ const auto kLevel = arch::simd::SIMDPolicy::getBestLevel();
 
 class DispatchByWork : public ::testing::Test {
    protected:
-    void SetUp() override {
-        before_ = detail::dispatchByWork();
-        detail::setDispatchByWork(true);
-    }
-    void TearDown() override {
-        detail::setDispatchByWork(before_);
-        detail::setWorkFigureOverrideNs(0.0);
-    }
-    bool before_ = true;
+    void TearDown() override { detail::setWorkFigureOverrideNs(0.0); }
 };
 
 template <class D>
@@ -172,12 +164,7 @@ TEST_F(DispatchByWork, DearBatchBelowTheElementGateWakesHelpers) {
     ASSERT_LT(n, arch::get_min_elements_for_parallel());
     EXPECT_GT(helpersFor(gamma, n, Preferred::AUTO), 0u);
     EXPECT_GT(helpersFor(gamma, n, Preferred::FORCE_PARALLEL), 0u);
-    // By table the gate still holds.
-    detail::setDispatchByWork(false);
-    EXPECT_EQ(helpersFor(gamma, n, Preferred::AUTO), 0u);
-    EXPECT_EQ(helpersFor(gamma, n, Preferred::FORCE_PARALLEL), 0u);
-    // A cheap batch of the same size stays on the caller by work too.
-    detail::setDispatchByWork(true);
+    // A cheap batch of the same size stays on the caller.
     EXPECT_EQ(helpersFor(UniformDistribution::create(0.0, 2.0).unwrap(), n, Preferred::AUTO), 0u);
 }
 

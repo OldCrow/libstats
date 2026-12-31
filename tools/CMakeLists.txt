@@ -57,7 +57,6 @@ add_libstats_tool(parallel_batch_fitting_benchmark parallel_batch_fitting_benchm
 add_libstats_tool(strategy_profile strategy_profile.cpp)
 add_libstats_tool(simd_verification simd_verification.cpp)
 add_libstats_tool(parameter_recovery_benchmark parameter_recovery_benchmark.cpp)
-add_libstats_tool(threshold_validator threshold_validator.cpp)
 add_libstats_tool(copy_move_stress copy_move_stress.cpp)
 add_libstats_tool(accuracy_sweep accuracy_sweep.cpp)
 
@@ -89,7 +88,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x64)$")
 endif()
 set_target_properties(placement_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
 
-# AUTO by work against AUTO by table. Not in the default build.
+# AUTO against both forced strategies. Not in the default build.
 add_libstats_tool(dispatch_model_bench bench/dispatch_model_bench.cpp)
 set_target_properties(dispatch_model_bench PROPERTIES EXCLUDE_FROM_ALL TRUE)
 add_libstats_tool(dispatch_gap_bench bench/dispatch_gap_bench.cpp)

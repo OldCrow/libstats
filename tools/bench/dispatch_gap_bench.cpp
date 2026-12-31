@@ -216,7 +216,6 @@ int main(int argc, char** argv) {
         }
     }
     stats::initialize_performance_systems();
-    stats::detail::setDispatchByWork(true);
     bench_timing::enableVectorWarm(stats::arch::supports_avx());
     std::printf("case,params,op,work_us,n,helpers,%sgap,vectorized_ns,parallel_ns,control_ns\n",
                 gFigures ? "auto40,auto45,auto50," : "");

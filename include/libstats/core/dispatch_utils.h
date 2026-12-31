@@ -26,7 +26,7 @@ namespace detail {  // Performance utilities
  *
  *   Layer 2 — Select strategy:
  *     DispatchUtils::autoDispatch
- *     -> if hint is AUTO: PerformanceDispatcher::selectStrategy (threshold lookup)
+ *     -> if hint is AUTO: PerformanceDispatcher::selectByWork (count x cost)
  *        if hint is explicit: DispatchUtils::mapHintToStrategy
  *     -> DispatchUtils::executeStrategy (switches on the Strategy enum)
  *
@@ -35,8 +35,7 @@ namespace detail {  // Performance utilities
  *     Strategy::VECTORIZED    -> batch_func -> the distribution's batch kernel (VectorOps
  *                                where the distribution has one, else a scalar loop)
  *     Strategy::PARALLEL      -> parallel_func -> ParallelUtils::parallelFor or
- *                                parallelForSlices (batch_func below
- *                                get_min_elements_for_parallel())
+ *                                parallelForSlices
  *
  * Strategy::WORK_STEALING and WorkStealingPool were removed in v3.0.0: PARALLEL's guided job does
  * the load balancing they were for, and no hint had reached them since AUTO stopped selecting them.
@@ -104,7 +103,7 @@ class DispatchUtils {
 
         // Get global dispatcher and system capabilities.
         // A process-wide static is correct here: PerformanceDispatcher stores only
-        // simd_level_ (fixed at runtime, identical on all threads) and selectStrategy()
+        // simd_level_ (fixed at runtime, identical on all threads) and selectByWork()
         // is const. A thread_local would create one copy per thread per callers thread
         // count — redundant construction with identical state.
         static PerformanceDispatcher dispatcher;
@@ -121,9 +120,7 @@ class DispatchUtils {
                 strategy = Strategy::VECTORIZED;
             } else {
                 const CostKey key = costKeyOf(dist, op_type);
-                strategy = dispatchByWork()
-                               ? dispatcher.selectByWork(count, key, op_type, system)
-                               : dispatcher.selectStrategy(count, key.row, op_type, system);
+                strategy = dispatcher.selectByWork(count, key, op_type, system);
             }
         } else {
             strategy = mapHintToStrategy(hint.strategy, count);
@@ -219,14 +216,8 @@ class DispatchUtils {
                 break;
 
             case Strategy::PARALLEL:
-                // Multi-threaded via ParallelUtils::parallelFor. Below its fork threshold nothing
-                // forks, and most PARALLEL lambdas then ran a serial per-element scalar loop:
-                // slower than VECTORIZED and never SIMD, though AUTO selects PARALLEL from 64
-                // elements on some rows. There the batch path is the better serial path.
-                if (!dispatchByWork() && count < arch::get_min_elements_for_parallel()) {
-                    batch_func(dist, values.data(), results.data(), count);
-                    break;
-                }
+                // Multi-threaded. Where the work pays for no helper, the caller runs the kernel
+                // alone.
                 parallel_func(dist, values, results);
                 break;
         }

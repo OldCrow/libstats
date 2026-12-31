@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Canonical sustained-crossover analysis for dispatcher profiling (#146).
+"""Sustained-crossover analysis of a dispatcher capture (#146): where PARALLEL overtakes VECTORIZED.
+
+AUTO does not use the crossovers since v3.0.0: it goes parallel by work (scripts/PROFILING_METHOD.md).
+They remain a check on it, and the reading of every capture before v3.0.0.
 
 Input: `strategy_profile --large -o <csv>` files (columns Distribution,
 Operation, BatchSize, Strategy, MedianTime_us), normally the three quiet runs
 of one bundle. Python 3 standard library only.
 
-Method (scripts/PROFILING_METHOD.md, 2026-09-04 amendment):
+Method (scripts/PROFILING_METHOD.md, "Reading crossovers"):
 
   * Per run, the SUSTAINED V->P crossover of a (distribution, op) is the
     smallest grid size where PARALLEL beats VECTORIZED at that size AND at
@@ -19,34 +22,21 @@ Method (scripts/PROFILING_METHOD.md, 2026-09-04 amendment):
     max/min > 2. NEVER counts as infinity, so a NEVER run forces NEVER
     whenever it is the median or the spread rule applies. With an even run
     count the median is the upper middle value (conservative).
-  * Resolution clamp. dispatch_thresholds.h: timing resolution floors at
-    ~0.1-0.2 us, so a crossover derived from sizes at or below the grid floor
-    (64) is a noise artifact, to be clamped upward to at least 64 rather than
-    encoded as measured. On a grid that starts at 64 the upward clamp alone
-    changes no value, so this tool applies the reading the kAvx/kAvx2
-    comments show in use ("64 is resolution noise ... conservative"): a run
-    whose sustained crossover sits at the grid floor is flagged, kept in the
-    per-run table, and enters the candidate at the floor, where the 2x rule
-    lets any larger run win as max. A candidate that equals the floor is
-    flagged `floor` (unresolved: reads "parallel from the smallest size", not
-    a measured crossover); never below the floor.
+  * Resolution floor. A crossover at the smallest grid size (64) is a noise
+    artifact: timing resolution floors at ~0.1-0.2 us. A run whose sustained
+    crossover sits there is flagged `floor-run` and enters the candidate at the
+    floor, where the 2x rule lets any larger run win as max. A candidate that
+    equals the floor is flagged `floor`: unresolved, not a measured crossover.
 
 Usage:
-  analyze_crossovers.py --bundle DIR [--table kAvx2] [--margin 1.25]
-  analyze_crossovers.py run1.csv run2.csv run3.csv [--table kNeon] [--margin 1.25]
+  analyze_crossovers.py --bundle DIR [--margin 1.25]
+  analyze_crossovers.py run1.csv run2.csv run3.csv [--margin 1.25]
   analyze_crossovers.py --self-test
-
---table parses that ArchTable from include/libstats/core/dispatch_thresholds.h
-and flags each row `ok` when the candidate is within one grid step of the
-encoded value, else `DIFF`. A row whose table line carries a comment is also
-marked `override?`: many encoded rows are deliberate overrides backed by other
-evidence recorded in the comment.
 """
 import argparse
 import csv
 import glob
 import os
-import re
 import sys
 from collections import defaultdict
 
@@ -56,8 +46,6 @@ OPS = ["PDF", "LogPDF", "CDF"]
 SPREAD_LIMIT = 2.0
 MARGIN = 1.25  # gate (6)(d), user 2026-12-12: PARALLEL must be 1.25x faster
 FLOOR = 64
-HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                      "include", "libstats", "core", "dispatch_thresholds.h")
 
 
 def gap_us(path):
@@ -119,61 +107,6 @@ def candidate(values):
     return NEVER if pick == INF else int(max(pick, FLOOR))
 
 
-def grid_pos(grid, x):
-    """Fractional grid index of x (linear between neighbours), clamped to ends."""
-    if x <= grid[0]:
-        return 0.0
-    if x >= grid[-1]:
-        return float(len(grid) - 1)
-    for i in range(len(grid) - 1):
-        if grid[i] <= x <= grid[i + 1]:
-            return i + (x - grid[i]) / (grid[i + 1] - grid[i])
-    return float(len(grid) - 1)
-
-
-def within_one_step(grid, a, b):
-    if a == NEVER or b == NEVER:
-        return a == b
-    return abs(grid_pos(grid, a) - grid_pos(grid, b)) <= 1.0 + 1e-9
-
-
-def norm(name):
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
-def parse_table(header_path, table):
-    """-> {norm_dist: ((pdf, log_pdf, cdf), has_comment)} for ArchTable `table`."""
-    with open(header_path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    start = next((i for i, l in enumerate(lines)
-                  if re.match(r"\s*constexpr ArchTable %s\b" % re.escape(table), l)), None)
-    if start is None:
-        sys.exit("table %s not found in %s" % (table, header_path))
-    rows, cur = {}, None
-    row_re = re.compile(r"/\*\s*([A-Z_0-9]+?)\((\d+)\)\s*\*/\s*\{([^}]*)\}(.*)")
-    for l in lines[start + 1:]:
-        if l.strip().startswith("}};"):
-            break
-        m = row_re.search(l)
-        if m:
-            vals = []
-            for tok in m.group(3).split(","):
-                tok = tok.strip()
-                vals.append(NEVER if tok == "NEVER" else int(tok))
-            cur = norm(m.group(1))
-            rows[cur] = [tuple(vals), "//" in m.group(4)]
-        elif cur and l.strip().startswith("//"):
-            # continuation of the previous row's trailing comment (it is indented
-            # past the code column); a comment at the margin belongs to a group.
-            if len(l) - len(l.lstrip()) >= 40:
-                rows[cur][1] = True
-            else:
-                cur = None
-        else:
-            cur = None
-    return {k: (v[0], v[1]) for k, v in rows.items()}
-
-
 def analyze(runs, margin=1.0):
     """-> (rows, grid); rows = [(dist, op, per_run_values, candidate)]"""
     grid = sorted({s for r in runs for k in r for s in r[k]})
@@ -189,15 +122,10 @@ def analyze(runs, margin=1.0):
     return rows, grid
 
 
-def render(rows, grid, nruns, table=None):
-    out = []
-    head = "%-18s%-8s" % ("Distribution", "Op") + "".join("%10s" % ("run%d" % (i + 1)) for i in range(nruns))
-    head += "%11s" % "candidate"
-    if table:
-        head += "  %-10s %-9s %s" % ("encoded", "match", "note")
-    out.append(head)
+def render(rows, grid, nruns):
+    out = ["%-18s%-8s" % ("Distribution", "Op") + "".join("%10s" % ("run%d" % (i + 1)) for i in range(nruns))
+           + "%11s" % "candidate"]
     floor = grid[0]
-    counts = defaultdict(int)
     for dist, op, vals, cand in rows:
         line = "%-18s%-8s" % (dist, op) + "".join("%10s" % ("-" if v is None else v) for v in vals)
         line += "%11s" % cand
@@ -206,28 +134,7 @@ def render(rows, grid, nruns, table=None):
             notes.append("floor-run")
         if cand == floor:
             notes.append("floor")
-        if table:
-            tcell = table.get(norm(dist))
-            if tcell is None:
-                line += "  %-10s %-9s %s" % ("?", "n/a", "not in table")
-                counts["n/a"] += 1
-            else:
-                enc = tcell[0][OPS.index(op)]
-                ok = within_one_step(grid, cand, enc)
-                tag = "ok" if ok else "DIFF"
-                if tcell[1]:
-                    notes.append("override?")
-                counts[tag] += 1
-                counts[tag + ("/comment" if tcell[1] else "/plain")] += 1
-                line += "  %-10s %-9s %s" % (enc, tag, " ".join(notes))
-                out.append(line.rstrip())
-                continue
-        out.append((line + "  " + " ".join(notes)).rstrip() if notes else line.rstrip())
-    if table:
-        out.append("")
-        out.append("rows: ok=%d DIFF=%d (DIFF with table comment=%d, without=%d; ok with comment=%d)" % (
-            counts["ok"], counts["DIFF"], counts["DIFF/comment"], counts["DIFF/plain"],
-            counts["ok/comment"]))
+        out.append((line + "  " + " ".join(notes)).rstrip())
     return "\n".join(out)
 
 
@@ -279,10 +186,7 @@ def self_test():
     assert candidate([64, 64, 64]) == 64
     assert candidate([64, 96, 80]) == 80  # never below the floor either way
     assert candidate([10, 10, 10]) == FLOOR
-    # table comparison: one grid step
     grid = [64, 128, 256, 512]
-    assert within_one_step(grid, 128, 256) and not within_one_step(grid, 64, 256)
-    assert within_one_step(grid, NEVER, NEVER) and not within_one_step(grid, 64, NEVER)
     # medians against minima: more than 2x apart, or NEVER on one side only
     med = [("A", "PDF", [], 4096), ("B", "PDF", [], 4096), ("C", "PDF", [], NEVER), ("D", "PDF", [], NEVER)]
     low = [("A", "PDF", [], 2048), ("B", "PDF", [], 1024), ("C", "PDF", [], 4096), ("D", "PDF", [], NEVER)]
@@ -298,8 +202,6 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("csv", nargs="*", help="strategy_profile --large CSVs (one per run)")
     ap.add_argument("--bundle", help="bundle dir; reads strategy_profile_run*.csv")
-    ap.add_argument("--table", help="compare against ArchTable (kAvx2|kAvx|kAvx512|kNeon|kNone)")
-    ap.add_argument("--header", default=HEADER, help="path to dispatch_thresholds.h")
     ap.add_argument("--margin", type=float, default=MARGIN,
                     help="PARALLEL wins when PARALLEL x margin <= VECTORIZED (default %(default)s; 1 = the earlier strict rule)")
     ap.add_argument("--self-test", action="store_true")
@@ -320,8 +222,7 @@ def main():
     runs = [load(p) for p in files]
     rows, grid = analyze(runs, a.margin)
     print("margin %g; capture gap %s us" % (a.margin, "/".join("%g" % g for g in gaps)))
-    table = parse_table(a.header, a.table) if a.table else None
-    print(render(rows, grid, len(runs), table))
+    print(render(rows, grid, len(runs)))
     moved = moved_by_minima(rows, analyze([load(p, "MinTime_us") for p in files], a.margin)[0]) if has_minima(files) else None
     if moved is None:
         print("\nminima: not in this capture")

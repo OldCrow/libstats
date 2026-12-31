@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/performance_dispatcher.h"
 // Standard library includes
+#include <cmath>
 #include <gtest/gtest.h>
 #include <thread>  // for std::thread
 #include <vector>  // for std::vector
@@ -35,99 +36,51 @@ TEST_F(SystemCapabilitiesTest, BasicCapabilityDetection) {
                                          capabilities.has_neon();
 }
 
-TEST_F(PerformanceDispatcherTest, BasicStrategySelection) {
-    PerformanceDispatcher dispatcher;
+// Each row's choice turns where count x cost reaches the work figure, for all 27 rows, and for no
+// batch does AUTO pick SCALAR.
+TEST_F(PerformanceDispatcherTest, EveryRowTurnsParallelAtTheWorkFigure) {
+    const PerformanceDispatcher dispatcher;
     const SystemCapabilities& system = SystemCapabilities::current();
-
-    // A batch of a few elements runs the batch kernel too, so that its bits are a long batch's.
-    auto strategy_small =
-        dispatcher.selectStrategy(3, DistributionType::GAUSSIAN, OperationType::PDF, system);
-    EXPECT_EQ(strategy_small, Strategy::VECTORIZED);
-
-    // Very large batches prefer parallel when the dispatch table has a finite
-    // threshold for this architecture/distribution/operation. Guard the assertion
-    // with a threshold lookup so the test stays valid across table recalibrations.
-    auto strategy_large =
-        dispatcher.selectStrategy(100000, DistributionType::GAUSSIAN, OperationType::CDF, system);
-    const auto gaussian_cdf_threshold =
-        getParallelThreshold(stats::arch::simd::SIMDPolicy::getBestLevel(),
-                             DistributionType::GAUSSIAN, OperationType::CDF);
-    if (gaussian_cdf_threshold != SIZE_MAX && gaussian_cdf_threshold <= 100000) {
-        EXPECT_EQ(strategy_large, Strategy::PARALLEL);
-    } else {
-        EXPECT_EQ(strategy_large, Strategy::VECTORIZED);
+    const auto level = stats::arch::simd::SIMDPolicy::getBestLevel();
+    for (const DistributionMeta& meta : kDistributionMeta) {
+        for (const auto op : {OperationType::PDF, OperationType::LOG_PDF, OperationType::CDF}) {
+            const CostKey key{meta.type};
+            const double cost = getPathCostNs(level, key, op);
+            ASSERT_GT(cost, 0.0) << meta.enum_name;
+            const auto turn = static_cast<std::size_t>(std::ceil(kParallelWorkNs(level) / cost));
+            EXPECT_EQ(dispatcher.selectByWork(turn + 1, key, op, system), Strategy::PARALLEL)
+                << meta.enum_name;
+            ASSERT_GE(turn, 2u) << meta.enum_name;
+            EXPECT_EQ(dispatcher.selectByWork(turn - 1, key, op, system), Strategy::VECTORIZED)
+                << meta.enum_name;
+        }
     }
 }
 
-TEST_F(PerformanceDispatcherTest, DistributionSpecificThresholds) {
-    PerformanceDispatcher dispatcher;
+// Dearer elements go parallel at a smaller count.
+TEST_F(PerformanceDispatcherTest, DearerRowsGoParallelEarlier) {
+    const PerformanceDispatcher dispatcher;
     const SystemCapabilities& system = SystemCapabilities::current();
-
-    // Test that different distributions have different thresholds
-    // Simple distributions (like uniform) should need larger batches for parallelization
-    auto uniform_medium =
-        dispatcher.selectStrategy(1000, DistributionType::UNIFORM, OperationType::PDF, system);
-
-    // Complex distributions (like gamma) should parallelize earlier
-    [[maybe_unused]] auto gamma_medium =
-        dispatcher.selectStrategy(1000, DistributionType::GAMMA, OperationType::CDF, system);
-
-    // If we have multiple cores, gamma should be more likely to use parallel strategies
-    if (system.physical_cores() > 1) {
-        // Gamma with same batch size might choose parallel while uniform chooses SIMD
-        // This is probabilistic based on thresholds, so we test the concept
-        EXPECT_EQ(uniform_medium, Strategy::VECTORIZED);
-    }
-}
-
-TEST_F(PerformanceDispatcherTest, ComplexityInfluencesStrategy) {
-    PerformanceDispatcher dispatcher;
-    const SystemCapabilities& system = SystemCapabilities::current();
-
-    // Same distribution, same batch size, different complexity
-    constexpr size_t batch_size = 1000;
-    constexpr DistributionType dist = DistributionType::GAUSSIAN;
-
-    auto simple_strategy = dispatcher.selectStrategy(batch_size, dist, OperationType::PDF, system);
-
-    [[maybe_unused]] auto complex_strategy =
-        dispatcher.selectStrategy(batch_size, dist, OperationType::PDF, system);
-
-    // The choice is one of the three strategies, whatever the tier's thresholds.
-    EXPECT_TRUE(simple_strategy >= Strategy::SCALAR && simple_strategy <= Strategy::PARALLEL);
+    constexpr std::size_t kCount = 5000;
+    EXPECT_EQ(
+        dispatcher.selectByWork(kCount, {DistributionType::UNIFORM}, OperationType::PDF, system),
+        Strategy::VECTORIZED);
+    EXPECT_EQ(
+        dispatcher.selectByWork(kCount, {DistributionType::GAMMA}, OperationType::CDF, system),
+        Strategy::PARALLEL);
 }
 
 TEST_F(PerformanceDispatcherTest, EdgeCases) {
-    PerformanceDispatcher dispatcher;
+    const PerformanceDispatcher dispatcher;
     const SystemCapabilities& system = SystemCapabilities::current();
-
-    // Test edge cases
-
-    // Zero batch size (should handle gracefully)
-    auto zero_strategy =
-        dispatcher.selectStrategy(0, DistributionType::GAUSSIAN, OperationType::PDF, system);
-    EXPECT_EQ(zero_strategy, Strategy::VECTORIZED);
-
-    // Single element
-    auto single_strategy =
-        dispatcher.selectStrategy(1, DistributionType::GAMMA, OperationType::CDF, system);
-    EXPECT_EQ(single_strategy, Strategy::VECTORIZED);
-
-    // Extremely large batch size
-    constexpr size_t huge_batch_size = SIZE_MAX / 2;
-    auto huge_strategy = dispatcher.selectStrategy(huge_batch_size, DistributionType::UNIFORM,
-                                                   OperationType::PDF, system);
-
-    const auto parallel_threshold =
-        getParallelThreshold(stats::arch::simd::SIMDPolicy::getBestLevel(),
-                             DistributionType::UNIFORM, OperationType::PDF);
-
-    if (parallel_threshold == SIZE_MAX) {
-        // Profiling policy says UNIFORM/PDF should never parallelize on this SIMD profile.
-        EXPECT_EQ(huge_strategy, Strategy::VECTORIZED);
-    } else {
-        EXPECT_EQ(huge_strategy, Strategy::PARALLEL);
-    }
+    for (const std::size_t count : {std::size_t{0}, std::size_t{1}, std::size_t{3}})
+        EXPECT_EQ(dispatcher.selectByWork(count, {DistributionType::GAUSSIAN}, OperationType::PDF,
+                                          system),
+                  Strategy::VECTORIZED)
+            << count;
+    EXPECT_EQ(dispatcher.selectByWork(SIZE_MAX / 2, {DistributionType::UNIFORM}, OperationType::PDF,
+                                      system),
+              Strategy::PARALLEL);
 }
 
 TEST_F(PerformanceDispatcherTest, ThreadSafety) {
@@ -149,7 +102,7 @@ TEST_F(PerformanceDispatcherTest, ThreadSafety) {
                 DistributionType dist_type = static_cast<DistributionType>(i % 6);
                 OperationType op_type = static_cast<OperationType>(i % 3);
 
-                auto strategy = dispatcher.selectStrategy(batch_size, dist_type, op_type, system);
+                auto strategy = dispatcher.selectByWork(batch_size, {dist_type}, op_type, system);
                 results[t].push_back(strategy);
             }
         });
@@ -164,7 +117,7 @@ TEST_F(PerformanceDispatcherTest, ThreadSafety) {
     for (std::size_t t = 0; t < num_threads; ++t) {
         EXPECT_EQ(results[t].size(), selections_per_thread);
         for (auto strategy : results[t]) {
-            EXPECT_TRUE(strategy >= Strategy::SCALAR && strategy <= Strategy::PARALLEL);
+            EXPECT_TRUE(strategy == Strategy::VECTORIZED || strategy == Strategy::PARALLEL);
         }
     }
 }

@@ -3,6 +3,7 @@
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/core/math_constants.h"
 #include "libstats/core/statistical_constants.h"
+#include "libstats/platform/dispatch_switch.h"
 #include "libstats/platform/platform_constants.h"
 
 #include <algorithm>
@@ -12,7 +13,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
-#include <string_view>
 
 // Platform-specific includes (conditionally accepted when properly guarded)
 #ifdef __APPLE__
@@ -432,30 +432,8 @@ struct SliceJob {
 
 namespace detail {
 namespace {
-std::atomic<bool>& dispatchByWorkFlag() noexcept {
-    static std::atomic<bool> flag = [] {
-#ifdef _WIN32
-        char* buffer = nullptr;
-        std::size_t length = 0;
-        const bool table = _dupenv_s(&buffer, &length, "LIBSTATS_DISPATCH") == 0 &&
-                           buffer != nullptr && std::string_view(buffer) == "table";
-        std::free(buffer);
-#else
-        const char* const value = std::getenv("LIBSTATS_DISPATCH");
-        const bool table = value != nullptr && std::string_view(value) == "table";
-#endif
-        return !table;
-    }();
-    return flag;
-}
 std::atomic<double> workFigureOverride{0.0};
 }  // namespace
-bool dispatchByWork() noexcept {
-    return dispatchByWorkFlag().load(std::memory_order_relaxed);
-}
-void setDispatchByWork(bool on) noexcept {
-    dispatchByWorkFlag().store(on, std::memory_order_relaxed);
-}
 double workFigureOverrideNs() noexcept {
     return workFigureOverride.load(std::memory_order_relaxed);
 }

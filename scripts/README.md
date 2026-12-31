@@ -28,23 +28,17 @@ These are part of the normal development workflow and are expected to be used re
   run waits for a quiet gate and a discarded warm-up; Windows opts each run out
   of power throttling and holds the display on, macOS runs under caffeinate.
   Re-run after any change to the SIMD tier or distribution batch path that might
-  shift a crossover point.
-- `summarize_dispatcher_profile.py` — reads a June 2026 harness bundle
-  (`strategy_profile_results.csv`) and produces `crossovers.csv`,
-  `best_strategies.csv`, and `summary.json`. Historical: its crossovers are
-  first crossings, and the capture scripts no longer write that layout; derive
-  thresholds with `analyze_crossovers.py` instead.
-- `analyze_crossovers.py` — the canonical sustained V→P crossover analysis
-  (#146; PROFILING_METHOD.md 2026-09-04 amendment): per (distribution, op) the
-  smallest size where PARALLEL beats VECTORIZED there and at every larger size,
-  combined across runs; `--table` compares the candidates with an ArchTable.
+  change a cost per element.
+- `derive_row_costs.py` — turns a tier's three-run bundle into its cost table in
+  `dispatch_thresholds.h`, which AUTO and the pool read.
+- `dispatch_model_run.py` — times AUTO against forced VECTORIZED and PARALLEL over every
+  distribution behind the quiet gate (`tools/bench/dispatch_model_bench.cpp`), and has
+  `dispatch_model_judge.py` list the cells where AUTO is more than 1.25× slower than the
+  better one; `--smoke` checks the plumbing.
+- `analyze_crossovers.py` — the sustained V→P crossover of a capture (#146): per
+  (distribution, op) the smallest size where PARALLEL beats VECTORIZED there and at every
+  larger size, combined across runs. AUTO has not used crossovers since v3.0.0.
   The v2.4.0 bundles carry an earlier copy of it.
-- `derive_threshold_rows.py` — turns each table's three-run bundle into
-  `dispatch_thresholds.h` rows by the rules in its docstring (keep, standing override,
-  fork value, candidate); writes per-table decisions and a proposed header. Derived the 2026-10-14 tables.
-- `make_candidate_header.py` — rebuilds the v3.0.0 step 7 candidate header from
-  `derive_threshold_rows.TABLES` (rows) and `derive_row_costs.py` (costs); `--check`
-  says whether the committed candidate is current.
 - `check_run_clock.py` — compares the reference-clock column (`RefStep_ns`,
   `ref_step_ns`) across a capture's or an A/B's runs and flags a run taken at another
   clock state, or a pinned run with cells left off the pinned clock level

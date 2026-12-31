@@ -20,7 +20,7 @@ class SIMDPolicy;
 // DistributionType is defined in a minimal header with no platform deps (AQ-2).
 #include "distribution_type.h"
 
-// Forward declare OperationType so it can be used in selectStrategy
+// Forward declared so that selectByWork can name them
 namespace stats {
 namespace detail {
 enum class OperationType;
@@ -112,19 +112,9 @@ class PerformanceDispatcher {
    public:
     PerformanceDispatcher();
 
-    /**
-     * @brief Select optimal execution strategy using profiling-derived lookup table
-     *
-     * @param batch_size Number of elements to process
-     * @param dist_type Type of distribution
-     * @param op_type Operation type (PDF, LOG_PDF, CDF, BATCH_FIT)
-     * @param system System capabilities
-     * @return Optimal strategy for the given parameters
-     */
-    Strategy selectStrategy(size_t batch_size, DistributionType dist_type, OperationType op_type,
-                            const SystemCapabilities& system) const;
-
-    /// PARALLEL from count x cost >= kParallelWorkNs, at the cost of the key's path.
+    /// AUTO's choice: PARALLEL from count x cost >= kParallelWorkNs, at the cost of the key's path,
+    /// else VECTORIZED, however small the batch: its elements then have the bits they have in a
+    /// long one, and one parameter state.
     Strategy selectByWork(size_t batch_size, const CostKey& key, OperationType op_type,
                           const SystemCapabilities& system) const;
 
@@ -140,7 +130,7 @@ class PerformanceDispatcher {
                                                 const SystemCapabilities& system) noexcept;
 
    private:
-    /// Cached SIMD level for table lookups
+    /// Cached SIMD level, which picks the costs and the work figure
     arch::simd::SIMDPolicy::Level simd_level_;
 };
 

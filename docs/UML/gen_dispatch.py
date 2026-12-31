@@ -1,3 +1,4 @@
+import os, re
 INK, BAND, CARD, GOLD, MUTED_C, MUTED_I = "#161b23", "#232a36", "#e7e0cf", "#c8a24e", "#6b6455", "#9a9382"
 OK, ERR = "#6f9a5a", "#c0563f"
 W = 860; out = []
@@ -20,13 +21,13 @@ def label(x, y, s, anchor="middle", color=MUTED_I):
     out.append(f'<rect x="{lx}" y="{y-9}" width="{w}" height="12" fill="{INK}"/>'); t(x, y, s, 8.5, color, None, anchor)
 
 t(20, 30, "libstats batch dispatch pipeline", 15, GOLD, "bold", "start", ' letter-spacing="0.5"')
-t(20, 46, "span-based batch call → DispatchUtils::autoDispatch → strategy selection → execution · five threshold tables · v3.0.0", 10.5, MUTED_I, None, "start")
+t(20, 46, "span-based batch call → DispatchUtils::autoDispatch → strategy selection → execution · four cost tables · v3.0.0", 10.5, MUTED_I, None, "start")
 
 # A user call
 box(170, 60, 520, 46, "User call — span-based batch API", ["dist.getProbability(span&lt;const double&gt; values, span&lt;double&gt; results, PerformanceHint hint)"])
 flow("M430 106 V136")
 # B autoDispatch
-box(170, 138, 520, 58, "DispatchUtils::autoDispatch&lt;D&gt;", ["validate: size mismatch throws · no-aliasing contract (#112) · count == 0 → return", "count == 1 → scalar_func · AUTO → PerformanceDispatcher::selectStrategy(count, …)", "forced hint → DispatchUtils::mapHintToStrategy(hint, count)"])
+box(170, 138, 520, 58, "DispatchUtils::autoDispatch&lt;D&gt;", ["validate: size mismatch throws · no-aliasing contract (#112) · count == 0 → return", "AUTO → PerformanceDispatcher::selectByWork(count, cost key, op, system)", "forced hint → DispatchUtils::mapHintToStrategy(hint, count)"])
 flow("M430 196 V224")
 # decision diamond
 out.append(f'<polygon points="430,226 505,258 430,290 355,258" fill="{CARD}" stroke="{GOLD}" stroke-width="1.2"/>')
@@ -36,20 +37,19 @@ PDX, PDW, MHX, MHW, ROW_Y, ROW_H = 40, 390, 470, 350, 320, 116
 flow(f"M355 258 H{PDX+PDW/2} V{ROW_Y-2}", OK, "flow_ok"); label(300, 252, "YES — AUTO", color=OK)
 flow(f"M505 258 H{MHX+MHW/2} V{ROW_Y-2}", ERR, "flow_err"); label(575, 252, "NO — forced hint", color=ERR)
 box(PDX, ROW_Y, PDW, ROW_H, "PerformanceDispatcher  (AUTO)", [
-    "level → table: kNeon · kAvx · kAvx2 · kAvx512 · kNone (SSE2 → kAvx)",
-    "count &lt; getMinThreshold() → SCALAR (8 AVX/AVX2/AVX-512 · 4 SSE2/NEON)",
-    "count &lt; threshold[dist][op] (dispatch_thresholds.h) → VECTORIZED",
-    "else → PARALLEL (every platform since v3.0.0)",
-    "NEVER sentinel → VECTORIZED at every size (SIMD dominates, or fork loses)",
-    "no SIMD: min threshold is SIZE_MAX → SCALAR, kNone not consulted",
-    "~thresholds measured per machine — never compare across architectures"])
+    "cost = ns per element of (tier, distribution, operation)",
+    "large parameters of seven distributions: their second cost",
+    "count × cost &lt; kParallelWorkNs(tier) → VECTORIZED",
+    "else → PARALLEL",
+    "under 8 elements → VECTORIZED, no lookup · never SCALAR",
+    "~costs are measured per machine — never compare across architectures"])
 box(MHX, ROW_Y, MHW, ROW_H, "mapHintToStrategy  (forced)", [
     "FORCE_SCALAR → SCALAR",
     "FORCE_VECTORIZED → VECTORIZED",
     "FORCE_PARALLEL → PARALLEL",
     "MINIMIZE_LATENCY → count ≤ min threshold ? SCALAR : VECTORIZED",
     "MAXIMIZE_THROUGHPUT → PARALLEL",
-    "~bypasses the threshold tables entirely"])
+    "~reads no cost to choose; PARALLEL still sizes its helpers by it"])
 # merge into executeStrategy
 EX_Y = 486
 line(f"M{PDX+PDW/2} {ROW_Y+ROW_H} V458 H418"); flow(f"M418 458 V{EX_Y-2}")
@@ -61,32 +61,35 @@ line(f"M430 {EX_Y+44} V546"); line(f"M{SX[0]+SW/2} 546 H{SX[2]+SW/2}")
 for x in SX: flow(f"M{x+SW/2} 546 V{SY-2}")
 box(SX[0], SY, SW, SH, "SCALAR", ["for i in 0..count:", "results[i] = scalar_func(dist, v[i])", "~per-element libm path", "~takes the lock per element", "~~2–5 ns/elem"])
 box(SX[1], SY, SW, SH, "VECTORIZED", ["batch_func(dist, values, results)", "→ *BatchUnsafeImpl → VectorOps", "lane width: 8d AVX-512 · 4d AVX2/AVX", "2d NEON/SSE2 · 1d scalar fallback", "~fastest for moderate N"])
-box(SX[2], SY, SW, SH, "PARALLEL", ["parallel_func(dist, values, results)", "ParallelUtils::parallelForSlices", "one guided job: caller + helpers", "claim pieces; a per-row work floor", "sets how many helpers wake", "~library-owned std::thread ThreadPool"])
-# threshold tables band
-TB_Y = 736; TBH = 186; band(20, TB_Y, 790, TBH, "THRESHOLD TABLES — dispatch_thresholds.h · Gaussian row shown: {PDF, LogPDF, CDF} · count ≥ value → PARALLEL")
+box(SX[2], SY, SW, SH, "PARALLEL", ["parallel_func(dist, values, results)", "ParallelUtils::parallelForSlices", "one guided job: caller + helpers", "claim pieces; one helper wakes", "per 25 µs of work", "~library-owned std::thread ThreadPool"])
+# cost tables band
+TB_Y = 736; TBH = 172; band(20, TB_Y, 790, TBH, "COSTS — dispatch_thresholds.h · Gaussian row shown, ns per element · AUTO goes parallel at count × cost ≥ figure")
 tables = [
-          ("kNeon", "Apple M1 · NEON", ["PDF      75 000", "LogPDF  200 000", "CDF      10 000"], "R8 re-derived 2026-10-14"),
-          ("kAvx", "Kaby Lake, capped build", ["PDF      50 000", "LogPDF  150 000", "CDF       4 096"], "LIBSTATS_MAX_SIMD_TIER=AVX"),
-          ("kAvx2", "Kaby Lake i7-7820HQ", ["PDF      50 000", "LogPDF  100 000", "CDF       4 096"], "AVX2+FMA · 4P/8T"),
-          ("kAvx512", "Ryzen 7445HS Zen 4", ["PDF      50 000", "LogPDF  150 000", "CDF       8 192"], "AVX-512 6P/12T clang-cl"),
-          ("kNone", "no SIMD (T2: exp+erf)", ["PDF       8 192", "LogPDF    8 192", "CDF       8 192"], "not used by AUTO")]
-for i, (name, hw, rows, note) in enumerate(tables):
-    x = 43 + i*152
-    out.append(f'<rect x="{x}" y="{TB_Y+30}" width="142" height="108" rx="7" fill="{CARD}" stroke="{GOLD}" stroke-width="1.2"/>')
-    t(x+71, TB_Y+47, name, 11, INK, "bold"); t(x+71, TB_Y+60, hw, 8.5, MUTED_C)
-    for j, r in enumerate(rows): t(x+71, TB_Y+78+j*13, r, 9.5, INK, None, "middle", ' font-family="ui-monospace,Menlo,Consolas,monospace"')
-    t(x+71, TB_Y+128, note, 8.5, MUTED_C)
-t(34, TB_Y+160, "SSE2 → kAvx · NEVER = VECTORIZED always · SIMD rows re-derived 2026-10-14 from the R8 bundles (three --large runs per machine).", 8.5, MUTED_I, None, "start")
-t(34, TB_Y+174, "kNone is an unprofiled placeholder: with no SIMD, AUTO returns SCALAR below getMinThreshold() (SIZE_MAX) before any table lookup.", 8.5, MUTED_I, None, "start")
+          ("kNeonCost", "Apple M1 · NEON", "NEON", 65),
+          ("kAvxCost", "Ivy Bridge i7-3820QM", "AVX", 95),
+          ("kAvx2Cost", "Kaby Lake i7-7820HQ", "AVX2", 115),
+          ("kAvx512Cost", "Ryzen 7445HS Zen 4", "AVX-512", 40)]
+header = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../include/libstats/core/dispatch_thresholds.h"), encoding="utf-8").read()
+for i, (name, hw, tier, figure) in enumerate(tables):
+    x = 43 + i*190
+    block = header[header.index(f"RowCostTable {name} "):]
+    costs = re.search(r"/\* GAUSSIAN\(1\)\s*\*/ \{([^}]*)\}", block).group(1).split(",")
+    assert f"{figure}000.0" in header, name
+    out.append(f'<rect x="{x}" y="{TB_Y+30}" width="174" height="108" rx="7" fill="{CARD}" stroke="{GOLD}" stroke-width="1.2"/>')
+    t(x+87, TB_Y+47, name, 11, INK, "bold"); t(x+87, TB_Y+60, hw, 8.5, MUTED_C)
+    for j, (op, c) in enumerate(zip(("PDF", "LogPDF", "CDF"), costs)):
+        t(x+40, TB_Y+78+j*13, op, 9.5, INK, None, "start"); t(x+134, TB_Y+78+j*13, c.strip(), 9.5, INK, None, "end")
+    t(x+87, TB_Y+128, f"figure {figure} µs ({tier})", 8.5, MUTED_C)
+t(34, TB_Y+158, "SSE2 and no SIMD read kAvxCost. All costs, and every figure but AVX-512's, are provisional until the v3.0.0 captures.", 8.5, MUTED_I, None, "start")
 # lookup arrow: PerformanceDispatcher → tables (dashed reads), down the left gutter
-reads(f"M52 {ROW_Y+ROW_H} V{SY-12} H10 V{SY+SH+14} H52 V{TB_Y-2}"); label(62, 726, "threshold lookup", "start")
+reads(f"M52 {ROW_Y+ROW_H} V{SY-12} H10 V{SY+SH+14} H52 V{TB_Y-2}"); label(62, 726, "cost lookup", "start")
 # legend + footer
 LG_Y = TB_Y+TBH+16
 out.append(f'<rect x="20" y="{LG_Y}" width="330" height="78" rx="7" fill="{CARD}" stroke="{GOLD}" stroke-width="1.2"/>')
 flow(f"M34 {LG_Y+16} H90"); t(100, LG_Y+20, "control / data flow", 8.5, INK, None, "start")
 flow(f"M34 {LG_Y+33} H90", OK, "flow_ok"); t(100, LG_Y+37, "decision: affirmative branch", 8.5, INK, None, "start")
 flow(f"M34 {LG_Y+50} H90", ERR, "flow_err"); t(100, LG_Y+54, "decision: negative branch", 8.5, INK, None, "start")
-reads(f"M34 {LG_Y+67} H90"); t(100, LG_Y+71, "reads the threshold tables (dashed, open head)", 8.5, INK, None, "start")
+reads(f"M34 {LG_Y+67} H90"); t(100, LG_Y+71, "reads the cost tables (dashed, open head)", 8.5, INK, None, "start")
 H = LG_Y+78+26
 t(W-20, H-10, "libstats v3.0.0  ·  docs/UML/dispatch-pipeline.svg", 9.5, MUTED_I, None, "end")
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
@@ -103,4 +106,4 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
 </g>
 </svg>
 '''
-open(__import__("os").path.join(__import__("os").path.dirname(__file__), "dispatch-pipeline.svg"),"w",encoding="utf-8",newline="\n").write(svg); print("dispatch height", H)
+open(os.path.join(os.path.dirname(__file__), "dispatch-pipeline.svg"),"w",encoding="utf-8",newline="\n").write(svg); print("dispatch height", H)

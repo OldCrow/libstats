@@ -126,8 +126,9 @@ checklist in `include/libstats/core/distribution_meta.h` (authoritative):
 1. **Append** the `DistributionType` enum value to `include/libstats/core/distribution_type.h`
    (append-only — values are used as array indices).
 2. **Append** a `DistributionMeta` row to `kDistributionMeta[]` in `include/libstats/core/distribution_meta.h`.
-3. **Append** one `ThresholdRow` to each of the FIVE `kXxx` tables in
-   `include/libstats/core/dispatch_thresholds.h` (use `{NEVER, NEVER, NEVER}` until profiled).
+3. **Append** one `RowCost` to each of the four `kXxxCost` tables in
+   `include/libstats/core/dispatch_thresholds.h` (a delegate's or a similar row's until profiled;
+   a row that costs 0 never goes parallel).
 4. **Implement** the distribution (see `exponential.h`/`.cpp` as the reference template):
    - Inherit from `DistributionBase`, implement all pure virtual methods.
    - Full statistical interface: PDF/LogPDF/CDF/quantile/sampling/MLE/`parallelBatchFit`.

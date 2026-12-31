@@ -413,7 +413,7 @@ v2.5.1 is the latest tagged release: a patch over v2.5.0. v1.5.3 was the final v
 **27 distributions across 7 families** (symmetric, asymmetric unbounded, positive-support, power-law, bounded, circular, discrete) — each with a complete interface:
 - PDF, log-PDF, CDF, survival, hazard, quantile, sampling, MLE (`fit()`), and `parallelBatchFit()`
 - Span-based SIMD batch operations (SSE2/AVX/AVX2+FMA/AVX-512/NEON) with runtime dispatch
-- Profiling-derived architecture-aware parallel dispatch thresholds
+- Automatic choice between SIMD and multi-threaded execution, from measured costs per architecture
 - Thread-safe caching under a reader-writer lock; batch calls evaluate on one parameter snapshot
 
 **Validated natively on four SIMD tiers:** AVX (Intel Ivy Bridge, Linux), AVX2+FMA (Kaby Lake), NEON (Apple M1), AVX-512 (AMD Zen 4). `simd_verification` passes on every fleet machine. The Ivy Bridge machine left the fleet with macOS Catalina at v2.0.0 and returned under Linux in November 2026; between those dates the AVX tier was validated through a capped build on Kaby Lake.

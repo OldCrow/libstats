@@ -470,8 +470,8 @@ class SystemInspector {
         for (auto size : test_sizes) {
             for (auto dist : dist_types) {
                 stats::detail::PerformanceDispatcher dispatcher;
-                auto strategy = dispatcher.selectStrategy(
-                    size, dist, stats::detail::OperationType::PDF, capabilities);
+                auto strategy = dispatcher.selectByWork(
+                    size, {dist}, stats::detail::OperationType::PDF, capabilities);
 
                 std::cout << formatter.formatRow(
                                  {std::to_string(size),

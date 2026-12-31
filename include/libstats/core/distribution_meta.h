@@ -5,7 +5,7 @@
  * @brief Canonical per-distribution metadata table.
  *
  * This is the single source of truth for distribution registration.  Every
- * place that previously maintained its own list — ArchTable struct fields,
+ * place that previously maintained its own list — cost-table rows,
  * distributionTypeToString() switches, tool distribution lists — now derives
  * from kDistributionMeta.
  *
@@ -13,7 +13,7 @@
  *   1. Append the new DistributionType value to the enum in distribution_type.h
  *      (append-only; never reorder existing values).
  *   2. Append a corresponding DistributionMeta row to kDistributionMeta below.
- *   3. Append a ThresholdRow to each kXxx table in dispatch_thresholds.h.
+ *   3. Append a RowCost to each kXxxCost table in dispatch_thresholds.h.
  *   4. Implement the distribution header, source, and tests.
  *   5. Register in CMakeLists.txt and include/libstats.h.
  *

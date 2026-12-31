@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the runs of one capture or A/B saw the same core clock.
 
-Each cell of a strategy_profile CSV (RefStep_ns) or a table_ab_bench CSV (ref_step_ns) carries a
+Each cell of a strategy_profile CSV (RefStep_ns) or an A/B bench's CSV (ref_step_ns) carries a
 reference-clock sample: ns per step of a fixed dependent chain, so it tracks the calling core's
 clock (tools/bench/sustained_timing.h; Standards PERFORMANCE-MEASUREMENT.md, rule 10). Runs on one
 machine taken at one clock agree to within noise; a run taken at a lower clock reads slower without
@@ -15,7 +15,7 @@ over runs absorbs when it falls in one run. Compare files from one machine only.
 
 It also reads each file's clock-pin line (sustained_timing.h, ClockPin), from the tool's log
 beside it: logs/<run>.txt for a bundle's strategy_profile_run<i>.csv, logs/<run>.err for
-table_ab_run.sh's tab_<run>.csv. A pinned run whose cells stayed off the pinned level after their
+an A/B's tab_<run>.csv. A pinned run whose cells stayed off the pinned level after their
 retakes in more than --pin-max-off of its pinned cells is flagged; the level must also agree
 across files within --tol, and the throughput level must be within --tput-tol (0.5%) of the
 lowest file's: each run measures its levels at startup, so a run that starts on a disturbed

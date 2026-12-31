@@ -130,7 +130,7 @@ cmake -B build -DBUILD_DOCS=ON
 cmake -B build-avx-cap -DCMAKE_BUILD_TYPE=Release -DLIBSTATS_MAX_SIMD_TIER=AVX
 
 # Experiments only: drop the x86-64 branch padding and loop alignment ("Code layout").
-# Every row cost and dispatch threshold assumes them.
+# Every row cost and work figure assumes them.
 cmake -B build-layout-off -DCMAKE_BUILD_TYPE=Release -DLIBSTATS_STABLE_CODE_LAYOUT=OFF
 ```
 

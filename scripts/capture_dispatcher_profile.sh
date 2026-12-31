@@ -4,8 +4,7 @@
 #
 # Captures one dispatcher profile bundle on Linux or macOS: N quiet runs of
 # strategy_profile into one directory, as strategy_profile_run{1..N}.csv, the
-# layout scripts/derive_threshold_rows.py, derive_row_costs.py and
-# analyze_crossovers.py read. The bundle is written under
+# layout scripts/derive_row_costs.py and analyze_crossovers.py read. The bundle is written under
 # <build>/profiles/dispatcher/<run id> and copied to data/profiles/dispatcher/
 # (tracked) once every run has passed. Nothing is committed. Windows:
 # capture_dispatcher_profile.ps1.
@@ -23,8 +22,8 @@
 #   --runs N             runs in the bundle (default 3)
 #   --large              extend the sizes to 2M (use when a run reports the 500,000 ceiling)
 #   --gap-us N           serial work after each call, microseconds (default 2000, the accepted
-#                        conservative gap; 0 = back to back). derive_threshold_rows.py refuses
-#                        the 1.25 margin on a bundle captured with no gap.
+#                        conservative gap; 0 = back to back). The row
+#                        costs are for a caller that leaves a gap.
 #   --build-dir DIR      build tree (default build, or $BUILD_DIR), relative to the repo root
 #   --gate KIND:MAX      quiet gate before each run, both of two consecutive 10 s windows:
 #                        load:MAX  1-minute load average <= MAX

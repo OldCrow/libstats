@@ -3,8 +3,7 @@
 #
 # Captures one dispatcher profile bundle on Windows: N quiet runs of
 # strategy_profile into one directory, as strategy_profile_run{1..N}.csv, the
-# layout scripts/derive_threshold_rows.py, derive_row_costs.py and
-# analyze_crossovers.py read. The bundle is written under
+# layout scripts/derive_row_costs.py and analyze_crossovers.py read. The bundle is written under
 # <build>\profiles\dispatcher\<run id> and copied to data\profiles\dispatcher\
 # (tracked) once every run has passed. Nothing is committed.
 #
@@ -16,8 +15,8 @@
 #   .\scripts\capture_dispatcher_profile.ps1 -Runs 1 -WarmupSec 3 -QuietPct 100 -Only Uniform -Smoke  # plumbing only
 #
 # Every call is spaced by -GapUs microseconds of serial work (default 2000, the
-# accepted conservative gap; strategy_profile --gap-us). derive_threshold_rows.py
-# refuses the 1.25 margin on a bundle captured with no gap.
+# accepted conservative gap; strategy_profile --gap-us). The row
+# costs are for a caller that leaves a gap.
 #
 # QUIET RULES (docs/VALIDATION_HISTORY.md, "Zen 4 timing: power throttling";
 # helpers in scripts\windows_quiet_run.ps1):

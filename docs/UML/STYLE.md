@@ -40,7 +40,7 @@ Legend box (parchment card, bottom-left) on every diagram that uses ≥2 arrow k
 
 ## Text rules
 - ABC: accurate, brief, clear. No marketing words.
-- Every number in a diagram must come from the current tree (v2.5.0 / main): dispatch_thresholds.h for thresholds, HEADER_ARCHITECTURE_GUIDE.md for the roster, CHANGELOG for #143 wording.
+- Every number in a diagram must come from the current tree (v2.5.0 / main): dispatch_thresholds.h for costs and work figures, HEADER_ARCHITECTURE_GUIDE.md for the roster, CHANGELOG for #143 wording.
 - Use ≥ 8.5px text; nothing smaller.
 
 ## Decision outputs (added 2026-09-17 after review)

@@ -119,7 +119,7 @@ label the run INDICATIVE otherwise.
   header. `e2_followup_run.sh` runs both experiments (`PART=both|wait|ekey`) on
   M and K and `e2_followup_analyze.py <run dir>` prints their tables.
 Per-cell timing (#320): `distributions_bench`, `elementary_bench` and
-`table_ab_bench` time every cell through `sustained_timing.h`: the cell's own
+`dispatch_model_bench` time every cell through `sustained_timing.h`: the cell's own
 work runs for 0.15 s and is discarded, then it is timed in blocks for at least
 0.25 s. A cell timed for a few calls reads the CPU clock the previous cell left
 behind (50–100 ms to recover after a change of threading mode on the Ivy Bridge
@@ -133,7 +133,7 @@ Placement: a bench fixes the placement of everything it times, code and data,
 and never leaves it to the linker or the heap. `bench_buffers.h` holds a cell's
 input and output at fixed relative addresses, because an output just past its
 input modulo 4 KiB ran Gaussian LogPDF up to 3.4× slow. `strategy_profile` and
-`table_ab_bench` use it, and since 2026-12-24 so do `distributions_bench` and
+`dispatch_model_bench` use it, and since 2026-12-24 so do `distributions_bench` and
 `elementary_bench`. Compare those two with an earlier record by their ratio
 against `main`, not by absolute ns.
 
