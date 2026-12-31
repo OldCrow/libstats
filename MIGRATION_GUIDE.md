@@ -507,6 +507,19 @@ holds up a batch, which was the pool's purpose.
 - Strategy profiles (`strategy_profile`) no longer have a `WORK_STEALING`
   column.
 
+### Windows builds are portable by default
+
+`LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the
+x86-64 baseline, and the library picks them at run time. A binary built on one
+machine therefore runs on any x86-64 CPU. In v2.5 a default build carried a
+global `/arch:` flag and faulted on a CPU below the build machine's tier.
+
+- An existing build tree keeps OFF in its cache. Delete the tree, or configure
+  it once with `-DLIBSTATS_PORTABLE=ON`.
+- `-DLIBSTATS_PORTABLE=OFF` restores the v2.5 build.
+- If you already passed `-DLIBSTATS_PORTABLE=ON`, for wheels say, nothing changes.
+- Linux and macOS builds are not affected.
+
 ### Supported floors raised
 
 v3.0.0 states two floors per item (`docs/BUILD_SYSTEM_GUIDE.md`,

@@ -114,9 +114,9 @@ cmake -B build -DLIBSTATS_ENABLE_RUNTIME_CHECKS=ON
 # Disable tools, tests or examples (examples default ON only for a top-level build)
 cmake -B build -DLIBSTATS_BUILD_TOOLS=OFF -DLIBSTATS_BUILD_TESTS=OFF -DLIBSTATS_BUILD_EXAMPLES=OFF
 
-# Windows: skip the global /arch: flag so the binary runs on machines with a lower ISA
-# than the build host (per-file flags on the SIMD kernel TUs stay); use for wheels
-cmake -B build -DLIBSTATS_PORTABLE=ON
+# Windows: add a global /arch: flag for the build machine's tier. The binary then needs a CPU
+# of that tier or above. The default, ON, runs on any x86-64 CPU ("SIMD detection", below)
+cmake -B build -DLIBSTATS_PORTABLE=OFF
 
 # Disable OpenMP when GCD (macOS) or the Windows Thread Pool is available, so two
 # thread pools do not oversubscribe the cores
@@ -214,10 +214,13 @@ Per-source SIMD flags use `COMPILE_OPTIONS`, not the deprecated `COMPILE_FLAGS` 
 
 Runtime dispatch still checks CPU capabilities before selecting SIMD paths.
 
-On Windows, MSVC and clang-cl both take a global `/arch:` flag from the
-detected (and `LIBSTATS_MAX_SIMD_TIER`-capped) tier: `/arch:AVX512`,
-`/arch:AVX2` or `/arch:AVX`, none for SSE2 (`CMakeLists.txt`, skipped under
-`LIBSTATS_PORTABLE`). clang-cl takes cl.exe's `/arch:` flags rather than
+Only the kernel files (`src/simd_*.cpp`) are compiled above the x86-64
+baseline, so a binary runs on any x86-64 CPU. `test_portable_objects` checks
+the objects. On Windows, `LIBSTATS_PORTABLE=OFF` gives MSVC and clang-cl a
+global `/arch:` flag from the detected (and `LIBSTATS_MAX_SIMD_TIER`-capped)
+tier: `/arch:AVX512`, `/arch:AVX2` or `/arch:AVX`, none for SSE2. Before
+v3.0.0 that was the default, and a build tree configured then keeps it in its
+cache. clang-cl takes cl.exe's `/arch:` flags rather than
 `-m` flags because they differ: `/arch:AVX2` includes FMA (with F16C,
 BMI1/2, LZCNT and MOVBE) and `/arch:AVX512` adds AVX-512 CD, BW, DQ and VL,
 while clang-cl's `-mavx2` lacks FMA and `-mavx512f` is AVX-512 F alone.

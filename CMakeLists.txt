@@ -7,16 +7,15 @@ endif()
 
 # Verbose messaging control
 option(LIBSTATS_VERBOSE_BUILD "Enable verbose build messages for debugging" OFF)
-# LIBSTATS_PORTABLE: skip the global /arch:AVX512 / /arch:AVX2 flag on Windows MSVC / Clang-cl
-# builds so that the binary is safe to distribute across machines with different ISA capabilities.
-# Per-file ISA flags on the SIMD kernel TUs (applied by
-# cmake/SIMDApplication.cmake:apply_simd_source_flags) remain active and unaffected.  Default OFF
-# (native performance build). Recommended ON for pylibstats wheel builds.  See libstats issue
-# tracker for the long-term plan to extend per-file flags to all TUs on Windows.
+# LIBSTATS_PORTABLE: ON (the default) compiles every file but the SIMD kernels for the x86-64
+# baseline, so a binary runs on any x86-64 CPU and dispatch picks the kernels at run time. The
+# kernels' own flags come from cmake/SIMDApplication.cmake. OFF adds a global /arch: flag for the
+# build machine's tier; the binary then needs that tier. Windows only: the other platforms have no
+# global flag in either setting.
 option(
     LIBSTATS_PORTABLE
-    "Skip global /arch: SIMD flag on Windows builds (safe for distributable wheels; OFF by default)"
-    OFF
+    "Windows: compile everything but the SIMD kernels for the x86-64 baseline (OFF adds /arch: for the build machine)"
+    ON
 )
 
 # Threading system preference control
@@ -284,13 +283,12 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CodeLayout.cmake")
 # Replaced problematic nested generator expressions that can cause all flags to be passed to
 # compilers. Using traditional conditionals that are proven to work.
 #
-# STRATEGY: - MSVC/Clang-cl on Windows: Use global flags (simple, reliable) - GCC/Clang on Unix: Use
-# source-file-specific flags (cmake/SIMDApplication.cmake) - All platforms: Definitions are set by
-# SIMDDetection.cmake based on detection
+# STRATEGY: - All platforms: source-file-specific flags for the kernels (cmake/SIMDApplication.cmake);
+# definitions are set by SIMDDetection.cmake based on detection - Windows with LIBSTATS_PORTABLE=OFF: a
+# global flag as well
 
-# Windows compilers: apply the build-machine SIMD level as a global flag. LIBSTATS_PORTABLE=ON skips
-# this block so the binary is distributable to machines with lower ISA than the build host. Per-file
-# flags from cmake/SIMDApplication.cmake:apply_simd_source_flags() remain active.
+# Windows compilers, LIBSTATS_PORTABLE=OFF only: apply the build-machine SIMD level as a global flag.
+# The binary then faults on a CPU below that level, before it can report why.
 if(NOT LIBSTATS_PORTABLE)
     # NOTE: the global flag must follow the (possibly LIBSTATS_MAX_SIMD_TIER-capped) LIBSTATS_HAS_*
     # results from detect_simd_features(), not just "AVX512 or else AVX2". Applying /arch:AVX2
@@ -346,12 +344,8 @@ if(NOT LIBSTATS_PORTABLE)
             message(STATUS "Applied Clang x64 SIMD flags: none (SSE2 is the x64 baseline)")
         endif()
     endif()
-else()
-    message(
-        STATUS
-        "LIBSTATS_PORTABLE=ON: skipping global Windows /arch: flag "
-        "(SIMD kernel TUs still use per-file flags from SIMDDetection.cmake)"
-    )
+elseif(WIN32)
+    message(STATUS "LIBSTATS_PORTABLE=ON: x86-64 baseline outside the SIMD kernels")
 endif()
 
 # IMPORTANT: SIMD compile definitions are handled by cmake/SIMDDetection.cmake That system detects

@@ -550,6 +550,39 @@ if(
     )
 endif()
 
+# A binary runs below the build machine's tier only if no object but the kernels' uses AVX or later
+# (docs/SIMD_THREADING_AUDIT.md, S5). LIBSTATS_PORTABLE=OFF fails it, by design, and so does an ISA
+# flag from outside, so neither registers it.
+if(
+    LIBSTATS_PORTABLE
+    AND LIBSTATS_HAS_SSE2
+    AND Python3_FOUND
+    AND LIBSTATS_OBJDUMP
+    AND NOT CMAKE_CXX_FLAGS MATCHES "-march=|-mavx|-mfma|/arch:"
+)
+    set(_portable_objects "")
+    foreach(
+        _layer
+        foundation
+        core_utilities
+        platform
+        infrastructure
+        framework
+        distributions
+        simd
+    )
+        list(APPEND _portable_objects "$<TARGET_OBJECTS:libstats_${_layer}_obj>")
+    endforeach()
+    list(JOIN _portable_objects ";" _portable_objects)
+    add_test(
+        NAME test_portable_objects
+        COMMAND
+            ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/check_portable_objects.py
+            ${LIBSTATS_OBJDUMP} "$<FILTER:${_portable_objects},EXCLUDE,simd_avx>"
+        COMMAND_EXPAND_LISTS
+    )
+endif()
+
 # Guards for defects the corvus adoption removed (#126, #136, #214, #247, #248, #262, #266, #270,
 # #271): each case fails against a v2.5.0 build.
 create_libstats_gtest(test_corvus_adoption_guards test_corvus_adoption_guards.cpp)
