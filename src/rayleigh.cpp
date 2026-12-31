@@ -299,9 +299,9 @@ void RayleighDistribution::fit(const std::vector<double>& values) {
 
     double sum_sq = detail::ZERO_DOUBLE;
     for (double v : values) {
-        if (v <= detail::ZERO_DOUBLE || !std::isfinite(v)) {
+        if (v < detail::ZERO_DOUBLE || !std::isfinite(v)) {
             throw std::invalid_argument(
-                "Rayleigh distribution requires strictly positive finite values");
+                "Rayleigh distribution requires non-negative finite values");
         }
         sum_sq += v * v;
     }
@@ -311,7 +311,7 @@ void RayleighDistribution::fit(const std::vector<double>& values) {
     if (std::isfinite(sigma_hat) && sigma_hat > detail::ZERO) {
         setSigma(sigma_hat);
     } else {
-        throw std::runtime_error("Rayleigh MLE did not converge to a valid estimate");
+        throw std::invalid_argument("Cannot fit Rayleigh: the estimate of sigma is 0 or overflows");
     }
 }
 

@@ -18,6 +18,11 @@
 
 namespace stats::detail {
 
+// Compares the values themselves: a variance computed from equal values can round to above 0.
+[[nodiscard]] inline bool allEqual(std::span<const double> x) noexcept {
+    return std::all_of(x.begin(), x.end(), [&](double v) { return v == x.front(); });
+}
+
 struct SampleMoments {
     double mean;
     double sumSquares;  // Σ(x − mean)²

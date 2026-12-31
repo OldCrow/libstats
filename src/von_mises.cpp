@@ -1486,7 +1486,9 @@ void VonMisesDistribution::fit(const std::vector<double>& values) {
     }
 
     double S = detail::ZERO_DOUBLE, C = detail::ZERO_DOUBLE;
+    bool spread = false;
     for (double x : values) {
+        spread = spread || x != values.front();
         // FIT-4: NaN or Inf corrupts the sin/cos accumulation silently.
         if (!std::isfinite(x))
             throw std::invalid_argument("All values must be finite for VonMises fit");
@@ -1496,6 +1498,9 @@ void VonMisesDistribution::fit(const std::vector<double>& values) {
     const double n = static_cast<double>(values.size());
     const double mu_hat = wrapAngle(std::atan2(S / n, C / n));
     const double R_bar = std::sqrt(S * S + C * C) / n;
+    // κ̂ → ∞ as the spread goes to 0. R̄ of equal angles can round to just below 1, so compare them.
+    if (!spread || !(R_bar < detail::ONE))
+        throw std::invalid_argument("Cannot fit Von Mises: the angles have no measurable spread");
     const double kappa_hat = kappa_from_r_bar(R_bar);
 
     setParameters(mu_hat, kappa_hat);

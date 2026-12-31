@@ -454,7 +454,8 @@ class PoissonDistribution : public DistributionBase {
      * For Poisson distribution, MLE gives λ = sample_mean.
      *
      * @param values Vector of observed count data (should be non-negative integers)
-     * @throws std::invalid_argument if values is empty or contains negative values
+     * @throws std::invalid_argument if values is empty, all 0, or holds a negative or non-finite
+     *         value
      */
     void fit(const std::vector<double>& values) override;
 

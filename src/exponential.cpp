@@ -336,10 +336,11 @@ void ExponentialDistribution::fit(const std::vector<double>& values) {
         throw std::invalid_argument("Cannot fit distribution to empty data");
     }
 
-    // C++20 best practices: Use ranges and views for safe validation
-    // Check for non-positive values using ranges algorithms
-    if (!LIBSTATS_ALL_OF(values, [](double value) { return value > detail::ZERO_DOUBLE; })) {
-        throw std::invalid_argument("Exponential distribution requires positive values");
+    // 0 is in the support, and the estimate needs only a positive mean (#220).
+    if (!LIBSTATS_ALL_OF(values, [](double value) {
+            return value >= detail::ZERO_DOUBLE && std::isfinite(value);
+        })) {
+        throw std::invalid_argument("Exponential distribution requires non-negative finite values");
     }
 
     // Calculate mean using standard accumulate (following Gaussian pattern)

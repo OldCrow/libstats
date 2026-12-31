@@ -271,12 +271,12 @@ TEST_F(ErlangEnhancedTest, MLEFit) {
     EXPECT_NEAR(fitted.getMean(), 2.5, 0.5) << "Fitted mean should be close to true mean 2.5";
 }
 
-TEST_F(ErlangEnhancedTest, MLEFitDegenerateDataFallsBackToKOne) {
-    // Near-zero variance -> k_hat should fall back to 1, not diverge/UB.
+TEST_F(ErlangEnhancedTest, MLEFitRejectsEqualValues) {
+    // k has no estimate: it diverges. The fit used to return k = 1 (#220).
     auto fitted = ErlangDistribution::create(9, 1.0).unwrap();
     std::vector<double> constant_data(50, 3.0);
-    fitted.fit(constant_data);
-    EXPECT_EQ(fitted.getK(), 1);
+    EXPECT_THROW(fitted.fit(constant_data), std::invalid_argument);
+    EXPECT_EQ(fitted.getK(), 9);
 }
 
 TEST_F(ErlangEnhancedTest, FitRejectsInvalidData) {

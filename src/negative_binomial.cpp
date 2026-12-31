@@ -609,22 +609,23 @@ void NegativeBinomialDistribution::fit(const std::vector<double>& values) {
         return;
     }
 
-    double var = detail::ZERO_DOUBLE;
+    double sum_sq = detail::ZERO_DOUBLE;
     for (double k : obs) {
         const double d = k - mean;
-        var += d * d;
+        sum_sq += d * d;
     }
-    var /= (n - detail::ONE > detail::ZERO ? n - detail::ONE : detail::ONE);
 
-    // Under-dispersion: use MoM with fallback r̂ = 1
-    double r_hat;
-    if (var <= mean + detail::ZERO) {
-        r_hat = detail::ONE;
-    } else {
-        r_hat = (mean * mean) / (var - mean);
-        if (!std::isfinite(r_hat) || r_hat <= detail::ZERO_DOUBLE)
-            r_hat = detail::ONE;
+    // The likelihood has a maximum at a finite r only where Σ(k − k̄)²/n exceeds k̄. Otherwise it
+    // rises to its Poisson limit as r → ∞, and the search stopped wherever rounding stopped it
+    // (#220). At this r the variance is within 1e-6 of the mean, relatively.
+    const double r_max = 1e6 * std::max(detail::ONE, mean);
+    if (!(sum_sq / n > mean)) {
+        setParameters(r_max, r_max / (r_max + mean));
+        return;
     }
+
+    // Method-of-moments seed; sum_sq/(n − 1) > sum_sq/n > mean here.
+    const double r_hat = std::min(r_max, (mean * mean) / (sum_sq / (n - detail::ONE) - mean));
 
     // Newton-Raphson on the profile score equation:
     //   f(r) = Σᵢ [ψ(kᵢ+r) − ψ(r)] + n·[log(r) − log(r+k̄)] = 0
@@ -654,6 +655,7 @@ void NegativeBinomialDistribution::fit(const std::vector<double>& values) {
         if (r_curr <= detail::ZERO_DOUBLE) {
             r_curr = detail::HIGH_PRECISION_TOLERANCE;
         }
+        r_curr = std::min(r_curr, r_max);
         if (std::fabs(dr) < CONV_TOL * r_curr)
             break;
     }

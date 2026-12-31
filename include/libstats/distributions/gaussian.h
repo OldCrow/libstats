@@ -417,6 +417,7 @@ class GaussianDistribution : public DistributionBase {
      * The same data gives the same bits on every platform and thread count.
      *
      * @param values Vector of observed data
+     * @throws std::invalid_argument for fewer than two values, or values with no spread
      */
     void fit(const std::vector<double>& values) override;
 

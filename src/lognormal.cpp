@@ -394,10 +394,10 @@ void LogNormalDistribution::fit(const std::vector<double>& values) {
     const detail::SampleMoments moments = detail::sampleMoments(logs);
     // Sample standard deviation (n-1), matching GaussianDistribution::fit()
     const std::size_t n = values.size();
-    const double sigma_hat =
-        (n > 1) ? std::sqrt(moments.sumSquares / static_cast<double>(n - 1)) : detail::MIN_STD_DEV;
+    if (n < 2 || !(moments.sumSquares > detail::ZERO_DOUBLE))
+        throw std::invalid_argument("Cannot fit Log-normal: the logarithms have no spread");
 
-    setParameters(moments.mean, sigma_hat > detail::ZERO_DOUBLE ? sigma_hat : detail::MIN_STD_DEV);
+    setParameters(moments.mean, std::sqrt(moments.sumSquares / static_cast<double>(n - 1)));
 }
 
 void LogNormalDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

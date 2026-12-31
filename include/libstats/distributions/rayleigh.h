@@ -229,8 +229,9 @@ class RayleighDistribution : public DistributionBase {
      *
      * σ̂ = √(Σxᵢ²/(2n)). Single-pass O(n) computation, no iteration.
      *
-     * @param values Observed data (must all be strictly positive)
-     * @throws std::invalid_argument if values is empty or contains non-positive values
+     * @param values Observed data (0 or more, and finite)
+     * @throws std::invalid_argument if values is empty, all 0, or holds a negative or non-finite
+     *         value
      */
     void fit(const std::vector<double>& values) override;
 

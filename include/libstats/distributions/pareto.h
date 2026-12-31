@@ -245,7 +245,8 @@ class ParetoDistribution : public DistributionBase {
      * Both estimators are exactly computable — no iteration required.
      *
      * @param values Observed data (must all be strictly positive)
-     * @throws std::invalid_argument if values is empty or contains non-positive values
+     * @throws std::invalid_argument if values is empty, all equal, or holds a non-positive or
+     *         non-finite value
      */
     void fit(const std::vector<double>& values) override;
 

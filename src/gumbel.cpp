@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 
 #include <algorithm>
 #include <cmath>
@@ -360,6 +361,10 @@ void GumbelDistribution::fit(const std::vector<double>& values) {
     const std::size_t n = values.size();
     if (n < 2)
         throw std::invalid_argument("Gumbel moment fitting requires at least two observations");
+
+    // The mean of equal values can round, which left β̂ near 1e-17 (#220).
+    if (detail::allEqual(values))
+        throw std::invalid_argument("Cannot fit Gumbel: all values are equal");
 
     // Method of moments (see class documentation — this is NOT the MLE):
     //   Var = π²β²/6  →  β̂ = s·√6/π

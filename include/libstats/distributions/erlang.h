@@ -64,8 +64,7 @@ namespace stats {
  *
  * @par MLE:
  * Method of moments: k_hat = round(x_bar^2 / s^2), clamped to >= 1; then
- * lambda_hat = k_hat / x_bar. (Degenerate/near-zero-variance data falls back
- * to k_hat = 1 rather than diverging toward infinity.)
+ * lambda_hat = k_hat / x_bar. Equal values give no estimate and throw.
  *
  * @par Thread Safety:
  * All methods are fully thread-safe using reader-writer locks. Like
@@ -270,8 +269,8 @@ class ErlangDistribution : public DistributionBase {
      * k_hat = round(x_bar^2 / s^2), clamped to >= 1; lambda_hat = k_hat / x_bar.
      *
      * @param values Observed positive data
-     * @throws std::invalid_argument if values is empty or contains a
-     *         non-positive or non-finite value
+     * @throws std::invalid_argument if values is empty, holds no two distinct values, or
+     *         contains a non-positive or non-finite value
      */
     void fit(const std::vector<double>& values) override;
 

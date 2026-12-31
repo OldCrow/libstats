@@ -37,6 +37,18 @@ and only its special-function calls were re-pointed at corvus.
   calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
+- `fit` accepts any data for which its estimate is defined and throws
+  `std::invalid_argument` for the rest (#220). Exponential and Rayleigh accept
+  0, Poisson one value, and Gaussian any spread above 0. Beta, Cauchy, Erlang,
+  Gamma, Gumbel, LogNormal, Pareto and Von Mises throw on equal values, where
+  they could return a made-up parameter. NegativeBinomial returns
+  `r = 1e6 * max(1, mean)` for counts with no more variance than their mean,
+  where `r` depended on the sample size.
+  Cauchy's fit no longer stops at `gamma` = 1e-12 and works at every scale of
+  the data; its results change in their last digits. See `MIGRATION_GUIDE.md`.
+- `parallelBatchFit` tries every dataset before it throws, and its message gives
+  the number that failed and the index of the first (#220). It left the rest of
+  the failing chunk unfitted and named only the chunk.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
