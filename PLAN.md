@@ -101,11 +101,11 @@ What follows from the probes' rows is decided in "What the probes decide", below
       first; F2 and F9 only if K or I still needs them; F1 documented, no copy
       ("Step 4.4 plan"). Then every machine runs the "4.4 check runbook".
       F4, F6 and F10 are dropped.
-   5. `LIBSTATS_PORTABLE` on by default [built on Z, 2026-12-30, on `build/v3.0.0-portable-default`]:
+   5. `LIBSTATS_PORTABLE` on by default [done, 2026-12-30, #380]:
       "Step 4.5", below.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
       parallel helpers (#284, #319), the breaking parts of #220, include
-      cleanup (#343, #344).
+      cleanup (#343, #344). Decisions: "Step 4.6", below.
 5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
    L2b, costs, the work figure, the AUTO check, and the #156 regression check. I
    smokes the spinner placement (`c06938a`) first; it has not run there. K
@@ -191,6 +191,40 @@ Windows only: the other platforms never had a global flag. Portable against nati
   AVX copy. The two small programs checked linked neither. Once the kernel files no longer include
   those headers, extend the guard to them.
 
+### Step 4.6: public contracts and helpers [DECIDED, user, 2026-12-30]
+
+Each item gets a two-sided test and, where it breaks, a MIGRATION_GUIDE entry.
+Evidence: a probe of all 27 classes, clang-cl release build on Z.
+
+**#220:**
+
+1. *Moments.* Survival and hazard are done. A moment that is infinite returns
+   +inf; NaN means undefined. Student-t, InverseGamma and F return NaN for some
+   infinite ones today. Binomial and NegativeBinomial return their median, not NaN.
+2. *Text.* One format, `<Class>(key=value, key=value)`, ASCII, `max_digits10`, and
+   it reads back exactly. Poisson and Discrete change name; `λ` becomes `lambda`.
+   The readers still accept the v2 forms, and stop after the `)`: Gaussian, Uniform,
+   Discrete, Beta and TruncatedNormal now drop the rest of the line. pylibstats
+   uses this text as `repr`.
+3. *Sampler stream.* `sample(rng, n)` need not equal n calls of `sample(rng)`; say so,
+   change no code. It differs in nine classes: the eight in #220, and Beta.
+4. *Fit.* Accept any data for which the estimate is defined; else throw. So
+   Exponential and Rayleigh accept 0 (not all zeros), and Poisson needs 1 value, not 5.
+   LogNormal, Pareto, Cauchy and VonMises throw on constant data, where they now
+   return a made-up scale. F throws when its fit reaches a clamp (data from F(2, 2)
+   gave d1 = 0.001).
+5. *Atomic getters.* Remove all 39 (23 classes); only tests call them.
+6. *`detail` types.* `PerformanceHint` and `DistributionType` move to `stats`;
+   `detail` keeps aliases. `PerformanceHint::thread_count`, which does nothing, goes.
+
+**#284:** remove `parallelReduce`, `parallelSum`, `parallelMean`, `parallelVariance`,
+`parallelStatOperation` and `safe_reduce` in v3.0.0, with their tests and the demo's use.
+No release marked them deprecated, so the migration guide says it. `parallelReduce` also adds
+`init` once per chunk (S10): 1,000 ones from 10 gave 1,510. `get_adaptive_grain_size` goes
+when #283 stops using it. The other `safe_*` wrappers stay with #319.
+
+**Order:** #283 first, on its own branch.
+
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 
 K, I and M (C optional) check 4.4, 4.5 and 4.6 in one visit, after 4.6 and the correctness part
@@ -216,8 +250,7 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
 
-**Decisions owed** [OPEN, user]: #220's six contracts, and whether #284's helpers are removed or only
-deprecated (both in 4.6); whether the crossover table ships (before the freeze); the work-figure
+**Decisions owed** [OPEN, user]: whether the crossover table ships (before the freeze); the work-figure
 rule (before Z's sitting).
 
 ### What the probes decide [DERIVED, 2026-12-26; proposals OPEN, user]
