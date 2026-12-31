@@ -535,6 +535,12 @@ deprecated.
 - `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
   other `safe_*` wrappers.
 
+### `FDistribution::fit` maximises the likelihood
+
+It matched the sample's mean and variance before, so every fitted `d1` and `d2`
+changes. Data for which one of them has no finite estimate, common below 100
+values, gives 1e6 for it. Values all equal to 1 throw.
+
 ### Infinite moments are infinite
 
 `getMean`, `getVariance`, `getSkewness` and `getKurtosis` return `+inf` where

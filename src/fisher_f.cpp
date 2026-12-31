@@ -742,63 +742,172 @@ std::vector<double> FDistribution::sample(std::mt19937& rng, size_t n) const {
 // 6. DISTRIBUTION MANAGEMENT
 //==============================================================================
 
-// Method-of-moments fit, best effort. There is no closed-form MLE for (d1,d2)
-// and in practice both are fixed by the experimental design rather than
-// estimated, so this exists to satisfy the DistributionInterface contract with
-// a defensible estimate rather than to be a recommended estimator.
+// Maximum likelihood in p = log a and q = log b, a = d1/2 and b = d2/2, by Newton steps damped
+// until the likelihood rises. With t = d1·x/(d1·x + d2), the derivatives of the mean log density
+// need three averages over the data: log(1 + (a/b)x), t and t(1 − t).
 //
-//   mean  m = d2/(d2-2)                      =>  d2 = 2m/(m-1),  needs m > 1
-//   var   v = 2 d2^2 (d1+d2-2)
-//             / (d1 (d2-2)^2 (d2-4))         =>  d1 = 2 d2^2 (d2-2)
-//                                                    / (v (d2-2)^2 (d2-4) - 2 d2^2)
-//
-// Documented fallbacks (each keeps the fit total rather than throwing on data
-// that is merely uninformative):
-//   * m <= 1                    -> d2_hat = 10 (mean undefined for d2 <= 2, so
-//                                  the mean equation carries no information)
-//   * d2_hat outside [4.5, 1e6] -> clamped there; below 4.5 the variance
-//                                  equation has no finite solution
-//   * variance-equation denominator <= 0, or a non-finite d1_hat
-//                               -> d1_hat = 1
-//   * d1_hat outside [1e-3, 1e6]-> clamped there
+// Moments cannot serve: they need d2 > 4, and rejected or clamped 43% of samples of 20 from
+// F(5, 10) and 85% from F(5, 3) (#220).
+namespace {
+
+// The largest degrees of freedom the fit returns. Data often has no finite estimate of one of
+// them; the limit as it grows is a scaled chi-squared or its reciprocal, which F at 1e6 is within
+// about 1e-6 of.
+constexpr double kFitMaxDF = 1.0e6;
+
+// ψ(b + a) − ψ(b). For large b the difference is ~a/b, and subtracting the two values would leave
+// it with an absolute error near 1e-15, too much for the slope in q (~1/b) at the limit.
+double digammaStep(double b, double a) {
+    if (b < 64.0)
+        return detail::digamma(b + a) - detail::digamma(b);
+    // ψ(z) = log z − 1/(2z) − 1/(12z²) + 1/(120z⁴) − 1/(252z⁶) + O(z⁻⁸)
+    const auto tail = [](double z) {
+        const double r = detail::ONE / (z * z);
+        return detail::HALF / z + r * (1.0 / 12.0 - r * (1.0 / 120.0 - r / 252.0));
+    };
+    return std::log1p(a / b) + (tail(b) - tail(b + a));
+}
+
+struct FFitPoint {
+    double logLik;  // mean log density, without the terms in x alone
+    double gp, gq;  // gradient in p, q
+    double hpp, hpq, hqq;
+};
+
+FFitPoint evalFFit(const std::vector<double>& logX, double meanLogX, double a, double b) {
+    const double shift = std::log(a / b);
+    double sumSoft = 0.0, sumT = 0.0, sumU = 0.0, sumTU = 0.0;
+    for (const double lx : logX) {
+        // log1p(e^v), t = 1/(1 + e^-v) and u = 1 − t, each formed from the small exponential.
+        const double v = shift + lx;
+        const double e = std::exp(-std::abs(v));
+        const double large = detail::ONE / (detail::ONE + e);
+        const double rest = e / (detail::ONE + e);
+        const double t = v > 0.0 ? large : rest;
+        const double u = v > 0.0 ? rest : large;
+        sumSoft += std::max(v, 0.0) + std::log1p(e);
+        sumT += t;
+        sumU += u;
+        sumTU += large * rest;
+    }
+    const double n = static_cast<double>(logX.size());
+    const double soft = sumSoft / n, t = sumT / n, u = sumU / n, w = sumTU / n;
+    const double s = a + b;
+
+    // a − s·t = −(b − s·u), from whichever of t and u is small.
+    const double balance = t < u ? a - s * t : s * u - b;
+    const double triS = detail::trigamma(s), triA = detail::trigamma(a), triB = detail::trigamma(b);
+
+    FFitPoint r;
+    r.logLik = a * (shift + meanLogX) - s * soft - detail::lbeta(a, b);
+    r.gp = a * (shift + meanLogX - soft + digammaStep(a, b)) + balance;
+    r.gq = b * (digammaStep(b, a) - soft) - balance;
+    r.hpp = r.gp + a * u + b * t - s * w + a * a * (triS - triA);
+    r.hqq = r.gq + b * t + a * u - s * w + b * b * (triS - triB);
+    r.hpq = s * w - a * u - b * t + a * b * triS;
+    return r;
+}
+
+}  // namespace
+
 void FDistribution::fit(const std::vector<double>& values) {
     if (values.empty())
         throw std::invalid_argument("Data vector cannot be empty");
 
+    std::vector<double> logX;
+    logX.reserve(values.size());
     double sum = detail::ZERO_DOUBLE;
-    double sum2 = detail::ZERO_DOUBLE;
     for (double v : values) {
         if (!std::isfinite(v) || v <= detail::ZERO_DOUBLE)
             throw std::invalid_argument("All values must be positive and finite for F fitting");
-        sum += v;
-        sum2 += v * v;
+        logX.push_back(std::log(v));
+        sum += logX.back();
     }
+    const double n = static_cast<double>(logX.size());
+    const double meanLogX = sum / n;
+    double var = detail::ZERO_DOUBLE;
+    for (const double lx : logX)
+        var += (lx - meanLogX) * (lx - meanLogX) / n;
 
-    const double nD = static_cast<double>(values.size());
-    const double m = sum / nD;
-    const double v = std::max(sum2 / nD - m * m, detail::ZERO_DOUBLE);
+    // Var(log X) = ψ'(a) + ψ'(b). The seed takes a = b and ψ'(a) ≈ 1/a + 1/(2a²).
+    const double hi = std::log(kFitMaxDF / detail::TWO);
+    double p = hi;
+    if (var > detail::ZERO_DOUBLE)
+        p = std::min(hi, std::log((detail::ONE + std::sqrt(detail::ONE + var)) / var));
+    double q = p;
 
-    double d2_hat = 10.0;
-    if (m > detail::ONE) {
-        const double cand = detail::TWO * m / (m - detail::ONE);
-        if (std::isfinite(cand))
-            d2_hat = cand;
-    }
-    d2_hat = std::clamp(d2_hat, 4.5, 1.0e6);
+    constexpr int kMaxIterations = 200;
+    constexpr double kStepTol = 1e-10;
+    constexpr double kMaxStep = 2.0;
+    FFitPoint at = evalFFit(logX, meanLogX, std::exp(p), std::exp(q));
+    bool converged = false;
+    int polished = 0;
+    for (int iter = 0; iter < kMaxIterations && !converged; ++iter) {
+        // A parameter at the limit stays there while the likelihood still rises towards it.
+        const bool holdP = p >= hi && at.gp >= 0.0;
+        const bool holdQ = q >= hi && at.gq >= 0.0;
+        if (holdP && holdQ) {
+            converged = true;
+            break;
+        }
 
-    double d1_hat = detail::ONE;
-    if (v > detail::ZERO_DOUBLE) {
-        const double d2m2 = d2_hat - detail::TWO;
-        const double den = v * d2m2 * d2m2 * (d2_hat - 4.0) - detail::TWO * d2_hat * d2_hat;
-        if (den > detail::ZERO_DOUBLE) {
-            const double cand = detail::TWO * d2_hat * d2_hat * d2m2 / den;
-            if (std::isfinite(cand) && cand > detail::ZERO_DOUBLE)
-                d1_hat = cand;
+        double damping = 0.0;
+        for (int attempt = 0;; ++attempt) {
+            const double A = damping - at.hpp, B = -at.hpq, C = damping - at.hqq;
+            double dp = 0.0, dq = 0.0;
+            bool ascent = true;
+            if (holdP) {
+                ascent = C > 0.0;
+                dq = at.gq / C;
+            } else if (holdQ) {
+                ascent = A > 0.0;
+                dp = at.gp / A;
+            } else {
+                const double det = A * C - B * B;
+                ascent = A > 0.0 && det > 0.0;
+                dp = (C * at.gp - B * at.gq) / det;
+                dq = (A * at.gq - B * at.gp) / det;
+            }
+            if (ascent) {
+                const double longest = std::max(std::abs(dp), std::abs(dq));
+                if (longest > kMaxStep) {
+                    dp *= kMaxStep / longest;
+                    dq *= kMaxStep / longest;
+                }
+                // Once a step can gain less than the likelihood's rounding error, the gradient
+                // alone decides: Newton's convergence is quadratic, so three such steps reach its
+                // limit.
+                const double gain = at.gp * dp + at.gq * dq;
+                const bool polish = gain < 1e-11 * (detail::ONE + std::abs(at.logLik));
+                const double pNew = std::min(hi, p + dp), qNew = std::min(hi, q + dq);
+                const FFitPoint next = evalFFit(logX, meanLogX, std::exp(pNew), std::exp(qNew));
+                if (polish || next.logLik > at.logLik) {
+                    polished = polish ? polished + 1 : 0;
+                    converged =
+                        polished == 3 ||
+                        (polish && std::max(std::abs(pNew - p), std::abs(qNew - q)) < kStepTol);
+                    p = pNew;
+                    q = qNew;
+                    at = next;
+                    break;
+                }
+            }
+            if (attempt == 60) {  // no step raises the likelihood: this is the maximum
+                converged = true;
+                break;
+            }
+            damping = damping > 0.0 ? 4.0 * damping
+                                    : 1e-3 * (std::abs(at.hpp) + std::abs(at.hqq)) + 1e-12;
         }
     }
-    d1_hat = std::clamp(d1_hat, 1.0e-3, 1.0e6);
+    if (!converged)
+        throw std::runtime_error("FDistribution::fit: the likelihood search did not converge");
+    if (p >= hi && q >= hi)
+        throw std::invalid_argument(
+            "Cannot fit F: the values are too close to 1 to estimate the degrees of freedom");
 
-    setParameters(d1_hat, d2_hat);
+    setParameters(p >= hi ? kFitMaxDF : detail::TWO * std::exp(p),
+                  q >= hi ? kFitMaxDF : detail::TWO * std::exp(q));
 }
 
 void FDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

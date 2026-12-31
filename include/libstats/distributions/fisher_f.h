@@ -125,12 +125,10 @@ namespace stats {
  * d1 > 2. Scalar and batch paths agree element-for-element.
  *
  * @par MLE:
- * Method of moments, as a documented best-effort: an F distribution's degrees
- * of freedom are normally fixed by the experimental design, not estimated, and
- * no closed-form MLE exists. `fit()` inverts the mean to get d2 and then the
- * variance to get d1, clamping both into a range where the moment equations
- * are defined, and falling back to documented defaults when the sample moments
- * do not admit a solution. See src/fisher_f.cpp for the exact fallbacks.
+ * No closed form exists, so `fit()` maximises the likelihood by damped Newton
+ * steps in log d1 and log d2. Small samples often have no finite estimate of
+ * one of them; the fit then returns 1e6 for it, where F is close to its limit
+ * (a chi-squared over its degrees of freedom, or the reciprocal of one).
  *
  * @par Thread Safety:
  * All methods are thread-safe via the reader-writer lock in DistributionBase.
@@ -331,11 +329,12 @@ class FDistribution : public DistributionBase {
     //==========================================================================
 
     /**
-     * @brief Fit d1 and d2 to data by method of moments (best effort).
+     * @brief Fit d1 and d2 to data by maximum likelihood.
      * @param values Observed positive data
-     * @throws std::invalid_argument if values is empty or holds a non-positive
-     *         or non-finite value
-     * @see the class-level MLE note; src/fisher_f.cpp documents every fallback.
+     * @throws std::invalid_argument if values is empty, holds a non-positive or
+     *         non-finite value, or is so close to 1 throughout that both
+     *         degrees of freedom exceed 1e6
+     * @see the class-level MLE note.
      */
     void fit(const std::vector<double>& values) override;
 

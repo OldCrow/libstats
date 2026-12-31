@@ -61,6 +61,10 @@ and only its special-function calls were re-pointed at corvus.
   GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- `FDistribution::fit` is a maximum-likelihood fit (#220). It matched the mean
+  and variance, which works only for `d2` above 4, and returned the end of a
+  range for other data: `d1` = 0.001 for a sample of F(2, 2). See
+  `MIGRATION_GUIDE.md`.
 - `PerformanceHint` and `DistributionType` are now `stats::PerformanceHint` and
   `stats::DistributionType`; the `stats::detail` names remain as aliases
   (#220).
