@@ -188,7 +188,7 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | #52 asks for a scipy comparison before and after the adoption | after the sittings, before release |
 | #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
 | CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
-| Three workflow updates on `main` (#362, #363, #365) are not in dev | merge `main` before the freeze |
+| Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; look again before the freeze |
 | M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
