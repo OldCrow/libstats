@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Step 4.5 is in dev; 4.6 is in progress. K, I and M make one joint visit, just before the freeze ("One visit
+AVX tier. Steps 4.5 and 4.6 are in dev; the test audit is next. K, I and M make one joint visit, just before the freeze ("One visit
 before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
@@ -209,10 +209,7 @@ Windows only: the other platforms never had a global flag. Portable against nati
 - **Z's build trees keep the old value in their cache.** Before the trial capture and the sitting,
   configure `build-clangcl` and `build-clangcl-avx2` with `-DLIBSTATS_PORTABLE=ON` and rebuild, or the capture measures a build
   that nobody gets by default. The costs of the rows above change with it.
-- *For #343 in 4.6*: the kernel files still emit two inline functions of the standard library's
-  `time_get`, compiled with AVX. Other objects emit them too, so a program that uses them could get the
-  AVX copy. The two small programs checked linked neither. Once the kernel files no longer include
-  those headers, extend the guard to them.
+- *Kernel files emit no shared inline function* since #394; `test_portable_kernels` guards it.
 
 ### Step 4.6: public contracts and helpers [DECIDED, user, 2026-12-30]
 
@@ -269,14 +266,11 @@ requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
 | 6 | `safe-wrappers` | #319 |
 | 7 | `includes` | #343, #344, S10's header macros; last, it touches what the others edit |
 
-**State** [2026-12-31]: merged into dev: `thread-safety` #387, `detail-types` #388, `text-format` #386,
-`moments` #389, `fit-rules` #392, and two branches added on the way, `v3/4.6-f-fit` #390 (F by maximum
-likelihood) and `v3/4.6-retire-tools` #391. In review, to merge
-in this order: `safe-wrappers` #393, `includes` #394 (contains #393). Both pass the correctness suites of
-clang-cl, cl.exe, GCC 15 and Clang 23 on the merged dev without a warning. Each new guard fails on the old
-code, except the double CPU detection fix, which has no test.
-- *Merging*: `safe-wrappers` edits comments in `.github/workflows/ci.yml`, so it merges with a local signed
-  `git merge --no-ff`.
+**Done** [2026-12-31]: all seven are in dev, #386 to #389 and #392 to #394, with two branches added on
+the way: `v3/4.6-f-fit` #390 (F by maximum likelihood) and `v3/4.6-retire-tools` #391. The
+correctness suites of clang-cl, cl.exe, GCC 15 and Clang 23 pass on Z without a warning, and CI is green.
+Each new guard fails on the old code, except the double CPU detection fix, which has no test. Closed:
+#181, #220, #319, #343, #344. **Next: the test audit** (step 6 of "Way ahead").
 - *Not run here*: macOS and NEON, and the installed package. CI covers both.
 - *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
   Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
@@ -1596,7 +1590,7 @@ fixed and guarded here, each with a status comment.
 - **#345**: `ConcurrencyGates.PoissonMedianUnderSetLambda` can trip its
   60 s watchdog when a loaded machine starves the reader. Not a deadlock;
   the fix proposed on the issue is test only.
-- **Include cleanup, filed 2026-12-09 [user], not started (2):** #343
+- **Include cleanup, filed 2026-12-09 [user], done 2026-12-31 in #394 (2):** #343
   and #344, each item checked here by removing the include in a scratch
   copy (`c++ -fsyntax-only`, GCC, AVX; tests and tools not compiled).
   - **#343**: `platform/simd.h` and `platform/parallel_execution.h` drop
