@@ -118,7 +118,7 @@ jobs:
 
     - name: Configure CMake (Windows MSVC)
       if: runner.os == 'Windows' && matrix.compiler.name == 'msvc'
-      # No CORVUS_DISABLED_TARGETS here: corvus is fetched before CMakeLists.txt's global /arch:AVX2, so
+      # No CORVUS_DISABLED_TARGETS here: corvus and libstats have no global /arch: flag, so
       # under cl.exe Highway's baseline is SSE2 and it compiles SSE2, SSSE3, SSE4 and AVX2 kernels for
       # dynamic dispatch. Trimming SSSE3 and SSE4 saved about 1 minute of an 11-minute build at the
       # corvus v1.2.0 pin (2026-11-18), which is not worth the cl.exe compile coverage it gave up.

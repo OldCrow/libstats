@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Next: step 4.5. K, I and M make one joint visit, just before the freeze ("One visit
+AVX tier. Next: merge step 4.5, then 4.6. K, I and M make one joint visit, just before the freeze ("One visit
 before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
@@ -101,7 +101,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
       first; F2 and F9 only if K or I still needs them; F1 documented, no copy
       ("Step 4.4 plan"). Then every machine runs the "4.4 check runbook".
       F4, F6 and F10 are dropped.
-   5. `LIBSTATS_PORTABLE` on by default.
+   5. `LIBSTATS_PORTABLE` on by default [built on Z, 2026-12-30, on `build/v3.0.0-portable-default`]:
+      "Step 4.5", below.
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
       parallel helpers (#284, #319), the breaking parts of #220, include
       cleanup (#343, #344).
@@ -167,6 +168,28 @@ Decisions behind it:
 - **v3.0.1 is kept for the first urgent bug [user, 2026-12-24].** The 24
   issues left in the patch milestone ship as whichever v3.0.x they are
   ready for.
+
+### Step 4.5: portable by default [DERIVED, Z, 2026-12-30]
+
+Windows only: the other platforms never had a global flag. Portable against native, both compilers:
+- *Bits*: 17,169 batch hashes and 33,600 overflow batches. cl.exe: 0 differ. clang-cl: two differ,
+  both Gaussian `fit` (#283, step 4.6). Suites pass: clang-cl 149, cl.exe 148; no compiler warning.
+- *Guard*: `test_portable_objects` finds no AVX or later instruction outside `src/simd_avx*.cpp`; the
+  same script fails on both native builds.
+- *Speed*, a desk run and so indicative, clang-cl: VECTORIZED at 4,096 elements has a median of 1.003× over
+  90 rows, 16 over 1.05×. The worst are scalar loops: Student-t CDF 1.22× (ν = 5.5), Bernoulli,
+  Poisson and Geometric densities 1.12–1.17×. At 16 elements the median is 1.04×; single calls 1.01×,
+  worst 1.28× (Poisson LogPDF, large λ). cl.exe: medians 1.00×, Student-t CDF 1.12×. *Cause*, for
+  Student-t: `math_utils.cpp` built with `/arch:AVX` alone, no FMA, regains the speed, so it is the older
+  instruction encoding and not `fma_portable`'s call. **Accepted**
+  [DECIDED, user, 2026-12-30]; #368 and #370 may win some of it back.
+- **Z's build trees keep the old value in their cache.** Before the trial capture and the sitting,
+  configure `build-clangcl` and `build-clangcl-avx2` with `-DLIBSTATS_PORTABLE=ON` and rebuild, or the capture measures a build
+  that nobody gets by default. The costs of the rows above change with it.
+- *For #343 in 4.6*: the kernel files still emit two inline functions of the standard library's
+  `time_get`, compiled with AVX. Other objects emit them too, so a program that uses them could get the
+  AVX copy. The two small programs checked linked neither. Once the kernel files no longer include
+  those headers, extend the guard to them.
 
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 

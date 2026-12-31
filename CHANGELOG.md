@@ -43,6 +43,11 @@ and only its special-function calls were re-pointed at corvus.
   last bits are amplified, move by more, in both directions. On the same
   Zen 4 machine a `LIBSTATS_PORTABLE` build now returns the same values as a
   native one, except Gaussian `fit` (#283) and the sign of a returned NaN.
+- Windows: `LIBSTATS_PORTABLE` is ON by default. Only the SIMD kernels are
+  compiled above the x86-64 baseline, so a binary runs on any x86-64 CPU; a
+  default build used to fault on a CPU below the build machine's tier. An
+  existing build tree keeps its cached value: delete it, or pass
+  `-DLIBSTATS_PORTABLE=ON`. `-DLIBSTATS_PORTABLE=OFF` restores the old build.
 - CI: pull requests into `dev/**` branches run the full workflow; new floor
   legs (`macos-15` with Xcode 16.0, MSVC on `windows-2022`) each assert the
   compiler they are named for; the scripts compile and self-test under
