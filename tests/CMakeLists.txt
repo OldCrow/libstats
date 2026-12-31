@@ -537,6 +537,9 @@ create_libstats_gtest(test_batch_agreement test_batch_agreement.cpp)
 # #283 guard: fit() gives the same bits on every machine, build and thread count.
 create_libstats_gtest(test_fit_reproducible test_fit_reproducible.cpp)
 
+# #220 guard: one text format in all 27 classes, and readers that take v2's.
+create_libstats_gtest(test_text_format test_text_format.cpp)
+
 # M1 guard (docs/PERFORMANCE_MEASUREMENT_AUDIT.md): no AVX-512 kernel loads a constant under a mask.
 # It reads the object file, so it needs a disassembler; cl.exe is not a performance build.
 find_package(Python3 COMPONENTS Interpreter QUIET)

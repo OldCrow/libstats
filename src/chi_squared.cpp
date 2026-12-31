@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -176,10 +177,7 @@ void ChiSquaredDistribution::reset() noexcept {
 
 std::string ChiSquaredDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "ChiSquaredDistribution(k=" << k_ << ")";
-    return oss.str();
+    return detail::writeText("ChiSquaredDistribution", {{"k", k_}});
 }
 
 //==============================================================================
@@ -208,38 +206,9 @@ std::ostream& operator<<(std::ostream& os, const ChiSquaredDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, ChiSquaredDistribution& dist) {
-    std::string token;
-    double k;
-
-    is >> token;
-    if (!token.starts_with("ChiSquaredDistribution(")) {
+    const auto v = detail::readText<1>(is, "ChiSquaredDistribution", {"k"});
+    if (!v || dist.trySetK((*v)[0]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t k_pos = token.find("k=");
-    if (k_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t close = token.find(")", k_pos);
-    if (close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        k = detail::parse_double(token.substr(k_pos + 2, close - k_pos - 2));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetK(k);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

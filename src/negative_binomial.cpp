@@ -6,6 +6,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <array>
@@ -683,10 +684,7 @@ void NegativeBinomialDistribution::reset() noexcept {
 
 std::string NegativeBinomialDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "NegativeBinomialDistribution(r=" << r_ << ",p=" << p_ << ")";
-    return oss.str();
+    return detail::writeText("NegativeBinomialDistribution", {{"r", r_}, {"p", p_}});
 }
 
 //==============================================================================
@@ -871,30 +869,9 @@ std::ostream& operator<<(std::ostream& os, const NegativeBinomialDistribution& d
 }
 
 std::istream& operator>>(std::istream& is, NegativeBinomialDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("NegativeBinomialDistribution(")) {
+    const auto v = detail::readText<2>(is, "NegativeBinomialDistribution", {"r", "p"});
+    if (!v || d.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t r_pos = token.find("r=");
-    const size_t comma = token.find(",", r_pos);
-    const size_t p_pos = token.find("p=");
-    const size_t close = token.find(")", p_pos);
-    if (r_pos == std::string::npos || comma == std::string::npos || p_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double r = detail::parse_double(token.substr(r_pos + 2, comma - r_pos - 2));
-        const double p = detail::parse_double(token.substr(p_pos + 2, close - p_pos - 2));
-        auto result = d.trySetParameters(r, p);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

@@ -10,6 +10,7 @@
 #include "libstats/core/parallel_batch_fit.h"
 #include "portable_fma.h"
 #include "sample_moments.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -416,10 +417,7 @@ void LogNormalDistribution::reset() noexcept {
 
 std::string LogNormalDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "LogNormalDistribution(mu=" << mu_ << ",sigma=" << sigma_ << ")";
-    return oss.str();
+    return detail::writeText("LogNormalDistribution", {{"mu", mu_}, {"sigma", sigma_}});
 }
 
 //==============================================================================
@@ -596,31 +594,9 @@ std::ostream& operator<<(std::ostream& os, const LogNormalDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, LogNormalDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("LogNormalDistribution(")) {
+    const auto v = detail::readText<2>(is, "LogNormalDistribution", {"mu", "sigma"});
+    if (!v || d.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t mu_pos = token.find("mu=");
-    const size_t comma = token.find(",", mu_pos);
-    const size_t sigma_pos = token.find("sigma=");
-    const size_t close = token.find(")", sigma_pos);
-    if (mu_pos == std::string::npos || comma == std::string::npos ||
-        sigma_pos == std::string::npos || close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double mu = detail::parse_double(token.substr(mu_pos + 3, comma - mu_pos - 3));
-        const double sigma =
-            detail::parse_double(token.substr(sigma_pos + 6, close - sigma_pos - 6));
-        auto result = d.trySetParameters(mu, sigma);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

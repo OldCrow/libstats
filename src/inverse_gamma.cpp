@@ -6,6 +6,7 @@
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
 #include "portable_fma.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <array>
@@ -636,10 +637,7 @@ void InverseGammaDistribution::reset() noexcept {
 
 std::string InverseGammaDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "InverseGammaDistribution(alpha=" << alpha_ << ",beta=" << beta_ << ")";
-    return oss.str();
+    return detail::writeText("InverseGammaDistribution", {{"alpha", alpha_}, {"beta", beta_}});
 }
 
 //==============================================================================
@@ -882,39 +880,8 @@ std::ostream& operator<<(std::ostream& os, const InverseGammaDistribution& dist)
 }
 
 std::istream& operator>>(std::istream& is, InverseGammaDistribution& dist) {
-    std::string token;
-
-    is >> token;
-    if (!token.starts_with("InverseGammaDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t a_pos = token.find("alpha=");
-    const size_t b_pos = token.find("beta=");
-    if (a_pos == std::string::npos || b_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t a_comma = token.find(",", a_pos);
-    const size_t b_close = token.find(")", b_pos);
-    if (a_comma == std::string::npos || b_close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    double alpha, beta;
-    try {
-        alpha = detail::parse_double(token.substr(a_pos + 6, a_comma - a_pos - 6));
-        beta = detail::parse_double(token.substr(b_pos + 5, b_close - b_pos - 5));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(alpha, beta);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "InverseGammaDistribution", {"alpha", "beta"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

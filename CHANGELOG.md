@@ -37,6 +37,13 @@ and only its special-function calls were re-pointed at corvus.
   calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
+- One text format for `toString()` and `operator<<`:
+  `<Class>(key=value, key=value)`, ASCII and independent of the locale (#220).
+  `Poisson(λ=3.5)` becomes `PoissonDistribution(lambda=3.5)`,
+  `DiscreteUniform(...)` becomes `DiscreteDistribution(...)`, and 13 classes
+  gain a blank after the comma. `operator>>` reads the v2 text too, and stops
+  after the `)`; five classes discarded the rest of the line. See
+  `MIGRATION_GUIDE.md`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
