@@ -66,7 +66,7 @@ Correctness:
 - [ ] **S7** `vector_pow_elementwise_avx` re-reads `base` after the store (in-place wrong)
 - [x] **S8** `GaussianDistribution::fit`: result depends on size threshold, build flags and CPU vendor; its parallel path almost never forks. Fixed in step 4.6: one serial algorithm over fixed blocks, guarded by `test_fit_reproducible`
 - [ ] **S9** Rounding mode: x86 trig and SSE2 `exp` depend on MXCSR; helpers do not inherit the caller's FP state
-- [ ] **S10** Smaller correctness items (dangling references on a failed submit, `parallelReduce` init and chunking (removed in step 4.6), `dot_product` tail contraction, feature-cache double init, header ODR)
+- [ ] **S10** Smaller correctness items. Fixed: dangling references on a failed submit, feature-cache double init, `dot_product` tail contraction; `parallelReduce` is removed. Open: header ODR
 
 Table-biasing:
 
@@ -77,9 +77,9 @@ Table-biasing:
 Speed and hygiene:
 
 - [ ] **S14** Kernel-body performance hazards
-- [ ] **S15** `ThreadScratch` keeps the largest buffer for the thread's life
+- [x] **S15** `ThreadScratch` keeps the largest buffer for the thread's life
 - [ ] **S16** Process exit with a batch in flight (Windows DLL)
-- [ ] **S17** Stale comments and one stale public doc comment
+- [x] **S17** Stale comments and one stale public doc comment
 
 ## 3. Findings
 

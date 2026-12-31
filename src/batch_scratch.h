@@ -66,9 +66,16 @@ inline void forWholeVectors(std::size_t width, const double* x, double* out, std
 /// A per-thread reusable buffer of at least n doubles, valid for the object's lifetime. A nested
 /// use on the same thread (a pool worker that runs another batch while one is live) gets its own
 /// allocation instead of sharing the buffer. The thread keeps the buffer, sized to the largest
-/// count it has seen.
+/// count it has seen, up to kKept doubles; a larger one is freed when the batch ends.
 class ThreadScratch {
    public:
+    /// 1,048,576 doubles, 8 MiB. One batch of 100 million elements left 800 MB with its thread
+    /// (docs/SIMD_THREADING_AUDIT.md S15).
+    static constexpr std::size_t kKept = std::size_t{1} << 20;
+
+    /// The doubles this thread's buffer holds now.
+    static std::size_t kept() noexcept { return state().buffer.capacity(); }
+
     explicit ThreadScratch(std::size_t n) {
         Slot& slot = state();
         if (!slot.busy) {
@@ -83,8 +90,12 @@ class ThreadScratch {
         }
     }
     ~ThreadScratch() {
-        if (owner_)
-            state().busy = false;
+        if (!owner_)
+            return;
+        Slot& slot = state();
+        slot.busy = false;
+        if (slot.buffer.capacity() > kKept)
+            std::vector<double>().swap(slot.buffer);
     }
     ThreadScratch(const ThreadScratch&) = delete;
     ThreadScratch& operator=(const ThreadScratch&) = delete;

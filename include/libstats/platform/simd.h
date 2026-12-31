@@ -638,9 +638,9 @@ class VectorOps {
     /// @param values Input vector of angles (radians, arbitrary range)
     /// @param results Output vector (cos(values))
     /// @param size Number of elements
-    /// @note Two-step range reduction + 7-term Horner Taylor polynomial.
-    ///       Max error ≈ 1×10⁻¹⁰ for |y| ≤ π/2 after reduction. Every
-    ///       element takes the vector code, the rest of the batch included.
+    /// @note Clean-room quadrant-reduction kernel (issue #95). For |x| <= 2^23 at most 1 ULP
+    ///       on AVX2, AVX-512 and NEON and 2 on SSE2 and AVX; larger angles go to std::cos.
+    ///       Every element takes the vector code, the rest of the batch included.
     static void vector_cos(const double* values, double* results, std::size_t size) noexcept;
 
     /// Vectorized sine computation
