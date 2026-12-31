@@ -64,7 +64,7 @@ Correctness:
 - [x] **S5** Default Windows build: illegal instruction below the build tier, no diagnostic. Fixed in step 4.5: `LIBSTATS_PORTABLE` is the default, guarded by `test_portable_objects`
 - [ ] **S6** AVX-512 gate is F+DQ; the object needs VL+BW. Direct-call guards test less than dispatch does
 - [ ] **S7** `vector_pow_elementwise_avx` re-reads `base` after the store (in-place wrong)
-- [ ] **S8** `GaussianDistribution::fit`: result depends on size threshold, build flags and CPU vendor; its parallel path almost never forks
+- [x] **S8** `GaussianDistribution::fit`: result depends on size threshold, build flags and CPU vendor; its parallel path almost never forks. Fixed in step 4.6: one serial algorithm over fixed blocks, guarded by `test_fit_reproducible`
 - [ ] **S9** Rounding mode: x86 trig and SSE2 `exp` depend on MXCSR; helpers do not inherit the caller's FP state
 - [ ] **S10** Smaller correctness items (dangling references on a failed submit, `parallelReduce` init and chunking, `dot_product` tail contraction, feature-cache double init, header ODR)
 
