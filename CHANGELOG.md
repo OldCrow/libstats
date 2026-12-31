@@ -127,6 +127,15 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- A task submission that fails part way (out of memory) no longer leaves queued
+  tasks that use the caller's data: `ParallelUtils::parallelFor` waits for them
+  before it throws, and `parallelBatchFit` waits and then fits only the
+  datasets no task has. It used to fit every dataset again beside the running
+  tasks, a data race (#181).
+- CPU features are detected once. A thread that arrived just after the first
+  detection could repeat it and leak the first result.
+- A Cauchy or InverseGamma batch of more than 1,048,576 elements no longer
+  leaves its scratch buffer, as large as the batch, with the thread.
 - Poisson batch CDF floored its count like the scalar path only in the
   scalar strategy; the corvus block path rounded it (DH3 P1).
 - Batch kernels no longer allocate a temporary on every call. Beta, Cauchy,
