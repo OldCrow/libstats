@@ -143,6 +143,7 @@ function(create_libstats_test_dynamic TEST_NAME SOURCE_FILE)
 
     # Every dynamic test shares one output directory, and their parallel POST_BUILD copies of the
     # same DLL raced ("Permission denied"). The first dynamic test copies; the rest build after it.
+    # The unload plugin copies too, into the same directory in Release, so the first waits for it.
     if(WIN32)
         get_property(_runtime_owner GLOBAL PROPERTY LIBSTATS_TEST_RUNTIME_OWNER)
         if(NOT _runtime_owner)
@@ -155,6 +156,9 @@ function(create_libstats_test_dynamic TEST_NAME SOURCE_FILE)
                     $<TARGET_FILE_DIR:${TEST_NAME}>
                 COMMENT "Copying shared libstats runtime next to the dynamic tests"
             )
+            if(TARGET pool_unload_plugin_shared)
+                add_dependencies(${TEST_NAME} pool_unload_plugin_shared)
+            endif()
         else()
             add_dependencies(${TEST_NAME} ${_runtime_owner})
         endif()
