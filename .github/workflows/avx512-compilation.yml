@@ -16,7 +16,7 @@ on:
   # Weekly canary: catches compiler/toolchain drift with no code change to
   # trigger it.
   schedule:
-    - cron: '35 3 * * 1'
+    - cron: '35 3 * * 6'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
