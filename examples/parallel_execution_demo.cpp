@@ -4,8 +4,7 @@
  *
  * This example showcases the advanced parallel execution capabilities including:
  * - Automatic platform detection and CPU capability analysis
- * - Intelligent thread count optimization
- * - Performance benchmarking of parallel algorithms
+ * - Parallel fitting of many datasets
  * - Real-world optimization strategies for statistical computing
  */
 
@@ -32,8 +31,6 @@ void demonstrate_platform_detection() {
     std::cout << "\nAutomatic hardware detection and optimization target selection:\n"
               << "(libstats adapts algorithms based on your specific CPU features)\n"
               << std::endl;
-
-    std::cout << "🖥️  Execution support: " << stats::arch::execution_support_string() << std::endl;
 
     // CPU information
     const auto& cpu_features = stats::arch::get_features();
@@ -73,88 +70,6 @@ void demonstrate_parallel_thresholds() {
     std::cout << "   Parallel threshold: "
               << stats::arch::get_min_elements_for_distribution_parallel()
               << " elements [Minimum size for parallel execution]" << std::endl;
-}
-
-void demonstrate_thread_optimization() {
-    print_separator("3. Thread Count Optimization");
-    std::cout << "\nIntelligent thread count selection based on workload size:\n"
-              << "(Prevents over-threading and context switching overhead)\n"
-              << std::endl;
-
-    std::vector<std::size_t> workload_sizes = {1000, 10000, 100000, 1000000, 10000000};
-
-    std::cout << "🔄 Thread allocation strategy:" << std::endl;
-    std::cout << std::left << std::setw(15) << "Workload Size" << std::setw(18) << "Optimal Threads"
-              << std::setw(12) << "Decision" << std::setw(20) << "Reasoning" << std::endl;
-    std::cout << std::string(65, '-') << std::endl;
-
-    for (auto workload : workload_sizes) {
-        auto threads = stats::arch::get_optimal_thread_count(workload);
-        bool should_parallel = stats::arch::should_use_parallel(workload);
-
-        std::string reasoning;
-        if (!should_parallel) {
-            reasoning = "Too small for parallel";
-        } else if (threads == 1) {
-            reasoning = "Single-threaded optimal";
-        } else if (threads < stats::arch::get_logical_core_count()) {
-            reasoning = "Partial core utilization";
-        } else {
-            reasoning = "Full core utilization";
-        }
-
-        std::cout << std::setw(15) << workload << std::setw(18) << threads << std::setw(12)
-                  << (should_parallel ? "Parallel" : "Serial") << std::setw(20) << reasoning
-                  << std::endl;
-    }
-
-    std::cout << "\n   ℹ️ Small workloads use serial execution to avoid threading overhead"
-              << std::endl;
-    std::cout << "   ℹ️ Large workloads scale up to available CPU cores" << std::endl;
-    std::cout << "   ℹ️ Thread count is capped to prevent resource contention" << std::endl;
-}
-
-void benchmark_parallel_operations() {
-    print_separator("Performance Benchmarks");
-
-    const std::size_t data_size = 1000000;  // 1M elements
-
-    // Generate test data
-    std::vector<double> data(data_size);
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<double> dis(1.0, 100.0);
-    std::generate(data.begin(), data.end(), [&]() { return dis(gen); });
-
-    std::cout << "Benchmarking with " << data_size << " elements:" << std::endl;
-
-    // Transform benchmark
-    {
-        std::vector<double> result(data_size);
-        auto start = std::chrono::high_resolution_clock::now();
-
-        stats::arch::safe_transform(data.begin(), data.end(), result.begin(),
-                                    [](double x) { return std::sqrt(x * x + 1.0); });
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        std::cout << "  Transform operation: " << duration.count() << " μs" << std::endl;
-    }
-
-    // Count benchmark
-    {
-        auto start = std::chrono::high_resolution_clock::now();
-
-        auto count =
-            stats::arch::safe_count_if(data.begin(), data.end(), [](double x) { return x > 50.0; });
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        std::cout << "  Count_if operation: " << duration.count() << " μs (result: " << count << ")"
-                  << std::endl;
-    }
 }
 
 void demonstrate_parallel_batch_fit() {
@@ -256,14 +171,11 @@ int main() {
     try {
         demonstrate_platform_detection();
         demonstrate_parallel_thresholds();
-        demonstrate_thread_optimization();
-        benchmark_parallel_operations();
         demonstrate_parallel_batch_fit();
 
         print_separator("Summary");
         std::cout << "✅ Platform detection working correctly" << std::endl;
         std::cout << "✅ Thread count optimization based on workload size" << std::endl;
-        std::cout << "✅ Performance benchmarks completed successfully" << std::endl;
         std::cout << "✅ parallelBatchFit() demonstrated on Gaussian and Exponential" << std::endl;
         std::cout << "\nFor SIMD/parallel PDF batch dispatch, see performance_dispatch_demo.\n";
 

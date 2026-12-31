@@ -9,7 +9,7 @@
 
 #include <cmath>
 #include <iostream>
-#include <numeric>
+#include <span>
 #include <vector>
 
 int main() {
@@ -43,18 +43,17 @@ int main() {
         return 1;
     }
 
-    // Call one of the parallel wrappers from this translation unit. They are inline templates,
-    // so on a libstats built with TBB this is where the consumer itself needs libtbb at link
-    // time: the installed package must carry that dependency (#290).
-    std::vector<double> squares(100000);
-    std::iota(squares.begin(), squares.end(), 0.0);
-    stats::arch::safe_transform(squares.begin(), squares.end(), squares.begin(),
-                                [](double v) { return v * v; });
-    if (squares[3] != 9.0 || squares.back() != 99999.0 * 99999.0) {
-        std::cerr << "Verification failed: safe_transform returned wrong values\n";
+    // Fork the thread pool from this program: 100,000 elements, PARALLEL on request.
+    std::vector<double> many(100000, 0.0);
+    std::vector<double> densities(many.size());
+    stats::detail::PerformanceHint hint;
+    hint.strategy = stats::detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
+    gaussian.getProbability(std::span<const double>(many), std::span<double>(densities), hint);
+    if (std::abs(densities.front() - expected) > 1e-10 ||
+        std::abs(densities.back() - expected) > 1e-10) {
+        std::cerr << "Verification failed: the parallel batch returned wrong values\n";
         return 1;
     }
-    std::cout << "Parallel wrappers: " << stats::arch::execution_support_string() << "\n";
 
     std::cout << "\nVerification passed.\n";
     return 0;

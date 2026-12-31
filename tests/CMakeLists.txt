@@ -121,8 +121,6 @@ function(create_libstats_test TEST_NAME SOURCE_FILE)
     # Link against static library by default for tests
     target_link_libraries(${TEST_NAME} PRIVATE libstats_static)
 
-    # TBB, when enabled, is linked transitively through libstats_static.
-
     # Apply common test settings
     configure_common_test_settings(${TEST_NAME})
 endfunction()
@@ -375,34 +373,8 @@ endif()
 
 # Performance Infrastructure
 
-# parallel_execution.h - C++20 parallel execution with automatic fallback
-create_libstats_gtest(test_parallel_execution_integration test_parallel_execution_integration.cpp)
-create_libstats_gtest(
-    test_parallel_execution_comprehensive
-    test_parallel_execution_comprehensive.cpp
-)
-# #179 guard: one backend whatever a translation unit included first, and that backend runs on
-# more than one thread. The probe sources differ only in what precedes the header, or in a flag.
-create_libstats_gtest(test_parallel_backend_selection test_parallel_backend_selection.cpp)
-if(TARGET test_parallel_backend_selection)
-    target_sources(
-        test_parallel_backend_selection
-        PRIVATE
-            parallel_backend_probe_first.cpp
-            parallel_backend_probe_version.cpp
-            parallel_backend_probe_string.cpp
-            parallel_backend_probe_openmp.cpp
-    )
-    # One probe gets -fopenmp, compile only: it defines _OPENMP in that file and needs no OpenMP
-    # runtime, because the header no longer selects on it and the probe calls nothing from one.
-    # GCC and Clang on Linux only; elsewhere the case skips.
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        set_source_files_properties(
-            parallel_backend_probe_openmp.cpp
-            PROPERTIES COMPILE_OPTIONS "-fopenmp"
-        )
-    endif()
-endif()
+# platform_constants.h - grain sizes and the parallel threshold
+create_libstats_gtest(test_grain_sizes test_grain_sizes.cpp)
 
 # benchmark.h - Performance measurement utilities
 create_libstats_test(test_benchmark_basic test_benchmark_basic.cpp)
@@ -1006,7 +978,7 @@ add_custom_target(
         # Level 3: Parallel infrastructure tests
         test_thread_pool
         test_parallel_exception_propagation
-        test_parallel_execution_integration
+        test_grain_sizes
         test_benchmark_basic
         # Level 4: Performance framework tests
         test_performance_dispatcher
@@ -1075,12 +1047,10 @@ add_custom_target(
         test_dynamic_linking
         test_integration_workflow
         # On-demand tests (stress, diagnostic, redundant)
-        test_parallel_execution_comprehensive
         test_benchmark
         test_gaussian_basic_dynamic
         test_exponential_basic_dynamic
         $<$<BOOL:${HAS_COPY_MOVE_FIX}>:test_copy_move_fix>
-        $<$<BOOL:${HAS_PARALLEL_COMPILATION}>:test_parallel_compilation>
     COMMENT "Running ALL libstats tests in dependency order (Levels 0-7 + on-demand)"
 )
 
@@ -1100,7 +1070,7 @@ add_custom_target(
     run_tests_correctness
     COMMAND
         ${CMAKE_CTEST_COMMAND} -C $<CONFIG> --output-on-failure -LE "timing|benchmark" -E
-        "stress|comprehensive|dynamic|_fix|parallel_compilation"
+        "stress|comprehensive|dynamic|_fix"
     COMMENT "Running standard libstats test suite (correctness only, timing tests excluded)"
     # VERBATIM quotes the regexes for each generator's shell: without it the Visual Studio
     # generator wrote them bare into a cmd.exe rule, which read each | as a pipe (exit 255).

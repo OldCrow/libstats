@@ -64,6 +64,14 @@ and only its special-function calls were re-pointed at corvus.
   `MIGRATION_GUIDE.md`.
 - `PerformanceHint::thread_count` is removed: it never had an effect (#220).
   `{strategy, std::nullopt}` becomes `{strategy}`.
+- The `stats::arch::safe_*` algorithm wrappers are removed, with every backend
+  behind them: `std::execution`, Grand Central Dispatch, the Windows thread
+  pool, OpenMP and pthreads (#319). No library code called them. libstats no
+  longer detects or links TBB or OpenMP, and the CMake options
+  `LIBSTATS_FORCE_TBB` and `LIBSTATS_PREFER_PLATFORM_THREADING` are gone.
+  `platform/parallel_execution.h` goes with them, and so do its unused
+  `get_optimal_thread_count`, `should_use_parallel` and
+  `should_use_distribution_parallel`. See `MIGRATION_GUIDE.md`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual

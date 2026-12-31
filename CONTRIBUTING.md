@@ -18,7 +18,7 @@ Older AppleClang (15) and MSVC (19.38) still configure, with a warning; see
 - **CMake**: 3.25 or later
 - **Python**: 3.11 or later, for the repository scripts
 - **Git**: For version control
-- **Optional**: GTest for running tests, Intel TBB for enhanced parallel support
+- **Optional**: GTest for running tests
 
 ### Setting Up Development Environment
 
@@ -241,7 +241,6 @@ cmake --preset strict
 - `LIBSTATS_ENABLE_RUNTIME_CHECKS`: Enable runtime CPU feature checks when cross-compiling
   (controls SIMD detection only; does not add distribution-level validation)
 - `LIBSTATS_VERBOSE_BUILD`: Enable verbose CMake status messages
-- `LIBSTATS_FORCE_TBB`: Force TBB over GCD even on macOS
 - `LIBSTATS_BUILD_TESTS`: Enable/disable test building
 - `LIBSTATS_BUILD_EXAMPLES`: Enable/disable example building
 

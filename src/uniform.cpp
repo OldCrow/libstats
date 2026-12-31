@@ -16,7 +16,6 @@
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "text_format.h"
-// Note: parallel_execution.h is transitively included via dispatch_utils.h
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 
 #include <algorithm>

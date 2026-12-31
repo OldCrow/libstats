@@ -62,35 +62,13 @@
  *
  * PARALLEL EXECUTION GUIDE:
  *
- * This library provides C++20 parallel execution with automatic fallback:
+ * The span overloads of the batch methods choose scalar, SIMD or parallel execution themselves
+ * and run parallel work on the library's thread pool:
  *
- * 1. AUTOMATIC PARALLEL ALGORITHMS (parallel_execution.h):
- *    - Uses std::execution policies when available
- *    - Automatic fallback to serial execution when parallel policies unavailable
- *    - CPU-aware threshold detection for optimal performance
+ *   std::vector<double> input(100000), output(100000);
+ *   gaussian.getProbability(std::span<const double>(input), std::span<double>(output));
  *
- * 2. RECOMMENDED USAGE PATTERN:
- *
- *   #include "libstats.h"  // Includes parallel_execution.h
- *
- *   // Example: Safe parallel transform
- *   std::vector<double> input(10000);
- *   std::vector<double> output(10000);
- *
- *   // Automatically uses parallel execution if beneficial
- *   stats::arch::safe_transform(input.begin(), input.end(), output.begin(),
- *       [](double x) { return x * x; });
- *
- * 3. AVAILABLE PARALLEL ALGORITHMS:
- *    - safe_fill, safe_transform, safe_for_each
- *    - safe_sort, safe_partial_sort, safe_find, safe_find_if
- *    - safe_count, safe_count_if, safe_inclusive_scan, safe_exclusive_scan
- *
- * All parallel algorithms automatically:
- * - Detect CPU capabilities for optimal thresholds
- * - Use C++20 execution policies when available
- * - Fallback to serial execution when parallel processing not beneficial
- * - Include numerical stability checks
+ * For your own loops, use stats::ParallelUtils::parallelFor (platform/thread_pool.h).
  *
  * HEADER OPTIMIZATION GUIDE:
  *
@@ -148,7 +126,6 @@
     // Performance and platform detection (v0.9.1 enhancements)
     #include "platform/benchmark.h"
     #include "platform/cpu_detection.h"
-    #include "platform/parallel_execution.h"
     #include "platform/thread_pool.h"
 
     // Cache infrastructure

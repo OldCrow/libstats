@@ -163,7 +163,6 @@ class CompilationBenchmark:
             ("distributions/gaussian.h", "Gaussian distribution"),
             ("distributions/exponential.h", "Exponential distribution"),
             ("platform/simd.h", "SIMD platform header"),
-            ("platform/parallel_execution.h", "Parallel execution header"),
         ]
 
         for header, description in test_cases:

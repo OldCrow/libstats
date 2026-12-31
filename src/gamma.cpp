@@ -18,7 +18,6 @@
 #include "portable_fma.h"
 #include "sample_moments.h"
 #include "text_format.h"
-// Note: parallel_execution.h is transitively included via dispatch_utils.h
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 #include <algorithm>
 #include <array>
