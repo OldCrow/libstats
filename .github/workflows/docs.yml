@@ -11,7 +11,7 @@ on:
   # Weekly canary: catches drift with no code change to trigger it (the
   # Doxygen and Graphviz packages come from the runner image's apt archive).
   schedule:
-    - cron: '25 3 * * 1'
+    - cron: '25 3 * * 6'
 
 # pages:write/id-token:write scoped to the deploy job only (below), not
 # granted workflow-wide — build-docs never needs them.

@@ -282,9 +282,12 @@ R9; evidence `docs/bench-evidence/2026-10-06-m1-concurrency/`,
     clang-17, clang-tidy-17) are pinned to `ubuntu-24.04`, so image and
     tool move in one commit; everything else floats, macOS included
     (#294). What moving that pin needs: Known Gaps, "CI on ubuntu-26.04".
-  - The canary runs weekly (Monday, 03:25–03:40 UTC across the four
+  - The canary runs weekly (Saturday, 03:25–03:40 UTC across the four
     workflows; `docs.yml` gained a schedule). A `canary-report` job opens
     a "Canary failed" issue, or comments on the open one (#295).
+    Saturday because macOS runners are least contended then; GitHub starts
+    scheduled runs hours late.
+  - A change to lint-tool pins only skips the build matrix (`changes` job).
   - Pre-commit is enforced (#296): the `precommit` job runs every hook on
     all files. Before this the config existed and nothing ran it.
   - Project hooks are Python and both can fail: `check_pragma_once.py`

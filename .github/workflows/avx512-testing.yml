@@ -11,7 +11,7 @@ on:
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   # Weekly canary: catches drift with no code change to trigger it.
   schedule:
-    - cron: '40 3 * * 1'
+    - cron: '40 3 * * 6'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
