@@ -848,7 +848,7 @@ void BinomialDistribution::getCumulativeProbabilityBatchImpl(const double* value
 //==============================================================================
 
 void BinomialDistribution::updateCacheUnsafe() const noexcept {
-    logNFact_ = detail::lgamma(static_cast<double>(n_ + 1));
+    logNFact_ = detail::lgamma(static_cast<double>(n_) + detail::ONE);  // n_ + 1 overflows INT_MAX
     logP_ = (p_ > detail::ZERO_DOUBLE) ? std::log(p_) : detail::NEGATIVE_INFINITY;
     log1mP_ = (p_ < detail::ONE) ? std::log1p(-p_) : detail::NEGATIVE_INFINITY;
     cache_valid_ = true;
