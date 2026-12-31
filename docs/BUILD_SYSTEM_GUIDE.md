@@ -216,7 +216,9 @@ Runtime dispatch still checks CPU capabilities before selecting SIMD paths.
 
 Only the kernel files (`src/simd_*.cpp`) are compiled above the x86-64
 baseline, so a binary runs on any x86-64 CPU. `test_portable_objects` checks
-the objects. On Windows, `LIBSTATS_PORTABLE=OFF` gives MSVC and clang-cl a
+the objects. A compiler that targets more by default overrides this: GCC on an
+`amd64v3` Ubuntu builds everything for x86-64-v3. Configure says so and leaves the
+test out; add `-march=x86-64` to `CMAKE_CXX_FLAGS` for a portable binary there. On Windows, `LIBSTATS_PORTABLE=OFF` gives MSVC and clang-cl a
 global `/arch:` flag from the detected (and `LIBSTATS_MAX_SIMD_TIER`-capped)
 tier: `/arch:AVX512`, `/arch:AVX2` or `/arch:AVX`, none for SSE2. Before
 v3.0.0 that was the default, and a build tree configured then keeps it in its

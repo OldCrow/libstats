@@ -551,14 +551,30 @@ if(
 endif()
 
 # A binary runs below the build machine's tier only if no object but the kernels' uses AVX or later
-# (docs/SIMD_THREADING_AUDIT.md, S5). LIBSTATS_PORTABLE=OFF fails it, by design, and so does an ISA
-# flag from outside, so neither registers it.
+# (docs/SIMD_THREADING_AUDIT.md, S5). LIBSTATS_PORTABLE=OFF fails it, by design, so it does not
+# register it. Nor does a compiler that already targets AVX, from CMAKE_CXX_FLAGS or by its own
+# default: GCC on an amd64v3 Ubuntu, such as GitHub's ubuntu-26.04 image, builds for x86-64-v3 unasked.
+check_cxx_source_compiles(
+    "
+#if defined(__AVX__)
+#error targets AVX
+#endif
+int main() { return 0; }
+"
+    LIBSTATS_COMPILER_TARGETS_BASELINE
+)
+if(LIBSTATS_HAS_SSE2 AND LIBSTATS_PORTABLE AND NOT LIBSTATS_COMPILER_TARGETS_BASELINE)
+    message(
+        STATUS
+        "The compiler targets AVX by itself: not portable, test_portable_objects left out"
+    )
+endif()
 if(
     LIBSTATS_PORTABLE
     AND LIBSTATS_HAS_SSE2
     AND Python3_FOUND
     AND LIBSTATS_OBJDUMP
-    AND NOT CMAKE_CXX_FLAGS MATCHES "-march=|-mavx|-mfma|/arch:"
+    AND LIBSTATS_COMPILER_TARGETS_BASELINE
 )
     set(_portable_objects "")
     foreach(
