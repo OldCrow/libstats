@@ -122,6 +122,12 @@ What follows from the probes' rows is decided in "What the probes decide", below
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
+   - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
+     lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a
+     helper thread). The suite caught all four. `toctou_validator` missed the first in 17 million
+     reads. `parallel_correctness_verification` missed the last two: it never calls the library's batch
+     or pool code. `quantile_accuracy` caught the second, as `test_distribution_identities` did.
+     Retire all three, on a branch of their own [DECIDED, user, 2026-12-31].
    - *Timing.* Look for: a race against a fixed amount of work or a short sleep; assumed core, cache
      or thread counts; timing assertions without the `timing` label. Start from the 45 files in
      `tests/` that use a clock, a sleep or the core count. Wait for the event with a generous
@@ -262,6 +268,31 @@ requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
 | 5 | `detail-types` | #220 items 6 and 3 |
 | 6 | `safe-wrappers` | #319 |
 | 7 | `includes` | #343, #344, S10's header macros; last, it touches what the others edit |
+
+**All seven are built and tested on Z, not committed** [2026-12-31]. Each passes the correctness suites of
+clang-cl, cl.exe, GCC 15 and Clang 23 without a warning, and so do all seven combined. The accuracy
+sweep's 26,885 rows are bit-identical to dev for each. Each new guard fails on the old code, except
+the double CPU detection fix, which has no test.
+- *Order and stacking*: 1 to 7. `includes` holds `safe-wrappers`' changes too: once 6 is committed, run
+  `git reset --mixed v3/4.6-safe-wrappers` there. 6 edits comments in `.github/workflows/ci.yml`, so it
+  merges with a local signed `git merge --no-ff`. Conflicts are lists where both sides stay:
+  CHANGELOG, MIGRATION_GUIDE, `tests/CMakeLists.txt`, `#include` lines and the audit's S10 line.
+- *Not run here*: macOS and NEON, and the installed package. CI covers both.
+- *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
+  Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
+  TBB and OpenMP detection with two CMake options, and also `get_optimal_thread_count`,
+  `should_use_parallel` and `should_use_distribution_parallel`, which no library code calls.
+- *Still open* [OPEN, user]: Cauchy's `fit` throws where one value is half the sample or more (holds piece
+  2); skewness and kurtosis are +inf where they diverge upward, even at infinite variance (holds piece 1).
+- *NegativeBinomial `fit`* [DECIDED, user, 2026-12-31]: with no more variance than its mean, data has no finite `r`; the
+  limit is Poisson. The fit returns where the search stopped, and that moves with the sample size:
+  605,069 for 20 fives, 3,062,068 for 2,000. It gets a fixed, documented upper limit, as Student-t has.
+- *Student-t `fit` on equal values is right*: it has no location or scale, so equal values are ordinary
+  data. `nu` = 1e8 is its documented Gaussian limit; twenty 3s give 0.88.
+- *F `fit`* [DECIDED, user, 2026-12-31]: throwing at the clamps rejects genuine F samples. Simulated: F(5, 10) 43% at
+  n = 20, 5% at 100; F(5, 5) 62% and 58%; F(5, 3) 85% and 99%. The cause is the method of moments, which
+  needs d2 > 4. A maximum-likelihood trial fitted F(2, 2), F(5, 3), F(5, 5) and F(5, 10), with estimates at a
+  limit in 6% or fewer at n = 20 and none at 100. `fit-rules` drops its F change; the new fit gets its own branch after it.
 
 **#283** [built on Z, 2026-12-30, on `fix/v3.0.0-gaussian-fit`]: `src/sample_moments.h`, two serial
 passes over 1,024-element blocks in 8 lanes, for the Gaussian and LogNormal fits.
@@ -1996,6 +2027,7 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      python scripts/step44_run.py --machine Z --only slowcells --out ~/libstats-slowcells
      ```
 
+     Wake the display first: on 2026-12-31 the script refused to start in Modern Standby.
      Read "Slow cells" in `results/report.md`. If a spell reaches 250 ms, or a
      250 ms cell is *slow throughout*, propose capture cells of 0.4 s to the user
      (0 of 750 were slow on C) before any machine captures. If neither, 0.25 s stands.
