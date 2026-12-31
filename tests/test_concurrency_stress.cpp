@@ -253,11 +253,11 @@ struct NamedHint {
 
 const std::vector<NamedHint>& batchHints() {
     static const std::vector<NamedHint> hints = {
-        {"SCALAR", {Pref::FORCE_SCALAR, std::nullopt}},
-        {"VECTORIZED", {Pref::FORCE_VECTORIZED, std::nullopt}},
-        {"PARALLEL", {Pref::FORCE_PARALLEL, std::nullopt}},
-        {"MAX_THROUGHPUT", {Pref::MAXIMIZE_THROUGHPUT, std::nullopt}},
-        {"AUTO", {Pref::AUTO, std::nullopt}},
+        {"SCALAR", {Pref::FORCE_SCALAR}},
+        {"VECTORIZED", {Pref::FORCE_VECTORIZED}},
+        {"PARALLEL", {Pref::FORCE_PARALLEL}},
+        {"MAX_THROUGHPUT", {Pref::MAXIMIZE_THROUGHPUT}},
+        {"AUTO", {Pref::AUTO}},
     };
     return hints;
 }
@@ -761,8 +761,8 @@ void differential(const Row<D>& row) {
             std::vector<double> xs(n);
             for (std::size_t i = 0; i < n; ++i)
                 xs[i] = row.xs[(i * 7919) % row.xs.size()];
-            const Bits vec = batchBits(d, xs, op, {Pref::FORCE_VECTORIZED, std::nullopt});
-            const Bits sc = batchBits(d, xs, op, {Pref::FORCE_SCALAR, std::nullopt});
+            const Bits vec = batchBits(d, xs, op, {Pref::FORCE_VECTORIZED});
+            const Bits sc = batchBits(d, xs, op, {Pref::FORCE_SCALAR});
             Bits want(n);
             for (std::size_t i = 0; i < n; ++i)
                 want[i] = op == 0   ? guarded([&] { return d.getProbability(xs[i]); })

@@ -10,7 +10,7 @@
  *   DiscreteDistribution<D>   — AnyDistribution + kIsDiscrete == true
  *
  * Every distribution class must expose two static constexpr members:
- *   static constexpr detail::DistributionType kDistributionType;
+ *   static constexpr DistributionType kDistributionType;
  *   static constexpr bool kIsDiscrete;
  *
  * These replace DistributionTraits<D> specialisations and allow dispatch_utils.h
@@ -19,7 +19,7 @@
  * template<stats::concepts::ContinuousDistribution D>.
  */
 
-#include "distribution_type.h"  // for detail::DistributionType (AQ-2: minimal include)
+#include "distribution_type.h"  // for DistributionType (AQ-2: minimal include)
 
 #include <concepts>
 #include <random>
@@ -74,7 +74,7 @@ concept AnyDistribution = requires(const D& d, double x, std::span<const double>
     { d.getEntropy() } -> std::convertible_to<double>;
 
     // Dispatch metadata — replaces DistributionTraits<D>
-    { D::kDistributionType } -> std::convertible_to<detail::DistributionType>;
+    { D::kDistributionType } -> std::convertible_to<DistributionType>;
     { D::kIsDiscrete } -> std::convertible_to<bool>;
 };
 

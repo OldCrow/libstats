@@ -17,6 +17,7 @@
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "portable_fma.h"
 #include "sample_moments.h"
+#include "text_format.h"
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 #include <algorithm>
@@ -766,10 +767,7 @@ void GammaDistribution::reset() noexcept {
 
 std::string GammaDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "GammaDistribution(alpha=" << alpha_ << ", beta=" << beta_ << ")";
-    return oss.str();
+    return detail::writeText("GammaDistribution", {{"alpha", alpha_}, {"beta", beta_}});
 }
 
 //==========================================================================
@@ -1075,51 +1073,9 @@ std::ostream& operator<<(std::ostream& os, const GammaDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, GammaDistribution& dist) {
-    std::string temp;
-    double alpha, beta;
-
-    // Expected format: "GammaDistribution(alpha=value, beta=value)"
-    // Read "GammaDistribution(alpha="
-    is >> temp;  // "GammaDistribution(alpha=value,"
-
-    if (temp.starts_with("GammaDistribution(alpha=")) {
-        // Extract alpha value
-        size_t equals_pos = temp.find('=');
-        size_t comma_pos = temp.find(',');
-        if (equals_pos != std::string::npos && comma_pos != std::string::npos) {
-            std::string alpha_str =
-                temp.substr(equals_pos + detail::ONE_INT, comma_pos - equals_pos - detail::ONE_INT);
-            alpha = detail::parse_double(alpha_str);
-
-            // Read "beta=value)"
-            is >> temp;
-            if (temp.starts_with("beta=")) {
-                size_t beta_equals_pos = temp.find('=');
-                size_t close_paren_pos = temp.find(')');
-                if (beta_equals_pos != std::string::npos && close_paren_pos != std::string::npos) {
-                    std::string beta_str =
-                        temp.substr(beta_equals_pos + detail::ONE_INT,
-                                    close_paren_pos - beta_equals_pos - detail::ONE_INT);
-                    beta = detail::parse_double(beta_str);
-
-                    // Set parameters if valid
-                    auto result = dist.trySetParameters(alpha, beta);
-                    if (result.isError()) {
-                        is.setstate(std::ios::failbit);
-                    }
-                } else {
-                    is.setstate(std::ios::failbit);
-                }
-            } else {
-                is.setstate(std::ios::failbit);
-            }
-        } else {
-            is.setstate(std::ios::failbit);
-        }
-    } else {
+    const auto v = detail::readText<2>(is, "GammaDistribution", {"alpha", "beta"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-    }
-
     return is;
 }
 

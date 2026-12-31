@@ -146,8 +146,7 @@ namespace stats {
 class TruncatedNormalDistribution : public DistributionBase {
    public:
     // Dispatch metadata — must match the kDistributionMeta[] row
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::TRUNCATED_NORMAL;
+    static constexpr DistributionType kDistributionType = DistributionType::TRUNCATED_NORMAL;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -399,13 +398,13 @@ class TruncatedNormalDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

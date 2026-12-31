@@ -240,7 +240,7 @@ TEST_F(FisherFEnhancedTest, SmallParametersAndSupportEdge) {
 }
 
 //==============================================================================
-// MOMENTS — including the NaN regimes
+// MOMENTS — including the infinite regimes
 //==============================================================================
 
 TEST_F(FisherFEnhancedTest, MomentProperties) {
@@ -258,25 +258,25 @@ TEST_F(FisherFEnhancedTest, MomentProperties) {
     // digamma is corvus's since v3.0.0.
     EXPECT_NEAR(f_.getEntropy(), 1.1307598049090604, 1e-12);
 
-    // Undefined-moment regimes must be NaN rather than a plausible-looking number.
+    // Moments that diverge are +infinity, not NaN (#220).
     auto f_d2_2 = FDistribution::create(5.0, 2.0).unwrap();
-    EXPECT_TRUE(std::isnan(f_d2_2.getMean()));
-    EXPECT_TRUE(std::isnan(f_d2_2.getVariance()));
+    EXPECT_EQ(f_d2_2.getMean(), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(f_d2_2.getVariance(), std::numeric_limits<double>::infinity());
 
     auto f_d2_4 = FDistribution::create(5.0, 4.0).unwrap();
-    EXPECT_FALSE(std::isnan(f_d2_4.getMean()));
-    EXPECT_TRUE(std::isnan(f_d2_4.getVariance()));
+    EXPECT_TRUE(std::isfinite(f_d2_4.getMean()));
+    EXPECT_EQ(f_d2_4.getVariance(), std::numeric_limits<double>::infinity());
 
     auto f_d2_6 = FDistribution::create(5.0, 6.0).unwrap();
-    EXPECT_FALSE(std::isnan(f_d2_6.getVariance()));
-    EXPECT_TRUE(std::isnan(f_d2_6.getSkewness()));
+    EXPECT_TRUE(std::isfinite(f_d2_6.getVariance()));
+    EXPECT_EQ(f_d2_6.getSkewness(), std::numeric_limits<double>::infinity());
 
     auto f_d2_8 = FDistribution::create(5.0, 8.0).unwrap();
-    EXPECT_FALSE(std::isnan(f_d2_8.getSkewness()));
-    EXPECT_TRUE(std::isnan(f_d2_8.getKurtosis()));
+    EXPECT_TRUE(std::isfinite(f_d2_8.getSkewness()));
+    EXPECT_EQ(f_d2_8.getKurtosis(), std::numeric_limits<double>::infinity());
 
     auto f_d2_12 = FDistribution::create(5.0, 12.0).unwrap();
-    EXPECT_FALSE(std::isnan(f_d2_12.getKurtosis()));
+    EXPECT_TRUE(std::isfinite(f_d2_12.getKurtosis()));
 
     // Mode is 0 when d1 <= 2 (the density has no interior maximum).
     EXPECT_EQ(FDistribution::create(1.0, 10.0).unwrap().getMode(), 0.0);
@@ -675,26 +675,12 @@ TEST_F(FisherFEnhancedTest, MLEFit) {
     auto fitted = FDistribution::create(1.0, 1.0).unwrap();
     fitted.fit(data);
 
-    // The estimator is deliberately weak (see fisher_f.h); assert that it lands
-    // in a sane region and produces a usable distribution, not that it recovers
-    // the generating parameters closely.
-    EXPECT_GT(fitted.getD1(), 0.0);
-    EXPECT_GT(fitted.getD2(), 4.0);
+    // Three standard errors at n = 5000.
+    EXPECT_NEAR(fitted.getD1(), 10.0, 1.0);
+    EXPECT_NEAR(fitted.getD2(), 40.0, 14.0);
     EXPECT_TRUE(std::isfinite(fitted.getMean()));
     EXPECT_GT(fitted.getMean(), 0.0);
     EXPECT_GT(fitted.getProbability(1.0), 0.0);
-}
-
-TEST_F(FisherFEnhancedTest, FitFallsBackWhenMomentsAreUninformative) {
-    // Sample mean <= 1 leaves the mean equation with no valid d2 > 2 root; the
-    // documented fallback keeps the fit total instead of throwing.
-    auto fitted = FDistribution::create(3.0, 9.0).unwrap();
-    // NB: not named `small` — <windef.h> defines that as a macro for `char`.
-    std::vector<double> shrunk(100, 0.25);
-    EXPECT_NO_THROW(fitted.fit(shrunk));
-    EXPECT_GT(fitted.getD1(), 0.0);
-    EXPECT_GT(fitted.getD2(), 0.0);
-    EXPECT_TRUE(fitted.validateCurrentParameters().isOk());
 }
 
 TEST_F(FisherFEnhancedTest, FitRejectsInvalidData) {

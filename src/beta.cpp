@@ -8,6 +8,7 @@
 #include "libstats/core/math_utils.h"  // beta_i, inverse_beta_i, lbeta, digamma
 #include "libstats/core/parallel_batch_fit.h"
 #include "sample_moments.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -709,10 +710,7 @@ void BetaDistribution::reset() noexcept {
 
 std::string BetaDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "BetaDistribution(alpha=" << alpha_ << ", beta=" << beta_ << ")";
-    return oss.str();
+    return detail::writeText("BetaDistribution", {{"alpha", alpha_}, {"beta", beta_}});
 }
 
 //==============================================================================
@@ -872,48 +870,9 @@ std::ostream& operator<<(std::ostream& os, const BetaDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, BetaDistribution& dist) {
-    std::string line;
-
-    // Expected format: "BetaDistribution(alpha=<value>, beta=<value>)"
-    // Read the entire line to handle spaces in the format
-
-    // Skip leading whitespace and read the entire formatted string
-    if (!std::getline(is, line)) {
+    const auto v = detail::readText<2>(is, "BetaDistribution", {"alpha", "beta"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Trim leading whitespace
-    size_t start = line.find_first_not_of(" \t\n\r");
-    if (start == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    line = line.substr(start);
-
-    if (!line.starts_with("BetaDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t a_pos = line.find("alpha=");
-    const size_t comma = line.find(",", a_pos);
-    const size_t b_pos = line.find("beta=");
-    const size_t close = line.find(")", b_pos);
-    if (a_pos == std::string::npos || comma == std::string::npos || b_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double a = detail::parse_double(line.substr(a_pos + 6, comma - a_pos - 6));
-        const double b = detail::parse_double(line.substr(b_pos + 5, close - b_pos - 5));
-        auto result = dist.trySetParameters(a, b);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

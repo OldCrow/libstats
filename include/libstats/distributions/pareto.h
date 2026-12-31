@@ -55,7 +55,7 @@ namespace stats {
 class ParetoDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<ParetoDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::PARETO;
+    static constexpr DistributionType kDistributionType = DistributionType::PARETO;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -154,12 +154,12 @@ class ParetoDistribution : public DistributionBase {
     [[nodiscard]] double getVariance() const override;
 
     /**
-     * @brief Skewness = 2(1+α)/(α−3)·√((α−2)/α) for α > 3; returns +∞ otherwise.
+     * @brief Skewness = 2(1+α)/(α−3)·√((α−2)/α) for α > 3; +∞ for 2 < α ≤ 3; NaN for α ≤ 2.
      */
     [[nodiscard]] double getSkewness() const override;
 
     /**
-     * @brief Excess kurtosis for α > 4; returns +∞ otherwise.
+     * @brief Excess kurtosis for α > 4; +∞ for 2 < α ≤ 4; NaN for α ≤ 2.
      */
     [[nodiscard]] double getKurtosis() const override;
 
@@ -306,13 +306,13 @@ class ParetoDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

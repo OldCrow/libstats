@@ -12,6 +12,7 @@
 #include "libstats/core/debug_flags.h"  // for kDebugOptimizations
 #include "libstats/core/safety.h"
 #include "sample_moments.h"
+#include "text_format.h"
 // Note: simd.h still included in implementation files that actually use SIMD operations
 
 #include <algorithm>
@@ -475,10 +476,8 @@ void GaussianDistribution::reset() noexcept {
 
 std::string GaussianDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "GaussianDistribution(mean=" << mean_ << ", stddev=" << standardDeviation_ << ")";
-    return oss.str();
+    return detail::writeText("GaussianDistribution",
+                             {{"mean", mean_}, {"stddev", standardDeviation_}});
 }
 
 //==============================================================================
@@ -732,79 +731,9 @@ std::ostream& operator<<(std::ostream& os, const GaussianDistribution& distribut
 }
 
 std::istream& operator>>(std::istream& is, GaussianDistribution& distribution) {
-    std::string line;
-    double mean, stddev;
-
-    // Expected format: "GaussianDistribution(mean=<value>, stddev=<value>)"
-    // Read the entire line to handle spaces in the format
-
-    // Skip leading whitespace and read the entire formatted string
-    if (!std::getline(is, line)) {
+    const auto v = detail::readText<2>(is, "GaussianDistribution", {"mean", "stddev"});
+    if (!v || distribution.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Trim leading whitespace
-    size_t start = line.find_first_not_of(" \t\n\r");
-    if (start == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    line = line.substr(start);
-
-    if (!line.starts_with("GaussianDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract mean value
-    if (line.find("mean=") == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t mean_pos = line.find("mean=") + 5;
-    size_t comma_pos = line.find(",", mean_pos);
-    if (comma_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string mean_str = line.substr(mean_pos, comma_pos - mean_pos);
-        mean = detail::parse_double(mean_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract stddev value
-    if (line.find("stddev=") == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t stddev_pos = line.find("stddev=") + 7;
-    size_t close_paren = line.find(")", stddev_pos);
-    if (close_paren == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string stddev_str = line.substr(stddev_pos, close_paren - stddev_pos);
-        stddev = detail::parse_double(stddev_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Validate and set parameters using the safe API
-    auto result = distribution.trySetParameters(mean, stddev);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
-
     return is;
 }
 

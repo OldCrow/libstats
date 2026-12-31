@@ -562,6 +562,56 @@ of failures and the index of the first.
 Rayleigh's failure to give an estimate was a `std::runtime_error` and is now a
 `std::invalid_argument`.
 
+### `FDistribution::fit` maximises the likelihood
+
+It matched the sample's mean and variance before, so every fitted `d1` and `d2`
+changes. Data for which one of them has no finite estimate, common below 100
+values, gives 1e6 for it. Values all equal to 1 throw.
+
+### Infinite moments are infinite
+
+`getMean`, `getVariance`, `getSkewness` and `getKurtosis` return `+inf` where
+the moment diverges and `NaN` only where it has no value. Skewness and kurtosis
+have none where the variance is infinite. These returned `NaN` before:
+
+| Class | Now `+inf` |
+|---|---|
+| `InverseGammaDistribution` | mean at `alpha <= 1`, variance at `<= 2`, skewness at `2 < alpha <= 3`, kurtosis at `2 < alpha <= 4` |
+| `FDistribution` | mean at `d2 <= 2`, variance at `<= 4`, skewness at `4 < d2 <= 6`, kurtosis at `4 < d2 <= 8` |
+| `StudentTDistribution` | kurtosis at `2 < nu <= 4` |
+
+`ParetoDistribution`'s skewness and kurtosis at `alpha <= 2` change the other way,
+from `+inf` to `NaN`.
+
+Replace a `std::isnan` test on these with `!std::isfinite`. `NaN` remains for
+every Cauchy moment and for Student-t's mean and
+variance at `nu <= 1`, kurtosis at `nu <= 2`, and skewness at `nu <= 3`.
+
+### One text format
+
+`toString()` and `operator<<` write `<Class>(key=value, key=value)` in every
+class: ASCII, a comma and a blank between fields, and a `.` as the decimal
+point whatever the locale. What changes from v2:
+
+- `Poisson(λ=3.5)` is now `PoissonDistribution(lambda=3.5)`.
+- `DiscreteUniform(a=1, b=6)` is now `DiscreteDistribution(a=1, b=6)`.
+- These had no blank after the comma: Binomial, Cauchy, Erlang, F, Gumbel,
+  InverseGamma, Laplace, Logistic, LogNormal, NegativeBinomial, Pareto,
+  Von Mises and Weibull.
+
+`operator>>` still reads the v2 text. It now stops after the `)` in every
+class; Gaussian, Uniform, Discrete, Beta and TruncatedNormal used to discard
+the rest of the line. A count that is not a whole number sets `failbit`:
+Binomial used to truncate `n`.
+
+### `PerformanceHint` and `DistributionType` leave `detail`
+
+Write `stats::PerformanceHint` and `stats::DistributionType`. The
+`stats::detail` names are aliases of the same types, so existing code compiles.
+
+`PerformanceHint::thread_count` is gone; it never had an effect. Where you
+wrote `{strategy, std::nullopt}`, write `{strategy}`.
+
 ### Windows builds are portable by default
 
 `LIBSTATS_PORTABLE` is now ON: only the SIMD kernels are compiled above the

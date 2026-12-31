@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
 
     const auto gamma = stats::GammaDistribution::create(2.0, 1.0).unwrap();
     const auto lognormal = stats::LogNormalDistribution::create(0.0, 1.0).unwrap();
-    const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+    const Hint vec{Hint::PreferredStrategy::FORCE_VECTORIZED};
     const bool is_gamma = row == "GammaCDF";
 
     std::vector<Piece> pieces(1024);

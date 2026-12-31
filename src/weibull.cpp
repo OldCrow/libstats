@@ -8,6 +8,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -585,10 +586,7 @@ void WeibullDistribution::reset() noexcept {
 
 std::string WeibullDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "WeibullDistribution(shape=" << shape_ << ",scale=" << scale_ << ")";
-    return oss.str();
+    return detail::writeText("WeibullDistribution", {{"shape", shape_}, {"scale", scale_}});
 }
 
 //==============================================================================
@@ -775,30 +773,9 @@ std::ostream& operator<<(std::ostream& os, const WeibullDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, WeibullDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("WeibullDistribution(")) {
+    const auto v = detail::readText<2>(is, "WeibullDistribution", {"shape", "scale"});
+    if (!v || d.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t sh_pos = token.find("shape=");
-    const size_t comma = token.find(",", sh_pos);
-    const size_t sc_pos = token.find("scale=");
-    const size_t close = token.find(")", sc_pos);
-    if (sh_pos == std::string::npos || comma == std::string::npos || sc_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double sh = detail::parse_double(token.substr(sh_pos + 6, comma - sh_pos - 6));
-        const double sc = detail::parse_double(token.substr(sc_pos + 6, close - sc_pos - 6));
-        auto result = d.trySetParameters(sh, sc);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

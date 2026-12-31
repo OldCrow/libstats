@@ -26,12 +26,12 @@ namespace stats {
  * - CDF:  F(x) = I_y(d1/2, d2/2),  y = d1 x / (d1 x + d2)
  * - Parameters: d1 > 0, d2 > 0 (degrees of freedom, real-valued)
  * - Support: x in [0, infinity)
- * - Mean:     d2/(d2-2)                          for d2 > 2,  else NaN
- * - Variance: 2 d2^2 (d1+d2-2) / (d1 (d2-2)^2 (d2-4))   for d2 > 4,  else NaN
+ * - Mean:     d2/(d2-2)                          for d2 > 2,  else +infinity
+ * - Variance: 2 d2^2 (d1+d2-2) / (d1 (d2-2)^2 (d2-4))   for d2 > 4,  else +infinity
  * - Skewness: (2d1+d2-2) sqrt(8(d2-4)) /
- *             ((d2-6) sqrt(d1) sqrt(d1+d2-2))    for d2 > 6,  else NaN
+ *             ((d2-6) sqrt(d1) sqrt(d1+d2-2))    for d2 > 6; +infinity for d2 > 4; else NaN
  * - Excess kurtosis: 12 [d1(5d2-22)(d1+d2-2) + (d2-4)(d2-2)^2] /
- *                    [d1 (d2-6)(d2-8)(d1+d2-2)]  for d2 > 8,  else NaN
+ *                    [d1 (d2-6)(d2-8)(d1+d2-2)]  for d2 > 8; +infinity for d2 > 4; else NaN
  * - Mode:     ((d1-2)/d1) * (d2/(d2+2))          for d1 > 2,  else 0
  * - Median:   no closed form -- getMedian() returns getQuantile(0.5)
  *
@@ -125,12 +125,10 @@ namespace stats {
  * d1 > 2. Scalar and batch paths agree element-for-element.
  *
  * @par MLE:
- * Method of moments, as a documented best-effort: an F distribution's degrees
- * of freedom are normally fixed by the experimental design, not estimated, and
- * no closed-form MLE exists. `fit()` inverts the mean to get d2 and then the
- * variance to get d1, clamping both into a range where the moment equations
- * are defined, and falling back to documented defaults when the sample moments
- * do not admit a solution. See src/fisher_f.cpp for the exact fallbacks.
+ * No closed form exists, so `fit()` maximises the likelihood by damped Newton
+ * steps in log d1 and log d2. Small samples often have no finite estimate of
+ * one of them; the fit then returns 1e6 for it, where F is close to its limit
+ * (a chi-squared over its degrees of freedom, or the reciprocal of one).
  *
  * @par Thread Safety:
  * All methods are thread-safe via the reader-writer lock in DistributionBase.
@@ -142,8 +140,7 @@ namespace stats {
 class FDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::FISHER_F;
+    static constexpr DistributionType kDistributionType = DistributionType::FISHER_F;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -229,16 +226,16 @@ class FDistribution : public DistributionBase {
      */
     void setParameters(double d1, double d2);
 
-    /** @brief Mean = d2/(d2-2) for d2 > 2; NaN otherwise (undefined). */
+    /** @brief Mean = d2/(d2-2) for d2 > 2; +infinity otherwise. */
     [[nodiscard]] double getMean() const override;
 
-    /** @brief Variance for d2 > 4; NaN otherwise (undefined). */
+    /** @brief Variance for d2 > 4; +infinity otherwise. */
     [[nodiscard]] double getVariance() const override;
 
-    /** @brief Skewness for d2 > 6; NaN otherwise (undefined). */
+    /** @brief Skewness for d2 > 6; +infinity for 4 < d2 <= 6; NaN otherwise. */
     [[nodiscard]] double getSkewness() const override;
 
-    /** @brief Excess kurtosis for d2 > 8; NaN otherwise (undefined). */
+    /** @brief Excess kurtosis for d2 > 8; +infinity for 4 < d2 <= 8; NaN otherwise. */
     [[nodiscard]] double getKurtosis() const override;
 
     /** @brief Number of parameters (always 2 for F). */
@@ -332,11 +329,12 @@ class FDistribution : public DistributionBase {
     //==========================================================================
 
     /**
-     * @brief Fit d1 and d2 to data by method of moments (best effort).
+     * @brief Fit d1 and d2 to data by maximum likelihood.
      * @param values Observed positive data
-     * @throws std::invalid_argument if values is empty or holds a non-positive
-     *         or non-finite value
-     * @see the class-level MLE note; src/fisher_f.cpp documents every fallback.
+     * @throws std::invalid_argument if values is empty, holds a non-positive or
+     *         non-finite value, or is so close to 1 throughout that both
+     *         degrees of freedom exceed 1e6
+     * @see the class-level MLE note.
      */
     void fit(const std::vector<double>& values) override;
 
@@ -389,15 +387,15 @@ class FDistribution : public DistributionBase {
 
     /** @brief Batch PDF with automatic strategy selection. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF with automatic strategy selection. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF with automatic strategy selection. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

@@ -53,7 +53,7 @@ namespace stats {
 class LaplaceDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::LAPLACE;
+    static constexpr DistributionType kDistributionType = DistributionType::LAPLACE;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -291,19 +291,19 @@ class LaplaceDistribution : public DistributionBase {
      * Uses vector_exp after scalar_add(−μ) → fabs loop → scalar_multiply(−1/b).
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Batch log-PDF via four-step pipeline; CDF path auto-dispatches.
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Batch CDF via scalar piecewise loop; parallel for large batches.
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

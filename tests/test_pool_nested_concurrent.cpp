@@ -60,8 +60,8 @@ namespace {
 using clk = std::chrono::steady_clock;
 using Strategy = detail::PerformanceHint::PreferredStrategy;
 
-const detail::PerformanceHint kParallel{Strategy::FORCE_PARALLEL, std::nullopt};
-const detail::PerformanceHint kVectorized{Strategy::FORCE_VECTORIZED, std::nullopt};
+const detail::PerformanceHint kParallel{Strategy::FORCE_PARALLEL};
+const detail::PerformanceHint kVectorized{Strategy::FORCE_VECTORIZED};
 
 /// Elements per batch: above every machine's floor for a helper on these rows, so the job path,
 /// not the caller alone, runs.

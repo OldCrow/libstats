@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -450,10 +451,7 @@ void LogisticDistribution::reset() noexcept {
 
 std::string LogisticDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "LogisticDistribution(mu=" << mu_ << ",s=" << s_ << ")";
-    return oss.str();
+    return detail::writeText("LogisticDistribution", {{"mu", mu_}, {"s", s_}});
 }
 
 //==============================================================================
@@ -608,34 +606,8 @@ std::ostream& operator<<(std::ostream& os, const LogisticDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, LogisticDistribution& dist) {
-    std::string token;
-    double mu, s;
-
-    is >> token;
-    if (!token.starts_with("LogisticDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t mu_pos = token.find("mu=");
-    const size_t s_pos = token.find(",s=");
-    const size_t close = token.find(")", s_pos != std::string::npos ? s_pos : 0);
-
-    if (mu_pos == std::string::npos || s_pos == std::string::npos || close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        mu = detail::parse_double(token.substr(mu_pos + 3, s_pos - mu_pos - 3));
-        s = detail::parse_double(token.substr(s_pos + 3, close - s_pos - 3));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(mu, s);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "LogisticDistribution", {"mu", "s"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

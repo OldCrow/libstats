@@ -16,6 +16,7 @@
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
 #include "libstats/common/simd_policy_fwd.h"  // Lightweight SIMD policy
+#include "text_format.h"
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 
 #include <algorithm>
@@ -447,11 +448,8 @@ void PoissonDistribution::reset() noexcept {
 }
 
 std::string PoissonDistribution::toString() const {
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    oss << "Poisson(λ=" << lambda_ << ")";
-    return oss.str();
+    return detail::writeText("PoissonDistribution", {{"lambda", lambda_}});
 }
 
 //==========================================================================
@@ -731,48 +729,9 @@ std::ostream& operator<<(std::ostream& os, const PoissonDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, PoissonDistribution& distribution) {
-    std::string token;
-    double lambda;
-
-    // Expected format: "Poisson(λ=<value>)"
-    // We'll parse this step by step
-
-    // Skip whitespace and read the first part
-    is >> token;
-    if (!token.starts_with("Poisson(")) {
+    const auto v = detail::readText<1>(is, "PoissonDistribution", {"lambda"}, "Poisson");
+    if (!v || distribution.trySetParameters((*v)[0]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract λ value. "λ" is two bytes in UTF-8, so the tag's length is its size(), not 2 (#187).
-    constexpr std::string_view kLambdaTag = "λ=";
-    const size_t tag_pos = token.find(kLambdaTag);
-    if (tag_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t lambda_pos = tag_pos + kLambdaTag.size();
-    size_t close_paren = token.find(")", lambda_pos);
-    if (close_paren == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string lambda_str = token.substr(lambda_pos, close_paren - lambda_pos);
-        lambda = detail::parse_double(lambda_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Validate and set parameters using the safe API
-    auto result = distribution.trySetParameters(lambda);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
-
     return is;
 }
 

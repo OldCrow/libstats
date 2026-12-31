@@ -39,7 +39,7 @@ dist.getLogProbability(values, output, hint);
 dist.getCumulativeProbability(values, output, hint);
 ```
 
-Strategy suffix methods were removed. Use `detail::PerformanceHint` for advanced control.
+Strategy suffix methods were removed. Use `stats::PerformanceHint` for advanced control.
 
 One call, one parameter state: under `VECTORIZED` and `PARALLEL` a batch
 call takes one snapshot and evaluates every element

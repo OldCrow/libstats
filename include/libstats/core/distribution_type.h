@@ -11,12 +11,12 @@
  * of pulling in the full performance-dispatcher machinery (which transitively
  * includes SIMD and threading infrastructure).
  *
- * performance_dispatcher.h includes this header and re-exports the enum
- * via `stats::detail::DistributionType`; no existing code needs updating.
+ * performance_dispatcher.h includes this header, which defines
+ * `stats::DistributionType`. `stats::detail::DistributionType`, its name before
+ * v3.0.0, is an alias.
  */
 
 namespace stats {
-namespace detail {
 
 /**
  * @brief Distribution types for strategy optimization and dispatch metadata.
@@ -57,5 +57,7 @@ enum class DistributionType : uint8_t {
     TRUNCATED_NORMAL,  ///< Truncated Normal distribution (renormalized Gaussian)
 };
 
+namespace detail {
+using stats::DistributionType;  ///< The name before v3.0.0, kept as an alias
 }  // namespace detail
 }  // namespace stats

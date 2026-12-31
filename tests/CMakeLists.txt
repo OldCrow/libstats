@@ -305,6 +305,12 @@ if(TEST test_pool_nested_concurrent)
     set_tests_properties(test_pool_nested_concurrent PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
 
+# #181, S10, S15 guard: a submission that fails part way leaves no task behind and repeats no work.
+create_libstats_gtest(test_submit_failure test_submit_failure.cpp)
+if(TEST test_submit_failure)
+    set_tests_properties(test_submit_failure PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+endif()
+
 # A batch that fails to queue runs nothing (E4, gap 2 of the pool review). Replaces the global
 # operator new in its own executable to inject std::bad_alloc.
 create_libstats_gtest(test_pool_submit_batch_rollback test_pool_submit_batch_rollback.cpp)
@@ -539,6 +545,8 @@ create_libstats_gtest(test_fit_reproducible test_fit_reproducible.cpp)
 
 # #220 guard: fit() accepts data whose estimate is defined and throws for the rest.
 create_libstats_gtest(test_fit_rules test_fit_rules.cpp)
+# #220 guard: one text format in all 27 classes, and readers that take v2's.
+create_libstats_gtest(test_text_format test_text_format.cpp)
 
 # M1 guard (docs/PERFORMANCE_MEASUREMENT_AUDIT.md): no AVX-512 kernel loads a constant under a mask.
 # It reads the object file, so it needs a disassembler; cl.exe is not a performance build.
@@ -804,6 +812,7 @@ create_libstats_gtest(test_erlang_enhanced test_erlang_enhanced.cpp)
 # fisher_f.h - F (Fisher-Snedecor) distribution (Beta(d1/2,d2/2) transform wrapper)
 create_libstats_test(test_fisher_f_basic test_fisher_f_basic.cpp)
 create_libstats_gtest(test_fisher_f_enhanced test_fisher_f_enhanced.cpp)
+create_libstats_gtest(test_fisher_f_fit test_fisher_f_fit.cpp)
 
 # inverse_gamma.h - Inverse Gamma distribution (reciprocal-transform wrapper over Gamma)
 create_libstats_test(test_inverse_gamma_basic test_inverse_gamma_basic.cpp)
@@ -1059,6 +1068,7 @@ add_custom_target(
         test_truncated_normal_enhanced
         test_fisher_f_basic
         test_fisher_f_enhanced
+        test_fisher_f_fit
         test_inverse_gamma_basic
         test_inverse_gamma_enhanced
         # Level 6: Integration tests

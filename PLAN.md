@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Next: merge step 4.5, then 4.6. K, I and M make one joint visit, just before the freeze ("One visit
+AVX tier. Step 4.5 is in dev; 4.6 is in progress. K, I and M make one joint visit, just before the freeze ("One visit
 before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
@@ -122,6 +122,12 @@ What follows from the probes' rows is decided in "What the probes decide", below
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
+   - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
+     lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a
+     helper thread). The suite caught all four. `toctou_validator` missed the first in 17 million
+     reads. `parallel_correctness_verification` missed the last two: it never calls the library's batch
+     or pool code. `quantile_accuracy` caught the second, as `test_distribution_identities` did.
+     Retire all three, on a branch of their own [DECIDED, user, 2026-12-31].
    - *Timing.* Look for: a race against a fixed amount of work or a short sleep; assumed core, cache
      or thread counts; timing assertions without the `timing` label. Start from the 45 files in
      `tests/` that use a clock, a sleep or the core count. Wait for the event with a generous
@@ -242,15 +248,64 @@ No release marked them deprecated, so the migration guide says it. `parallelRedu
 when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, all of it; the
 four backend reductions behind `safe_reduce` went too.
 
-**Order:** #283 first, on its own branch.
+**#319** [DECIDED, user, 2026-12-30]: remove every `safe_*` wrapper, with all its backends. No
+library code has called one since #283. It takes the unreachable Windows thread-pool and OpenMP
+code, and the per-backend exception rule, with it. The exceptions question stays only for
+`ParallelUtils`, which already rethrows on the caller.
+
+**Smallest spread `fit` accepts** [DECIDED, user, 2026-12-30]: reject only data with zero spread,
+not a standard deviation of 1e-12 or less. Goes with #220 item 4.
+
+**Order:** #283 [in dev, #383], then the unused helpers [in dev, #384]. The rest is seven pull
+requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
+
+| # | Branch | Holds |
+|---|---|---|
+| 1 | `moments` | #220 item 1 |
+| 2 | `fit-rules` | #220 item 4, the smallest spread |
+| 3 | `text-format` | #220 item 2 |
+| 4 | `thread-safety` | S10: failed `submit`, double CPU detection; #181; S15; S17 |
+| 5 | `detail-types` | #220 items 6 and 3 |
+| 6 | `safe-wrappers` | #319 |
+| 7 | `includes` | #343, #344, S10's header macros; last, it touches what the others edit |
+
+**All seven are built and tested on Z, not committed** [2026-12-31]. Each passes the correctness suites of
+clang-cl, cl.exe, GCC 15 and Clang 23 without a warning, and so do all seven combined. The accuracy
+sweep's 26,885 rows are bit-identical to dev for each. Each new guard fails on the old code, except
+the double CPU detection fix, which has no test.
+- *Order and stacking*: 1 to 7. `includes` holds `safe-wrappers`' changes too: once 6 is committed, run
+  `git reset --mixed v3/4.6-safe-wrappers` there. 6 edits comments in `.github/workflows/ci.yml`, so it
+  merges with a local signed `git merge --no-ff`. Conflicts are lists where both sides stay:
+  CHANGELOG, MIGRATION_GUIDE, `tests/CMakeLists.txt`, `#include` lines and the audit's S10 line.
+- *Not run here*: macOS and NEON, and the installed package. CI covers both.
+- *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
+  Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
+  TBB and OpenMP detection with two CMake options, and also `get_optimal_thread_count`,
+  `should_use_parallel` and `should_use_distribution_parallel`, which no library code calls.
+- *Cauchy `fit`* [DECIDED, user, 2026-12-31]: throws where one value is half the sample or more; R's VGAM
+  documents the same condition for a unique solution.
+- *Moments* [DECIDED, user, 2026-12-31]: skewness and kurtosis are NaN where the variance is infinite
+  (infinity over infinity), Pareto included, and +inf where only the third or fourth moment diverges.
+- *`parallelBatchFit`* [DECIDED, user, 2026-12-31]: fit every dataset that can be fitted, then throw once
+  with the number of failures and the first failing index. Goes in `fit-rules` after #387, same file.
+- *Merged*: #387 `thread-safety`, #388 `detail-types`. *In review*: #386 `text-format`, #389 `moments`.
+  *New branches*: `v3/4.6-f-fit` (F by maximum likelihood) and `v3/4.6-retire-tools`. *Next*: `fit-rules`
+  onto the merged dev, then `safe-wrappers` (which also removes `platform/parallel_execution.h`) and `includes`.
+- *NegativeBinomial `fit`* [DECIDED, user, 2026-12-31]: with no more variance than its mean, data has no finite `r`; the
+  limit is Poisson. The fit returns where the search stopped, and that moves with the sample size:
+  605,069 for 20 fives, 3,062,068 for 2,000. It gets a fixed, documented upper limit, as Student-t has.
+- *Student-t `fit` on equal values is right*: it has no location or scale, so equal values are ordinary
+  data. `nu` = 1e8 is its documented Gaussian limit; twenty 3s give 0.88.
+- *F `fit`* [DECIDED, user, 2026-12-31]: throwing at the clamps rejects genuine F samples. Simulated: F(5, 10) 43% at
+  n = 20, 5% at 100; F(5, 5) 62% and 58%; F(5, 3) 85% and 99%. The cause is the method of moments, which
+  needs d2 > 4. A maximum-likelihood trial fitted F(2, 2), F(5, 3), F(5, 5) and F(5, 10), with estimates at a
+  limit in 6% or fewer at n = 20 and none at 100. `fit-rules` drops its F change; the new fit gets its own branch after it.
 
 **#283** [built on Z, 2026-12-30, on `fix/v3.0.0-gaussian-fit`]: `src/sample_moments.h`, two serial
 passes over 1,024-element blocks in 8 lanes, for the Gaussian and LogNormal fits.
 `test_fit_reproducible` pins the bits; cl.exe and clang-cl on Z and GCC 15 and Clang 23 in WSL
 agree, and it fails on the old code. K, I and M run it at the joint visit. Desk times, clang-cl,
 Gaussian: 1,000 values 4.2 to 0.35 us, 1,000,000 values 388 to 323 us, 2 values 22 to 46 ns.
-`fit` still rejects a standard deviation of 1e-12 or less whatever the data's scale: settle it with
-#220 item 4.
 
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 
@@ -275,6 +330,7 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; look again before the freeze |
 | M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
+| Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
 
 **Decisions owed** [OPEN, user]: whether the crossover table ships (before the freeze); the work-figure
@@ -1978,6 +2034,7 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
      python scripts/step44_run.py --machine Z --only slowcells --out ~/libstats-slowcells
      ```
 
+     Wake the display first: on 2026-12-31 the script refused to start in Modern Standby.
      Read "Slow cells" in `results/report.md`. If a spell reaches 250 ms, or a
      250 ms cell is *slow throughout*, propose capture cells of 0.4 s to the user
      (0 of 750 were slow on C) before any machine captures. If neither, 0.25 s stands.
