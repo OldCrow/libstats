@@ -414,7 +414,7 @@ class GaussianDistribution : public DistributionBase {
     /**
      * @brief Fits the distribution parameters to the given data using maximum likelihood
      * estimation. For Gaussian distribution, MLE gives sample mean and sample standard deviation.
-     * Uses parallel execution for large datasets when available.
+     * The same data gives the same bits on every platform and thread count.
      *
      * @param values Vector of observed data
      */

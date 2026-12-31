@@ -227,6 +227,14 @@ when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, 
 
 **Order:** #283 first, on its own branch.
 
+**#283** [built on Z, 2026-12-30, on `fix/v3.0.0-gaussian-fit`]: `src/sample_moments.h`, two serial
+passes over 1,024-element blocks in 8 lanes, for the Gaussian and LogNormal fits.
+`test_fit_reproducible` pins the bits; cl.exe and clang-cl on Z and GCC 15 and Clang 23 in WSL
+agree, and it fails on the old code. K, I and M run it at the joint visit. Desk times, clang-cl,
+Gaussian: 1,000 values 4.2 to 0.35 us, 1,000,000 values 388 to 323 us, 2 values 22 to 46 ns.
+`fit` still rejects a standard deviation of 1e-12 or less whatever the data's scale: settle it with
+#220 item 4.
+
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 
 K, I and M (C optional) check 4.4, 4.5 and 4.6 in one visit, after 4.6 and the correctness part

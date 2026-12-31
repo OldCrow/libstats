@@ -45,6 +45,12 @@ and only its special-function calls were re-pointed at corvus.
   GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- `GaussianDistribution::fit` uses one algorithm at every size: two passes over
+  fixed blocks, on the calling thread. The same data gives the same bits on
+  every platform, build and thread count (#283), and the result is more
+  accurate: in test samples near 10^6 the standard deviation was up to 3.5e5 ulp
+  off and is now within 1. `LogNormalDistribution::fit` is now the same fit of the
+  logarithms. Fitted parameters change in their low-order digits.
 - Floating-point contraction is off for all of libstats (it was off in three
   files). Results no longer depend on whether the compiler fused `a*b + c`,
   so many change in their last bits; ill-conditioned densities, where the

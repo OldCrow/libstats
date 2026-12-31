@@ -11,14 +11,13 @@
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 #include "libstats/core/debug_flags.h"  // for kDebugOptimizations
 #include "libstats/core/safety.h"
+#include "sample_moments.h"
 // Note: simd.h still included in implementation files that actually use SIMD operations
 
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <limits>
-#include <numeric>
-#include <ranges>
 #include <span>
 #include <sstream>  // for toString()
 #include <vector>
@@ -446,95 +445,11 @@ void GaussianDistribution::fit(const std::vector<double>& values) {
         throw std::invalid_argument("Insufficient data points for reliable Gaussian fitting");
     }
 
-    const std::size_t n = values.size();
-
-    // Use parallel execution for large datasets
-    double running_mean, sample_variance;
-
-    if (arch::should_use_distribution_parallel(n)) {
-        // Parallel Welford's algorithm using chunked computation
-        const std::size_t grain_size = arch::get_adaptive_grain_size(2, n);  // Mixed operations
-        const std::size_t num_chunks = (n + grain_size - 1) / grain_size;
-
-        // Storage for partial results from each chunk
-        std::vector<double> chunk_means(num_chunks);
-        std::vector<double> chunk_m2s(num_chunks);
-        std::vector<std::size_t> chunk_counts(num_chunks);
-
-        // Phase 1: Compute partial statistics in parallel chunks
-        // Create indices for parallel processing
-        std::vector<std::size_t> chunk_indices(num_chunks);
-        std::iota(chunk_indices.begin(), chunk_indices.end(), 0);
-
-        arch::safe_for_each(chunk_indices.begin(), chunk_indices.end(), [&](std::size_t chunk_idx) {
-            const std::size_t start_idx = chunk_idx * grain_size;
-            const std::size_t end_idx = std::min(start_idx + grain_size, n);
-            const std::size_t chunk_size = end_idx - start_idx;
-
-            double chunk_mean = detail::ZERO_DOUBLE;
-            double chunk_m2 = detail::ZERO_DOUBLE;
-
-            // Welford's algorithm on chunk - C++20 safe iteration
-            auto chunk_range = values | std::views::drop(start_idx) | std::views::take(chunk_size);
-            std::size_t local_count = 0;
-            for (const double value : chunk_range) {
-                ++local_count;
-                const double delta = value - chunk_mean;
-                const double count_inv = detail::ONE / static_cast<double>(local_count);
-                chunk_mean += delta * count_inv;
-                const double delta2 = value - chunk_mean;
-                chunk_m2 += delta * delta2;
-            }
-
-            chunk_means[chunk_idx] = chunk_mean;
-            chunk_m2s[chunk_idx] = chunk_m2;
-            chunk_counts[chunk_idx] = chunk_size;
-        });
-
-        // Phase 2: Combine partial results using Chan's parallel algorithm
-        running_mean = detail::ZERO_DOUBLE;
-        double combined_m2 = detail::ZERO_DOUBLE;
-        std::size_t combined_count = 0;
-
-        for (std::size_t i = 0; i < num_chunks; ++i) {
-            if (chunk_counts[i] > 0) {
-                const double delta = chunk_means[i] - running_mean;
-                const std::size_t new_count = combined_count + chunk_counts[i];
-
-                running_mean +=
-                    delta * static_cast<double>(chunk_counts[i]) / static_cast<double>(new_count);
-
-                // Chan: M2 = M2_a + M2_b + delta^2 * n_a * n_b / (n_a + n_b), delta the difference
-                // of the two means before the update. Welford's delta * delta2 belongs to the
-                // one-element update; here it under-counted this term by n_a / n.
-                combined_m2 += chunk_m2s[i] + delta * delta * static_cast<double>(combined_count) *
-                                                  static_cast<double>(chunk_counts[i]) /
-                                                  static_cast<double>(new_count);
-
-                combined_count = new_count;
-            }
-        }
-
-        sample_variance = combined_m2 / static_cast<double>(n - 1);
-
-    } else {
-        // Serial Welford's algorithm for smaller datasets - C++20 safe iteration
-        running_mean = detail::ZERO_DOUBLE;
-        double running_m2 = detail::ZERO_DOUBLE;
-
-        std::size_t count = 0;
-        for (const double value : values) {
-            ++count;
-            const double delta = value - running_mean;
-            running_mean += delta / static_cast<double>(count);
-            const double delta2 = value - running_mean;
-            running_m2 += delta * delta2;
-        }
-
-        sample_variance = running_m2 / static_cast<double>(n - 1);
-    }
-
-    const double sample_std = std::sqrt(sample_variance);
+    // Serial at every size, so the estimate does not depend on the machine, the build or the
+    // thread count (#283).
+    const detail::SampleMoments moments = detail::sampleMoments(values);
+    const double sample_std =
+        std::sqrt(moments.sumSquares / static_cast<double>(values.size() - 1));
 
     // Validate computed statistics
     if (sample_std <= detail::HIGH_PRECISION_TOLERANCE) {
@@ -542,7 +457,7 @@ void GaussianDistribution::fit(const std::vector<double>& values) {
     }
 
     // Set parameters (this will validate and invalidate cache)
-    setParameters(running_mean, sample_std);
+    setParameters(moments.mean, sample_std);
 }
 
 void GaussianDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,
