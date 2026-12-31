@@ -126,6 +126,23 @@ What follows from the probes' rows is decided in "What the probes decide", below
      or thread counts; timing assertions without the `timing` label. Start from the 45 files in
      `tests/` that use a clock, a sleep or the core count. Wait for the event with a generous
      limit instead. Label a test `timing` only if speed is what it checks: CI never runs it then.
+   - *Coverage by class.* Four files say "all 19 distributions" and leave out the eight added since
+     (Bernoulli, Erlang, F, Gumbel, HalfNormal, InverseGamma, Logistic, TruncatedNormal):
+     `tests/test_batch_nan_gates.cpp`, `tools/toctou_validator.cpp`,
+     `tools/parallel_correctness_verification.cpp` and `tools/quantile_accuracy.cpp`
+     [DERIVED, 2026-12-30]. **Every class is covered for each property** [DECIDED, user,
+     2026-12-30]: extend the test or write one, unless the test is retired for another reason.
+     - *Batch NaN*: no other test asserts it (`test_batch_agreement` sends NaN but compares only
+       batches with each other), so the gate is extended to all 27, on its own branch.
+     - *The three tools* [DECIDED, user, 2026-12-30]: retire one if the defect it was built to find
+       became a test when it was fixed. Read so far [DERIVED]; plant the defect to confirm:
+       `toctou_validator` (torn cache reads, 10 % tolerance) is covered by `test_concurrency_stress`,
+       all 27 bit for bit. `quantile_accuracy` found three defects in June: Gaussian Newton steps
+       for p in 0.204 to 0.252, the Gamma(2, 1) lower tail, and Beta(2, 3) below p = 0.06;
+       `test_distribution_identities` checks F(Q(p)) = p for all 27, but whether its p values reach
+       those three is not checked. `parallel_correctness_verification` calls the scalar methods from its
+       own threads and never a batch, so it does not test the library's PARALLEL path, although
+       `tools/README.md` says so; `test_batch_agreement` does.
    - *Run* the correctness suite repeated, in random order and on a loaded machine.
    - *Report* as an audit: findings by severity, file and line, and for each test keep, fix, merge or
      remove. The user approves removals.
@@ -222,8 +239,8 @@ Evidence: a probe of all 27 classes, clang-cl release build on Z.
 `parallelStatOperation` and `safe_reduce` in v3.0.0, with their tests and the demo's use.
 No release marked them deprecated, so the migration guide says it. `parallelReduce` also adds
 `init` once per chunk (S10): 1,000 ones from 10 gave 1,510. `get_adaptive_grain_size` goes
-when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, except
-`get_adaptive_grain_size`; the four backend reductions behind `safe_reduce` went too.
+when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, all of it; the
+four backend reductions behind `safe_reduce` went too.
 
 **Order:** #283 first, on its own branch.
 
@@ -1415,6 +1432,21 @@ pull request at the release (step 6), the `PROTOTYPE` tags came out
    `log`, `pow`, `sin` and `cos` are libstats kernels and are capped;
    only x86 `erf` and the special functions follow corvus's tier.
    `libstats.h:15` says "Zero external dependencies" (#343).
+   - **Docs pass** [DECIDED, user, 2026-12-30], after the items here and
+     before the release PR, on the model of corvus v1.3.0 (its
+     `docs/RELEASING.md` step 6; commits `660c9ff` to `2addbb9`). Read every
+     document against the code and the evidence for stale, inconsistent or
+     wrong statements, and trim it.
+     - *Scope*: README, AGENTS, PLAN (cut to live state), MIGRATION_GUIDE,
+       `docs/`, `docs/UML/` (SVG text and `index.html`), the comments in
+       public headers, and the text that examples and tools print. In dated
+       audits and `docs/bench-evidence/`, check only file names, identifiers
+       and links. Remove a finished audit once its open items are filed.
+     - *Removed names*: search every file type, not `*.md` alone, which
+       missed the atomic getters in a UML diagram.
+     - *After the freeze*, a comment change in `src/` or `include/` must leave
+       the library objects unchanged; compare them.
+     - Obvious errors met before then are fixed when met.
    - **Regenerate the architecture diagram [OPEN; user, 2026-12-12; do
      not draw it before the release tree is final].**
      `docs/architecture-layers.svg` is replaced in place, so the
@@ -2219,8 +2251,6 @@ Ivy Bridge capture of 2026-11-18. Full analysis: `git show e1a11ec:PLAN.md`,
   over 28 documents, and not acted on [OPEN]:
   - `scripts/test-cross-compiler.sh` requests build types (`GCCStrict` and
     the like) that `CMakeLists.txt` no longer defines.
-  - `tools/copy_move_stress.cpp` and `tools/CMakeLists.txt` say "19
-    distributions"; there are 27.
   - `dispatch_thresholds.h` and `scripts/derive_threshold_rows.py` carry
     runbook identifiers and machine letters in comments.
   - `docs/NEON_LOG_DERIVATION.md`: a bound near line 94 that may be a typo

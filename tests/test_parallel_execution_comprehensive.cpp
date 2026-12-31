@@ -91,14 +91,6 @@ TEST(ParallelExecutionComprehensive, PlatformAdaptiveFeatures) {
     EXPECT_GT(simple_grain, 0u);
     EXPECT_LT(simple_grain, 50000u);
 
-    auto memory_grain = stats::arch::get_adaptive_grain_size(0, 10000);
-    auto compute_grain = stats::arch::get_adaptive_grain_size(1, 10000);
-    auto mixed_grain = stats::arch::get_adaptive_grain_size(2, 10000);
-    EXPECT_GE(memory_grain, simple_grain);
-    EXPECT_GE(compute_grain, simple_grain);
-    EXPECT_GE(mixed_grain, simple_grain);
-    EXPECT_GE(compute_grain, memory_grain);
-
     auto threads_small = stats::arch::get_optimal_thread_count(1000);
     auto threads_large = stats::arch::get_optimal_thread_count(100000);
     EXPECT_GE(threads_small, 1u);
@@ -115,13 +107,6 @@ TEST(ParallelExecutionComprehensive, ExecutionPolicyDetection) {
 }
 
 TEST(ParallelExecutionComprehensive, PlatformSpecificOptimizations) {
-    for (auto size : {1000u, 10000u, 100000u}) {
-        auto grain = stats::arch::get_adaptive_grain_size(0, size);
-        EXPECT_GE(grain, 32u);
-        std::cout << "  - Data size " << size << ": grain = " << grain << std::endl;
-    }
-    EXPECT_GE(stats::arch::get_adaptive_grain_size(0, 1000000), 64u);
-
     bool should_parallel_large = stats::arch::should_use_distribution_parallel(100000);
     if (stats::arch::has_execution_policies()) {
         EXPECT_TRUE(should_parallel_large);

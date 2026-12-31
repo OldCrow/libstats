@@ -195,11 +195,11 @@ message(
 )
 message(
     STATUS
-    "  - toctou_validator: Concurrent writer/reader race stress test for TOCTOU cache inconsistency detection across all 19 distributions"
+    "  - toctou_validator: Concurrent writer/reader race stress test for TOCTOU cache inconsistency detection across 19 distributions"
 )
 message(
     STATUS
-    "  - copy_move_stress: Concurrent copy/move throughput stress test across all 19 distributions (replaces test_copy_move_stress)"
+    "  - copy_move_stress: Concurrent copy/move throughput stress test across all 27 distributions (replaces test_copy_move_stress)"
 )
 message(
     STATUS

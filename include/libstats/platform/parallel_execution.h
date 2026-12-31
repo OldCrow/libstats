@@ -152,56 +152,6 @@ inline const char* execution_support_string() noexcept {
 // and defined in platform_constants_impl.cpp to avoid multiple definitions
 
 /**
- * @brief Get platform-adaptive grain size for specific operation types
- * @param operation_type Type of operation (0=memory, 1=computation, 2=mixed)
- * @param data_size Size of data being processed
- * @return Optimized grain size for the operation
- */
-inline std::size_t get_adaptive_grain_size(int operation_type = 0,
-                                           std::size_t data_size = 0) noexcept {
-    const auto& features = get_features();
-    const auto base_grain = stats::arch::get_default_grain_size();
-
-    // Adjust grain size based on operation type and platform capabilities
-    std::size_t adjusted_grain = base_grain;
-
-// Platform-specific adjustments
-#if defined(__APPLE__) && defined(__aarch64__)
-    // Apple Silicon: Fast thread creation, can handle smaller grains
-    adjusted_grain = base_grain / 2;
-#elif defined(__x86_64__) && (defined(__AVX2__) || defined(__AVX512F__))
-    // High-end x86_64: Larger grains for better SIMD utilization
-    adjusted_grain = base_grain * 2;
-#endif
-
-    // Operation type adjustments
-    switch (operation_type) {
-        case 0:  // Memory-bound operations
-            if (features.l3_cache_size > 0 && data_size > 0) {
-                // Adjust grain to fit well in cache hierarchy
-                const std::size_t cache_elements = static_cast<std::size_t>(
-                    std::round(features.l3_cache_size / (sizeof(double) * 4)));
-                if (data_size > cache_elements) {
-                    adjusted_grain =
-                        std::max(adjusted_grain, cache_elements / get_logical_core_count());
-                }
-            }
-            break;
-        case 1:  // Computation-bound operations
-            // Larger grains for computation to amortize thread overhead
-            adjusted_grain = adjusted_grain * 2;
-            break;
-        case 2:  // Mixed operations (default)
-        default:
-            // Use base grain size
-            break;
-    }
-
-    return std::max(adjusted_grain,
-                    stats::arch::get_simple_operation_grain_size());  // Minimum grain size
-}
-
-/**
  * @brief Get optimal number of threads for current platform
  * @param workload_size Total amount of work to be parallelized
  * @return Optimal number of threads to use

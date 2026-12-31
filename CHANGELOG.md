@@ -32,8 +32,9 @@ and only its special-function calls were re-pointed at corvus.
   parameter copies only they read (#220). Call the getter without the
   suffix.
 - `ParallelUtils::parallelReduce`, `parallelSum`, `parallelMean`,
-  `parallelVariance` and `parallelStatOperation`, and `arch::safe_reduce`,
-  are removed (#284). No library code called them, and `parallelReduce`
+  `parallelVariance` and `parallelStatOperation`, `arch::safe_reduce`
+  and `arch::get_adaptive_grain_size` are removed (#284). No library code
+  calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
 - Supported floors raised, with a separate enforced floor

@@ -511,7 +511,7 @@ create_libstats_gtest(test_trig_ulp_gates test_trig_ulp_gates.cpp)
 # assertions, and a regression gate CI never runs guards nothing.
 create_libstats_gtest(test_log_special_gates test_log_special_gates.cpp)
 
-# #102 guard: batch-path NaN propagation across all 19 distributions (pdf/logpdf/cdf span overloads,
+# #102 guard: batch-path NaN propagation across 19 distributions (pdf/logpdf/cdf span overloads,
 # FORCE_VECTORIZED, NaN in vector body and scalar tail). Deliberately NOT added to the "timing"
 # label block below -- same reasoning as test_log_special_gates above.
 create_libstats_gtest(test_batch_nan_gates test_batch_nan_gates.cpp)
