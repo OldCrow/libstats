@@ -28,6 +28,14 @@ and only its special-function calls were re-pointed at corvus.
   selects PARALLEL, as before. `DispatchUtils::autoDispatch` takes three
   callables (scalar, batch, parallel), not four. Code that named the pool
   or the strategy no longer compiles; see `MIGRATION_GUIDE.md`.
+- The 39 `get*Atomic()` getters are removed from 23 distributions, with the
+  parameter copies only they read (#220). Call the getter without the
+  suffix.
+- `ParallelUtils::parallelReduce`, `parallelSum`, `parallelMean`,
+  `parallelVariance` and `parallelStatOperation`, and `arch::safe_reduce`,
+  are removed (#284). No library code called them, and `parallelReduce`
+  added `init` once per chunk, so a reduction from a non-zero start gave a
+  wrong total. See `MIGRATION_GUIDE.md`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
@@ -131,12 +139,9 @@ and only its special-function calls were re-pointed at corvus.
   every size. The SIMD path (8 or more elements on AVX2 and AVX-512, 4 on
   SSE2 and NEON) returned a finite wrong value, and the scalar path skipped
   the NaN.
-- `ParallelUtils::parallelFor`, `parallelReduce` (and `parallelSum`,
-  `parallelMean`, `parallelVariance`), `parallelStatOperation` and
-  `parallelBatchFit` deadlocked when called from a pool worker, for example
-  inside another `parallelFor`. On a worker they now run on the calling
-  thread, the reductions in the same chunks and order, so the result has the
-  same bits.
+- `ParallelUtils::parallelFor` and `parallelBatchFit` deadlocked when called
+  from a pool worker, for example inside another `parallelFor`. On a worker
+  they now run on the calling thread.
 - The AVX-512 tier is selected only on a CPU with AVX-512 F, DQ, BW and VL,
   the subsets its code uses, and the AVX2 kernels' own entry checks now
   require FMA as dispatch does.

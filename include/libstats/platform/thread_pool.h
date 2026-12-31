@@ -9,7 +9,6 @@
 #include <future>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -247,18 +246,6 @@ class ThreadPool {
  * - Employs error_handling.h for robust error management
  * - Integrates with cpu_detection.h for runtime optimization
  *
- * @example Parallel statistical computation:
- * @code
- * std::vector<double> data(100000);
- * // ... fill data ...
- *
- * // Parallel mean calculation
- * double sum = ParallelUtils::parallelReduce(0, data.size(), 0.0,
- *     [&](std::size_t i) { return data[i]; },
- *     [](double a, double b) { return a + b; });
- * double mean = sum / data.size();
- * @endcode
- *
  * @example SIMD-aware parallel transform:
  * @code
  * std::vector<double> input(50000);
@@ -441,22 +428,13 @@ class ParallelUtils {
         waitAllThenRethrowFirst(futures);
     }
 
-    /// The wait-all-then-harvest exception contract shared by every primitive
-    /// here (#118, #127). Waits for every chunk to finish before touching any
-    /// result: harvesting with get() in a single loop would rethrow out of the
-    /// caller's frame while the remaining chunks still hold their by-reference
-    /// captures of the caller's callables and data. Once all chunks are done it
-    /// is safe to unwind, so harvest in submission order and rethrow the first
-    /// exception; the rest are discarded.
-    static void harvestInto(std::future<void>& future, std::nullptr_t) { future.get(); }
-
-    template <typename T>
-    static void harvestInto(std::future<T>& future, std::vector<T>* results) {
-        results->push_back(future.get());
-    }
-
-    template <typename T, typename Sink>
-    static void waitAllThenHarvest(std::vector<std::future<T>>& futures, Sink sink) {
+    /// parallelFor's exception contract (#118). Waits for every chunk to finish
+    /// before reading any future: calling get() in a single loop would rethrow
+    /// out of the caller's frame while the remaining chunks still hold their
+    /// by-reference captures of the caller's callable and data. Once all chunks
+    /// are done it is safe to unwind, so read the futures in submission order
+    /// and rethrow the first exception; the rest are discarded.
+    static void waitAllThenRethrowFirst(std::vector<std::future<void>>& futures) {
         for (auto& future : futures) {
             future.wait();
         }
@@ -464,7 +442,7 @@ class ParallelUtils {
         std::exception_ptr firstException;
         for (auto& future : futures) {
             try {
-                harvestInto(future, sink);
+                future.get();
             } catch (...) {
                 if (!firstException) {
                     firstException = std::current_exception();
@@ -477,94 +455,7 @@ class ParallelUtils {
         }
     }
 
-    static void waitAllThenRethrowFirst(std::vector<std::future<void>>& futures) {
-        waitAllThenHarvest(futures, nullptr);
-    }
-
-    /// Value-returning form: the partial results in submission order. Reached
-    /// only when no chunk threw, so the vector is always complete.
-    template <typename T>
-    static std::vector<T> waitAllThenCollect(std::vector<std::future<T>>& futures) {
-        std::vector<T> results;
-        results.reserve(futures.size());
-        waitAllThenHarvest(futures, &results);
-        return results;
-    }
-
    public:
-    /// Parallel reduction operation
-    /// @param start Start index (inclusive)
-    /// @param end End index (exclusive)
-    /// @param init Initial value for reduction
-    /// @param task Function to compute value for each index
-    /// @param reduce Function to combine two values
-    /// @param grainSize Minimum work per thread
-    /// @return Reduced result
-    ///
-    /// @par Exception contract (#127)
-    /// Identical to parallelFor (#118): if @p task or @p reduce throws inside a
-    /// chunk, every chunk is waited on before the first exception in
-    /// chunk-submission order is rethrown, and the combine step does not run.
-    template <typename T, typename TaskFunc, typename ReduceFunc>
-    static T parallelReduce(std::size_t start, std::size_t end, T init, TaskFunc&& task,
-                            ReduceFunc&& reduce, std::size_t grainSize = 1) {
-        const std::size_t range = end - start;
-        if (range == 0)
-            return init;
-
-        const std::size_t numThreads = ThreadPool::getOptimalThreadCount();
-        const std::size_t actualGrainSize = std::max(grainSize, range / (numThreads * 4));
-
-        if (range <= actualGrainSize) {
-            // Execute sequentially for small ranges
-            T result = init;
-            for (std::size_t i = start; i < end; ++i) {
-                result = reduce(result, task(i));
-            }
-            return result;
-        }
-
-        // On a pool worker, the same chunks in order on this thread, so the result has the same
-        // bits as the parallel path without blocking a worker on other workers (S3, as above).
-        if (ThreadPool::onWorkerThread()) {
-            T finalResult = init;
-            for (std::size_t i = start; i < end; i += actualGrainSize) {
-                const std::size_t chunkEnd = std::min(i + actualGrainSize, end);
-                T localResult = init;
-                for (std::size_t j = i; j < chunkEnd; ++j)
-                    localResult = reduce(localResult, task(j));
-                finalResult = reduce(finalResult, std::move(localResult));
-            }
-            return finalResult;
-        }
-
-        // Parallel execution
-        ThreadPool& pool = getGlobalThreadPool();
-        std::vector<std::future<T>> futures;
-
-        for (std::size_t i = start; i < end; i += actualGrainSize) {
-            const std::size_t chunkEnd = std::min(i + actualGrainSize, end);
-
-            auto future = pool.submit([&task, &reduce, i, chunkEnd, init]() {
-                T localResult = init;
-                for (std::size_t j = i; j < chunkEnd; ++j) {
-                    localResult = reduce(localResult, task(j));
-                }
-                return localResult;
-            });
-
-            futures.push_back(std::move(future));
-        }
-
-        // Combine partial results — only after every chunk has finished (#127)
-        T finalResult = init;
-        for (auto& partial : waitAllThenCollect(futures)) {
-            finalResult = reduce(finalResult, std::move(partial));
-        }
-
-        return finalResult;
-    }
-
     /// Get the global thread pool instance
     /// @return Reference to singleton thread pool
     static ThreadPool& getGlobalThreadPool();
@@ -606,155 +497,6 @@ class ParallelUtils {
         parallelForSlices(size, alignedGrainSize, [&](std::size_t start, std::size_t len) {
             func(input + start, output + start, len);
         });
-    }
-
-    /// SIMD-aware parallel sum operation (foundation for statistical operations)
-    /// @param data Input data span
-    /// @param grainSize Minimum work per thread (0 = auto-detect)
-    /// @return Sum of all elements
-    template <typename T>
-    static T parallelSum(std::span<const T> data, std::size_t grainSize = 0) {
-        if (data.empty()) {
-            return T{0};
-        }
-
-        const std::size_t size = data.size();
-        const std::size_t minParallelSize = arch::get_min_elements_for_distribution_parallel();
-
-        if (size < minParallelSize) {
-            // Sequential sum for small arrays
-            T sum = T{0};
-            for (const auto& value : data) {
-                sum += value;
-            }
-            return sum;
-        }
-
-        // Use parallel reduce for large arrays
-        return parallelReduce(
-            0, size, T{0}, [&data](std::size_t i) { return data[i]; },
-            [](T a, T b) { return a + b; }, grainSize);
-    }
-
-    /// SIMD-aware parallel mean calculation
-    /// @param data Input data span
-    /// @param grainSize Minimum work per thread (0 = auto-detect)
-    /// @return Mean of all elements
-    template <typename T>
-    static double parallelMean(std::span<const T> data, std::size_t grainSize = 0) {
-        if (data.empty()) {
-            return 0.0;
-        }
-
-        const T sum = parallelSum(data, grainSize);
-        return static_cast<double>(sum) / static_cast<double>(data.size());
-    }
-
-    /// SIMD-aware parallel variance calculation
-    /// @param data Input data span
-    /// @param mean Pre-calculated mean (optional, will calculate if not provided)
-    /// @param grainSize Minimum work per thread (0 = auto-detect)
-    /// @return Variance of all elements
-    template <typename T>
-    static double parallelVariance(std::span<const T> data,
-                                   std::optional<double> mean = std::nullopt,
-                                   std::size_t grainSize = 0) {
-        if (data.empty()) {
-            return 0.0;
-        }
-
-        const double actualMean = mean.value_or(parallelMean(data, grainSize));
-
-        const std::size_t size = data.size();
-        const std::size_t minParallelSize = arch::get_min_elements_for_distribution_parallel();
-
-        if (size < minParallelSize) {
-            // Sequential variance for small arrays
-            double sumSquaredDiffs = 0.0;
-            for (const auto& value : data) {
-                const double diff = static_cast<double>(value) - actualMean;
-                sumSquaredDiffs += diff * diff;
-            }
-            return sumSquaredDiffs / static_cast<double>(size);
-        }
-
-        // Parallel variance calculation
-        const double sumSquaredDiffs = parallelReduce(
-            0, size, 0.0,
-            [&data, actualMean](std::size_t i) {
-                const double diff = static_cast<double>(data[i]) - actualMean;
-                return diff * diff;
-            },
-            [](double a, double b) { return a + b; }, grainSize);
-
-        return sumSquaredDiffs / static_cast<double>(size);
-    }
-
-    /// SIMD-aware parallel statistical operation with proper aggregation
-    /// @param data Input data span
-    /// @param operation Statistical operation to perform on chunks
-    /// @param combiner Function to combine partial results
-    /// @param grainSize Minimum work per thread (0 = auto-detect)
-    /// @return Result of the statistical operation
-    ///
-    /// @par Exception contract (#127)
-    /// Identical to parallelFor (#118): every chunk is waited on before the
-    /// first exception in chunk-submission order is rethrown, and the
-    /// combiner does not run.
-    template <typename T, typename Op, typename Combiner>
-    static auto parallelStatOperation(std::span<const T> data, Op&& operation, Combiner&& combiner,
-                                      std::size_t grainSize = 0) -> decltype(operation(data)) {
-        if (data.empty()) {
-            return operation(data.subspan(0, 0));  // Handle empty case
-        }
-
-        const std::size_t size = data.size();
-        const std::size_t minParallelSize = arch::get_min_elements_for_distribution_parallel();
-
-        if (size < minParallelSize) {
-            return operation(data);
-        }
-
-        // Use SIMD-aware chunking
-        const std::size_t simdWidth = arch::simd::double_vector_width();
-        const std::size_t baseGrainSize =
-            (grainSize == 0) ? arch::get_default_grain_size() : grainSize;
-        const std::size_t alignedGrainSize =
-            ((baseGrainSize + simdWidth - 1) / simdWidth) * simdWidth;
-
-        // On a pool worker, the same chunks in order on this thread (S3, as in parallelReduce).
-        if (ThreadPool::onWorkerThread()) {
-            auto result = operation(data.subspan(0, std::min(alignedGrainSize, size)));
-            for (std::size_t i = alignedGrainSize; i < size; i += alignedGrainSize) {
-                const std::size_t chunkEnd = std::min(i + alignedGrainSize, size);
-                result = combiner(result, operation(data.subspan(i, chunkEnd - i)));
-            }
-            return result;
-        }
-
-        // Parallel execution with proper reduction
-        ThreadPool& pool = getGlobalThreadPool();
-        std::vector<std::future<decltype(operation(data))>> futures;
-
-        for (std::size_t i = 0; i < size; i += alignedGrainSize) {
-            const std::size_t chunkEnd = std::min(i + alignedGrainSize, size);
-            auto chunk = data.subspan(i, chunkEnd - i);
-
-            auto future = pool.submit([&operation, chunk]() { return operation(chunk); });
-
-            futures.push_back(std::move(future));
-        }
-
-        // Collect all partial results — only after every chunk has finished (#127)
-        auto partialResults = waitAllThenCollect(futures);
-
-        // Combine results using provided combiner
-        auto result = partialResults[0];
-        for (std::size_t i = 1; i < partialResults.size(); ++i) {
-            result = combiner(result, partialResults[i]);
-        }
-
-        return result;
     }
 };
 

@@ -61,8 +61,6 @@ int main() {
         auto l = LaplaceDistribution::create(1.0, 2.0).unwrap();
         BasicTestFormatter::printProperty("getMu()", l.getMu());
         BasicTestFormatter::printProperty("getB()", l.getB());
-        BasicTestFormatter::printProperty("getMuAtomic()", l.getMuAtomic());
-        BasicTestFormatter::printProperty("getBAtomic()", l.getBAtomic());
 
         l.setMu(-1.0);
         BasicTestFormatter::printProperty("After setMu(-1)", l.getMu());

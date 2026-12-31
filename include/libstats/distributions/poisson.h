@@ -45,11 +45,9 @@ namespace stats {
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
  * - Concurrent reads are optimized with std::shared_mutex
- * - Cache invalidation uses atomic operations for lock-free fast paths
  * - Deadlock prevention via ordered lock acquisition with std::lock()
  *
  * @par Performance Features:
- * - Atomic cache validity flags for lock-free fast path access
  * - Extensive caching of computed values (λ, log(λ), e^(-λ), √λ, log(Γ(λ+1)))
  * - Optimized PMF computation with precomputed factorials and Stirling's approximation
  * - Fast parameter validation with IEEE 754 compliance
@@ -120,7 +118,6 @@ namespace stats {
  * - Complex constructors/operators moved to .cpp for faster compilation
  * - Exception-safe design with RAII principles
  * - Optimized parameter validation with comprehensive error messages
- * - Lock-free fast paths using atomic operations
  * - Specialized algorithms for different λ ranges
  *
  * @author libstats Development Team
@@ -242,35 +239,6 @@ class PoissonDistribution : public DistributionBase {
     }
 
     /**
-     * @brief Fast lock-free atomic getter for rate parameter λ
-     *
-     * Provides high-performance access to the rate parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current rate parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     double lambda = dist.getLambdaAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], lambda);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] double getLambdaAtomic() const noexcept;
-
-    /**
      * Sets the rate parameter λ (exception-based API).
      *
      * @param lambda New rate parameter (must be positive)
@@ -387,7 +355,7 @@ class PoissonDistribution : public DistributionBase {
      * @param lambda New rate parameter
      * @return VoidResult indicating success or failure
      *
-     * Implementation in .cpp: Complex thread-safe parameter validation and atomic state management
+     * Implementation in .cpp: Complex thread-safe parameter validation
      */
     [[nodiscard]] VoidResult trySetParameters(double lambda) noexcept;
 
@@ -837,10 +805,6 @@ class PoissonDistribution : public DistributionBase {
 
     /** @brief Rate parameter λ (mean number of events) - must be positive */
     double lambda_{detail::ONE};
-
-    /** @brief C++20 atomic copy of parameter for lock-free access */
-    mutable std::atomic<double> atomicLambda_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

@@ -81,9 +81,6 @@ int main() {
         BasicTestFormatter::printProperty("Kurtosis", exp_dist.getKurtosis());
         BasicTestFormatter::printPropertyInt("Num Parameters", exp_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printProperty("Atomic Lambda", exp_dist.getLambdaAtomic());
-
         // Test setters
         exp_dist.setLambda(2.0);
         BasicTestFormatter::printProperty("After setting - Lambda", exp_dist.getLambda());

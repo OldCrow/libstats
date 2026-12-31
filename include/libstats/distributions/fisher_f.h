@@ -133,8 +133,7 @@ namespace stats {
  * do not admit a solution. See src/fisher_f.cpp for the exact fallbacks.
  *
  * @par Thread Safety:
- * All methods are thread-safe via the reader-writer lock in DistributionBase
- * plus atomic parameter copies for the lock-free fast path.
+ * All methods are thread-safe via the reader-writer lock in DistributionBase.
  *
  * @author libstats Development Team
  * @version 2.4.0
@@ -211,12 +210,6 @@ class FDistribution : public DistributionBase {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return d2_;
     }
-
-    /** @brief Lock-free read of d1 (falls back to the locked path if stale). */
-    [[nodiscard]] double getD1Atomic() const noexcept;
-
-    /** @brief Lock-free read of d2 (falls back to the locked path if stale). */
-    [[nodiscard]] double getD2Atomic() const noexcept;
 
     /**
      * @brief Set the numerator degrees of freedom.
@@ -489,11 +482,6 @@ class FDistribution : public DistributionBase {
 
     /** @brief Denominator degrees of freedom d2 — positive and finite. */
     double d2_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free parameter access. */
-    mutable std::atomic<double> atomicD1_{detail::ONE};
-    mutable std::atomic<double> atomicD2_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 24. PERFORMANCE CACHE

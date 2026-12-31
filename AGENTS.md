@@ -98,11 +98,11 @@ the debug assert and issue history: `docs/PARALLEL_BATCH_PROCESSING_GUIDE.md`.
   `values` after writing `results`, so an in-place call returns wrong values
   silently, and the debug-mode overlap assert compiles away under `NDEBUG`.
   Span sizes must match; every overload throws otherwise.
-- **Exception behaviour differs by strategy.** `ParallelUtils::parallelFor`,
-  `parallelReduce` and `parallelStatOperation` wait for all chunks, then
-  rethrow the first exception in chunk order. `parallelForSlices`, which runs
-  every PARALLEL batch, lets the other pieces finish and rethrows the
-  exception of the piece that starts lowest in the range.
+- **Exception behaviour differs by strategy.** `ParallelUtils::parallelFor`
+  waits for all chunks, then rethrows the first exception in chunk order.
+  `parallelForSlices`, which runs every PARALLEL batch, lets the other pieces
+  finish and rethrows the exception of the piece that starts lowest in the
+  range.
   The `safe_*` wrappers in `parallel_execution.h` are a third case: a callable
   passed to one must not throw. Under `std::execution` and GCD an exception
   ends the program; under pthreads, and for a range below the parallel

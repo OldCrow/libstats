@@ -92,12 +92,6 @@ int main() {
         BasicTestFormatter::printProperty("Kurtosis", discrete_dist.getKurtosis());
         BasicTestFormatter::printPropertyInt("Num Parameters", discrete_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printPropertyInt("Atomic Lower bound",
-                                             discrete_dist.getLowerBoundAtomic());
-        BasicTestFormatter::printPropertyInt("Atomic Upper bound",
-                                             discrete_dist.getUpperBoundAtomic());
-
         // Test setters
         discrete_dist.setLowerBound(0);
         discrete_dist.setUpperBound(10);

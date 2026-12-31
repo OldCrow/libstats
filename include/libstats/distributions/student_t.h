@@ -43,7 +43,6 @@ namespace stats {
  *
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
- * - Atomic parameter access for lock-free fast paths
  *
  * @par Usage Examples:
  * @code
@@ -406,10 +405,6 @@ class StudentTDistribution : public DistributionBase {
     /** @brief Degrees of freedom ν — finite and at least DBL_MIN. */
     double nu_{detail::ONE};
 
-    /** @brief Atomic copy for lock-free access. */
-    mutable std::atomic<double> atomicNu_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
-
     //==========================================================================
     // 22. PERFORMANCE CACHE
     //==========================================================================
@@ -447,8 +442,6 @@ class StudentTDistribution : public DistributionBase {
 
     /** @brief True if ν > 2 (variance is defined and finite). */
     mutable bool isVarianceDefined_{false};
-
-    /** @brief Atomic cache validity flag for lock-free fast path. */
 };
 
 }  // namespace stats

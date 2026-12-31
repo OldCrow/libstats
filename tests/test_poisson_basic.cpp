@@ -82,9 +82,6 @@ int main() {
         BasicTestFormatter::printProperty("Mode", poisson_dist.getMode());
         BasicTestFormatter::printPropertyInt("Num Parameters", poisson_dist.getNumParameters());
 
-        // Test atomic getters (lock-free access)
-        BasicTestFormatter::printProperty("Atomic Lambda", poisson_dist.getLambdaAtomic());
-
         // Test setters
         poisson_dist.setLambda(4.0);
         BasicTestFormatter::printProperty("After setting - Lambda", poisson_dist.getLambda());

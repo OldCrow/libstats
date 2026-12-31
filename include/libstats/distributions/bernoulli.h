@@ -135,9 +135,6 @@ class BernoulliDistribution : public DistributionBase {
         return p_;
     }
 
-    /** @brief Lock-free atomic getter for p. */
-    [[nodiscard]] double getPAtomic() const noexcept;
-
     /**
      * @brief Set success probability p.
      * @param p New success probability (must be in [0, 1])
@@ -362,10 +359,6 @@ class BernoulliDistribution : public DistributionBase {
 
     /** @brief Success probability p — must be in [0, 1]. API copy for O(1) reads. */
     double p_{detail::HALF};
-
-    /** @brief Atomic copy for lock-free parameter access. */
-    mutable std::atomic<double> atomicP_{detail::HALF};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. DELEGATE DISTRIBUTION

@@ -213,7 +213,8 @@ Evidence: a probe of all 27 classes, clang-cl release build on Z.
    LogNormal, Pareto, Cauchy and VonMises throw on constant data, where they now
    return a made-up scale. F throws when its fit reaches a clamp (data from F(2, 2)
    gave d1 = 0.001).
-5. *Atomic getters.* Remove all 39 (23 classes); only tests call them.
+5. *Atomic getters.* Remove all 39 (23 classes); only tests call them. **Done**, with the
+   atomic copies in 25 classes that nothing else read.
 6. *`detail` types.* `PerformanceHint` and `DistributionType` move to `stats`;
    `detail` keeps aliases. `PerformanceHint::thread_count`, which does nothing, goes.
 
@@ -221,7 +222,8 @@ Evidence: a probe of all 27 classes, clang-cl release build on Z.
 `parallelStatOperation` and `safe_reduce` in v3.0.0, with their tests and the demo's use.
 No release marked them deprecated, so the migration guide says it. `parallelReduce` also adds
 `init` once per chunk (S10): 1,000 ones from 10 gave 1,510. `get_adaptive_grain_size` goes
-when #283 stops using it. The other `safe_*` wrappers stay with #319.
+when #283 stops using it. The other `safe_*` wrappers stay with #319. **Done**, except
+`get_adaptive_grain_size`; the four backend reductions behind `safe_reduce` went too.
 
 **Order:** #283 first, on its own branch.
 

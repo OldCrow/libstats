@@ -118,12 +118,6 @@ class BinomialDistribution : public DistributionBase {
         return p_;
     }
 
-    /** @brief Lock-free atomic getter for n. */
-    [[nodiscard]] int getNAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for p. */
-    [[nodiscard]] double getPAtomic() const noexcept;
-
     /**
      * @brief Set number of trials n.
      * @throws std::invalid_argument if n ≤ 0
@@ -365,11 +359,6 @@ class BinomialDistribution : public DistributionBase {
 
     /** @brief Success probability p — must be in [0, 1]. */
     double p_{detail::HALF};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<int> atomicN_{10};
-    mutable std::atomic<double> atomicP_{detail::HALF};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

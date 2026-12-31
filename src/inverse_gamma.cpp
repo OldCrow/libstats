@@ -153,7 +153,6 @@ InverseGammaDistribution& InverseGammaDistribution::operator=(
         gamma_ = other.gamma_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -167,8 +166,6 @@ InverseGammaDistribution::InverseGammaDistribution(InverseGammaDistribution&& ot
     other.beta_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    other.atomicParamsValid_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 InverseGammaDistribution& InverseGammaDistribution::operator=(
@@ -189,8 +186,6 @@ InverseGammaDistribution& InverseGammaDistribution::operator=(
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
-        other.atomicParamsValid_.store(false, std::memory_order_release);
     }
     return *this;
 }
@@ -209,24 +204,11 @@ InverseGammaDistribution::InverseGammaDistribution(double alpha, double beta,
     : DistributionBase(), alpha_(alpha), beta_(beta), gamma_(alpha, beta) {
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 //==============================================================================
 // 3. PARAMETER SETTERS
 //==============================================================================
-
-double InverseGammaDistribution::getAlphaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicAlpha_.load(std::memory_order_acquire);
-    return getAlpha();
-}
-
-double InverseGammaDistribution::getBetaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicBeta_.load(std::memory_order_acquire);
-    return getBeta();
-}
 
 void InverseGammaDistribution::setAlpha(double alpha) {
     {
@@ -235,7 +217,6 @@ void InverseGammaDistribution::setAlpha(double alpha) {
         alpha_ = alpha;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetAlpha(alpha);
@@ -249,7 +230,6 @@ void InverseGammaDistribution::setBeta(double beta) {
         beta_ = beta;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetBeta(beta);  // SCALE here == RATE there
@@ -264,7 +244,6 @@ void InverseGammaDistribution::setParameters(double alpha, double beta) {
         beta_ = beta;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetParameters(alpha, beta);
@@ -283,7 +262,6 @@ VoidResult InverseGammaDistribution::trySetAlpha(double alpha) noexcept {
         alpha_ = alpha;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetAlpha(alpha);
@@ -300,7 +278,6 @@ VoidResult InverseGammaDistribution::trySetBeta(double beta) noexcept {
         beta_ = beta;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetBeta(beta);  // SCALE here == RATE there
@@ -318,7 +295,6 @@ VoidResult InverseGammaDistribution::trySetParameters(double alpha, double beta)
         beta_ = beta;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetParameters(alpha, beta);
@@ -652,7 +628,6 @@ void InverseGammaDistribution::reset() noexcept {
         beta_ = detail::ONE;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         // Under our lock (ours, then the delegate's, the order updateCacheUnsafe already uses),
         // so concurrent setters update the delegate in the order they update us.
         (void)gamma_.trySetParameters(detail::ONE, detail::ONE);
@@ -956,9 +931,6 @@ void InverseGammaDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicAlpha_.store(alpha_, std::memory_order_release);
-    atomicBeta_.store(beta_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

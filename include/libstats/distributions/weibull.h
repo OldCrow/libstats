@@ -137,12 +137,6 @@ class WeibullDistribution : public DistributionBase {
         return scale_;
     }
 
-    /** @brief Lock-free atomic getter for k. */
-    [[nodiscard]] double getShapeAtomic() const noexcept;
-
-    /** @brief Lock-free atomic getter for λ. */
-    [[nodiscard]] double getScaleAtomic() const noexcept;
-
     /**
      * @brief Set shape parameter k.
      * @throws std::invalid_argument if shape <= 0
@@ -417,11 +411,6 @@ class WeibullDistribution : public DistributionBase {
 
     /** @brief Scale parameter λ — must be positive. */
     double scale_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicShape_{detail::ONE};
-    mutable std::atomic<double> atomicScale_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

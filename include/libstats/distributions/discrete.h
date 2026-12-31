@@ -42,11 +42,9 @@ namespace stats {
  * @par Thread Safety:
  * - All methods are fully thread-safe using reader-writer locks
  * - Concurrent reads are optimized with std::shared_mutex
- * - Cache invalidation uses atomic operations for lock-free fast paths
  * - Deadlock prevention via ordered lock acquisition with std::lock()
  *
  * @par Performance Features:
- * - Atomic cache validity flags for lock-free fast path access
  * - Extensive caching of computed values (range, probability, midpoint, variance)
  * - Optimized PMF/CDF computation with integer arithmetic
  * - Fast parameter validation with integer bounds checking
@@ -113,7 +111,6 @@ namespace stats {
  * - Complex constructors/operators moved to .cpp for faster compilation
  * - Exception-safe design with RAII principles
  * - Optimized parameter validation with comprehensive error messages
- * - Lock-free fast paths using atomic operations
  * - Integer-optimized algorithms for discrete operations
  *
  * @author libstats Development Team
@@ -238,64 +235,6 @@ class DiscreteDistribution : public DistributionBase {
      * @return Current upper bound value
      */
     [[nodiscard]] int getUpperBound() const noexcept;
-
-    /**
-     * @brief Fast lock-free atomic getter for lower bound parameter a
-     *
-     * Provides high-performance access to the lower bound parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current lower bound parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     int lower = dist.getLowerBoundAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], lower);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] int getLowerBoundAtomic() const noexcept;
-
-    /**
-     * @brief Fast lock-free atomic getter for upper bound parameter b
-     *
-     * Provides high-performance access to the upper bound parameter using atomic operations
-     * for lock-free fast path. Falls back to locked getter if atomic parameters
-     * are not valid (e.g., during parameter updates).
-     *
-     * @return Current upper bound parameter value
-     *
-     * @note This method is optimized for high-frequency access patterns where
-     *       the distribution parameters are relatively stable. It uses atomic
-     *       loads with acquire semantics for proper memory synchronization.
-     *
-     * @par Performance Characteristics:
-     * - Lock-free fast path: ~2-5ns per call
-     * - Fallback to locked path: ~50-100ns per call
-     * - Thread-safe without blocking other readers
-     *
-     * @par Usage Example:
-     * @code
-     * // High-frequency parameter access in performance-critical loops
-     * for (size_t i = 0; i < large_dataset.size(); ++i) {
-     *     int upper = dist.getUpperBoundAtomic();  // Lock-free access
-     *     results[i] = compute_something(data[i], upper);
-     * }
-     * @endcode
-     */
-    [[nodiscard]] int getUpperBoundAtomic() const noexcept;
 
     /**
      * Sets the lower bound parameter a.
@@ -912,11 +851,6 @@ class DiscreteDistribution : public DistributionBase {
 
     /** @brief Upper bound parameter b (inclusive) */
     int b_{1};
-
-    /** @brief C++20 atomic copies of parameters for lock-free access */
-    mutable std::atomic<int> atomicA_{0};
-    mutable std::atomic<int> atomicB_{1};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

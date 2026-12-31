@@ -610,10 +610,6 @@ TruncatedNormalDistribution::TruncatedNormalDistribution(const TruncatedNormalDi
     distVariance_ = other.distVariance_;
     delta_ = other.delta_;
     eta_ = other.eta_;
-    atomicMean_.store(mean_, std::memory_order_release);
-    atomicStandardDeviation_.store(standardDeviation_, std::memory_order_release);
-    atomicLowerBound_.store(lowerBound_, std::memory_order_release);
-    atomicUpperBound_.store(upperBound_, std::memory_order_release);
 }
 
 TruncatedNormalDistribution& TruncatedNormalDistribution::operator=(
@@ -628,7 +624,6 @@ TruncatedNormalDistribution& TruncatedNormalDistribution::operator=(
         upperBound_ = other.upperBound_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         updateCacheUnsafe();
     }
     return *this;
@@ -666,10 +661,6 @@ TruncatedNormalDistribution::TruncatedNormalDistribution(
     other.upperBound_ = std::numeric_limits<double>::infinity();
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicMean_.store(mean_, std::memory_order_release);
-    atomicStandardDeviation_.store(standardDeviation_, std::memory_order_release);
-    atomicLowerBound_.store(lowerBound_, std::memory_order_release);
-    atomicUpperBound_.store(upperBound_, std::memory_order_release);
 }
 
 TruncatedNormalDistribution& TruncatedNormalDistribution::operator=(
@@ -693,7 +684,6 @@ TruncatedNormalDistribution& TruncatedNormalDistribution::operator=(
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         updateCacheUnsafe();
     }
     return *this;
@@ -735,7 +725,6 @@ void TruncatedNormalDistribution::setMu(double mean) {
     mean_ = mean;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -745,7 +734,6 @@ void TruncatedNormalDistribution::setSigma(double standardDeviation) {
     standardDeviation_ = standardDeviation;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -755,7 +743,6 @@ void TruncatedNormalDistribution::setLowerBound(double lowerBound) {
     lowerBound_ = lowerBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -765,7 +752,6 @@ void TruncatedNormalDistribution::setUpperBound(double upperBound) {
     upperBound_ = upperBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -779,7 +765,6 @@ void TruncatedNormalDistribution::setParameters(double mean, double standardDevi
     upperBound_ = upperBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -857,7 +842,6 @@ VoidResult TruncatedNormalDistribution::trySetMu(double mean) noexcept {
     mean_ = mean;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -874,7 +858,6 @@ VoidResult TruncatedNormalDistribution::trySetSigma(double standardDeviation) no
     standardDeviation_ = standardDeviation;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -891,7 +874,6 @@ VoidResult TruncatedNormalDistribution::trySetLowerBound(double lowerBound) noex
     lowerBound_ = lowerBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -908,7 +890,6 @@ VoidResult TruncatedNormalDistribution::trySetUpperBound(double upperBound) noex
     upperBound_ = upperBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -930,7 +911,6 @@ VoidResult TruncatedNormalDistribution::trySetParameters(double mean, double sta
     upperBound_ = upperBound;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -1244,7 +1224,6 @@ void TruncatedNormalDistribution::fit(const std::vector<double>& values) {
         standardDeviation_ = sig;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicParamsValid_.store(false, std::memory_order_release);
         updateCacheUnsafe();
         return;
     }
@@ -1264,7 +1243,6 @@ void TruncatedNormalDistribution::reset() noexcept {
     upperBound_ = std::numeric_limits<double>::infinity();
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -1768,11 +1746,6 @@ void TruncatedNormalDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicMean_.store(mean_, std::memory_order_release);
-    atomicStandardDeviation_.store(standardDeviation_, std::memory_order_release);
-    atomicLowerBound_.store(lowerBound_, std::memory_order_release);
-    atomicUpperBound_.store(upperBound_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

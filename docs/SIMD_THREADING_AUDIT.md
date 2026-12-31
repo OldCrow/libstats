@@ -66,7 +66,7 @@ Correctness:
 - [ ] **S7** `vector_pow_elementwise_avx` re-reads `base` after the store (in-place wrong)
 - [ ] **S8** `GaussianDistribution::fit`: result depends on size threshold, build flags and CPU vendor; its parallel path almost never forks
 - [ ] **S9** Rounding mode: x86 trig and SSE2 `exp` depend on MXCSR; helpers do not inherit the caller's FP state
-- [ ] **S10** Smaller correctness items (dangling references on a failed submit, `parallelReduce` init and chunking, `dot_product` tail contraction, feature-cache double init, header ODR)
+- [ ] **S10** Smaller correctness items (dangling references on a failed submit, `parallelReduce` init and chunking (removed in step 4.6), `dot_product` tail contraction, feature-cache double init, header ODR)
 
 Table-biasing:
 
@@ -376,7 +376,8 @@ named in §6 (`kernels/FINDINGS.md`, K1–K12).
   different answer from the serial branch, and the chunk size is
   `range / (threads × 4)`, so a floating-point sum depends on the thread
   count and on `LIBSTATS_THREAD_COUNT`. CONFIRMED by reading. No `src/`
-  caller. Library: document or fix the block size.
+  caller. Library: document or fix the block size. **Removed in v3.0.0**
+  (#284).
 - **`dot_product` tails are FMA-contracted in some TUs and not others.**
   Tail is `vfmadd231sd` in the SSE2 and fallback objects, not in the AVX
   object: n = 3 gives `…d01` against `…d00`. CONFIRMED (disassembly and

@@ -56,7 +56,6 @@ RayleighDistribution::RayleighDistribution(const RayleighDistribution& other)
     logNormConst_ = other.logNormConst_;
     mean_ = other.mean_;
     variance_ = other.variance_;
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 RayleighDistribution& RayleighDistribution::operator=(const RayleighDistribution& other) {
@@ -72,7 +71,6 @@ RayleighDistribution& RayleighDistribution::operator=(const RayleighDistribution
         variance_ = other.variance_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -88,7 +86,6 @@ RayleighDistribution::RayleighDistribution(RayleighDistribution&& other) noexcep
     other.sigma_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 RayleighDistribution& RayleighDistribution::operator=(RayleighDistribution&& other) noexcept {
@@ -110,7 +107,6 @@ RayleighDistribution& RayleighDistribution::operator=(RayleighDistribution&& oth
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -138,7 +134,6 @@ void RayleighDistribution::setSigma(double sigma) {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -196,7 +191,6 @@ VoidResult RayleighDistribution::trySetSigma(double sigma) noexcept {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -331,7 +325,6 @@ void RayleighDistribution::reset() noexcept {
     sigma_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -346,13 +339,6 @@ std::string RayleighDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double RayleighDistribution::getSigmaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicSigma_.load(std::memory_order_acquire);
-    }
-    return getSigma();
-}
 
 double RayleighDistribution::getMode() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
@@ -622,8 +608,6 @@ void RayleighDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

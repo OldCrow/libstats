@@ -93,8 +93,6 @@ WeibullDistribution::WeibullDistribution(const WeibullDistribution& other)
     mean_ = other.mean_;
     variance_ = other.variance_;
     isExponential_ = other.isExponential_;
-    atomicShape_.store(shape_, std::memory_order_release);
-    atomicScale_.store(scale_, std::memory_order_release);
 }
 
 WeibullDistribution& WeibullDistribution::operator=(const WeibullDistribution& other) {
@@ -113,8 +111,6 @@ WeibullDistribution& WeibullDistribution::operator=(const WeibullDistribution& o
         isExponential_ = other.isExponential_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicShape_.store(shape_, std::memory_order_release);
-        atomicScale_.store(scale_, std::memory_order_release);
     }
     return *this;
 }
@@ -134,8 +130,6 @@ WeibullDistribution::WeibullDistribution(WeibullDistribution&& other) noexcept
     other.scale_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicShape_.store(shape_, std::memory_order_release);
-    atomicScale_.store(scale_, std::memory_order_release);
 }
 
 WeibullDistribution& WeibullDistribution::operator=(WeibullDistribution&& other) noexcept {
@@ -161,8 +155,6 @@ WeibullDistribution& WeibullDistribution::operator=(WeibullDistribution&& other)
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicShape_.store(shape_, std::memory_order_release);
-        atomicScale_.store(scale_, std::memory_order_release);
     }
     return *this;
 }
@@ -194,7 +186,6 @@ void WeibullDistribution::setShape(double shape) {
     shape_ = shape;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -204,7 +195,6 @@ void WeibullDistribution::setScale(double scale) {
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -215,7 +205,6 @@ void WeibullDistribution::setParameters(double shape, double scale) {
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -299,7 +288,6 @@ VoidResult WeibullDistribution::trySetShape(double shape) noexcept {
     shape_ = shape;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -312,7 +300,6 @@ VoidResult WeibullDistribution::trySetScale(double scale) noexcept {
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -326,7 +313,6 @@ VoidResult WeibullDistribution::trySetParameters(double shape, double scale) noe
     scale_ = scale;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -594,7 +580,6 @@ void WeibullDistribution::reset() noexcept {
     scale_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);  // NEW-TS-4
     updateCacheUnsafe();
 }
 
@@ -609,20 +594,6 @@ std::string WeibullDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double WeibullDistribution::getShapeAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicShape_.load(std::memory_order_acquire);
-    }
-    return getShape();
-}
-
-double WeibullDistribution::getScaleAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicScale_.load(std::memory_order_acquire);
-    }
-    return getScale();
-}
 
 double WeibullDistribution::getMode() const {
     double k, sc;
@@ -987,9 +958,6 @@ void WeibullDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicShape_.store(shape_, std::memory_order_release);
-    atomicScale_.store(scale_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================

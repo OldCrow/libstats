@@ -22,11 +22,6 @@ TEST(ParallelExecutionComprehensive, GCDAlgorithms) {
                                                       [](int x) { return x > 2; });
     EXPECT_EQ(count_if_result, 3);
     std::cout << "  - safe_count_if (GCD): PASSED" << std::endl;
-
-    std::vector<double> reduce_data(1000, 2.0);
-    auto sum_result = stats::arch::safe_reduce(reduce_data.begin(), reduce_data.end(), 0.0);
-    EXPECT_NEAR(sum_result, 2000.0, 1e-10);
-    std::cout << "  - safe_reduce (GCD): PASSED" << std::endl;
 }
 
 TEST(ParallelExecutionComprehensive, EdgeCasesAndBoundaryConditions) {
@@ -44,11 +39,6 @@ TEST(ParallelExecutionComprehensive, EdgeCasesAndBoundaryConditions) {
     EXPECT_EQ(large_output[0], 1.0);
     EXPECT_EQ(large_output[999], 1000000.0);
     std::cout << "  - Large dataset transform: PASSED" << std::endl;
-
-    auto large_sum = stats::arch::safe_reduce(large_data.begin(), large_data.end(), 0.0);
-    double expected_sum = (100000.0 * 100001.0) / 2.0;
-    EXPECT_NEAR(large_sum, expected_sum, 1.0);
-    std::cout << "  - Large dataset reduce: PASSED" << std::endl;
 }
 
 TEST(ParallelExecutionComprehensive, AlgorithmCorrectnessVerification) {
@@ -72,22 +62,6 @@ TEST(ParallelExecutionComprehensive, AlgorithmCorrectnessVerification) {
                    [](double a, double b) { return std::abs(a - b) < 1e-10; });
     EXPECT_TRUE(transforms_equal);
     std::cout << "  - Parallel vs serial transform equivalence: PASSED" << std::endl;
-}
-
-TEST(ParallelExecutionComprehensive, PerformanceCharacteristics) {
-    std::vector<double> perf_data(50000);
-    std::iota(perf_data.begin(), perf_data.end(), 1.0);
-
-    auto t0 = std::chrono::high_resolution_clock::now();
-    auto perf_sum = stats::arch::safe_reduce(perf_data.begin(), perf_data.end(), 0.0);
-    auto t1 = std::chrono::high_resolution_clock::now();
-    std::cout << "  - Parallel reduce of 50k elements took: "
-              << std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count() << " us"
-              << std::endl;
-
-    double expected = (50000.0 * 50001.0) / 2.0;
-    EXPECT_NEAR(perf_sum, expected, 1.0);
-    std::cout << "  - Performance test correctness: PASSED" << std::endl;
 }
 
 TEST(ParallelExecutionComprehensive, MemoryAndExceptionSafety) {

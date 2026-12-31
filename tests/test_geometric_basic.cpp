@@ -65,7 +65,6 @@ int main() {
         BasicTestFormatter::printTestStart(2, "Parameter Getters and Setters");
         auto g = GeometricDistribution::create(0.3).unwrap();
         BasicTestFormatter::printProperty("getP()", g.getP());
-        BasicTestFormatter::printProperty("getPAtomic()", g.getPAtomic());
 
         g.setP(0.7);
         BasicTestFormatter::printProperty("After setP(0.7)", g.getP());

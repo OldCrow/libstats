@@ -46,9 +46,6 @@ CauchyDistribution::CauchyDistribution(const CauchyDistribution& other) : Distri
     gamma_ = other.gamma_;
     inv_gamma_ = other.inv_gamma_;
     log_gamma_ = other.log_gamma_;
-    atomicX0_.store(x0_, std::memory_order_release);
-    atomicGamma_.store(gamma_, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
 }
 
 CauchyDistribution& CauchyDistribution::operator=(const CauchyDistribution& other) {
@@ -62,8 +59,6 @@ CauchyDistribution& CauchyDistribution::operator=(const CauchyDistribution& othe
         log_gamma_ = other.log_gamma_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicX0_.store(x0_, std::memory_order_release);
-        atomicGamma_.store(gamma_, std::memory_order_release);
     }
     return *this;
 }
@@ -78,8 +73,6 @@ CauchyDistribution::CauchyDistribution(CauchyDistribution&& other) noexcept
     other.gamma_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicX0_.store(x0_, std::memory_order_release);
-    atomicGamma_.store(gamma_, std::memory_order_release);
 }
 
 CauchyDistribution& CauchyDistribution::operator=(CauchyDistribution&& other) noexcept {
@@ -100,8 +93,6 @@ CauchyDistribution& CauchyDistribution::operator=(CauchyDistribution&& other) no
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicX0_.store(x0_, std::memory_order_release);
-        atomicGamma_.store(gamma_, std::memory_order_release);
     }
     return *this;
 }
@@ -129,7 +120,6 @@ void CauchyDistribution::setX0(double x0) {
     x0_ = x0;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -139,7 +129,6 @@ void CauchyDistribution::setGamma(double gamma) {
     gamma_ = gamma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -150,7 +139,6 @@ void CauchyDistribution::setParameters(double x0, double gamma) {
     gamma_ = gamma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -166,7 +154,6 @@ VoidResult CauchyDistribution::trySetX0(double x0) noexcept {
     x0_ = x0;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -179,7 +166,6 @@ VoidResult CauchyDistribution::trySetGamma(double gamma) noexcept {
     gamma_ = gamma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -193,7 +179,6 @@ VoidResult CauchyDistribution::trySetParameters(double x0, double gamma) noexcep
     gamma_ = gamma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -486,7 +471,6 @@ void CauchyDistribution::reset() noexcept {
     gamma_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -506,22 +490,6 @@ double CauchyDistribution::getEntropy() const {
     double g;
     withCacheSnapshot([&] { g = gamma_; });
     return std::log(detail::FOUR_PI * g);
-}
-
-//==============================================================================
-// 12b. LOCK-FREE ATOMIC GETTERS
-//==============================================================================
-
-double CauchyDistribution::getX0Atomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicX0_.load(std::memory_order_acquire);
-    return getX0();
-}
-
-double CauchyDistribution::getGammaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire))
-        return atomicGamma_.load(std::memory_order_acquire);
-    return getGamma();
 }
 
 namespace {
@@ -758,9 +726,6 @@ void CauchyDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicX0_.store(x0_, std::memory_order_release);
-    atomicGamma_.store(gamma_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 }  // namespace stats

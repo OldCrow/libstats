@@ -188,24 +188,6 @@ class GaussianDistribution : public DistributionBase {
     }
 
     /**
-     * Fast lock-free getter for mean parameter using atomic copy.
-     * PERFORMANCE: Uses atomic load - no locking overhead
-     * WARNING: May return stale value if parameters are being updated
-     *
-     * @return Atomic copy of mean parameter (may be slightly stale)
-     */
-    [[nodiscard]] double getMeanAtomic() const noexcept {
-        // Fast path: check if atomic parameters are valid
-        if (atomicParamsValid_.load(std::memory_order_acquire)) {
-            // Lock-free atomic access with proper memory ordering
-            return atomicMean_.load(std::memory_order_acquire);
-        }
-
-        // Fallback: use traditional locked getter if atomic parameters are stale
-        return getMean();
-    }
-
-    /**
      * @brief Sets the mean parameter μ (exception-based API).
      * Thread-safe: validates first, then locks and sets
      *
@@ -223,24 +205,6 @@ class GaussianDistribution : public DistributionBase {
     [[nodiscard]] double getStandardDeviation() const noexcept {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         return standardDeviation_;
-    }
-
-    /**
-     * Fast lock-free getter for standard deviation parameter using atomic copy.
-     * PERFORMANCE: Uses atomic load - no locking overhead
-     * WARNING: May return stale value if parameters are being updated
-     *
-     * @return Atomic copy of standard deviation parameter (may be slightly stale)
-     */
-    [[nodiscard]] double getStandardDeviationAtomic() const noexcept {
-        // Fast path: check if atomic parameters are valid
-        if (atomicParamsValid_.load(std::memory_order_acquire)) {
-            // Lock-free atomic access with proper memory ordering
-            return atomicStandardDeviation_.load(std::memory_order_acquire);
-        }
-
-        // Fallback: use traditional locked getter if atomic parameters are stale
-        return getStandardDeviation();
     }
 
     /**
@@ -729,11 +693,6 @@ class GaussianDistribution : public DistributionBase {
     /** @brief σ in [MIN_SQUARABLE_SCALE, MAX_STANDARD_DEVIATION]: −1/(2σ²) is cached */
     double standardDeviation_{detail::ONE};
 
-    /** @brief C++20 atomic copies of parameters for lock-free access */
-    mutable std::atomic<double> atomicMean_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicStandardDeviation_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
-
     //==========================================================================
     // 22. PERFORMANCE CACHE
     //==========================================================================
@@ -786,8 +745,6 @@ class GaussianDistribution : public DistributionBase {
 
     /** @brief True if σ² < 0.0625 for numerical stability path */
     mutable bool isLowVariance_{false};
-
-    /** @brief Atomic cache validity flag for lock-free fast path */
 
     //==========================================================================
     // 24. SPECIALIZED CACHES

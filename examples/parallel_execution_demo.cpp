@@ -168,19 +168,6 @@ void benchmark_parallel_operations() {
         std::cout << "  Transform operation: " << duration.count() << " μs" << std::endl;
     }
 
-    // Reduce benchmark
-    {
-        auto start = std::chrono::high_resolution_clock::now();
-
-        auto sum = stats::arch::safe_reduce(data.begin(), data.end(), 0.0);
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-
-        std::cout << "  Reduce operation: " << duration.count() << " μs (result: " << std::fixed
-                  << std::setprecision(2) << sum << ")" << std::endl;
-    }
-
     // Count benchmark
     {
         auto start = std::chrono::high_resolution_clock::now();

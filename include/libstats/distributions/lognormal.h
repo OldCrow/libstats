@@ -132,18 +132,6 @@ class LogNormalDistribution : public DistributionBase {
     }
 
     /**
-     * @brief Lock-free atomic getter for μ.
-     * Uses acquire-load from atomicMu_ for high-frequency access.
-     */
-    [[nodiscard]] double getMuAtomic() const noexcept;
-
-    /**
-     * @brief Lock-free atomic getter for σ.
-     * Uses acquire-load from atomicSigma_ for high-frequency access.
-     */
-    [[nodiscard]] double getSigmaAtomic() const noexcept;
-
-    /**
      * @brief Set location parameter μ.
      * @throws std::invalid_argument if mu is non-finite
      */
@@ -405,11 +393,6 @@ class LogNormalDistribution : public DistributionBase {
 
     /** @brief Scale parameter σ (log-stddev) — in [√DBL_MIN, 1e10]. */
     double sigma_{detail::ONE};
-
-    /** @brief Atomic copies for lock-free access. */
-    mutable std::atomic<double> atomicMu_{detail::ZERO_DOUBLE};
-    mutable std::atomic<double> atomicSigma_{detail::ONE};
-    mutable std::atomic<bool> atomicParamsValid_{false};
 
     //==========================================================================
     // 22. PERFORMANCE CACHE

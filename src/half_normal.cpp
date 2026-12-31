@@ -45,7 +45,6 @@ HalfNormalDistribution::HalfNormalDistribution(const HalfNormalDistribution& oth
     sigmaSqrt2_ = other.sigmaSqrt2_;
     mean_ = other.mean_;
     variance_ = other.variance_;
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 HalfNormalDistribution& HalfNormalDistribution::operator=(const HalfNormalDistribution& other) {
@@ -64,7 +63,6 @@ HalfNormalDistribution& HalfNormalDistribution::operator=(const HalfNormalDistri
         variance_ = other.variance_;
         cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -83,7 +81,6 @@ HalfNormalDistribution::HalfNormalDistribution(HalfNormalDistribution&& other) n
     other.sigma_ = detail::ONE;
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
 }
 
 HalfNormalDistribution& HalfNormalDistribution::operator=(HalfNormalDistribution&& other) noexcept {
@@ -108,7 +105,6 @@ HalfNormalDistribution& HalfNormalDistribution::operator=(HalfNormalDistribution
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);
         other.cacheValidAtomic_.store(false, std::memory_order_release);
-        atomicSigma_.store(sigma_, std::memory_order_release);
     }
     return *this;
 }
@@ -136,7 +132,6 @@ void HalfNormalDistribution::setSigma(double sigma) {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -192,7 +187,6 @@ VoidResult HalfNormalDistribution::trySetSigma(double sigma) noexcept {
     sigma_ = sigma;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
     return VoidResult::ok({});
 }
@@ -371,7 +365,6 @@ void HalfNormalDistribution::reset() noexcept {
     sigma_ = detail::ONE;
     cache_valid_ = false;
     cacheValidAtomic_.store(false, std::memory_order_release);
-    atomicParamsValid_.store(false, std::memory_order_release);
     updateCacheUnsafe();
 }
 
@@ -386,13 +379,6 @@ std::string HalfNormalDistribution::toString() const {
 //==============================================================================
 // 12. DISTRIBUTION-SPECIFIC UTILITY METHODS
 //==============================================================================
-
-double HalfNormalDistribution::getSigmaAtomic() const noexcept {
-    if (atomicParamsValid_.load(std::memory_order_acquire)) {
-        return atomicSigma_.load(std::memory_order_acquire);
-    }
-    return getSigma();
-}
 
 double HalfNormalDistribution::getMode() const {
     return detail::ZERO_DOUBLE;  // Density is maximal at the origin.
@@ -642,8 +628,6 @@ void HalfNormalDistribution::updateCacheUnsafe() const noexcept {
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);
-    atomicSigma_.store(sigma_, std::memory_order_release);
-    atomicParamsValid_.store(true, std::memory_order_release);
 }
 
 //==============================================================================
