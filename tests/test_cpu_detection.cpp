@@ -14,6 +14,7 @@
 
 #include "libstats/platform/cpu_detection.h"
 #include "libstats/platform/internal/cpu_tier.h"
+#include "libstats/platform/platform_constants.h"
 #include "libstats/platform/simd.h"
 
 #include <algorithm>

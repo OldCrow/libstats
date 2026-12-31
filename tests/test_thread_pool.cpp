@@ -29,6 +29,10 @@
 #include <vector>     // for std::vector
 
 // Include the enhanced thread_pool.h with Level 0-2 integration
+#include "libstats/core/error_handling.h"
+#include "libstats/core/safety.h"
+#include "libstats/platform/cpu_detection.h"
+#include "libstats/platform/platform_constants.h"
 #include "libstats/platform/thread_pool.h"
 
 using namespace stats;

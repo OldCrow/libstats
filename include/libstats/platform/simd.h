@@ -1,13 +1,25 @@
 #pragma once
 
-// Common platform includes and utilities
-#include "libstats/common/platform_common.h"
-
-// Additional includes specific to SIMD operations
 #include "simd_policy.h"
 
+#include <cstddef>
 #include <cstdint>  // SIZE_MAX, uintptr_t (required explicitly on libstdc++)
+#include <cstdlib>  // posix_memalign, std::aligned_alloc, std::free
+#include <limits>
 #include <new>
+#if defined(_WIN32)
+    #include <malloc.h>  // _aligned_malloc, _aligned_free
+#endif
+
+// The SIMD tiers this build of libstats compiled, as LIBSTATS_HAS_SSE2, _AVX, _AVX2, _AVX512 and
+// _NEON. Generated at configure time and installed beside libstats.h, so the library and every
+// consumer read the same facts whatever flags each is compiled with. The second spelling serves a
+// consumer whose only include path is the install prefix's include directory (pkg-config).
+#if __has_include("libstats_config.h")
+    #include "libstats_config.h"
+#else
+    #include "../libstats_config.h"
+#endif
 
 /**
  * @file simd.h
@@ -54,56 +66,16 @@
 // Platform Detection and SIMD Intrinsics
 //==============================================================================
 
-// Microsoft Visual C++ - Windows
 #if defined(_MSC_VER)
     #include <intrin.h>
-    #ifndef LIBSTATS_HAS_SSE2
-        #define LIBSTATS_HAS_SSE2
-    #endif
-    #if defined(__AVX__)
-        #ifndef LIBSTATS_HAS_AVX
-            #define LIBSTATS_HAS_AVX
-        #endif
-    #endif
-    #if defined(__AVX2__)
-        #ifndef LIBSTATS_HAS_AVX2
-            #define LIBSTATS_HAS_AVX2
-        #endif
-    #endif
-
-// GCC/Clang - x86/x64 platforms (Intel/AMD)
-#elif (defined(__GNUC__) || defined(__clang__)) &&                                                 \
-    (defined(__x86_64__) || defined(_M_X64) || defined(__i386) || defined(_M_IX86))
+#elif (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__i386))
     #include <immintrin.h>
     #include <x86intrin.h>
-    #ifndef LIBSTATS_HAS_SSE2
-        #define LIBSTATS_HAS_SSE2  // Available on all modern x86_64
-    #endif
-    #if defined(__SSE4_1__) && !defined(LIBSTATS_HAS_SSE4_1)
-        #define LIBSTATS_HAS_SSE4_1
-    #endif
-    #if defined(__AVX__) && !defined(LIBSTATS_HAS_AVX)
-        #define LIBSTATS_HAS_AVX
-    #endif
-    #if defined(__AVX2__) && !defined(LIBSTATS_HAS_AVX2)
-        #define LIBSTATS_HAS_AVX2
-    #endif
-    #if defined(__AVX512F__) && !defined(LIBSTATS_HAS_AVX512)
-        #define LIBSTATS_HAS_AVX512
-    #endif
-
-// ARM platforms (Apple Silicon, ARM servers, embedded ARM)
 #elif defined(__ARM_NEON) || defined(__aarch64__) || defined(_M_ARM64)
     #include <arm_neon.h>
-    #ifndef LIBSTATS_HAS_NEON
-        #define LIBSTATS_HAS_NEON
-    #endif
-    // Apple Silicon specific optimizations
     #if defined(__APPLE__) && defined(__aarch64__)
         #define LIBSTATS_APPLE_SILICON
     #endif
-
-// Fallback - No SIMD support detected
 #else
     #warning "No SIMD support detected - using scalar fallback implementations"
 #endif
@@ -220,8 +192,6 @@ inline const char* feature_string() noexcept {
     return "AVX2";
 #elif defined(LIBSTATS_HAS_AVX)
     return "AVX";
-#elif defined(LIBSTATS_HAS_SSE4_1)
-    return "SSE4.1";
 #elif defined(LIBSTATS_HAS_SSE2)
     return "SSE2";
 #elif defined(LIBSTATS_HAS_NEON)
@@ -297,13 +267,7 @@ constexpr std::size_t matrix_block_size() noexcept {
     // Intel Sapphire Rapids, AMD Zen 4 - large caches, wide vectors
     return 64;
 #elif defined(LIBSTATS_HAS_AVX2)
-    #if defined(__znver3__) || defined(__znver2__) || defined(__znver1__)
-    // AMD Ryzen - excellent L3 cache, can handle larger blocks
-    return 48;
-    #else
-    // Intel AVX2 (Haswell+) - good balance
     return 32;
-    #endif
 #elif defined(LIBSTATS_HAS_AVX)
     return 32;  // First-gen AVX (Sandy Bridge, Bulldozer)
 #elif defined(LIBSTATS_HAS_SSE2)

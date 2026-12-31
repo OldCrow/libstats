@@ -13,6 +13,7 @@
  */
 
 #include "libstats/platform/cpu_detection.h"
+#include "libstats/platform/platform_constants.h"
 #include "libstats/platform/simd.h"
 
 // Standard library includes

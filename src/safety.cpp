@@ -1,8 +1,8 @@
 #include "libstats/core/safety.h"
 
-#include "libstats/common/distribution_impl_common.h"  // VectorOps (SIMD)
 #include "libstats/core/math_constants.h"
 #include "libstats/core/statistical_constants.h"
+#include "libstats/platform/simd.h"
 
 #include <algorithm>
 #include <cmath>

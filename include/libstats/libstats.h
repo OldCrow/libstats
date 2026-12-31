@@ -12,16 +12,16 @@
  * - Thread-safe concurrent access
  * - SIMD optimization with runtime detection
  * - C++20 parallel execution with automatic fallback
- * - Zero external dependencies
+ * - One dependency, corvus, which no public header includes
  *
  * SIMD USAGE GUIDE:
  *
  * This library supports both compile-time and runtime SIMD detection:
  *
  * 1. COMPILE-TIME DETECTION (simd.h):
- *    - Detects what SIMD instructions the compiler can generate
+ *    - States which SIMD tiers this build of libstats contains
  *    - Provides feature macros: LIBSTATS_HAS_AVX, LIBSTATS_HAS_SSE2, etc.
- *    - Used for conditional compilation of SIMD code paths
+ *    - The same in every translation unit, whatever flags it is compiled with
  *
  * 2. RUNTIME DETECTION (cpu_detection.h):
  *    - Detects what SIMD instructions the actual CPU supports
@@ -33,7 +33,7 @@
  *   #include "libstats.h"  // Includes both simd.h and cpu_detection.h
  *
  *   // Example: Safe AVX usage
- *   #ifdef LIBSTATS_HAS_AVX  // Compiler can generate AVX
+ *   #ifdef __AVX__  // This file is compiled for AVX
  *   if (stats::cpu::supports_avx()) {  // CPU actually supports AVX
  *       // Execute AVX-optimized code path
  *       vectorized_computation_avx(data, results, size);
@@ -42,7 +42,7 @@
  *       vectorized_computation_fallback(data, results, size);
  *   }
  *   #else
- *   // Compiler doesn't support AVX, use fallback
+ *   // This file is not compiled for AVX, use fallback
  *   vectorized_computation_fallback(data, results, size);
  *   #endif
  *
@@ -76,12 +76,10 @@
  *
  * 1. DEFAULT MODE:
  *    - Includes forward_declarations.h, essential_constants.h, and platform/simd.h.
- *    - platform/simd.h transitively pulls in platform_common.h, which includes <thread>,
- *      <mutex>, <shared_mutex>, <functional>, <memory>, <atomic>, <chrono>, and OS-specific
- *      system headers (<mach/mach.h>, <dispatch/dispatch.h>, <sys/sysctl.h> on macOS).
- *    - NOT a zero-overhead include. Suitable for translation units that need distribution
- *      type information (pointers, references) but not method implementations.
- *    - If you need truly minimal includes in your own library headers, include
+ *    - platform/simd.h includes the compiler's intrinsics header, but no OS or threading header.
+ *    - Suitable for translation units that need distribution type information (pointers,
+ *      references) but not method implementations.
+ *    - For the smallest include in your own library headers, include
  *      common/forward_declarations.h directly instead.
  *
  * 2. FULL INTERFACE MODE:
@@ -92,7 +90,7 @@
  * RECOMMENDED USAGE PATTERNS:
  *
  * Header files (.h) — pointer/reference use only:
- *   #include "libstats.h"  // Forward declarations + simd.h (pulls OS headers)
+ *   #include "libstats.h"  // Forward declarations + simd.h
  *
  *   class MyClass {
  *       stats::Gaussian* gaussian_;  // Pointer/reference works with forward declaration

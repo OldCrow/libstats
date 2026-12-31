@@ -7,8 +7,8 @@
  * @brief Lightweight forward declarations for platform constants
  *
  * This header provides a minimal interface to platform constants without pulling in
- * heavy STL dependencies. The definitions are out-of-line to keep the header light;
- * this forward header exposes only declarations.
+ * heavy STL dependencies. It holds declarations and the SIMD register widths, which the kernel
+ * files need: they may not include platform_constants.h (see simd_implementation_common.h).
  *
  * Usage:
  *   - Include this header when you only need constant value access
@@ -18,6 +18,25 @@
 
 namespace stats {
 namespace arch {
+
+namespace simd {
+/// Platform-specific SIMD register widths (in number of doubles)
+/// AVX-512: 8 doubles per register
+inline constexpr std::size_t AVX512_DOUBLES = 8;
+
+/// AVX/AVX2: 4 doubles per register
+inline constexpr std::size_t AVX_DOUBLES = 4;
+inline constexpr std::size_t AVX2_DOUBLES = 4;
+
+/// SSE2: 2 doubles per register
+inline constexpr std::size_t SSE_DOUBLES = 2;
+
+/// ARM NEON: 2 doubles per register
+inline constexpr std::size_t NEON_DOUBLES = 2;
+
+/// ARM NEON unroll factor
+inline constexpr std::size_t NEON_UNROLL = 2;
+}  // namespace simd
 
 /// Get platform-optimized parallel processing thresholds
 std::size_t get_min_elements_for_parallel();

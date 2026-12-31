@@ -99,8 +99,7 @@ class StaticAnalyzer:
 
         common_headers = [
             'common/distribution_common.h',
-            'core/essential_constants.h',
-            'common/platform_common.h'
+            'core/essential_constants.h'
         ]
 
         results = {}

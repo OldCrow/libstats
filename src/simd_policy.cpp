@@ -1,6 +1,5 @@
 #include "libstats/platform/simd_policy.h"
 
-#include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/platform/cpu_detection.h"
 #include "simd_gates.h"
 

@@ -10,6 +10,7 @@
 // Forward declaration for platform-specific tuning
 #include "cpu_detection.h"
 #include "cpu_vendor_constants.h"
+#include "libstats/common/platform_constants_fwd.h"
 
 /**
  * @file platform/platform_constants.h
@@ -32,23 +33,6 @@ inline constexpr std::size_t MIN_SIMD_SIZE = 4;
 
 /// Maximum block size for cache optimization
 inline constexpr std::size_t MAX_BLOCK_SIZE = 64;
-
-/// Platform-specific SIMD register widths (in number of doubles)
-/// AVX-512: 8 doubles per register
-inline constexpr std::size_t AVX512_DOUBLES = 8;
-
-/// AVX/AVX2: 4 doubles per register
-inline constexpr std::size_t AVX_DOUBLES = 4;
-inline constexpr std::size_t AVX2_DOUBLES = 4;
-
-/// SSE2: 2 doubles per register
-inline constexpr std::size_t SSE_DOUBLES = 2;
-
-/// ARM NEON: 2 doubles per register
-inline constexpr std::size_t NEON_DOUBLES = 2;
-
-/// ARM NEON unroll factor
-inline constexpr std::size_t NEON_UNROLL = 2;
 
 /// CPU detection and runtime constants
 /// Default cache line size fallback (bytes)

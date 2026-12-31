@@ -491,8 +491,9 @@ configure_file(
 )
 
 # Configure-time facts a public header branches on travel in a generated header, never in
-# target_compile_definitions (#97; AGENTS.md, "CMake standard"). None today: the one it held,
-# LIBSTATS_HAS_TBB, went with the safe_* wrappers (#319).
+# target_compile_definitions (#97; AGENTS.md, "CMake standard"). Today: the SIMD tiers this build
+# compiled, which platform/simd.h derives alignments and vector widths from. SIMD detection has
+# already run above.
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/libstats_config.h.in"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/libstats_config.h"
@@ -693,16 +694,14 @@ add_library(libstats::headers ALIAS libstats_headers)
 add_library(libstats::static ALIAS libstats_static)
 add_library(libstats::shared ALIAS libstats_shared)
 
-# corvus (v3.0.0): the object libraries that include <corvus/corvus.h> need its usage requirements;
-# the library targets need the link. PRIVATE on the static library lands corvus in
+# corvus (v3.0.0): the object libraries that include <corvus/corvus.h> need its usage requirements:
+# math_utils.cpp and simd_dispatch.cpp are the only files that do. The distributions reach corvus
+# through those two, so libstats_distributions_obj is left out, and a distribution file that includes
+# corvus does not compile (#344). (It still does where a system corvus is on a default include path.)
+# The library targets need the link. PRIVATE on the static library lands corvus in
 # INTERFACE_LINK_LIBRARIES as $<LINK_ONLY:corvus::corvus>, which is what in-tree consumers and the
 # installed package (system corvus only — see cmake/FindOrFetchCorvus.cmake) both need.
-foreach(
-    _libstats_corvus_obj
-    libstats_core_utilities_obj
-    libstats_distributions_obj
-    libstats_simd_obj
-)
+foreach(_libstats_corvus_obj libstats_core_utilities_obj libstats_simd_obj)
     target_link_libraries(${_libstats_corvus_obj} PRIVATE corvus::corvus)
 endforeach()
 target_link_libraries(libstats_static PRIVATE corvus::corvus)

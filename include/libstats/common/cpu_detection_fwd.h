@@ -44,6 +44,17 @@ bool cpu_supports_avx512() noexcept;
 bool cpu_supports_neon() noexcept;
 bool cpu_supports_sve() noexcept;
 
+/// The same queries as cpu_detection.h declares them, for the SIMD kernel files
+bool supports_sse2();
+bool supports_avx();
+bool supports_avx2();
+bool supports_fma();
+bool supports_avx512();
+bool supports_avx512dq();
+bool supports_avx512bw();
+bool supports_avx512vl();
+bool supports_neon();
+
 /// Optimal configuration queries (implementation hidden)
 std::size_t get_optimal_cpu_double_width() noexcept;
 std::size_t get_optimal_cpu_float_width() noexcept;

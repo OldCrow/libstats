@@ -18,11 +18,9 @@
 
 // Platform headers needed for template implementations
 #include "dispatch_switch.h"
+#include "libstats/common/platform_constants_fwd.h"
 #include "simd.h"
 #include "slice_ranges.h"
-
-// Level 1 infrastructure
-#include "libstats/core/math_utils.h"
 
 // Portable function-return-type deduction — canonical definition in internal/type_traits.h.
 #include "internal/type_traits.h"

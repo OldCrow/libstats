@@ -184,8 +184,11 @@ package: `<src>/include` (for `#include "libstats/core/foo.h"`),
 A second generated header, `libstats_config.h` (template
 `cmake/libstats_config.h.in`), is the place for configure-time facts that
 public headers branch on, installed beside the hand-written headers so every
-consumer sees the same values. It holds none today: `LIBSTATS_HAS_CXX17_BESSEL`
-went with the Bessel tiers and `LIBSTATS_HAS_TBB` with the `safe_*` wrappers (#319).
+consumer sees the same values. v3.0.0 has the SIMD tiers the build compiled,
+`LIBSTATS_HAS_SSE2`, `_AVX`, `_AVX2`, `_AVX512` and `_NEON`. `platform/simd.h`
+used to derive them from each file's own compiler flags, so a consumer could see
+another vector width or alignment than the library (audit S10). Guard:
+`test_header_facts`.
 
 ## SIMD detection
 

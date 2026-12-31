@@ -59,7 +59,7 @@ libstats deviations: `docs/BUILD_SYSTEM_GUIDE.md`, "Where the build logic lives"
   because an export can drop the definition and leave consumers compiling a
   different branch than the library (#97: an ODR violation). Template
   `cmake/libstats_config.h.in`; incident: `docs/BUILD_SYSTEM_GUIDE.md`.
-  It holds none today.
+  It holds the SIMD tiers this build compiled, read by `platform/simd.h`.
 
 ## Platform-Specific Notes
 
