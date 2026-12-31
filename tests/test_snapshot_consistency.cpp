@@ -70,7 +70,7 @@ void expectBatchFromOneState(const char* what, Dist& d, Flip flip, Batch batch, 
     using Strategy = detail::PerformanceHint::PreferredStrategy;
     for (Strategy s :
          {Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL, Strategy::MAXIMIZE_THROUGHPUT}) {
-        const detail::PerformanceHint hint{s, std::nullopt};
+        const detail::PerformanceHint hint{s};
         const std::vector<double> xs(kBatchN, x);
         std::vector<double> out(kBatchN);
         batch(state_a, std::span<const double>(xs), std::span<double>(out), hint);

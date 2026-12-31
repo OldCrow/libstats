@@ -123,7 +123,10 @@ class DistributionInterface {
      * @param rng Random number generator
      * @param n Number of samples to generate
      * @return Vector of random samples
-     * @note Base implementation in DistributionBase calls sample() n times; override for efficiency
+     * @note This implementation calls sample(rng) n times. Most classes override it, and an
+     *       override may draw from @p rng in another order: from the same generator state,
+     *       sample(rng, n) need not equal n calls of sample(rng). The distribution of the values
+     *       is the same, and either call repeats exactly for the same state.
      */
     virtual std::vector<double> sample(std::mt19937& rng, size_t n) const {
         std::vector<double> samples;

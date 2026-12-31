@@ -46,8 +46,7 @@ void expectBatch(const std::string& what, double x, double want, double budget, 
     for (Strategy s :
          {Strategy::FORCE_SCALAR, Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL}) {
         std::vector<double> xs(kN, x), out(kN);
-        call(std::span<const double>(xs), std::span<double>(out),
-             detail::PerformanceHint{s, std::nullopt});
+        call(std::span<const double>(xs), std::span<double>(out), detail::PerformanceHint{s});
         for (std::size_t i : {std::size_t{0}, kN - 1})
             expectRel(what + " batch strategy " + std::to_string(static_cast<int>(s)), out[i], want,
                       budget);

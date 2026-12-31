@@ -42,7 +42,7 @@ using BatchFn =
 // Minimum wall time of kReps calls, after one warm-up call.
 double minSeconds(const BatchFn& fn, const std::vector<double>& xs, Strategy s) {
     std::vector<double> out(xs.size());
-    const detail::PerformanceHint hint{s, std::nullopt};
+    const detail::PerformanceHint hint{s};
     fn(std::span<const double>(xs), std::span<double>(out), hint);
     double best = 1e300;
     for (int r = 0; r < kReps; ++r) {

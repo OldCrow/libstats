@@ -71,7 +71,7 @@ void expectBatchCdf(const VonMisesDistribution& d, const std::string& what, doub
     for (Strategy s : kStrategies) {
         std::vector<double> xs(kN, x), out(kN);
         d.getCumulativeProbability(std::span<const double>(xs), std::span<double>(out),
-                                   detail::PerformanceHint{s, std::nullopt});
+                                   detail::PerformanceHint{s});
         for (std::size_t i : {std::size_t{0}, kN - 1})
             check(what + " batch strategy " + std::to_string(static_cast<int>(s)) + " [" +
                       std::to_string(i) + "]",

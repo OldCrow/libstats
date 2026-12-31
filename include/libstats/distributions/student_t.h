@@ -74,8 +74,7 @@ namespace stats {
 class StudentTDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<StudentTDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::STUDENT_T;
+    static constexpr DistributionType kDistributionType = DistributionType::STUDENT_T;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -321,13 +320,13 @@ class StudentTDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

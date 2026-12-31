@@ -70,7 +70,7 @@ namespace stats {
 class CauchyDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::CAUCHY;
+    static constexpr DistributionType kDistributionType = DistributionType::CAUCHY;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -317,14 +317,14 @@ class CauchyDistribution : public DistributionBase {
      * every strategy is bit-identical to getProbability(x).
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Batch log-PDF — delegates to StudentT(1) batch after input transform.
      * LogPDF_Cauchy(x) = LogPDF_StudentT(1)((x−x₀)/γ) − log γ.
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Batch CDF — closed-form arctan, no delegation (#48).
@@ -332,7 +332,7 @@ class CauchyDistribution : public DistributionBase {
      * the lower tail via atan(−γ/(x−x₀))/π for x < x₀. One atan per element.
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

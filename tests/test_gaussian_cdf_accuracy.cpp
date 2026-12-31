@@ -205,7 +205,7 @@ BucketResult run_bucket(double mean, double sigma, const GaussCdfVector* rows, s
     dist.getCumulativeProbability(
         std::span<const double>(xs), std::span<double>(batch_out),
         stats::detail::PerformanceHint{
-            stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt});
+            stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED});
 
     BucketResult r;
     r.n = n;

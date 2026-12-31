@@ -49,7 +49,7 @@ void expectPmf(const std::string& what, const Dist& d, double x, double logpmf) 
     using Strategy = detail::PerformanceHint::PreferredStrategy;
     for (Strategy s :
          {Strategy::FORCE_SCALAR, Strategy::FORCE_VECTORIZED, Strategy::FORCE_PARALLEL}) {
-        const detail::PerformanceHint hint{s, std::nullopt};
+        const detail::PerformanceHint hint{s};
         const std::string tag = what + " batch strategy " + std::to_string(static_cast<int>(s));
         std::vector<double> xs(kN, x), out(kN);
         d.getLogProbability(std::span<const double>(xs), std::span<double>(out), hint);

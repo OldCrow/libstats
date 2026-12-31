@@ -69,8 +69,7 @@ template <typename Call>
 void expectBatch(const std::string& what, double x, double want, double budget, Call call) {
     for (Strategy s : kStrategies) {
         std::vector<double> xs(kN, x), out(kN);
-        call(std::span<const double>(xs), std::span<double>(out),
-             detail::PerformanceHint{s, std::nullopt});
+        call(std::span<const double>(xs), std::span<double>(out), detail::PerformanceHint{s});
         for (std::size_t i : {std::size_t{0}, kN - 1})
             expectRel(what + " batch strategy " + std::to_string(static_cast<int>(s)) + " [" +
                           std::to_string(i) + "]",
@@ -238,7 +237,7 @@ TEST(StudentTTails, OneOverflowAmongOrdinaryElements) {
         const double want_log = logTPdf(nu, large) - std::log(std::fabs(large));
         const double want = std::exp(want_log);
         for (Strategy s : kStrategies) {
-            const detail::PerformanceHint hint{s, std::nullopt};
+            const detail::PerformanceHint hint{s};
             d.getLogProbability(std::span<const double>(xs), std::span<double>(logpdf), hint);
             d.getProbability(std::span<const double>(xs), std::span<double>(pdf), hint);
             const std::string what = caseLabel("one overflow", nu, large) + " at " +
