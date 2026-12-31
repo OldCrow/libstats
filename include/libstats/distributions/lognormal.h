@@ -242,7 +242,8 @@ class LogNormalDistribution : public DistributionBase {
      * Gaussian MLE. μ̂ = mean(log xᵢ), σ̂ = std(log xᵢ).
      *
      * @param values Observed data (must all be strictly positive)
-     * @throws std::invalid_argument if values is empty or contains non-positive values
+     * @throws std::invalid_argument if values is empty, all equal, or holds a non-positive or
+     *         non-finite value
      */
     void fit(const std::vector<double>& values) override;
 

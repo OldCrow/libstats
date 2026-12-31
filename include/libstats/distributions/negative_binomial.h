@@ -235,8 +235,10 @@ class NegativeBinomialDistribution : public DistributionBase {
      * @brief Fit r and p by MLE.
      *
      * Uses method-of-moments seed r̂ = k̄²/(s²−k̄) and Newton-Raphson on the
-     * profile score equation using digamma and trigamma.  Falls back to
-     * method-of-moments when the data shows no over-dispersion.
+     * profile score equation using digamma and trigamma.
+     *
+     * Where the data has no more variance than its mean, no finite r is best: the limit is
+     * Poisson. The fit then returns the largest r it uses, 1e6 · max(1, k̄).
      *
      * @param values Non-negative integer observations
      * @throws std::invalid_argument if values is empty

@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"  // beta_i, inverse_beta_i, lbeta, digamma
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -610,6 +611,10 @@ void BetaDistribution::fit(const std::vector<double>& values) {
                 "All values must be finite and strictly in (0, 1) for Beta MLE");
         }
     }
+    // Equal values: the likelihood grows without limit as alpha and beta do, so there is no
+    // estimate. The iteration used to return wherever it stopped (#220).
+    if (detail::allEqual(values))
+        throw std::invalid_argument("Beta MLE needs at least two distinct values");
 
     const double n = static_cast<double>(values.size());
 

@@ -242,8 +242,8 @@ void ErlangDistribution::fit(const std::vector<double>& values) {
     const double var_x = sum2 / nD - mean_x * mean_x;
 
     // Method-of-moments shape estimate: k_hat = round(mean^2 / var), clamped
-    // to >= 1 (var_x <= 0 -- degenerate/near-constant data -- falls back to
-    // k_hat = 1 rather than diverging toward infinity).
+    // to >= 1. Equal values have no estimate (it diverges) and throw; a spread
+    // too small for var_x to resolve gives the largest shape.
     //
     // #125-class guard: the round() result is compared against INT_MAX *as a
     // double*, before any narrowing cast. An unguarded static_cast<int> of a
@@ -251,8 +251,12 @@ void ErlangDistribution::fit(const std::vector<double>& values) {
     // values beyond int range saturate to INT_MAX -- the mathematically
     // nearest representable answer -- instead of invoking UB.
     constexpr double kMaxKAsDouble = 2147483647.0;  // INT_MAX, exactly representable as double
+    if (std::all_of(values.begin(), values.end(), [&](double v) { return v == values.front(); }))
+        throw std::invalid_argument("Cannot fit Erlang: all values are equal");
     int k_hat = 1;
-    if (var_x > detail::ZERO_DOUBLE && std::isfinite(mean_x) && std::isfinite(var_x)) {
+    if (std::isfinite(mean_x) && var_x <= detail::ZERO_DOUBLE) {
+        k_hat = std::numeric_limits<int>::max();
+    } else if (std::isfinite(mean_x) && std::isfinite(var_x)) {
         const double raw = std::round((mean_x * mean_x) / var_x);
         if (std::isfinite(raw) && raw > 1.0) {
             k_hat = (raw > kMaxKAsDouble) ? std::numeric_limits<int>::max() : static_cast<int>(raw);

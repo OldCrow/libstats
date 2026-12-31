@@ -535,6 +535,33 @@ deprecated.
 - `parallelFor`, `parallelForSlices` and `parallelTransform` stay, as do the
   other `safe_*` wrappers.
 
+### `fit` throws where the data gives no estimate
+
+`fit` accepts any data for which its estimate is defined and throws
+`std::invalid_argument` for the rest. It no longer returns a parameter the data
+did not give.
+
+| Class | v2 | v3 |
+|---|---|---|
+| Exponential, Rayleigh | reject 0 | accept 0, unless every value is 0 |
+| Poisson | needs five values | needs one |
+| Gaussian | rejects a standard deviation of 1e-12 or less | rejects only equal values |
+| LogNormal | equal values: `sigma` = 1e-6 | throws |
+| Pareto | equal values: `alpha` = 1 | throws |
+| Beta | equal values: `alpha` and `beta` where the iteration stopped | throws |
+| Cauchy | equal values: `gamma` = 1e-12 or 1 | throws if one value is half the sample or more |
+| Von Mises | equal values: `kappa` = 1e6 or more | throws |
+| Erlang | equal values: `k` = 1 | throws |
+| Gamma, Gumbel | equal values: throw, or return rounding noise, by the value | always throw |
+| NegativeBinomial | variance no larger than the mean: `r` where the search stopped | `r` = 1e6 · max(1, mean), close to Poisson |
+
+`parallelBatchFit` reports such a dataset as a `std::runtime_error`, as it does
+any other failed fit. It throws after it has tried every dataset, so the other
+results hold their fits; a failed one is unchanged. The message gives the number
+of failures and the index of the first.
+Rayleigh's failure to give an estimate was a `std::runtime_error` and is now a
+`std::invalid_argument`.
+
 ### `FDistribution::fit` maximises the likelihood
 
 It matched the sample's mean and variance before, so every fitted `d1` and `d2`

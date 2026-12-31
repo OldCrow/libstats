@@ -453,8 +453,8 @@ void GaussianDistribution::fit(const std::vector<double>& values) {
         std::sqrt(moments.sumSquares / static_cast<double>(values.size() - 1));
 
     // Validate computed statistics
-    if (sample_std <= detail::HIGH_PRECISION_TOLERANCE) {
-        throw std::invalid_argument("Data has zero or near-zero variance - cannot fit Gaussian");
+    if (!(sample_std > detail::ZERO_DOUBLE)) {
+        throw std::invalid_argument("Data has zero variance - cannot fit Gaussian");
     }
 
     // Set parameters (this will validate and invalidate cache)

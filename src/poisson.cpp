@@ -412,12 +412,6 @@ void PoissonDistribution::fit(const std::vector<double>& values) {
         throw std::invalid_argument("Cannot fit to empty data");
     }
 
-    // Check minimum data points for reliable fitting
-    if (values.size() < detail::MIN_DATA_POINTS_FOR_CHI_SQUARE) {  // Minimum data points for
-                                                                   // reliable fitting
-        throw std::invalid_argument("Insufficient data points for reliable Poisson fitting");
-    }
-
     // Validate that all values are non-negative (count data)
     for (double value : values) {
         if (value < detail::ZERO_DOUBLE) {

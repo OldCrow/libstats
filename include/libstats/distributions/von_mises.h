@@ -296,7 +296,7 @@ class VonMisesDistribution : public DistributionBase {
      *   κ̂ = kappa_from_R_bar(R̄)  via Mardia–Jupp + Newton–Raphson
      *
      * @param values Angles in radians (any real value, not pre-wrapped)
-     * @throws std::invalid_argument if values is empty
+     * @throws std::invalid_argument if values is empty, all equal, or holds a non-finite value
      */
     void fit(const std::vector<double>& values) override;
 

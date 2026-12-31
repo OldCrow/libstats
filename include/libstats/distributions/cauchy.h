@@ -254,10 +254,11 @@ class CauchyDistribution : public DistributionBase {
      *
      * Algorithm:
      *   1. Seed x₀⁽⁰⁾ = median(data), γ⁽⁰⁾ = IQR/2.
-     *   2. 20 Fisher-scoring iterations on the Cauchy score equations.
+     *   2. Fisher scoring on the Cauchy score equations, in units of γ⁽⁰⁾.
      *
      * @param values Observed data (must be finite, non-empty)
-     * @throws std::invalid_argument if values is empty or contains non-finite values
+     * @throws std::invalid_argument if values is empty, holds a non-finite value, or one value
+     *         makes up half the sample or more (the likelihood then has no maximum)
      */
     void fit(const std::vector<double>& values) override;
 

@@ -410,6 +410,8 @@ class ExponentialDistribution : public DistributionBase {
      * For Exponential distribution, MLE gives λ = 1/sample_mean.
      *
      * @param values Vector of observed data
+     * @throws std::invalid_argument if values is empty, all 0, or holds a negative or non-finite
+     *         value
      */
     void fit(const std::vector<double>& values) override;
 

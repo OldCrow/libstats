@@ -543,6 +543,8 @@ create_libstats_gtest(test_batch_agreement test_batch_agreement.cpp)
 # #283 guard: fit() gives the same bits on every machine, build and thread count.
 create_libstats_gtest(test_fit_reproducible test_fit_reproducible.cpp)
 
+# #220 guard: fit() accepts data whose estimate is defined and throws for the rest.
+create_libstats_gtest(test_fit_rules test_fit_rules.cpp)
 # #220 guard: one text format in all 27 classes, and readers that take v2's.
 create_libstats_gtest(test_text_format test_text_format.cpp)
 

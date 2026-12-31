@@ -404,12 +404,10 @@ void ParetoDistribution::fit(const std::vector<double>& values) {
         sum_log_ratio += std::log(v / scale_hat);
     }
 
-    if (sum_log_ratio <= detail::ZERO_DOUBLE) {
-        // All values identical to scale_hat — α is undefined, use α=1 as fallback.
-        setParameters(scale_hat, detail::ONE);
-    } else {
-        setParameters(scale_hat, n / sum_log_ratio);
-    }
+    // All values equal: the likelihood grows without bound in α.
+    if (!(sum_log_ratio > detail::ZERO_DOUBLE))
+        throw std::invalid_argument("Cannot fit Pareto: all values are equal");
+    setParameters(scale_hat, n / sum_log_ratio);
 }
 
 void ParetoDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

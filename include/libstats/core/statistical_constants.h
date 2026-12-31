@@ -287,7 +287,6 @@ inline constexpr int CV_DEFAULT_K_FOLDS = 5;
 // STATISTICAL TEST DATA REQUIREMENTS
 // =============================================================================
 
-inline constexpr int MIN_DATA_POINTS_FOR_CHI_SQUARE = 5;
 inline constexpr int DEFAULT_EXPECTED_FREQUENCY_THRESHOLD = 5;
 inline constexpr std::size_t MIN_DATA_POINTS_FOR_FITTING = 2;
 inline constexpr std::size_t MIN_DATA_POINTS_FOR_JB_TEST = 8;

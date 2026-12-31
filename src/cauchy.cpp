@@ -395,70 +395,68 @@ void CauchyDistribution::fit(const std::vector<double>& values) {
     const std::size_t n = values.size();
     const double nd = static_cast<double>(n);
 
-    // Step 1: Sort for quantile-based initial estimates.
     std::vector<double> sorted = values;
     std::sort(sorted.begin(), sorted.end());
 
-    // Step 2: Median → initial x₀ seed.
-    double x0_hat;
-    if (n % 2 == 1) {
-        x0_hat = sorted[n / 2];
-    } else {
-        x0_hat = (sorted[n / 2 - 1] + sorted[n / 2]) * detail::HALF;
+    // Where one value makes up half the sample or more, the likelihood has no maximum at a
+    // positive scale. That covers equal values, one value and two values.
+    for (std::size_t i = 0, end = 0; i < n; i = end) {
+        end = static_cast<std::size_t>(
+            std::upper_bound(sorted.begin() + static_cast<std::ptrdiff_t>(i), sorted.end(),
+                             sorted[i]) -
+            sorted.begin());
+        if (2 * (end - i) >= n)
+            throw std::invalid_argument(
+                "Cannot fit Cauchy: one value makes up half the sample or more");
     }
 
-    // Step 3: IQR/2 → initial γ seed (robust scale estimate).
-    double gamma_hat;
-    if (n >= 4) {
-        const double q1 = sorted[n / 4];
-        const double q3 = sorted[(3 * n) / 4];
-        gamma_hat = std::max(detail::HIGH_PRECISION_TOLERANCE, (q3 - q1) / detail::TWO);
-    } else {
-        gamma_hat = detail::ONE;
-    }
+    // Seeds: the median, and half the interquartile range. The iterations run on
+    // z = (x − median)/γ₀, so they and their limits are the same at every scale of the data.
+    const double x0_seed =
+        (n % 2 == 1) ? sorted[n / 2] : std::midpoint(sorted[n / 2 - 1], sorted[n / 2]);
+    double gamma_seed = (sorted[(3 * n) / 4] - sorted[n / 4]) / detail::TWO;
+    if (!(gamma_seed > detail::ZERO_DOUBLE))
+        gamma_seed = (sorted.back() - sorted.front()) / detail::TWO;
+    std::vector<double> z(n);
+    for (std::size_t i = 0; i < n; ++i)
+        z[i] = (values[i] - x0_seed) / gamma_seed;
 
-    // Step 4: Fisher-scoring iterations.
+    // Fisher-scoring iterations.
     // Score equations:
-    //   ∂L/∂x₀ = Σᵢ 2dᵢ/sᵢ          where dᵢ = xᵢ-x₀, sᵢ = γ²+dᵢ²
+    //   ∂L/∂x₀ = Σᵢ 2dᵢ/sᵢ          where dᵢ = zᵢ-x₀, sᵢ = γ²+dᵢ²
     //   ∂L/∂γ  = Σᵢ (-1/γ + 2dᵢ²/(γ·sᵢ))
     // Expected Fisher info (per obs): I(x₀) = I(γ) = 1/(2γ²)
     // Step: Δθ = 2γ² · (1/n) · ∂L/∂θ
-    constexpr int MAX_ITER = 20;
+    constexpr int MAX_ITER = 200;
     constexpr double CONV_TOL = 1e-10;
 
+    double loc = detail::ZERO_DOUBLE;
+    double gam = detail::ONE;
     for (int iter = 0; iter < MAX_ITER; ++iter) {
         double score_x0 = detail::ZERO_DOUBLE;
         double score_g = detail::ZERO_DOUBLE;
-        const double g2 = gamma_hat * gamma_hat;
-        for (double x : values) {
-            const double d = x - x0_hat;
+        const double g2 = gam * gam;
+        for (double x : z) {
+            const double d = x - loc;
             const double s = g2 + d * d;
             score_x0 += detail::TWO * d / s;
-            score_g += -detail::ONE / gamma_hat + detail::TWO * d * d / (gamma_hat * s);
+            score_g += -detail::ONE / gam + detail::TWO * d * d / (gam * s);
         }
 
         const double scale = detail::TWO * g2 / nd;  // = 2γ²/n = I⁻¹
         const double dx0 = scale * score_x0;
         const double dg = scale * score_g;
 
-        x0_hat += dx0;
-        gamma_hat = std::max(detail::HIGH_PRECISION_TOLERANCE, gamma_hat + dg);
+        loc += dx0;
+        // dg can reach −2γ: a step past 0 becomes a halving.
+        gam = std::max(gam / detail::TWO, gam + dg);
 
-        if (!std::isfinite(x0_hat) || !std::isfinite(gamma_hat))
-            break;
-
-        if (std::fabs(dx0) < CONV_TOL * (detail::ONE + std::fabs(x0_hat)) &&
-            std::fabs(dg) < CONV_TOL * gamma_hat)
+        if (std::fabs(dx0) < CONV_TOL * gam && std::fabs(dg) < CONV_TOL * gam)
             break;
     }
 
-    // Guard against non-finite output (fallback to seeds).
-    if (!std::isfinite(x0_hat))
-        x0_hat = (n % 2 == 1) ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) * detail::HALF;
-    if (!std::isfinite(gamma_hat) || gamma_hat <= detail::ZERO_DOUBLE)
-        gamma_hat = detail::ONE;
-
-    setParameters(x0_hat, gamma_hat);
+    // Rejects a scale that under- or overflowed.
+    setParameters(x0_seed + gamma_seed * loc, gamma_seed * gam);
 }
 
 void CauchyDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

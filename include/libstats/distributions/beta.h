@@ -251,7 +251,8 @@ class BetaDistribution : public DistributionBase {
      * then Newton-Raphson on the two-dimensional score system using detail::digamma.
      *
      * @param values Observed proportions in (0, 1)
-     * @throws std::invalid_argument if values is empty or contains values outside (0, 1)
+     * @throws std::invalid_argument if values is empty, contains values outside (0, 1) or holds
+     *         no two distinct values
      */
     void fit(const std::vector<double>& values) override;
 

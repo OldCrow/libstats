@@ -16,6 +16,7 @@
 #include "batch_scratch.h"
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "portable_fma.h"
+#include "sample_moments.h"
 #include "text_format.h"
 // Note: parallel_execution.h is transitively included via dispatch_utils.h
 // Note: thread_pool.h is transitively included via dispatch_utils.h
@@ -1325,9 +1326,10 @@ void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) 
 
     // Initial guess using method of moments
     double s = std::log(mean_x) - mean_log_x;
-    // s = log(mean) − mean(log) ≥ 0 (Jensen), and 0 exactly for one point or all-equal data,
-    // where the Choi-Wette estimate is 0/0 and the fit was left at α = β = NaN (DH D13).
-    if (!(s > detail::ZERO_DOUBLE) || !std::isfinite(s))
+    // s = log(mean) − mean(log) ≥ 0 (Jensen), and 0 for one point or all-equal data, where the
+    // Choi-Wette estimate is 0/0 (DH D13). Rounding can leave s just above 0 there, and the fit
+    // then returned α near 1e14 (#220).
+    if (detail::allEqual(values) || !(s > detail::ZERO_DOUBLE) || !std::isfinite(s))
         throw std::invalid_argument(
             "Gamma MLE needs at least two distinct observations (data has zero variance)");
     double alpha_est =
