@@ -6,6 +6,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -476,10 +477,7 @@ void CauchyDistribution::reset() noexcept {
 
 std::string CauchyDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "CauchyDistribution(x0=" << x0_ << ",gamma=" << gamma_ << ")";
-    return oss.str();
+    return detail::writeText("CauchyDistribution", {{"x0", x0_}, {"gamma", gamma_}});
 }
 
 //==============================================================================
@@ -683,35 +681,8 @@ std::ostream& operator<<(std::ostream& os, const CauchyDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, CauchyDistribution& dist) {
-    std::string token;
-    double x0, gamma;
-
-    is >> token;
-    if (!token.starts_with("CauchyDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t x0_pos = token.find("x0=");
-    const size_t gamma_pos = token.find(",gamma=");
-    const size_t close = token.find(")", gamma_pos != std::string::npos ? gamma_pos : 0);
-
-    if (x0_pos == std::string::npos || gamma_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        x0 = detail::parse_double(token.substr(x0_pos + 3, gamma_pos - x0_pos - 3));
-        gamma = detail::parse_double(token.substr(gamma_pos + 7, close - gamma_pos - 7));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(x0, gamma);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "CauchyDistribution", {"x0", "gamma"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

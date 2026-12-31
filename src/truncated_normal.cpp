@@ -8,6 +8,7 @@
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
 #include "portable_fma.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1248,11 +1249,9 @@ void TruncatedNormalDistribution::reset() noexcept {
 
 std::string TruncatedNormalDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "TruncatedNormalDistribution(mu=" << mean_ << ", sigma=" << standardDeviation_
-        << ", a=" << lowerBound_ << ", b=" << upperBound_ << ")";
-    return oss.str();
+    return detail::writeText(
+        "TruncatedNormalDistribution",
+        {{"mu", mean_}, {"sigma", standardDeviation_}, {"a", lowerBound_}, {"b", upperBound_}});
 }
 
 //==============================================================================
@@ -1482,75 +1481,9 @@ std::ostream& operator<<(std::ostream& os, const TruncatedNormalDistribution& d)
 }
 
 std::istream& operator>>(std::istream& is, TruncatedNormalDistribution& d) {
-    std::string line;
-    if (!std::getline(is, line)) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t start = line.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    line = line.substr(start);
-    if (!line.starts_with("TruncatedNormalDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    // Tokenize "key=value" fields between the parentheses on ','; each of mu, sigma, a, b exactly
-    // once and nothing else. A substring search found "a=" inside "sigma=" (AR D2).
-    const size_t open = line.find('(');
-    const size_t close = line.find(')', open);
-    if (close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    const std::string body = line.substr(open + 1, close - open - 1);
-    const char* const keys[] = {"mu", "sigma", "a", "b"};
-    double values[4] = {};
-    bool seen[4] = {};
-    size_t pos = 0;
-    while (pos <= body.size()) {
-        size_t comma = body.find(',', pos);
-        if (comma == std::string::npos)
-            comma = body.size();
-        const std::string field = body.substr(pos, comma - pos);
-        pos = comma + 1;
-        const size_t eq = field.find('=');
-        const size_t ks = field.find_first_not_of(" \t");
-        if (eq == std::string::npos || ks == std::string::npos || ks >= eq) {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        const std::string key = field.substr(ks, field.find_last_not_of(" \t", eq - 1) - ks + 1);
-        const std::string value = field.substr(eq + 1);
-        int idx = -1;
-        for (int i = 0; i < 4; ++i)
-            if (key == keys[i])
-                idx = i;
-        if (idx < 0 || seen[idx]) {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        try {
-            size_t used = 0;
-            values[idx] = detail::parse_double(value, &used);
-            if (value.find_first_not_of(" \t", used) != std::string::npos) {
-                is.setstate(std::ios::failbit);
-                return is;
-            }
-        } catch (...) {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        seen[idx] = true;
-    }
-    if (!(seen[0] && seen[1] && seen[2] && seen[3])) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    auto result = d.trySetParameters(values[0], values[1], values[2], values[3]);
-    if (result.isError())
+    const auto v =
+        detail::readText<4>(is, "TruncatedNormalDistribution", {"mu", "sigma", "a", "b"});
+    if (!v || d.trySetParameters((*v)[0], (*v)[1], (*v)[2], (*v)[3]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

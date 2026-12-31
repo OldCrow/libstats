@@ -37,6 +37,13 @@ and only its special-function calls were re-pointed at corvus.
   calls them, and `parallelReduce`
   added `init` once per chunk, so a reduction from a non-zero start gave a
   wrong total. See `MIGRATION_GUIDE.md`.
+- One text format for `toString()` and `operator<<`:
+  `<Class>(key=value, key=value)`, ASCII and independent of the locale (#220).
+  `Poisson(λ=3.5)` becomes `PoissonDistribution(lambda=3.5)`,
+  `DiscreteUniform(...)` becomes `DiscreteDistribution(...)`, and 13 classes
+  gain a blank after the comma. `operator>>` reads the v2 text too, and stops
+  after the `)`; five classes discarded the rest of the line. See
+  `MIGRATION_GUIDE.md`.
 - `PerformanceHint::thread_count` is removed: it never had an effect (#220).
   `{strategy, std::nullopt}` becomes `{strategy}`.
 - Supported floors raised, with a separate enforced floor
