@@ -4,7 +4,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <span>
 
 // Forward declarations for foundational layer dependencies
@@ -145,8 +144,10 @@ class PerformanceDispatcher {
     arch::simd::SIMDPolicy::Level simd_level_;
 };
 
+}  // namespace detail
+
 /**
- * @brief Optional performance hints for advanced users
+ * @brief Optional hint to the batch methods: which execution strategy to prefer
  */
 struct PerformanceHint {
     enum class PreferredStrategy {
@@ -159,20 +160,13 @@ struct PerformanceHint {
     };
 
     PreferredStrategy strategy = PreferredStrategy::AUTO;
-    /// Override thread count for parallel strategies.
-    /// @note NOT YET WIRED INTO DISPATCH — setting this field has no effect.
-    ///       PARALLEL uses the global pool's thread count, fixed at its first use.
-    ///       This field is reserved for a future release. Do not rely on it.
-    std::optional<size_t> thread_count;
 
-    static PerformanceHint minimal_latency() {
-        return {PreferredStrategy::MINIMIZE_LATENCY, std::nullopt};
-    }
+    static PerformanceHint minimal_latency() { return {PreferredStrategy::MINIMIZE_LATENCY}; }
 
-    static PerformanceHint maximum_throughput() {
-        return {PreferredStrategy::MAXIMIZE_THROUGHPUT, std::nullopt};
-    }
+    static PerformanceHint maximum_throughput() { return {PreferredStrategy::MAXIMIZE_THROUGHPUT}; }
 };
 
+namespace detail {
+using stats::PerformanceHint;  ///< The name before v3.0.0, kept as an alias
 }  // namespace detail
 }  // namespace stats

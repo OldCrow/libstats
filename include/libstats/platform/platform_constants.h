@@ -51,9 +51,6 @@ inline constexpr std::size_t NEON_DOUBLES = 2;
 inline constexpr std::size_t NEON_UNROLL = 2;
 
 /// CPU detection and runtime constants
-/// Maximum backoff time during CPU feature detection (nanoseconds)
-inline constexpr uint64_t CPU_MAX_BACKOFF_NANOSECONDS = 1000;
-
 /// Default cache line size fallback (bytes)
 inline constexpr uint32_t CPU_DEFAULT_CACHE_LINE_SIZE = 64;
 

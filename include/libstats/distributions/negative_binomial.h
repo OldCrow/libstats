@@ -53,8 +53,7 @@ namespace stats {
 class NegativeBinomialDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<NegativeBinomialDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::NEGATIVE_BINOMIAL;
+    static constexpr DistributionType kDistributionType = DistributionType::NEGATIVE_BINOMIAL;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -277,13 +276,13 @@ class NegativeBinomialDistribution : public DistributionBase {
     // core/distribution_interface.h.
 
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

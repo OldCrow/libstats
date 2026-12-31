@@ -6,6 +6,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -365,10 +366,7 @@ void LaplaceDistribution::reset() noexcept {
 
 std::string LaplaceDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "LaplaceDistribution(mu=" << mu_ << ",b=" << b_ << ")";
-    return oss.str();
+    return detail::writeText("LaplaceDistribution", {{"mu", mu_}, {"b", b_}});
 }
 
 //==============================================================================
@@ -523,34 +521,8 @@ std::ostream& operator<<(std::ostream& os, const LaplaceDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, LaplaceDistribution& dist) {
-    std::string token;
-    double mu, b;
-
-    is >> token;
-    if (!token.starts_with("LaplaceDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t mu_pos = token.find("mu=");
-    const size_t b_pos = token.find(",b=");
-    const size_t close = token.find(")", b_pos != std::string::npos ? b_pos : 0);
-
-    if (mu_pos == std::string::npos || b_pos == std::string::npos || close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        mu = detail::parse_double(token.substr(mu_pos + 3, b_pos - mu_pos - 3));
-        b = detail::parse_double(token.substr(b_pos + 3, close - b_pos - 3));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(mu, b);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "LaplaceDistribution", {"mu", "b"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

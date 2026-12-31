@@ -227,7 +227,7 @@ TEST(LogSpecialGates, LogNormalBatchNaNPropagation) {
     xs[n - 1] = kNaN;
     std::vector<double> out(n, 0.0);
     const stats::detail::PerformanceHint force_simd{
-        stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+        stats::detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED};
 
     dist.getProbability(std::span<const double>(xs), std::span<double>(out), force_simd);
     EXPECT_TRUE(std::isnan(out[0])) << "LogNormal batch pdf(NaN) [body] = " << out[0];

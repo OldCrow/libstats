@@ -142,8 +142,7 @@ namespace stats {
 class FDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::FISHER_F;
+    static constexpr DistributionType kDistributionType = DistributionType::FISHER_F;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -389,15 +388,15 @@ class FDistribution : public DistributionBase {
 
     /** @brief Batch PDF with automatic strategy selection. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF with automatic strategy selection. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF with automatic strategy selection. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

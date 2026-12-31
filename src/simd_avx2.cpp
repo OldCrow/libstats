@@ -183,10 +183,8 @@ void VectorOps::scalar_add_avx2(const double* a, double scalar, double* result,
     }
 }
 
-// AVX2 transcendental functions
-// vector_exp_avx2 and vector_log_avx2 are FMA-native (Phase 1b, v1.5.0).
-// vector_pow_avx2, vector_pow_elementwise_avx2, and vector_erf_avx2 still delegate
-// to AVX (unchanged in Phase 1; erf replaced in Phase 2, pow deferred).
+// AVX2 transcendental functions: exp, log, cos and sin use FMA. pow is std::pow per element, and
+// erf is corvus's (simd_dispatch.cpp).
 
 void VectorOps::vector_exp_avx2(const double* input, double* output, std::size_t size) noexcept {
     if (!stats::arch::simd_gates::avx2Tier()) {

@@ -6,6 +6,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"  // provides detail::digamma, detail::t_cdf, detail::inverse_t_cdf
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -518,10 +519,7 @@ void StudentTDistribution::reset() noexcept {
 
 std::string StudentTDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "StudentTDistribution(nu=" << nu_ << ")";
-    return oss.str();
+    return detail::writeText("StudentTDistribution", {{"nu", nu_}});
 }
 
 //==============================================================================
@@ -684,34 +682,9 @@ std::ostream& operator<<(std::ostream& os, const StudentTDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, StudentTDistribution& dist) {
-    std::string token;
-    double nu;
-
-    is >> token;
-    if (!token.starts_with("StudentTDistribution(")) {
+    const auto v = detail::readText<1>(is, "StudentTDistribution", {"nu"});
+    if (!v || dist.trySetNu((*v)[0]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t nu_pos = token.find("nu=");
-    if (nu_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t close = token.find(")", nu_pos);
-    if (close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        nu = detail::parse_double(token.substr(nu_pos + 3, close - nu_pos - 3));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    auto result = dist.trySetNu(nu);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

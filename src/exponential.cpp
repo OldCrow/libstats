@@ -10,6 +10,7 @@
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 #include "libstats/core/dispatch_thresholds.h"
 #include "libstats/core/dispatch_utils.h"  // For DispatchUtils::autoDispatch
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -368,10 +369,7 @@ void ExponentialDistribution::reset() noexcept {
 
 std::string ExponentialDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "ExponentialDistribution(lambda=" << lambda_ << ")";
-    return oss.str();
+    return detail::writeText("ExponentialDistribution", {{"lambda", lambda_}});
 }
 
 //==============================================================================
@@ -677,46 +675,9 @@ std::ostream& operator<<(std::ostream& os, const ExponentialDistribution& distri
 }
 
 std::istream& operator>>(std::istream& is, ExponentialDistribution& distribution) {
-    std::string token;
-    double lambda;
-
-    // Expected format: "ExponentialDistribution(lambda=<value>)"
-    // We'll parse this step by step
-
-    // Skip whitespace and read the first part
-    is >> token;
-    if (!token.starts_with("ExponentialDistribution(")) {
+    const auto v = detail::readText<1>(is, "ExponentialDistribution", {"lambda"});
+    if (!v || distribution.trySetParameters((*v)[0]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Extract lambda value
-    if (token.find("lambda=") == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    size_t lambda_pos = token.find("lambda=") + 7;
-    size_t close_paren = token.find(")", lambda_pos);
-    if (close_paren == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        std::string lambda_str = token.substr(lambda_pos, close_paren - lambda_pos);
-        lambda = detail::parse_double(lambda_str);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    // Validate and set parameter using the safe API
-    auto result = distribution.trySetParameters(lambda);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
-
     return is;
 }
 

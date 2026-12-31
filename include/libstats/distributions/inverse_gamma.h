@@ -156,8 +156,7 @@ namespace stats {
 class InverseGammaDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::INVERSE_GAMMA;
+    static constexpr DistributionType kDistributionType = DistributionType::INVERSE_GAMMA;
 
     /// The cost row and path of a batch at these parameters.
     [[nodiscard]] detail::CostKey costKey(detail::OperationType op) const noexcept;
@@ -402,15 +401,15 @@ class InverseGammaDistribution : public DistributionBase {
 
     /** @brief Batch PDF — reciprocal transform, then the Gamma delegate. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /** @brief Batch log-PDF — reciprocal transform, then the Gamma delegate. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /** @brief Batch CDF — own scalar kernel over detail::gamma_q. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

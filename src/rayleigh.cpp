@@ -8,6 +8,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -330,10 +331,7 @@ void RayleighDistribution::reset() noexcept {
 
 std::string RayleighDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "RayleighDistribution(sigma=" << sigma_ << ")";
-    return oss.str();
+    return detail::writeText("RayleighDistribution", {{"sigma", sigma_}});
 }
 
 //==============================================================================
@@ -490,26 +488,9 @@ std::ostream& operator<<(std::ostream& os, const RayleighDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, RayleighDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("RayleighDistribution(")) {
+    const auto v = detail::readText<1>(is, "RayleighDistribution", {"sigma"});
+    if (!v || d.trySetSigma((*v)[0]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t sg_pos = token.find("sigma=");
-    const size_t close = token.find(")", sg_pos);
-    if (sg_pos == std::string::npos || close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double sg = detail::parse_double(token.substr(sg_pos + 6, close - sg_pos - 6));
-        auto result = d.trySetSigma(sg);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

@@ -6,6 +6,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <array>
@@ -476,10 +477,7 @@ void BinomialDistribution::reset() noexcept {
 
 std::string BinomialDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "BinomialDistribution(n=" << n_ << ",p=" << p_ << ")";
-    return oss.str();
+    return detail::writeText("BinomialDistribution", {{"n", static_cast<double>(n_)}, {"p", p_}});
 }
 
 //==============================================================================
@@ -700,37 +698,10 @@ std::ostream& operator<<(std::ostream& os, const BinomialDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, BinomialDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("BinomialDistribution(")) {
+    const auto v = detail::readText<2>(is, "BinomialDistribution", {"n", "p"});
+    const auto n = v ? detail::exactInt((*v)[0]) : std::nullopt;
+    if (!n || d.trySetParameters(*n, (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t n_pos = token.find("n=");
-    const size_t comma = token.find(",", n_pos);
-    const size_t p_pos = token.find("p=");
-    const size_t close = token.find(")", p_pos);
-    if (n_pos == std::string::npos || comma == std::string::npos || p_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double n_val = detail::parse_double(token.substr(n_pos + 2, comma - n_pos - 2));
-        // #167: reject n outside int range before the cast (UB); NaN fails the test too.
-        if (!(n_val >= static_cast<double>(std::numeric_limits<int>::min()) &&
-              n_val <= static_cast<double>(std::numeric_limits<int>::max()))) {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        const int n = static_cast<int>(n_val);
-        const double p = detail::parse_double(token.substr(p_pos + 2, close - p_pos - 2));
-        auto result = d.trySetParameters(n, p);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 
@@ -877,7 +848,7 @@ void BinomialDistribution::getCumulativeProbabilityBatchImpl(const double* value
 //==============================================================================
 
 void BinomialDistribution::updateCacheUnsafe() const noexcept {
-    logNFact_ = detail::lgamma(static_cast<double>(n_ + 1));
+    logNFact_ = detail::lgamma(static_cast<double>(n_) + detail::ONE);  // n_ + 1 overflows INT_MAX
     logP_ = (p_ > detail::ZERO_DOUBLE) ? std::log(p_) : detail::NEGATIVE_INFINITY;
     log1mP_ = (p_ < detail::ONE) ? std::log1p(-p_) : detail::NEGATIVE_INFINITY;
     cache_valid_ = true;

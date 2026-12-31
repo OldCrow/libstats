@@ -92,8 +92,7 @@ namespace stats {
 class ExponentialDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<ExponentialDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::EXPONENTIAL;
+    static constexpr DistributionType kDistributionType = DistributionType::EXPONENTIAL;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -572,13 +571,13 @@ class ExponentialDistribution : public DistributionBase {
      * dist.getProbability(inputs, outputs);
      *
      * // Force specific strategy
-     * detail::PerformanceHint hint;
-     * hint.strategy = detail::PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
+     * PerformanceHint hint;
+     * hint.strategy = PerformanceHint::PreferredStrategy::FORCE_PARALLEL;
      * dist.getProbability(inputs, outputs, hint);
      * @endcode
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch log probability calculation with performance hints
@@ -597,7 +596,7 @@ class ExponentialDistribution : public DistributionBase {
      *       at smaller batch sizes compared to getProbability().
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch cumulative probability calculation with performance hints
@@ -615,7 +614,7 @@ class ExponentialDistribution : public DistributionBase {
      *       benefit significantly from SIMD vectorization and parallel processing.
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

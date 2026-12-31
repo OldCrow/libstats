@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <array>
@@ -815,10 +816,7 @@ void FDistribution::reset() noexcept {
 
 std::string FDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "FDistribution(d1=" << d1_ << ",d2=" << d2_ << ")";
-    return oss.str();
+    return detail::writeText("FDistribution", {{"d1", d1_}, {"d2", d2_}});
 }
 
 //==============================================================================
@@ -1100,39 +1098,8 @@ std::ostream& operator<<(std::ostream& os, const FDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, FDistribution& dist) {
-    std::string token;
-
-    is >> token;
-    if (!token.starts_with("FDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t d1_pos = token.find("d1=");
-    const size_t d2_pos = token.find("d2=");
-    if (d1_pos == std::string::npos || d2_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t d1_comma = token.find(",", d1_pos);
-    const size_t d2_close = token.find(")", d2_pos);
-    if (d1_comma == std::string::npos || d2_close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    double d1, d2;
-    try {
-        d1 = detail::parse_double(token.substr(d1_pos + 3, d1_comma - d1_pos - 3));
-        d2 = detail::parse_double(token.substr(d2_pos + 3, d2_close - d2_pos - 3));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(d1, d2);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "FDistribution", {"d1", "d2"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

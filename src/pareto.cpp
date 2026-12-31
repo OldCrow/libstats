@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -427,10 +428,7 @@ void ParetoDistribution::reset() noexcept {
 
 std::string ParetoDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "ParetoDistribution(scale=" << scale_ << ",alpha=" << alpha_ << ")";
-    return oss.str();
+    return detail::writeText("ParetoDistribution", {{"scale", scale_}, {"alpha", alpha_}});
 }
 
 //==============================================================================
@@ -608,30 +606,9 @@ std::ostream& operator<<(std::ostream& os, const ParetoDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, ParetoDistribution& d) {
-    std::string token;
-    is >> token;
-    if (!token.starts_with("ParetoDistribution(")) {
+    const auto v = detail::readText<2>(is, "ParetoDistribution", {"scale", "alpha"});
+    if (!v || d.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-    const size_t sc_pos = token.find("scale=");
-    const size_t comma = token.find(",", sc_pos);
-    const size_t al_pos = token.find("alpha=");
-    const size_t close = token.find(")", al_pos);
-    if (sc_pos == std::string::npos || comma == std::string::npos || al_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-    try {
-        const double sc = detail::parse_double(token.substr(sc_pos + 6, comma - sc_pos - 6));
-        const double al = detail::parse_double(token.substr(al_pos + 6, close - al_pos - 6));
-        auto result = d.trySetParameters(sc, al);
-        if (result.isError())
-            is.setstate(std::ios::failbit);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

@@ -65,8 +65,7 @@ namespace stats {
 class GeometricDistribution : public DistributionBase {
    public:
     // Dispatch metadata
-    static constexpr detail::DistributionType kDistributionType =
-        detail::DistributionType::GEOMETRIC;
+    static constexpr DistributionType kDistributionType = DistributionType::GEOMETRIC;
     static constexpr bool kIsDiscrete = true;
 
    public:
@@ -285,19 +284,19 @@ class GeometricDistribution : public DistributionBase {
 
     /** @brief Batch PMF — SIMD/parallel dispatch via NegativeBinomialDistribution. */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const {
+                        const PerformanceHint& hint = {}) const {
         negbinom_.getProbability(values, results, hint);
     }
 
     /** @brief Batch log-PMF — SIMD/parallel dispatch via NegativeBinomialDistribution. */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const {
+                           const PerformanceHint& hint = {}) const {
         negbinom_.getLogProbability(values, results, hint);
     }
 
     /** @brief Batch CDF — SIMD/parallel dispatch via NegativeBinomialDistribution. */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const {
+                                  const PerformanceHint& hint = {}) const {
         negbinom_.getCumulativeProbability(values, results, hint);
     }
 

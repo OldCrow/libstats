@@ -119,7 +119,7 @@ void bench(const std::string& name, const D& d, double lo, double hi, bool integ
         const std::span<const double> xs(x.data(), n);
         const std::span<double> ys(y.data(), n);
         for (const Forced& f : kStrategies) {
-            const stats::detail::PerformanceHint hint{f.strategy, std::nullopt};
+            const stats::detail::PerformanceHint hint{f.strategy};
             row(name, "pdf", n, f.name, nsPer(n, [&] {
                     d.getProbability(xs, ys, hint);
                     sink = sink + y[n / 2];

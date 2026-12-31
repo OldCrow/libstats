@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -281,10 +282,8 @@ void ErlangDistribution::reset() noexcept {
 
 std::string ErlangDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "ErlangDistribution(k=" << k_ << ",lambda=" << lambda_ << ")";
-    return oss.str();
+    return detail::writeText("ErlangDistribution",
+                             {{"k", static_cast<double>(k_)}, {"lambda", lambda_}});
 }
 
 //==============================================================================
@@ -335,52 +334,10 @@ std::ostream& operator<<(std::ostream& os, const ErlangDistribution& dist) {
 }
 
 std::istream& operator>>(std::istream& is, ErlangDistribution& dist) {
-    std::string token;
-
-    is >> token;
-    if (!token.starts_with("ErlangDistribution(")) {
+    const auto v = detail::readText<2>(is, "ErlangDistribution", {"k", "lambda"});
+    const auto k = v ? detail::exactInt((*v)[0]) : std::nullopt;
+    if (!k || dist.trySetParameters(*k, (*v)[1]).isError())
         is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t k_pos = token.find("k=");
-    const size_t lambda_pos = token.find("lambda=");
-    if (k_pos == std::string::npos || lambda_pos == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t k_comma = token.find(",", k_pos);
-    const size_t lambda_close = token.find(")", lambda_pos);
-    if (k_comma == std::string::npos || lambda_close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    int k;
-    double lambda;
-    try {
-        const double k_raw = detail::parse_double(token.substr(k_pos + 2, k_comma - k_pos - 2));
-        lambda = detail::parse_double(token.substr(lambda_pos + 7, lambda_close - lambda_pos - 7));
-        // #125-class guard: static_cast<int> of a double outside int's range is
-        // UB. A serialized k beyond INT_MAX cannot be a valid round-trip, so
-        // reject it (failbit) rather than saturate. The comparison also rejects
-        // NaN (all comparisons false) and non-integral k values.
-        constexpr double kMaxKAsDouble = 2147483647.0;  // INT_MAX, exact as double
-        if (!(k_raw >= 1.0 && k_raw <= kMaxKAsDouble && k_raw == std::floor(k_raw))) {
-            is.setstate(std::ios::failbit);
-            return is;
-        }
-        k = static_cast<int>(k_raw);
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(k, lambda);
-    if (result.isError()) {
-        is.setstate(std::ios::failbit);
-    }
     return is;
 }
 

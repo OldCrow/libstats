@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "text_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -400,10 +401,7 @@ void GumbelDistribution::reset() noexcept {
 
 std::string GumbelDistribution::toString() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    std::ostringstream oss;
-    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    oss << "GumbelDistribution(mu=" << mu_ << ",beta=" << beta_ << ")";
-    return oss.str();
+    return detail::writeText("GumbelDistribution", {{"mu", mu_}, {"beta", beta_}});
 }
 
 //==============================================================================
@@ -558,35 +556,8 @@ std::ostream& operator<<(std::ostream& os, const GumbelDistribution& d) {
 }
 
 std::istream& operator>>(std::istream& is, GumbelDistribution& dist) {
-    std::string token;
-    double mu, beta;
-
-    is >> token;
-    if (!token.starts_with("GumbelDistribution(")) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    const size_t mu_pos = token.find("mu=");
-    const size_t beta_pos = token.find(",beta=");
-    const size_t close = token.find(")", beta_pos != std::string::npos ? beta_pos : 0);
-
-    if (mu_pos == std::string::npos || beta_pos == std::string::npos ||
-        close == std::string::npos) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    try {
-        mu = detail::parse_double(token.substr(mu_pos + 3, beta_pos - mu_pos - 3));
-        beta = detail::parse_double(token.substr(beta_pos + 6, close - beta_pos - 6));
-    } catch (...) {
-        is.setstate(std::ios::failbit);
-        return is;
-    }
-
-    auto result = dist.trySetParameters(mu, beta);
-    if (result.isError())
+    const auto v = detail::readText<2>(is, "GumbelDistribution", {"mu", "beta"});
+    if (!v || dist.trySetParameters((*v)[0], (*v)[1]).isError())
         is.setstate(std::ios::failbit);
     return is;
 }

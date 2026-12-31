@@ -43,6 +43,15 @@ and only its special-function calls were re-pointed at corvus.
   divergent moment, `StudentTDistribution` for the kurtosis at `2 < nu <= 4`,
   and `ParetoDistribution` `+inf` for all of them. Code that tested these with
   `std::isnan` must test `std::isfinite`; see `MIGRATION_GUIDE.md`.
+- One text format for `toString()` and `operator<<`:
+  `<Class>(key=value, key=value)`, ASCII and independent of the locale (#220).
+  `Poisson(λ=3.5)` becomes `PoissonDistribution(lambda=3.5)`,
+  `DiscreteUniform(...)` becomes `DiscreteDistribution(...)`, and 13 classes
+  gain a blank after the comma. `operator>>` reads the v2 text too, and stops
+  after the `)`; five classes discarded the rest of the line. See
+  `MIGRATION_GUIDE.md`.
+- `PerformanceHint::thread_count` is removed: it never had an effect (#220).
+  `{strategy, std::nullopt}` becomes `{strategy}`.
 - Supported floors raised, with a separate enforced floor
   (`docs/BUILD_SYSTEM_GUIDE.md`, "Baseline"): macOS 15 (the releases Apple
   patches; 13 before), AppleClang 16 / Xcode 16 (15), MSVC 19.44 / Visual
@@ -52,6 +61,11 @@ and only its special-function calls were re-pointed at corvus.
   GCC 13, Clang 17 and CMake 3.25 are unchanged.
 
 ### Changed
+- `PerformanceHint` and `DistributionType` are now `stats::PerformanceHint` and
+  `stats::DistributionType`; the `stats::detail` names remain as aliases
+  (#220).
+- Documented: `sample(rng, n)` need not equal n calls of `sample(rng)` from the
+  same generator state. It never did in nine classes (#220).
 - `GaussianDistribution::fit` uses one algorithm at every size: two passes over
   fixed blocks, on the calling thread. The same data gives the same bits on
   every platform, build and thread count (#283), and the result is more
@@ -139,6 +153,15 @@ and only its special-function calls were re-pointed at corvus.
   `InverseGammaDistribution`'s variance no longer overflow in an intermediate
   product: F(5, 1e160) returned `NaN` for a variance of 0.4. Nor does
   `ParetoDistribution`'s kurtosis, `NaN` from `alpha` near 1e103.
+- A task submission that fails part way (out of memory) no longer leaves queued
+  tasks that use the caller's data: `ParallelUtils::parallelFor` waits for them
+  before it throws, and `parallelBatchFit` waits and then fits only the
+  datasets no task has. It used to fit every dataset again beside the running
+  tasks, a data race (#181).
+- CPU features are detected once. A thread that arrived just after the first
+  detection could repeat it and leak the first result.
+- A Cauchy or InverseGamma batch of more than 1,048,576 elements no longer
+  leaves its scratch buffer, as large as the batch, with the thread.
 - Poisson batch CDF floored its count like the scalar path only in the
   scalar strategy; the corvus block path rounded it (DH3 P1).
 - Batch kernels no longer allocate a temporary on every call. Beta, Cauchy,

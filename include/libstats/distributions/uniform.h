@@ -108,7 +108,7 @@ namespace stats {
 class UniformDistribution : public DistributionBase {
    public:
     // Dispatch metadata — replaces DistributionTraits<UniformDistribution> (v2.0.0)
-    static constexpr detail::DistributionType kDistributionType = detail::DistributionType::UNIFORM;
+    static constexpr DistributionType kDistributionType = DistributionType::UNIFORM;
     static constexpr bool kIsDiscrete = false;
 
    public:
@@ -697,7 +697,7 @@ class UniformDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getProbability(std::span<const double> values, std::span<double> results,
-                        const detail::PerformanceHint& hint = {}) const;
+                        const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch log probability calculation
@@ -709,7 +709,7 @@ class UniformDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getLogProbability(std::span<const double> values, std::span<double> results,
-                           const detail::PerformanceHint& hint = {}) const;
+                           const PerformanceHint& hint = {}) const;
 
     /**
      * @brief Smart auto-dispatch batch cumulative probability calculation
@@ -721,7 +721,7 @@ class UniformDistribution : public DistributionBase {
      * @param hint Optional performance hints for advanced users
      */
     void getCumulativeProbability(std::span<const double> values, std::span<double> results,
-                                  const detail::PerformanceHint& hint = {}) const;
+                                  const PerformanceHint& hint = {}) const;
 
     //==========================================================================
     // 15. COMPARISON OPERATORS

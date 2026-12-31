@@ -731,7 +731,7 @@ int main(int argc, char** argv) {
     const std::vector<stats::PoissonDistribution> poissons(128, poisson);
     const std::vector<stats::LogNormalDistribution> lognormals(128, lognormal);
     const std::vector<stats::GammaDistribution> gammas(128, gamma);
-    const Hint vecHint{Hint::PreferredStrategy::FORCE_VECTORIZED, std::nullopt};
+    const Hint vecHint{Hint::PreferredStrategy::FORCE_VECTORIZED};
     const std::string gapEnv = envValue("SCHED_GAP");
     if (gapEnv == "sleep") {
         g_sleepGap = true;
