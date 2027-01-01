@@ -1,5 +1,6 @@
 #include "libstats/distributions/binomial.h"
 
+#include "count_entropy.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -495,47 +496,19 @@ double BinomialDistribution::getMode() const {
 }
 
 double BinomialDistribution::getEntropy() const {
-    int n;
-    double p, lnf;
+    double n, p;
     withCacheSnapshot([&] {
-        n = n_;
+        n = static_cast<double>(n_);
         p = p_;
-        lnf = logNFact_;
     });
-
-    // Entropy is returned in nats (natural units; std::log = log base e).
-    //
-    // For n ≤ 1000: exact Pearson-Shannon entropy via the PMF.
-    //   H = -Σ_{k=0}^{n} P(k) · ln P(k)
-    //   ln P(k) = ln C(n,k) + k·ln(p) + (n-k)·ln(1-p)
-    //           = (logNFact - lgamma(k+1) - lgamma(n-k+1)) + k*lp + (n-k)*l1mp
-    // This is exact up to floating-point rounding for any p in [0,1].
-    //
-    // For n > 1000: Gaussian approximation H ≈ ½ ln(2πe·npq), which
-    // has <0.1% relative error for n·1000 and any non-degenerate p.
-    constexpr int kExactThreshold = 1000;
-    if (n <= kExactThreshold) {
-        if (p <= detail::ZERO_DOUBLE || p >= detail::ONE)
-            return detail::ZERO_DOUBLE;  // degenerate: all mass at one point
-        const double lp = std::log(p);
-        const double l1mp = std::log1p(-p);
-        double h = detail::ZERO_DOUBLE;
-        for (int k = 0; k <= n; ++k) {
-            // log P(k): log-binomial coefficient + log p^k (1-p)^(n-k)
-            const double log_pmf = lnf - detail::lgamma(static_cast<double>(k + 1)) -
-                                   detail::lgamma(static_cast<double>(n - k + 1)) +
-                                   static_cast<double>(k) * lp + static_cast<double>(n - k) * l1mp;
-            // P(k) * log P(k); guard against log_pmf = -inf when P(k) is tiny
-            if (std::isfinite(log_pmf))
-                h -= std::exp(log_pmf) * log_pmf;
-        }
-        return h;
-    }
-    // Large n: Gaussian approximation (MC-14)
-    const double var = static_cast<double>(n) * p * (detail::ONE - p);
-    if (var <= detail::ZERO)
-        return detail::ZERO_DOUBLE;
-    return detail::HALF * std::log(detail::TWO * detail::PI * detail::E * var);
+    if (n <= detail::ZERO_DOUBLE || p <= detail::ZERO_DOUBLE || p >= detail::ONE)
+        return detail::ZERO_DOUBLE;  // all mass at one point
+    const double var = n * p * (detail::ONE - p);
+    if (var >= detail::kEntropySeriesMin)
+        return detail::entropySeries(std::log(var), detail::ONE / var, detail::ONE / n);
+    const double mode = std::min(n, std::floor((n + detail::ONE) * p));
+    return detail::entropyByTerms(mode, n,
+                                  [&](double k) { return detail::binomial_log_pmf(k, n - k, p); });
 }
 
 //==============================================================================

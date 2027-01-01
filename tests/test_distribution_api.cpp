@@ -179,8 +179,7 @@ void check(const Api<D>& api) {
 
     expectClose(start.getMode(), api.mode, "mode");
     expectClose(start.getMedian(), api.median, "median");
-    if (!std::isnan(api.entropy))
-        expectClose(start.getEntropy(), api.entropy, "entropy");
+    expectClose(start.getEntropy(), api.entropy, "entropy");
 
     // 3 / sqrt(n): a right sampler exceeds it once in 3e7 (Kolmogorov).
     constexpr std::size_t n = 20000;
@@ -450,8 +449,6 @@ TEST(DistributionApi, Binomial) {
                REFUSE(D, Parameters, (5, 2.0))}});
 }
 
-// The entropy is not checked: getEntropy() is the normal approximation for every r, and is 0.074
-// too high here (3.1753593643406167054 by summation). It waits for a fix in the library.
 TEST(DistributionApi, NegativeBinomial) {
     using D = NegativeBinomialDistribution;
     check<D>({"NegativeBinomial",
@@ -460,7 +457,7 @@ TEST(DistributionApi, NegativeBinomial) {
               D(5.0, 0.3),
               9.0,
               11.0,
-              kNaN,
+              3.1753593643406167054,
               {0.0, 2.0, 6.0, 15.0},
               {CHANGE(D, R, (2.5), 2.5, 0.3), CHANGE(D, P, (0.8), 5.0, 0.8),
                CHANGE(D, Parameters, (1.0, 0.5), 1.0, 0.5)},
@@ -777,4 +774,83 @@ TEST(DistributionApi, Moments) {
     checkMoments(InverseGammaDistribution(6.0, 2.0), 0.4, 0.04, 2.6666666666666666667, 19.0);
     checkMoments(VonMisesDistribution(0.5, 3.0), 0.5, 0.19001470604349547294, 0.0,
                  0.81909355237380473811);
+}
+
+// The first two used the normal approximation where a sum is long, the negative binomial
+// everywhere: up to 0.94 off, and negative where the variance is small. The rows lie on both sides
+// of every change of method in src/count_entropy.h. mpmath, 34 digits: sums, with Euler-Maclaurin
+// tails where p is tiny, and the gamma limit for p = 1e-100.
+TEST(DistributionApi, EntropyOfCountsAtEveryScale) {
+    struct Binomial {
+        int n;
+        double p, entropy;
+    };
+    for (const Binomial& r : std::vector<Binomial>{
+             {1, 0.3, 0.61086430205489345362},
+             {20, 0.3, 2.1325386416614898403},
+             {1000, 1e-05, 0.056086276803545621084},
+             {1000, 0.5, 4.1796689086352685778},
+             {1001, 1e-05, 0.056132392678374038672},
+             {2000, 0.0001, 0.53537158184666909411},
+             {3999, 0.5, 4.87269115185458996},
+             {4001, 0.5, 4.8729411518650105378},
+             {10000, 0.97, 4.2553466938469339093},
+             {100000, 1e-05, 1.3048398717276951457},
+             {1000000, 0.01, 6.0190754666825026731},
+             {2147483647, 1e-09, 1.7452935599762690583},
+             {2147483647, 0.5, 11.469572651091049085},
+         }) {
+        const BinomialDistribution d(r.n, r.p);
+        EXPECT_NEAR(d.getEntropy(), r.entropy, 1e-12 * r.entropy) << d.toString();
+        const BinomialDistribution mirrored(r.n, 1.0 - r.p);
+        if (1.0 - (1.0 - r.p) == r.p) {
+            EXPECT_NEAR(mirrored.getEntropy(), r.entropy, 1e-12 * r.entropy) << mirrored.toString();
+        }
+    }
+    struct NegativeBinomial {
+        double r, p, entropy;
+    };
+    for (const NegativeBinomial& r : std::vector<NegativeBinomial>{
+             {0.5, 0.05, 3.1894970897792794017},        {1.0, 0.5, 1.3862943611198906188},
+             {5.0, 0.3, 3.1753593643406167507},         {5.0, 0.99, 0.20232384111580256919},
+             {100.0, 0.3, 4.7437078774691499497},       {0.001, 0.5, 0.0063455001741846097865},
+             {0.5, 0.0001, 9.3065741848221974602},      {0.5, 1e-09, 20.813893708268386821},
+             {0.05, 1e-06, 5.6539011640555660083},      {1.0, 1e-12, 28.631021115928048228},
+             {3.0, 0.001, 8.7548334557314127497},       {40.0, 1e-05, 14.767913138229586087},
+             {900.0, 0.01, 9.4199104502882931472},      {999.0, 0.5, 5.2185139597387380742},
+             {1001.0, 0.5, 5.2195147107826940049},      {1001.0, 0.9, 3.8263723570340038593},
+             {1000000.0, 0.999, 4.8737331312264681003}, {1000000.0, 0.01, 12.926838496906316228},
+             {2.5, 1e-100, 231.98845720890962276},
+         }) {
+        const NegativeBinomialDistribution d(r.r, r.p);
+        EXPECT_NEAR(d.getEntropy(), r.entropy, 1e-12 * r.entropy) << d.toString();
+    }
+    // 1 - log p for the smallest p: geometric, and its own entropy lost the 1 below p = 1e-16.
+    EXPECT_NEAR(GeometricDistribution(1e-17).getEntropy(), 40.143946580898776, 1e-12);
+    for (double p : {1e-300, 1e-17, 1e-9, 0.01, 0.3, 0.9, 1.0}) {
+        const double want = GeometricDistribution(p).getEntropy();
+        EXPECT_NEAR(NegativeBinomialDistribution(1.0, p).getEntropy(), want, 1e-12 * want) << p;
+    }
+    // The Poisson kept one correction term from lambda = 20: 1e-4 off there.
+    struct Poisson {
+        double lambda, entropy;
+    };
+    for (const Poisson& r : std::vector<Poisson>{{1e-300, 6.9177552789821372249e-298},
+                                                 {1e-09, 2.1723265837292986037e-8},
+                                                 {0.1, 0.33367699650123263254},
+                                                 {1, 1.3048422422562514843},
+                                                 {7.5, 2.4143359803719209568},
+                                                 {20, 2.9125264001823180585},
+                                                 {20.5, 2.924979905693865572},
+                                                 {50, 3.3732662611702073252},
+                                                 {200, 4.0676795014767309802},
+                                                 {999, 4.8722324639756911924},
+                                                 {1001, 4.8732326311428426304},
+                                                 {100000.0, 7.175400432352286899},
+                                                 {1e6, 8.3266937288534347938}}) {
+        const PoissonDistribution d(r.lambda);
+        EXPECT_NEAR(d.getEntropy(), r.entropy, 1e-12 * r.entropy) << d.toString();
+    }
+    EXPECT_EQ(BinomialDistribution(5000, 0.0).getEntropy(), 0.0);
+    EXPECT_EQ(BinomialDistribution(5000, 1.0).getEntropy(), 0.0);
 }

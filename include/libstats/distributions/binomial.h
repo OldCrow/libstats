@@ -265,9 +265,8 @@ class BinomialDistribution : public DistributionBase {
     /**
      * @brief Entropy in nats.
      *
-     * Uses exact PMF summation for n ≤ 1000; falls back to the Stirling
-     * approximation ½ log(2πe·n·p·(1−p)) for larger n.
-     * All paths use std::log (nats), not std::log2 (bits).
+     * The sum over the pmf where n·p·(1−p) < 1000; from there ½ log(2πe·n·p·(1−p)) with four
+     * orders of corrections. Both are good to about 1e-13 relative.
      */
     [[nodiscard]] double getEntropy() const override;
 

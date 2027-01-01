@@ -198,8 +198,8 @@ double GeometricDistribution::getEntropy() const {
     // Special case p = 1: H = 0 (degenerate distribution, no uncertainty)
     if (p_ >= detail::ONE)
         return detail::ZERO_DOUBLE;
-    const double q = detail::ONE - p_;
-    return (-(q * std::log(q)) - p_ * std::log(p_)) / p_;
+    // log1p, and the division first: 1 - p rounds to 1 for small p, which lost the first term.
+    return -std::log(p_) - (detail::ONE - p_) * (std::log1p(-p_) / p_);
 }
 
 //==============================================================================

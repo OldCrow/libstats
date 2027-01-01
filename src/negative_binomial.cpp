@@ -1,5 +1,6 @@
 #include "libstats/distributions/negative_binomial.h"
 
+#include "count_entropy.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -701,15 +702,29 @@ double NegativeBinomialDistribution::getMode() const {
 }
 
 double NegativeBinomialDistribution::getEntropy() const {
-    double sr, sp;
+    double r, p;
     withCacheSnapshot([&] {
-        sr = r_;
-        sp = p_;
+        r = r_;
+        p = p_;
     });
-    const double var = sr * (detail::ONE - sp) / (sp * sp);
-    if (var <= detail::ZERO)
-        return detail::ZERO_DOUBLE;
-    return detail::HALF * std::log(detail::TWO * detail::PI * detail::E * var);
+    const double q = detail::ONE - p;
+    if (q <= detail::ZERO_DOUBLE)
+        return detail::ZERO_DOUBLE;  // all mass at 0
+    const double mean = r * (q / p);
+    const double sd = std::sqrt(mean / p);
+    if (r >= detail::kEntropySeriesMin) {
+        if (sd * sd >= detail::kEntropySeriesMin) {
+            // The variance can overflow where its logarithm does not.
+            const double log_var = std::log(r) + std::log1p(-p) - detail::TWO * std::log(p);
+            return detail::entropySeries(log_var, p / r * (p / q), -detail::ONE / r);
+        }
+    } else if (!(mean + 12.0 * sd + 40.0 / p <= detail::kEntropyMaxTerms)) {
+        return detail::negativeBinomialEntropyIntegral(r, p);
+    }
+    const double mode =
+        r > detail::ONE ? std::floor((r - detail::ONE) * (q / p)) : detail::ZERO_DOUBLE;
+    return detail::entropyByTerms(mode, std::numeric_limits<double>::infinity(),
+                                  [&](double k) { return nbLogPmf(k, r, p); });
 }
 
 //==============================================================================

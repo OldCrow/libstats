@@ -265,7 +265,7 @@ class NegativeBinomialDistribution : public DistributionBase {
     /** @brief Median = getQuantile(0.5): the smallest k with CDF(k) ≥ ½. */
     [[nodiscard]] double getMedian() const override { return getQuantile(detail::HALF); }
 
-    /** @brief Entropy (nats) — Sterling approximation for large r. */
+    /** @brief Entropy (nats), to about 1e-12 relative at every r and p. */
     [[nodiscard]] double getEntropy() const override;
 
     //==========================================================================

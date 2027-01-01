@@ -211,6 +211,11 @@ and only its special-function calls were re-pointed at corvus.
   `validate` return NaN for the statistic and the p-value when the data or the
   CDF is NaN. All-NaN data gave a Kolmogorov-Smirnov statistic of 0 and p = 1,
   a perfect fit.
+- `getEntropy()` of the negative binomial, and of the binomial above n = 1000,
+  was the normal approximation: 0.94 off for Binomial(1001, 1e-5), and negative
+  there. Both are now good to about 1e-12 relative. The geometric's lost digits
+  for small p, and 1 nat below p = 1e-16. The Poisson's, 1e-4 off at lambda = 20
+  and less above, is good to about 1e-13 everywhere.
 - `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
   the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
   and had lost digits above it.
