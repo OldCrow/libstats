@@ -789,7 +789,7 @@ namespace detail {
  * @brief Kolmogorov-Smirnov test statistic calculation
  * @param data Vector of data to test
  * @param dist Distribution to test against
- * @return KS test statistic
+ * @return KS test statistic; NaN when the data or the CDF at a data point is NaN
  */
 [[nodiscard]] double calculate_ks_statistic(const std::vector<double>& data,
                                             const DistributionBase& dist) noexcept;
@@ -798,7 +798,7 @@ namespace detail {
  * @brief Anderson-Darling test statistic calculation
  * @param data Vector of data to test
  * @param dist Distribution to test against
- * @return AD test statistic
+ * @return AD test statistic; NaN when the data or the CDF at a data point is NaN
  */
 [[nodiscard]] double calculate_ad_statistic(const std::vector<double>& data,
                                             const DistributionBase& dist) noexcept;
@@ -842,6 +842,9 @@ namespace detail {
  * @return log(x + y)
  */
 [[nodiscard]] inline double log_sum_exp(double log_x, double log_y) noexcept {
+    if (log_x == log_y) {
+        return log_x + detail::LN2;  // also two infinities, whose difference would be NaN
+    }
     if (log_x > log_y) [[likely]] {
         return log_x + std::log1p(std::exp(log_y - log_x));
     } else {
@@ -865,13 +868,13 @@ LIBSTATS_CONSTRAINED_NODISCARD constexpr bool is_safe_float(T x) noexcept {
  * @param x Value to clamp
  * @param min_val Minimum allowed value
  * @param max_val Maximum allowed value
- * @return Clamped value
+ * @return Clamped value; NaN for NaN
  */
 template <typename T>
     requires FloatingPoint<T>
 LIBSTATS_CONSTRAINED_NODISCARD constexpr T clamp_safe(T x, T min_val, T max_val) noexcept {
     if (std::isnan(x)) [[unlikely]] {
-        return min_val;
+        return x;
     }
     return std::clamp(x, min_val, max_val);
 }
@@ -881,13 +884,16 @@ LIBSTATS_CONSTRAINED_NODISCARD constexpr T clamp_safe(T x, T min_val, T max_val)
  * @param numerator Numerator
  * @param denominator Denominator
  * @param default_value Value to return if denominator is zero
- * @return Safe division result
+ * @return Safe division result; NaN when either argument is NaN
  */
 template <typename T>
     requires FloatingPoint<T>
 LIBSTATS_CONSTRAINED_NODISCARD constexpr T safe_divide(T numerator, T denominator,
                                                        T default_value = T{0}) noexcept {
-    if (std::abs(denominator) < detail::ZERO || std::isnan(denominator)) {
+    if (std::isnan(numerator)) {
+        return numerator;
+    }
+    if (std::abs(denominator) < detail::ZERO) {
         return default_value;
     }
     return numerator / denominator;
@@ -900,14 +906,19 @@ LIBSTATS_CONSTRAINED_NODISCARD constexpr T safe_divide(T numerator, T denominato
 /**
  * @brief Compute log(sum(exp(x_i))) with numerical stability (LogSumExp)
  * @param values Vector of log values
- * @return log(sum(exp(x_i)))
+ * @return log(sum(exp(x_i))); NaN if any value is NaN
  */
 [[nodiscard]] inline double log_sum_exp(std::span<const double> values) noexcept {
     if (values.empty())
         return detail::MIN_LOG_PROBABILITY;
 
-    // Find maximum value for numerical stability
-    double max_val = *std::max_element(values.begin(), values.end());
+    // Find maximum value for numerical stability (max_element would skip a NaN, or keep it)
+    double max_val = values[0];
+    for (double val : values) {
+        if (std::isnan(val))
+            return val;
+        max_val = std::max(max_val, val);
+    }
 
     // Handle edge case where all values are -inf
     if (std::isinf(max_val) && max_val < 0) {

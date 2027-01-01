@@ -199,6 +199,18 @@ and only its special-function calls were re-pointed at corvus.
   AVX-512 CPUs (8). `VectorOps::min_simd_size` and
   `detail::vectorized_math_threshold` return the size from which the library
   uses SIMD; on Apple Silicon they returned 48, not 4. No result changes.
+- `detail::safe_log`, `safe_exp`, `safe_sqrt`, `clamp_probability`,
+  `clamp_log_probability` and their `vector_` forms return NaN for NaN; they
+  returned the value they clamp to. `LogSpaceOps::isLogZero(NaN)` is false.
+  `detail::log_sum_exp` of a span returns NaN when any value is NaN; it
+  skipped the NaN or returned a wrong finite number. `detail::clamp_safe` and
+  `safe_divide` return NaN for NaN too; they returned their default.
+- `detail::log_sum_exp(x, x)` of two equal infinities is that infinity; it was
+  NaN.
+- `stats::analysis::kolmogorovSmirnovTest`, `andersonDarlingTest` and
+  `validate` return NaN for the statistic and the p-value when the data or the
+  CDF is NaN. All-NaN data gave a Kolmogorov-Smirnov statistic of 0 and p = 1,
+  a perfect fit.
 - `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
   the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
   and had lost digits above it.

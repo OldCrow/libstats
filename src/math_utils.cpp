@@ -1140,10 +1140,25 @@ bool validate_fitting_data(std::span<const double> data) noexcept {
 // GOODNESS-OF-FIT TESTING
 // =============================================================================
 
+namespace {
+// The first NaN in the data, or 0.
+double firstNaN(const std::vector<double>& data) noexcept {
+    for (double x : data) {
+        if (std::isnan(x))
+            return x;
+    }
+    return detail::ZERO_DOUBLE;
+}
+}  // namespace
+
 double calculate_ks_statistic(const std::vector<double>& data,
                               const DistributionBase& dist) noexcept {
     if (data.empty()) {
         return detail::ZERO_DOUBLE;
+    }
+
+    if (const double bad = firstNaN(data); std::isnan(bad)) {
+        return bad;  // sorting needs an order, and a NaN has none
     }
 
     // Create a copy of the data for sorting
@@ -1157,6 +1172,9 @@ double calculate_ks_statistic(const std::vector<double>& data,
     for (std::size_t i = 0; i < sorted_data.size(); ++i) {
         double ecdf_i = static_cast<double>(i + 1) / n;  // empirical CDF at step i
         double theoretical_cdf = dist.getCumulativeProbability(sorted_data[i]);
+        if (std::isnan(theoretical_cdf)) {
+            return theoretical_cdf;  // std::max below would skip it
+        }
 
         // Check both F_n(x) - F(x) and F(x) - F_{n-1}(x)
         double diff1 = std::abs(ecdf_i - theoretical_cdf);
@@ -1174,6 +1192,10 @@ double calculate_ad_statistic(const std::vector<double>& data,
         return detail::ZERO_DOUBLE;
     }
 
+    if (const double bad = firstNaN(data); std::isnan(bad)) {
+        return bad;  // sorting needs an order, and a NaN has none
+    }
+
     // Create a copy of the data for sorting
     std::vector<double> sorted_data(data);
     std::sort(sorted_data.begin(), sorted_data.end());
@@ -1184,6 +1206,9 @@ double calculate_ad_statistic(const std::vector<double>& data,
     // Calculate Anderson-Darling statistic using numerically stable approach
     for (std::size_t i = 0; i < sorted_data.size(); ++i) {
         double F_xi = dist.getCumulativeProbability(sorted_data[i]);
+        if (std::isnan(F_xi)) {
+            return F_xi;  // the clamp below would make it a probability
+        }
 
         // Clamp F values to avoid numerical issues with log(0) and log(negative)
         // Use

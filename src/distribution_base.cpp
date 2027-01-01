@@ -191,7 +191,7 @@ ValidationResult DistributionBase::validate(const std::vector<double>& data) con
         } else {
             result.ad_p_value = std::exp(-1.8 * result.ad_statistic + 1.5);
         }
-        result.ad_p_value = std::min(1.0, std::max(0.0, result.ad_p_value));
+        result.ad_p_value = std::clamp(result.ad_p_value, 0.0, 1.0);  // keeps a NaN
 
         // Overall assessment
         result.distribution_adequate =
@@ -201,6 +201,9 @@ ValidationResult DistributionBase::validate(const std::vector<double>& data) con
         std::ostringstream recommendations;
         if (!result.distribution_adequate) {
             recommendations << "Distribution fit may be inadequate. ";
+            if (std::isnan(result.ks_p_value) || std::isnan(result.ad_p_value)) {
+                recommendations << "The CDF is NaN at a data point, so the tests have no result. ";
+            }
             if (result.ks_p_value <= detail::ALPHA_05) {
                 recommendations << "KS test suggests poor fit. ";
             }

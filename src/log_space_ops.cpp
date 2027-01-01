@@ -19,7 +19,7 @@ namespace stats {
 // =============================================================================
 
 double LogSpaceOps::logSumExp(double logA, double logB) noexcept {
-    // A NaN propagates, as in logSumExpArray (isLogZero would count it as log-zero).
+    // A NaN propagates, as in logSumExpArray.
     if (std::isnan(logA) || std::isnan(logB)) {
         return logA + logB;
     }

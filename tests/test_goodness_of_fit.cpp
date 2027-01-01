@@ -14,6 +14,7 @@
 #include "libstats/stats/analysis/information_criteria.h"
 
 #include <cmath>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -199,4 +200,39 @@ TEST(AndersonDarling, PValueContinuityNearStatSix) {
     auto [stat_max, p_max, rej_max] = stats::analysis::andersonDarlingTest(
         std::vector<double>(pool.begin(), pool.begin() + 300), gaussian);
     EXPECT_TRUE(rej_max) << "Exponential data must be rejected against a shifted Gaussian";
+}
+
+// A NaN in the data, or from the CDF, leaves both tests without a result. It must not read as a
+// perfect fit (KS statistic 0, p 1).
+namespace {
+class NaNCdfGaussian : public GaussianDistribution {
+   public:
+    double getCumulativeProbability(double) const override {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+};
+}  // namespace
+
+TEST(GoodnessOfFit, NaNGivesNoResult) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const GaussianDistribution g(0, 1);
+    std::vector<std::vector<double>> cases = {{nan, nan, nan}};
+    for (std::size_t at : {0, 7, 19}) {
+        auto v = normalSample(20);
+        v[at] = nan;
+        cases.push_back(v);
+    }
+    for (const auto& data : cases) {
+        const auto [ks, ks_p, ks_reject] = stats::analysis::kolmogorovSmirnovTest(data, g);
+        EXPECT_TRUE(std::isnan(ks) && std::isnan(ks_p) && !ks_reject) << ks << ", p " << ks_p;
+        const auto [ad, ad_p, ad_reject] = stats::analysis::andersonDarlingTest(data, g);
+        EXPECT_TRUE(std::isnan(ad) && std::isnan(ad_p) && !ad_reject) << ad << ", p " << ad_p;
+    }
+
+    const auto result = NaNCdfGaussian().validate(normalSample(20));
+    EXPECT_TRUE(std::isnan(result.ks_statistic)) << result.ks_statistic;
+    EXPECT_TRUE(std::isnan(result.ks_p_value)) << result.ks_p_value;
+    EXPECT_TRUE(std::isnan(result.ad_statistic)) << result.ad_statistic;
+    EXPECT_TRUE(std::isnan(result.ad_p_value)) << result.ad_p_value;
+    EXPECT_FALSE(result.distribution_adequate);
 }
