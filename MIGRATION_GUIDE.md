@@ -555,6 +555,29 @@ earlier release marked any of them deprecated.
   `LIBSTATS_PREFER_PLATFORM_THREADING` are gone; CMake warns that they are
   unused if you still pass them.
 
+### Unused helpers removed
+
+These helpers in `stats::detail` are gone. libstats did not use them, and no
+earlier release marked them deprecated.
+
+| Removed | Use |
+|---|---|
+| `chi_squared_cdf(x, k)`, `gamma_cdf(x, shape, scale)` | `getCumulativeProbability` of `ChiSquaredDistribution(k)` or `GammaDistribution(shape, 1 / scale)` |
+| `log1pexp(x)` | `x > 0 ? x + std::log1p(std::exp(-x)) : std::log1p(std::exp(x))` |
+| `logexpm1(x)` | `x > 37 ? x : std::log(std::expm1(x))` |
+| `check_bounds`, `check_matrix_bounds`, `safe_matrix_index`, `safe_pointer_offset`, `LIBSTATS_ASSERT_BOUNDS`, `LIBSTATS_ASSERT_MATRIX_BOUNDS` | the container's `at()`, or your own check |
+| `check_probability`, `check_log_probability`, `check_vector_finite`, `is_safe_float`, `is_probability_distribution`, `safe_divide`, `safe_array_size`, `verify_simd_alignment`, `LIBSTATS_ASSERT_ALIGNMENT` | your own check |
+| `normalize_probabilities`, `recover_from_underflow`, `handle_nan_values`, `RecoveryStrategy`, `log_weighted_average` | your own code; **check old results**, see below |
+| `ConvergenceDetector` | your own test; **check old results**, see below |
+| `brent_root`, `newton_raphson`, `golden_section_search`, `adaptive_simpson`, `gauss_legendre` | a numerical library; these had no definition, so no call compiled |
+| `stats::MathFunction` | `std::is_invocable_r_v<double, F, double>` |
+
+- `ConvergenceDetector::add_value` returned true for NaN and for repeated
+  infinities, so a diverged iteration read as converged.
+- `normalize_probabilities` returned zeros when the sum overflowed, and equal
+  shares when it was below 1e-30.
+- `log_weighted_average` returned 0 when every weight was zero.
+
 ### `fit` throws where the data gives no estimate
 
 `fit` accepts any data for which its estimate is defined and throws
@@ -587,6 +610,10 @@ Rayleigh's failure to give an estimate was a `std::runtime_error` and is now a
 It matched the sample's mean and variance before, so every fitted `d1` and `d2`
 changes. Data for which one of them has no finite estimate, common below 100
 values, gives 1e6 for it. Values all equal to 1 throw.
+
+### `ChiSquaredDistribution::fit` maximises the likelihood
+
+It returned the sample mean before, so every fitted `k` changes.
 
 ### `operator==` is exact
 

@@ -245,12 +245,6 @@ inline constexpr int DEFAULT_INTEGRATION_POINTS = 1000;
 /// exp() overflows above this value; clamp inputs before calling std::exp
 inline constexpr double LOG_EXP_OVERFLOW_THRESHOLD = 700.0;
 
-/// log1p(exp(x)) switches algorithm above this threshold
-inline constexpr double LOG1PEXP_LARGE_THRESHOLD = 37.0;
-
-/// log1p(exp(x)) switches algorithm below this threshold
-inline constexpr double LOG1PEXP_SMALL_THRESHOLD = -37.0;
-
 /// log-sum-exp: terms smaller than this are negligible
 inline constexpr double LOG_SUM_EXP_THRESHOLD = -50.0;
 

@@ -123,7 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397 to #408.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #409.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -159,12 +159,15 @@ What follows from the probes' rows is decided in "What the probes decide", below
        (#369); the truncated normal variance on windows below 1e-154 sigma (#273). #138, #243 to #246 and
        #252 were fixed before and are closed.
      - Seven more wrong results, found by testing every class for the patterns fixed in one or two
-       [DECIDED, user, 2027-01-01], on `v3/audit-wider-check`, before the runbook: the uniformity
+       [DECIDED, user, 2027-01-01], in #409, before the runbook: the uniformity
        test never rejected; the chi-squared fit was the sample mean; Weibull and Pareto lost digits at
        large shapes; Logistic, Erlang and Gumbel fits depended on the units; Beta, F and negative
        binomial samples spread too widely from shapes near 1e16; skewness and kurtosis of rare counts
        read 0; Pareto's moments overflowed. Weibull and Pareto density kernels changed, so
        their timings on K, I and M must come from this code or later.
+     - The `stats::detail` helpers that nothing calls or tests are removed, and
+       `ValidationResult::getWorstPValue` keeps a NaN [DECIDED, user, 2027-01-01], on
+       `v3/remove-unused-helpers`. Five were declared and never defined; six gave wrong results.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.

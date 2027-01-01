@@ -237,8 +237,7 @@ class DistributionBase : public DistributionInterface, public ThreadSafeCacheMan
     // numericalIntegration(), newtonRaphsonQuantile() and their private helpers
     // (adaptiveSimpsonIntegration, betaI_continued_fraction) have been removed
     // in v2.0.0 (Step 3B). No derived class called them through the protected
-    // interface. Use detail::adaptive_simpson() and detail::newton_raphson()
-    // from math_utils.h directly in distribution subclasses.
+    // interface.
 
     /**
      * @brief Validate data for fitting

@@ -206,6 +206,24 @@ class NaNCdfGaussian : public GaussianDistribution {
 };
 }  // namespace
 
+// A NaN p-value is not a pass, whichever test it comes from.
+TEST(ValidationResult, WorstPValueKeepsANaN) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    ValidationResult result{};
+    result.ks_p_value = 0.5;
+    result.ad_p_value = 0.01;
+    EXPECT_EQ(result.getWorstPValue(), 0.01);
+    EXPECT_FALSE(result.isValid());
+    EXPECT_TRUE(result.isValid(0.001));
+    result.ad_p_value = nan;
+    EXPECT_TRUE(std::isnan(result.getWorstPValue()));
+    EXPECT_FALSE(result.isValid());
+    result.ks_p_value = nan;
+    result.ad_p_value = 0.5;
+    EXPECT_TRUE(std::isnan(result.getWorstPValue()));
+    EXPECT_FALSE(result.isValid());
+}
+
 TEST(GoodnessOfFit, NaNGivesNoResult) {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const GaussianDistribution g(0, 1);
