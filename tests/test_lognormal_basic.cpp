@@ -210,7 +210,7 @@ int main() {
         // =====================================================================
         stats::tests::BasicDistConfig cfg{
             "Lognormal", {0.5, 1.0, 2.0, 5.0, 10.0}, 0.1, 10.0, 1e-12,
-            2e-7  // cdf_tolerance
+            1e-15  // cdf_tolerance
         };
         cfg.invalid_scenarios = {
             {"sigma=-1", [] { return LogNormalDistribution::create(0.0, -1.0).isError(); }},
