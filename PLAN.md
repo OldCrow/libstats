@@ -125,8 +125,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
      **Under way** [2026-12-31], report `docs/TEST_CORRECTNESS_AUDIT.md`: inventory done; 7 of 14 planted
      defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
      #345), PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) and the library fixes
-     are merged (#397, #398, #399). PR 3 (tests that cannot fail) is on `v3/test-audit-cannot-fail`.
-     Order from here: PR 3, the NaN library PR (below), PR 4 (the 27 basic programs into the enhanced
+     and PR 3 (tests that cannot fail) are merged (#397, #398, #399, #400).
+     Order from here: the NaN library PR (below), PR 4 (the 27 basic programs into the enhanced
      ones), PR 5 (the rest and the final report).
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
@@ -134,13 +134,13 @@ What follows from the probes' rows is decided in "What the probes decide", below
        of z. K, I and M must rerun the suite with them.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
-       on the PR 3 branch.
-     - Next after PR 3: the rest of the NaN-hiding helpers return NaN for NaN, in one library PR before
-       v3.0.0 [DECIDED, user, 2026-12-31]. `calculate_ks_statistic` skips a NaN from a
-       CDF (read, not yet run), so the KS test could call such a fit perfect: reproduce it, then fix it too.
-       The helpers:
+       in #400.
+     - Now: the rest of the NaN-hiding helpers return NaN for NaN, in one library PR before
+       v3.0.0 [DECIDED, user, 2026-12-31]. On `v3/nan-helpers`. The KS and AD tests are
+       in it: with NaN data the KS test gave statistic 0 and p = 1. The helpers:
        `isLogZero`, the `safety.h` scalar and `vector_` forms of `safe_log`, `safe_exp`, `safe_sqrt`,
-       `clamp_probability` and `clamp_log_probability`, and `log_sum_exp(span)` in `math_utils.h`.
+       `clamp_probability` and `clamp_log_probability`, and `log_sum_exp`, `clamp_safe` and
+       `safe_divide` in `math_utils.h`.
    - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
      lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a
      helper thread). The suite caught all four. `toctou_validator` missed the first in 17 million

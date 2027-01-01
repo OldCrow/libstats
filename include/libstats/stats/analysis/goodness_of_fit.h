@@ -59,8 +59,8 @@ template <concepts::ContinuousDistribution D>
 
     const double n = static_cast<double>(data.size());
     // Asymptotic Kolmogorov approximation (distribution-agnostic)
-    const double p_value =
-        std::min(1.0, std::max(0.0, 2.0 * std::exp(-2.0 * n * ks_stat * ks_stat)));
+    // (std::clamp keeps a NaN; std::max(0.0, NaN) is 0)
+    const double p_value = std::clamp(2.0 * std::exp(-2.0 * n * ks_stat * ks_stat), 0.0, 1.0);
 
     return {ks_stat, p_value, p_value < alpha};
 }
@@ -105,7 +105,7 @@ template <concepts::ContinuousDistribution D>
     // 1.5 shifts the intercept so that the formula naturally saturates at 1.0
     // (via the min-clamp) for small A. A single segment is used throughout
     // [0, 13) to guarantee strict monotone decrease (MC-6).
-    const double p_value = std::min(1.0, std::max(0.0, std::exp(-1.8 * ad_stat + 1.5)));
+    const double p_value = std::clamp(std::exp(-1.8 * ad_stat + 1.5), 0.0, 1.0);
 
     return {ad_stat, p_value, p_value < alpha};
 }

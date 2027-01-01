@@ -266,11 +266,11 @@ inline void check_log_probability(double log_prob, const std::string& name = "lo
 /**
  * @brief Clamp probability to valid range [MIN_PROBABILITY, MAX_PROBABILITY]
  * @param prob Probability to clamp
- * @return Clamped probability
+ * @return Clamped probability; NaN for NaN
  */
 inline double clamp_probability(double prob) noexcept {
     if (std::isnan(prob))
-        return detail::MIN_PROBABILITY;
+        return prob;
     if (prob <= 0.0)
         return detail::MIN_PROBABILITY;
     if (prob >= 1.0)
@@ -281,11 +281,11 @@ inline double clamp_probability(double prob) noexcept {
 /**
  * @brief Clamp log probability to valid range
  * @param log_prob Log probability to clamp
- * @return Clamped log probability
+ * @return Clamped log probability; NaN for NaN
  */
 inline double clamp_log_probability(double log_prob) noexcept {
     if (std::isnan(log_prob))
-        return detail::MIN_LOG_PROBABILITY;
+        return log_prob;
     if (log_prob > 0.0)
         return detail::MAX_LOG_PROBABILITY;
     if (log_prob < detail::MIN_LOG_PROBABILITY) {
@@ -297,10 +297,10 @@ inline double clamp_log_probability(double log_prob) noexcept {
 /**
  * @brief Safe logarithm that handles edge cases
  * @param value Value to take logarithm of
- * @return Safe logarithm, clamped to valid range
+ * @return Safe logarithm, clamped to valid range; NaN for NaN
  */
 inline double safe_log(double value) noexcept {
-    if (value <= 0.0 || std::isnan(value)) {
+    if (value <= 0.0) {
         return detail::MIN_LOG_PROBABILITY;
     }
     if (std::isinf(value)) {
@@ -314,11 +314,11 @@ inline double safe_log(double value) noexcept {
 /**
  * @brief Safe exponential that handles edge cases
  * @param value Value to exponentiate
- * @return Safe exponential, clamped to valid range
+ * @return Safe exponential, clamped to valid range; NaN for NaN
  */
 inline double safe_exp(double value) noexcept {
     if (std::isnan(value))
-        return 0.0;
+        return value;
     if (value < detail::MIN_LOG_PROBABILITY) {
         // True IEEE 754 underflow: exp(value) is mathematically 0. Returning
         // MIN_PROBABILITY would silently inflate near-zero probabilities and
@@ -341,10 +341,10 @@ inline double safe_exp(double value) noexcept {
 /**
  * @brief Safe square root that handles edge cases
  * @param value Value to take square root of
- * @return Safe square root, returns 0 for negative inputs
+ * @return Safe square root, returns 0 for negative inputs; NaN for NaN
  */
 inline double safe_sqrt(double value) noexcept {
-    if (std::isnan(value) || value < 0.0) {
+    if (value < 0.0) {
         return 0.0;
     }
     if (std::isinf(value)) {

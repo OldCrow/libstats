@@ -4,6 +4,7 @@
 
 #include "libstats/core/constants.h"
 #include "libstats/core/log_space_ops.h"
+#include "libstats/core/math_utils.h"
 #include "libstats/core/safety.h"
 
 // Standard library includes
@@ -68,8 +69,7 @@ void test_scalar_safety() {
                      "safe_log(0.0) returns MIN_LOG_PROBABILITY");
         stats.record(safe_log(-1.0) == MIN_LOG_PROBABILITY,
                      "safe_log(-1.0) returns MIN_LOG_PROBABILITY");
-        stats.record(safe_log(numeric_limits<double>::quiet_NaN()) == MIN_LOG_PROBABILITY,
-                     "safe_log(NaN) returns MIN_LOG_PROBABILITY");
+        stats.record(isnan(safe_log(numeric_limits<double>::quiet_NaN())), "safe_log(NaN) is NaN");
         // N-1 fix: safe_log(+inf) now returns +inf (correct) not DBL_MAX.
         stats.record(std::isinf(safe_log(numeric_limits<double>::infinity())) &&
                          safe_log(numeric_limits<double>::infinity()) > 0,
@@ -81,8 +81,7 @@ void test_scalar_safety() {
         stats.record(approx_equal(safe_exp(0.0), 1.0, 1e-10), "safe_exp(0.0) == 1.0");
         stats.record(approx_equal(safe_exp(1.0), 2.718281828, 1e-6), "safe_exp(1.0) == e");
         stats.record(safe_exp(2.0) > 0.0, "safe_exp(2.0) > 0.0");
-        stats.record(safe_exp(numeric_limits<double>::quiet_NaN()) == 0.0,
-                     "safe_exp(NaN) returns 0.0");
+        stats.record(isnan(safe_exp(numeric_limits<double>::quiet_NaN())), "safe_exp(NaN) is NaN");
         // N-2 fix: safe_exp underflow now returns 0.0 (correct IEEE 754) not MIN_PROBABILITY.
         stats.record(safe_exp(-1000.0) == 0.0,
                      "safe_exp(-1000.0) returns 0.0 (correct IEEE 754 underflow)");
@@ -97,8 +96,8 @@ void test_scalar_safety() {
         stats.record(approx_equal(safe_sqrt(4.0), 2.0, 1e-10), "safe_sqrt(4.0) == 2.0");
         stats.record(approx_equal(safe_sqrt(9.0), 3.0, 1e-10), "safe_sqrt(9.0) == 3.0");
         stats.record(safe_sqrt(-1.0) == 0.0, "safe_sqrt(-1.0) returns 0.0");
-        stats.record(safe_sqrt(numeric_limits<double>::quiet_NaN()) == 0.0,
-                     "safe_sqrt(NaN) returns 0.0");
+        stats.record(isnan(safe_sqrt(numeric_limits<double>::quiet_NaN())),
+                     "safe_sqrt(NaN) is NaN");
         stats.record(safe_sqrt(numeric_limits<double>::infinity()) == numeric_limits<double>::max(),
                      "safe_sqrt(inf) returns max()");
     }
@@ -115,8 +114,8 @@ void test_scalar_safety() {
                      "clamp_probability(-0.5) clamps to MIN");
         stats.record(clamp_probability(1.5) == MAX_PROBABILITY,
                      "clamp_probability(1.5) clamps to MAX");
-        stats.record(clamp_probability(numeric_limits<double>::quiet_NaN()) == MIN_PROBABILITY,
-                     "clamp_probability(NaN) returns MIN_PROBABILITY");
+        stats.record(isnan(clamp_probability(numeric_limits<double>::quiet_NaN())),
+                     "clamp_probability(NaN) is NaN");
     }
 
     // Test clamp_log_probability
@@ -165,7 +164,7 @@ void test_vector_safety() {
         stats.record(approx_equal(output[1], 1.0, 1e-6), "vector_safe_log[1] == 1.0");
         stats.record(output[2] == MIN_LOG_PROBABILITY, "vector_safe_log handles 0.0");
         stats.record(output[3] == MIN_LOG_PROBABILITY, "vector_safe_log handles negative");
-        stats.record(output[4] == MIN_LOG_PROBABILITY, "vector_safe_log handles NaN");
+        stats.record(isnan(output[4]), "vector_safe_log handles NaN");
     }
 
     // Test vector_safe_exp
@@ -181,7 +180,7 @@ void test_vector_safety() {
         stats.record(output[2] == 0.0, "vector_safe_exp handles underflow (0.0)");
         stats.record(output[3] == numeric_limits<double>::max(),
                      "vector_safe_exp handles overflow");
-        stats.record(output[4] == 0.0, "vector_safe_exp handles NaN");
+        stats.record(isnan(output[4]), "vector_safe_exp handles NaN");
     }
 
     // Test vector_safe_sqrt
@@ -196,7 +195,7 @@ void test_vector_safety() {
         stats.record(approx_equal(output[2], 2.0, 1e-10), "vector_safe_sqrt[2] == 2.0");
         stats.record(approx_equal(output[3], 3.0, 1e-10), "vector_safe_sqrt[3] == 3.0");
         stats.record(output[4] == 0.0, "vector_safe_sqrt handles negative");
-        stats.record(output[5] == 0.0, "vector_safe_sqrt handles NaN");
+        stats.record(isnan(output[5]), "vector_safe_sqrt handles NaN");
     }
 
     // Test large array consistency
@@ -284,8 +283,8 @@ void test_log_space_operations() {
     // Test helper functions
     {
         stats.record(LogSpaceOps::isLogZero(LogSpaceOps::LOG_ZERO), "isLogZero(LOG_ZERO) == true");
-        stats.record(LogSpaceOps::isLogZero(numeric_limits<double>::quiet_NaN()),
-                     "isLogZero(NaN) == true");
+        stats.record(!LogSpaceOps::isLogZero(numeric_limits<double>::quiet_NaN()),
+                     "isLogZero(NaN) == false");
         stats.record(!LogSpaceOps::isLogZero(0.0), "isLogZero(0.0) == false");
 
         double pos_result = LogSpaceOps::safeLog(2.718281828);
@@ -356,19 +355,19 @@ void test_edge_cases() {
         // N-1 fix: safe_log(+inf) returns +inf, not DBL_MAX.
         stats.record(std::isinf(safe_log(inf)) && safe_log(inf) > 0, "safe_log(inf) == +inf");
         stats.record(safe_log(ninf) == MIN_LOG_PROBABILITY, "safe_log(-inf) == MIN_LOG");
-        stats.record(safe_log(nan) == MIN_LOG_PROBABILITY, "safe_log(NaN) == MIN_LOG");
+        stats.record(isnan(safe_log(nan)), "safe_log(NaN) is NaN");
         stats.record(safe_log(denorm) < 0, "safe_log(denorm) < 0");
 
         // safe_exp edge cases
         stats.record(safe_exp(inf) == max_val, "safe_exp(inf) == max");
         // N-2 fix: underflow returns 0.0, not MIN_PROBABILITY.
         stats.record(safe_exp(ninf) == 0.0, "safe_exp(-inf) == 0.0 (IEEE 754 underflow)");
-        stats.record(safe_exp(nan) == 0.0, "safe_exp(NaN) == 0");
+        stats.record(isnan(safe_exp(nan)), "safe_exp(NaN) is NaN");
 
         // safe_sqrt edge cases
         stats.record(safe_sqrt(inf) == max_val, "safe_sqrt(inf) == max");
         stats.record(safe_sqrt(ninf) == 0.0, "safe_sqrt(-inf) == 0");
-        stats.record(safe_sqrt(nan) == 0.0, "safe_sqrt(NaN) == 0");
+        stats.record(isnan(safe_sqrt(nan)), "safe_sqrt(NaN) is NaN");
     }
 
     // Test log-space edge cases
@@ -427,6 +426,59 @@ void test_precision() {
         EXPECT_EQ(safe_exp(v), std::exp(v)) << v;
 }
 
+bool same_or_both_nan(double a, double b) {
+    return a == b || (isnan(a) && isnan(b));
+}
+
+// A NaN stays a NaN; the helpers clamp everything else.
+void test_helpers_propagate_nan() {
+    const double nan = numeric_limits<double>::quiet_NaN();
+    const double inf = numeric_limits<double>::infinity();
+    EXPECT_TRUE(isnan(safe_log(nan)));
+    EXPECT_TRUE(isnan(safe_exp(nan)));
+    EXPECT_TRUE(isnan(safe_sqrt(nan)));
+    EXPECT_TRUE(isnan(clamp_probability(nan)));
+    EXPECT_TRUE(isnan(clamp_log_probability(nan)));
+    EXPECT_FALSE(LogSpaceOps::isLogZero(nan));
+
+    EXPECT_EQ(safe_log(0.0), MIN_LOG_PROBABILITY);
+    EXPECT_EQ(safe_log(-1.0), MIN_LOG_PROBABILITY);
+    EXPECT_EQ(safe_exp(-inf), 0.0);
+    EXPECT_EQ(safe_exp(inf), numeric_limits<double>::max());
+    EXPECT_EQ(safe_sqrt(-1.0), 0.0);
+    EXPECT_EQ(clamp_probability(-inf), MIN_PROBABILITY);
+    EXPECT_EQ(clamp_probability(inf), MAX_PROBABILITY);
+    EXPECT_EQ(clamp_log_probability(-inf), MIN_LOG_PROBABILITY);
+    EXPECT_EQ(clamp_log_probability(inf), MAX_LOG_PROBABILITY);
+
+    // The NaN at each place: the largest element is found by comparing, which a NaN defeats.
+    for (size_t at = 0; at < 5; ++at) {
+        vector<double> v = {-1.0, -2.0, -0.5, -3.0, -1.5};
+        const vector<double> weights(5, -1.0);
+        v[at] = nan;
+        EXPECT_TRUE(isnan(log_sum_exp(v))) << at << ": " << log_sum_exp(v);
+        EXPECT_TRUE(isnan(log_weighted_average(v, weights))) << at;
+        EXPECT_TRUE(isnan(log_weighted_average(weights, v))) << at;
+    }
+    EXPECT_EQ(log_sum_exp(vector<double>(3, -inf)), MIN_LOG_PROBABILITY);
+
+    EXPECT_TRUE(isnan(clamp_safe(nan, 1.0, 2.0)));
+    EXPECT_EQ(clamp_safe(0.0, 1.0, 2.0), 1.0);
+    EXPECT_EQ(clamp_safe(inf, 1.0, 2.0), 2.0);
+    EXPECT_TRUE(isnan(safe_divide(1.0, nan, 7.0)));
+    EXPECT_TRUE(isnan(safe_divide(nan, 0.0, 7.0)));
+    EXPECT_EQ(safe_divide(1.0, 0.0, 7.0), 7.0);
+    EXPECT_EQ(safe_divide(1.0, 4.0, 7.0), 0.25);
+
+    // Two equal infinities: their difference is NaN, their log-sum is not.
+    EXPECT_EQ(log_sum_exp(-inf, -inf), -inf);
+    EXPECT_EQ(log_sum_exp(inf, inf), inf);
+    EXPECT_EQ(log_sum_exp(-inf, 0.5), 0.5);
+    EXPECT_EQ(log_sum_exp(inf, -inf), inf);
+    EXPECT_DOUBLE_EQ(log_sum_exp(0.5, 0.5), 0.5 + LN2);
+    EXPECT_TRUE(isnan(log_sum_exp(nan, 0.5)) && isnan(log_sum_exp(0.5, nan)));
+}
+
 // The edge values at every position of an array long enough for the vector path, where the small
 // arrays above never go. The vector functions must give what their scalar forms give.
 void test_special_values_in_long_arrays() {
@@ -446,15 +498,20 @@ void test_special_values_in_long_arrays() {
             vector<double> in(size, 0.75), out(size);
             in[at] = edge;
             vector_safe_log(in, out);
-            EXPECT_EQ(out[at], safe_log(edge)) << "log of " << edge << " at " << at;
+            EXPECT_TRUE(same_or_both_nan(out[at], safe_log(edge)))
+                << "log of " << edge << " at " << at;
             vector_safe_exp(in, out);
-            EXPECT_EQ(out[at], safe_exp(edge)) << "exp of " << edge << " at " << at;
+            EXPECT_TRUE(same_or_both_nan(out[at], safe_exp(edge)))
+                << "exp of " << edge << " at " << at;
             vector_safe_sqrt(in, out);
-            EXPECT_EQ(out[at], safe_sqrt(edge)) << "sqrt of " << edge << " at " << at;
+            EXPECT_TRUE(same_or_both_nan(out[at], safe_sqrt(edge)))
+                << "sqrt of " << edge << " at " << at;
             vector_clamp_probability(in, out);
-            EXPECT_EQ(out[at], clamp_probability(edge)) << "clamp of " << edge << " at " << at;
+            EXPECT_TRUE(same_or_both_nan(out[at], clamp_probability(edge)))
+                << "clamp of " << edge << " at " << at;
             vector_clamp_log_probability(in, out);
-            EXPECT_EQ(out[at], clamp_log_probability(edge)) << "log clamp of " << edge;
+            EXPECT_TRUE(same_or_both_nan(out[at], clamp_log_probability(edge)))
+                << "log clamp of " << edge;
         }
     }
 
@@ -566,6 +623,9 @@ TEST(NumericalSafety, LogSumsAgreeOnSpecialValues) {
 }
 TEST(NumericalSafety, LogMatrixSpecialValues) {
     test_log_matrix_special_values();
+}
+TEST(NumericalSafety, HelpersPropagateNaN) {
+    test_helpers_propagate_nan();
 }
 TEST(NumericalSafety, LargeArrays) {
     test_large_arrays();

@@ -96,11 +96,9 @@ class LogSpaceOps {
                                                   std::size_t cols) noexcept;
 
     /**
-     * @brief Check if log value represents zero (is LOG_ZERO or NaN)
+     * @brief Check if log value represents zero (is LOG_ZERO); false for NaN
      */
-    static bool isLogZero(double logValue) noexcept {
-        return std::isnan(logValue) || logValue <= LOG_ZERO;
-    }
+    static bool isLogZero(double logValue) noexcept { return logValue <= LOG_ZERO; }
 
     /**
      * @brief Safe conversion from probability to log-space

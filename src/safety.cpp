@@ -1,5 +1,6 @@
 #include "libstats/core/safety.h"
 
+#include "batch_scratch.h"
 #include "libstats/core/math_constants.h"
 #include "libstats/core/statistical_constants.h"
 #include "libstats/platform/simd.h"
@@ -53,16 +54,15 @@ void vector_safe_log(std::span<const double> input, std::span<double> output) no
     const std::size_t size = input.size();
 
     if (should_use_vectorized_safety(size)) {
-        arch::simd::VectorOps::vector_log(input.data(), output.data(), size);
-        // Fixup: match safe_log semantics.
-        // vector_log(x <= 0) = NaN or -inf; vector_log(NaN) = NaN.
-        // safe_log returns MIN_LOG_PROBABILITY for all these cases.
-        // +inf input -> +inf is already correct for both.
-        for (std::size_t i = 0; i < size; ++i) {
-            if (std::isnan(output[i]) || (std::isinf(output[i]) && output[i] < 0)) {
-                output[i] = detail::MIN_LOG_PROBABILITY;
-            }
-        }
+        // vector_log gives NaN or -inf for a value <= 0; safe_log gives MIN_LOG_PROBABILITY, and
+        // NaN only for NaN. Telling them apart needs the input, so the logs go through a stack
+        // buffer: the caller may pass one array as both. +inf gives +inf in both.
+        alignas(64) double logs[batch_scratch::kChunkCapacity];
+        batch_scratch::forEachChunk(size, [&](std::size_t off, std::size_t n) {
+            arch::simd::VectorOps::vector_log(input.data() + off, logs, n);
+            for (std::size_t k = 0; k < n; ++k)
+                output[off + k] = input[off + k] <= 0.0 ? detail::MIN_LOG_PROBABILITY : logs[k];
+        });
         return;
     }
 
@@ -78,7 +78,7 @@ void vector_safe_exp(std::span<const double> input, std::span<double> output) no
 
     const std::size_t size = input.size();
 
-    // Scalar loop: safe_exp has clamping behaviour (NaN→0, underflow→0,
+    // Scalar loop: safe_exp has clamping behaviour (underflow→0,
     // overflow→max()) that differs by more than 1 ULP from the raw SIMD exp
     // at extreme magnitudes.  A fixup loop after vector_exp would negate the
     // throughput gain for typical use (mostly normal-range probabilities)
