@@ -9,6 +9,7 @@
 #include "libstats/distributions/gaussian.h"
 #include "libstats/distributions/student_t.h"
 
+#include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
 #include <limits>
@@ -300,6 +301,35 @@ TEST_F(StudentTEnhancedTest, MLEFitReachesTheScoreRoot) {
                 continue;
             expectScoreRoot(data, fitted.getNu(), 1e-6,
                             "nu = " + to_string(nu) + ", seed " + to_string(seed));
+        }
+    }
+}
+
+// With few degrees of freedom the chi-squared variate underflows to 0 long before the quotient
+// leaves double: at nu = 0.01, 2.4% of the samples were infinite, where 0.08% lie past DBL_MAX.
+TEST_F(StudentTEnhancedTest, SamplesFollowTheCdfAtSmallNu) {
+    constexpr std::size_t n = 50000;
+    for (double nu : {0.001, 0.005, 0.01, 0.05, 0.3, 0.999, 1.0, 3.0}) {
+        const auto d = StudentTDistribution::create(nu).unwrap();
+        std::mt19937 rng(42);
+        const std::vector<double> together = d.sample(rng, n);
+        std::vector<double> single(n);
+        for (double& x : single)
+            x = d.sample(rng);
+        for (const auto& sample : {together, single}) {
+            for (double x : {-std::numeric_limits<double>::max(), -1e100, -1.0, -1e-3, 0.0, 1e-3,
+                             1.0, 1e10, 1e100, 1e300, std::numeric_limits<double>::max()}) {
+                const double p = d.getCumulativeProbability(x);
+                const auto below =
+                    std::count_if(sample.begin(), sample.end(), [x](double v) { return v <= x; });
+                // Five standard deviations, and one count where the expected count is near 0.
+                EXPECT_NEAR(static_cast<double>(below) / static_cast<double>(n), p,
+                            5.0 * std::sqrt(p * (1.0 - p) / static_cast<double>(n)) +
+                                1.5 / static_cast<double>(n))
+                    << "nu " << nu << ", x " << x;
+            }
+            EXPECT_TRUE(
+                std::none_of(sample.begin(), sample.end(), [](double v) { return std::isnan(v); }));
         }
     }
 }

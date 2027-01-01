@@ -229,23 +229,53 @@ double BetaDistribution::getVariance() const {
     return variance_;
 }
 
+namespace {
+
+// What the moments share. The products and the sum of the shapes over- or underflow long before
+// the moments do (#369), so this holds ratios, and roots that pair a large factor with a small one.
+struct BetaRatios {
+    double mean;        // α / (α + β)
+    double complement;  // β / (α + β)
+    double imbalance;   // (β − α) / (α + β)
+    double larger;      // max(α, β) / (α + β)
+    double half_sum;    // (α + β) / 2
+
+    BetaRatios(double a, double b) noexcept : half_sum(detail::HALF * a + detail::HALF * b) {
+        const double sum = a + b;
+        const bool finite = std::isfinite(sum);
+        const double unit = finite ? detail::ONE : detail::HALF;
+        const double total = finite ? sum : half_sum;
+        mean = unit * a / total;
+        complement = unit * b / total;
+        imbalance = (unit * b - unit * a) / total;
+        larger = std::max(mean, complement);
+    }
+
+    // √(max(α, β) / (α + β + c))
+    [[nodiscard]] double rootShare(double c) const noexcept {
+        return std::sqrt(larger * (half_sum / (half_sum + detail::HALF * c)));
+    }
+};
+
+}  // namespace
+
 double BetaDistribution::getSkewness() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    if (alpha_ <= detail::ZERO_DOUBLE || beta_ <= detail::ZERO_DOUBLE) {
-        return std::numeric_limits<double>::quiet_NaN();
-    }
-    const double ab = alpha_ + beta_;
-    return detail::TWO * (beta_ - alpha_) * std::sqrt(ab + detail::ONE) /
-           ((ab + detail::TWO) * std::sqrt(alpha_ * beta_));
+    // 2(β − α)√(s + 1) / ((s + 2)√(αβ)), s = α + β
+    const BetaRatios r(alpha_, beta_);
+    const double shrink = (r.half_sum + detail::HALF) / (r.half_sum + detail::ONE);
+    return detail::TWO * (r.imbalance / r.larger) * shrink * r.rootShare(detail::ONE) /
+           std::sqrt(std::min(alpha_, beta_));
 }
 
 double BetaDistribution::getKurtosis() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    const double ab = alpha_ + beta_;
-    const double num = 6.0 * ((alpha_ - beta_) * (alpha_ - beta_) * (ab + detail::ONE) -
-                              alpha_ * beta_ * (ab + detail::TWO));
-    const double den = alpha_ * beta_ * (ab + detail::TWO) * (ab + 3.0);
-    return num / den;
+    // 6[(α − β)²(s + 1) − αβ(s + 2)] / [αβ(s + 2)(s + 3)], s = α + β
+    const BetaRatios r(alpha_, beta_);
+    const double shrink = (r.half_sum + detail::HALF) / (r.half_sum + detail::ONE);
+    const double root =
+        (r.imbalance / r.larger) * r.rootShare(3.0) / std::sqrt(std::min(alpha_, beta_));
+    return 6.0 * (root * root * shrink - detail::HALF / (r.half_sum + 1.5));
 }
 
 double BetaDistribution::getMode() const {
@@ -702,11 +732,15 @@ std::string BetaDistribution::toString() const {
 
 double BetaDistribution::getEntropy() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    const double ab = alpha_ + beta_;
     // log B(α, β) − (α − 1)ψ(α) − (β − 1)ψ(β) + (α + β − 2)ψ(α + β), whose terms grow as α·log α
     // and cancel; h(a) = a + lgamma(a) + (1 − a)ψ(a) grows as log a.
-    return detail::unit_gamma_entropy(alpha_) + detail::unit_gamma_entropy(beta_) -
-           detail::unit_gamma_entropy(ab) - detail::digamma(ab);
+    const double shapes = detail::unit_gamma_entropy(alpha_) + detail::unit_gamma_entropy(beta_);
+    const double ab = alpha_ + beta_;
+    if (std::isfinite(ab))
+        return shapes - detail::unit_gamma_entropy(ab) - detail::digamma(ab);
+    // At this size h(2a) = h(a) + ½log 2 and ψ(2a) = ψ(a) + log 2.
+    const double half = detail::HALF * alpha_ + detail::HALF * beta_;
+    return shapes - detail::unit_gamma_entropy(half) - detail::digamma(half) - 1.5 * detail::LN2;
 }
 
 //==============================================================================
@@ -1000,13 +1034,13 @@ void BetaDistribution::updateCacheUnsafe() const noexcept {
     betaMinus1_ = beta_ - detail::ONE;
     logNormConst_ = -detail::lbeta(alpha_, beta_);
 
-    const double ab = alpha_ + beta_;
-    mean_ = alpha_ / ab;
-    variance_ = alpha_ * beta_ / (ab * ab * (ab + detail::ONE));
+    const BetaRatios ratios(alpha_, beta_);
+    mean_ = ratios.mean;
+    variance_ = ratios.mean * ratios.complement * detail::HALF / (ratios.half_sum + detail::HALF);
 
     // Mode
     if (alpha_ > detail::ONE && beta_ > detail::ONE) {
-        mode_ = (alpha_ - detail::ONE) / (ab - detail::TWO);
+        mode_ = BetaRatios(alphaMinus1_, betaMinus1_).mean;
         isUnimodal_ = true;
     } else if (alpha_ <= detail::ONE && beta_ > detail::ONE) {
         mode_ = detail::ZERO_DOUBLE;

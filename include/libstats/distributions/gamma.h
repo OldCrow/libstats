@@ -496,7 +496,7 @@ class GammaDistribution : public DistributionBase {
 
     /**
      * Fits the distribution parameters to the given data using maximum likelihood estimation.
-     * For Gamma distribution, uses method of moments as initial guess, then Newton-Raphson.
+     * Newton-Raphson on log(α) − ψ(α), from the Choi-Wette estimate.
      *
      * @param values Vector of observed positive data
      * @throws std::invalid_argument if values is empty, contains non-positive values, or has
@@ -818,9 +818,6 @@ class GammaDistribution : public DistributionBase {
 
     /** @brief Quantile via detail::gamma_p_inv, solved in log x (#160) */
     [[nodiscard]] double computeQuantile(double p) const noexcept;
-
-    /** @brief Fit parameters using method of moments */
-    void fitMethodOfMoments(const std::vector<double>& values);
 
     /** @brief Fit parameters using maximum likelihood estimation */
     void fitMaximumLikelihood(const std::vector<double>& values);

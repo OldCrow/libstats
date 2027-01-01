@@ -46,11 +46,14 @@ inline double zphi(double z, double pdf) noexcept {
 }
 
 // Standardised moments of ξ = (X − μ)/σ on [α, β]: the mean m = E ξ, the central moments
-// c2, c3, c4, and η = E ξ² − 1 (the entropy term). The quadrature also returns log Z and the
+// c2, c3, c4, and η = E ξ² − 1 (the entropy term). The central moments are in powers of `unit`,
+// Var ξ = c2·unit²: a window of 1e-154 or less has a variance below the smallest double, and
+// σ·unit, not σ, is of the size of b − a (#273). The quadrature also returns log Z and the
 // standardised entropy h = H − log σ, formed from its own integral of the density (quad set);
 // the closed forms leave those two NaN, the caller keeping its erfc-difference Z.
 struct TruncMoments {
     double m, c2, c3, c4, eta;
+    double unit = detail::ONE;
     double log_z = std::numeric_limits<double>::quiet_NaN();
     double h = std::numeric_limits<double>::quiet_NaN();
     bool quad = false;
@@ -151,6 +154,9 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
     // highest density in the window, is −y·(y + 2·lo)/2 with r = lo for a window past 0 and
     // −(y + lo)²/2 for one holding it: no cancellation in either.
     const double width = hi - lo;
+    // The sums hold offsets and weights in this unit, or their products underflow (#273). It is a
+    // power of two, so scaling rounds nothing.
+    const double unit = std::ldexp(detail::ONE, std::ilogb(width));
     const bool tail = lo > detail::ZERO_DOUBLE;
     // First pass about y0 (0 where the mass sits against the lower bound, else the midpoint):
     // m − y0 is then a sum of same-sign terms of the size of the window's scale.
@@ -166,7 +172,7 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
                 for (double sgn : {-detail::ONE, detail::ONE}) {
                     const double y = mid + sgn * half * nw[0];
                     const double e = tail ? y * (y + detail::TWO * lo) : (y + lo) * (y + lo);
-                    const double weight = nw[1] * half * std::exp(-detail::HALF * e);
+                    const double weight = nw[1] * (half / unit) * std::exp(-detail::HALF * e);
                     accumulate(y, weight);
                 }
             }
@@ -175,14 +181,14 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
     };
     sweep([&](double y, double weight) {
         s0 += weight;
-        s1 += weight * (y - y0);
+        s1 += weight * ((y - y0) / unit);
     });
-    const double my = y0 + s1 / s0;
+    const double my = y0 + unit * (s1 / s0);
     const double m = lo + my;
-    const double log_s0 = std::log(s0);
+    const double log_s0 = std::log(s0 * unit);
     double s2 = detail::ZERO_DOUBLE, s3 = detail::ZERO_DOUBLE, s4 = detail::ZERO_DOUBLE;
     sweep([&](double y, double weight) {
-        const double d = y - my;
+        const double d = (y - my) / unit;
         const double d2 = d * d;
         s2 += weight * d2;
         s3 += weight * d2 * d;
@@ -193,7 +199,9 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
     res.c2 = s2 / s0;
     res.c3 = (mirror ? -s3 : s3) / s0;
     res.c4 = s4 / s0;
-    res.eta = res.c2 + m * m - detail::ONE;
+    res.unit = unit;
+    const double variance = res.c2 * unit * unit;
+    res.eta = variance + m * m - detail::ONE;
     // Z and the entropy from the same integral (DH3): s0 is ∫ e^{−(ξ² − r²)/2} over the window,
     // r = lo in a tail and 0 otherwise, so Z = φ(r)·√(2π)·s0. The erfc difference
     // Q(α) − Q(β) loses (|α|·w)⁻¹ of its arguments' rounding on a narrow window — log Z, the
@@ -205,10 +213,10 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
     res.quad = true;
     if (tail) {
         res.log_z = log_s0 - detail::HALF * lo * lo - detail::HALF_LN_2PI;
-        res.h = log_s0 + detail::HALF * res.c2 + detail::HALF * my * (my + detail::TWO * lo);
+        res.h = log_s0 + detail::HALF * variance + detail::HALF * my * (my + detail::TWO * lo);
     } else {
         res.log_z = log_s0 - detail::HALF_LN_2PI;
-        res.h = log_s0 + detail::HALF * (res.c2 + m * m);
+        res.h = log_s0 + detail::HALF * (variance + m * m);
     }
     return res;
 }
@@ -1161,11 +1169,12 @@ void TruncatedNormalDistribution::fit(const std::vector<double>& values) {
         constexpr double kGradTol = 1e-10;  // moment match, in units of the sample sd
         bool converged = false;
         for (int iter = 0; iter < kMaxIter; ++iter) {
-            // Moments of Y = μ + σξ: E Y, and the central moments σ^k·c_k.
+            // Moments of Y = μ + σξ: E Y, and the central moments (σ·unit)^k·c_k.
             const double ey = st.mu + st.sig * st.mo.m;
-            const double sg2 = st.sig * st.sig;
-            const double mu2 = sg2 * st.mo.c2, mu3 = sg2 * st.sig * st.mo.c3,
-                         mu4 = sg2 * sg2 * st.mo.c4;
+            const double scale = st.sig * st.mo.unit;
+            const double scale2 = scale * scale;
+            const double mu2 = scale2 * st.mo.c2, mu3 = scale2 * scale * st.mo.c3,
+                         mu4 = scale2 * scale2 * st.mo.c4;
             const double g1 = -ey;                            // ȳ − E Y, ȳ = 0
             const double g2 = detail::ONE - (ey * ey + mu2);  // ȳ² − E Y², ȳ² = 1
             if (std::fabs(g1) <= kGradTol && std::fabs(g2) <= kGradTol) {
@@ -1661,11 +1670,12 @@ void TruncatedNormalDistribution::updateCacheUnsafe() const noexcept {
     delta_ = mo.m;
     eta_ = mo.eta;
     distMean_ = mean_ + standardDeviation_ * delta_;
-    // σ² over- or underflows where σ·(σ·c2) need not (σ = 1e-170: 0 for a variance of 3e-341).
-    const double sd2 = standardDeviation_ * standardDeviation_;
-    distVariance_ = (std::isfinite(sd2) && sd2 >= std::numeric_limits<double>::min())
-                        ? sd2 * mo.c2
-                        : standardDeviation_ * (standardDeviation_ * mo.c2);
+    // The square over- or underflows where the variance need not (σ = 1e-170: 0 for 3e-341).
+    const double scale = standardDeviation_ * mo.unit;
+    const double scale2 = scale * scale;
+    distVariance_ = (std::isfinite(scale2) && scale2 >= std::numeric_limits<double>::min())
+                        ? scale2 * mo.c2
+                        : scale * (scale * mo.c2);
 
     cache_valid_ = true;
     cacheValidAtomic_.store(true, std::memory_order_release);

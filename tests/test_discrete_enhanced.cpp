@@ -944,6 +944,47 @@ TEST_F(DiscreteEnhancedTest, NumericalStabilityAndEdgeCases) {
     fixtures::EdgeCaseTester<DiscreteDistribution>::testEmptyBatchOperations(dice, "Discrete");
 }
 
+// A value the distribution cannot give is evidence against it; a NaN leaves the answer unknown.
+// Both were dropped before counting, so half the data outside the support gave p = 1.
+TEST_F(DiscreteEnhancedTest, ChiSquaredCountsEveryObservation) {
+    const auto die = DiscreteDistribution::create(1, 6).unwrap();
+    std::vector<double> fair;
+    for (int i = 0; i < 60; ++i)
+        fair.push_back(1 + i % 6);
+    const auto with = [&](double x) {
+        std::vector<double> data = fair;
+        data.push_back(x);
+        return data;
+    };
+    const auto gof = [&](const std::vector<double>& data) {
+        return DiscreteDistribution::chiSquaredGoodnessOfFitTest(data, die, 0.05);
+    };
+    const auto uniformity = [](const std::vector<double>& data) {
+        return DiscreteDistribution::discreteUniformityTest(data, 0.05);
+    };
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    EXPECT_EQ(gof(fair), std::make_tuple(0.0, 1.0, false));
+    EXPECT_EQ(uniformity(fair), std::make_tuple(0.0, 1.0, false));
+    // Eleven 1s, ten of each other face: 5 (1/6)^2 + (5/6)^2 over 61/6.
+    EXPECT_NEAR(std::get<0>(gof(with(1.0))), 5.0 / 61.0, 1e-14);
+    EXPECT_NEAR(std::get<0>(uniformity(with(1.0))), 5.0 / 61.0, 1e-14);
+
+    for (double outside : {0.0, 7.0, 1e10, inf, -inf})
+        EXPECT_EQ(gof(with(outside)), std::make_tuple(inf, 0.0, true)) << outside;
+    for (double noInt : {1e10, inf, -inf})
+        EXPECT_EQ(uniformity(with(noInt)), std::make_tuple(inf, 0.0, true)) << noInt;
+    for (const auto& [chi2, p, reject] : {gof(with(nan)), uniformity(with(nan))}) {
+        EXPECT_TRUE(std::isnan(chi2));
+        EXPECT_TRUE(std::isnan(p));
+        EXPECT_FALSE(reject);
+    }
+    // Values are rounded, as the probability function rounds them.
+    EXPECT_EQ(gof(with(1.25)), gof(with(1.0)));
+    EXPECT_EQ(uniformity(with(1.25)), uniformity(with(1.0)));
+}
+
 }  // namespace stats
 
 #ifdef _MSC_VER

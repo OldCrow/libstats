@@ -201,6 +201,49 @@ TEST_F(BetaEnhancedTest, SmallShapeSamplesFollowTheCDF) {
     }
 }
 
+// Products of the shapes overflow from about 1e103 and underflow below 1e-162, long before the
+// moments do (#369). Reference values: the closed forms in mpmath, 700 digits.
+TEST_F(BetaEnhancedTest, MomentsAtExtremeShapes) {
+    struct Row {
+        double alpha, beta, mean, variance, skewness, kurtosis, entropy;
+    };
+    const Row rows[] = {
+        {1e103, 1e103, 0.5, 1.25e-104, 0.0, -3e-103, -118.20391452682859795},
+        {1e200, 1e200, 0.5, 1.25e-201, 0.0, -3e-200, -229.87929153703981361},
+        {1e308, 1e308, 0.5, 1.25e-309, 0.0, -3e-308, -354.21888655871828057},
+        {1e308, 1.5e308, 0.4, 9.6e-310, 5.1639777949432224852e-155, -2e-308,
+         -354.35086933163551301},
+        {1.7e308, 3.0, 1.0, 0.0, -1.154700538379251529, 2.0, -707.87925838286523001},
+        {1e200, 1e190, 0.9999999999, 9.999999997e-211, -1.9999999997e-95, 5.9999999976e-190,
+         -240.35249623132012401},
+        {1e-200, 1e-200, 0.5, 0.25, 0.0, -2.0, -1e200},
+        {3e-200, 1e-200, 0.75, 0.1875, -1.154700538379251529, -0.66666666666666666667,
+         -8.3333333333333334825e199},
+        {1e-300, 1e100, 0.0, 0.0, 2e150, 6e300, -1e300},
+    };
+    const auto close = [](double got, double want) {
+        // 1e-13 relative, or the spacing of the subnormal numbers.
+        return std::abs(got - want) <=
+               std::max(1e-13 * std::abs(want), 2.0 * std::numeric_limits<double>::denorm_min());
+    };
+    for (const Row& r : rows) {
+        SCOPED_TRACE(::testing::Message() << "Beta(" << r.alpha << ", " << r.beta << ")");
+        const auto d = BetaDistribution::create(r.alpha, r.beta).unwrap();
+        EXPECT_PRED2(close, d.getMean(), r.mean);
+        EXPECT_PRED2(close, d.getVariance(), r.variance);
+        EXPECT_PRED2(close, d.getSkewness(), r.skewness);
+        EXPECT_PRED2(close, d.getKurtosis(), r.kurtosis);
+        EXPECT_PRED2(close, d.getEntropy(), r.entropy);
+        if (r.beta > 1e10) {
+            EXPECT_PRED2(close, d.getMode(), r.mean);
+        }
+    }
+    // (alpha - 1) / (alpha + beta - 2), whose sum rounds to a multiple of 4.4e-16.
+    const double a = 1.0 + 0x1p-40;
+    const double b = 1.0 + 0x1p-52;
+    EXPECT_PRED2(close, BetaDistribution::create(a, b).unwrap().getMode(), 4096.0 / 4097.0);
+}
+
 }  // namespace stats
 
 //==============================================================================

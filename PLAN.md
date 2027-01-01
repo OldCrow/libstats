@@ -123,7 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397 to #406.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #407.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -145,12 +145,19 @@ What follows from the probes' rows is decided in "What the probes decide", below
        `v3/analysis-fixes` (#406): rejection rates and p-values of the hypothesis tests, chi-squared cells over
        the whole support, results that changed with the units of the data, NaN. Tests:
        `test_analysis_reference`, `test_analysis_properties`. K, I and M run it at the joint visit.
-     - `operator==` compares parameters exactly [DECIDED, user, 2027-01-01], on `v3/exact-equality`. It
+     - `operator==` compares parameters exactly [DECIDED, user, 2027-01-01], in #407. It
        compared within an absolute 1e-8 or 1e-15, so `Exponential(1e-9)` equalled `Exponential(5e-9)`.
      - `isApproximatelyEqual` compares the parameters with a relative tolerance [DECIDED, user,
-       2027-01-01], same branch. It compared mean, variance and support within an absolute one: a Cauchy
+       2027-01-01], in #407. It compared mean, variance and support within an absolute one: a Cauchy
        differed from itself and Student-t 1.2 equalled 1.9.
-     - Student-t samples at nu below about 0.03 are infinite too often (2.5% against 0.08% at 0.01) [OPEN].
+     - Student-t samples at small nu follow the CDF, and Gamma's private `fitMethodOfMoments`, unused since
+       v2.0.0, is gone [DECIDED, user, 2027-01-01], on `v3/audit-leftovers`. At nu = 0.01, 2.4% of the
+       samples were infinite; 0.08% is right.
+     - Three more wrong results are fixed on the same branch [DECIDED, user, 2027-01-01]:
+       `DiscreteDistribution::chiSquaredGoodnessOfFitTest` and `discreteUniformityTest` left out values
+       outside the range and NaN (p = 1 with half the data impossible); Beta's moments at extreme shapes
+       (#369); the truncated normal variance on windows below 1e-154 sigma (#273). #138, #243 to #246 and
+       #252 were fixed before and are closed.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.
@@ -708,8 +715,8 @@ their 4.4 check.
   [accepted, user, 2026-12-28; #370 to win it back, patch milestone]:
   Exponential CDF at 1,000 or more, 1.35× on evenly spread inputs but 0.75× on
   its own samples; Student-t CDF at ν = 16–40, up to 1.29×.
-- *Not fixed, found on the way*: Beta's moments at extreme shapes, the
-  variance from about 1e103 (#369, patch milestone).
+- *Found on the way*: Beta's moments at extreme shapes, the variance from
+  about 1e103 (#369), fixed on `v3/audit-leftovers`.
 
 ### Step 4.4 plan [DECIDED, user, 2026-12-28]
 
@@ -1870,14 +1877,13 @@ counts).
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (49 open, 3 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (36 open, 16 closed): itemized in "State
   of the v3.0.0 issues" above.
-- **#8 Accuracy, contracts & kernel hygiene patch** (24 open, 10 closed),
+- **#8 Accuracy, contracts & kernel hygiene patch** (22 open, 14 closed),
   a v3.0.x:
-  - Accuracy: #215, #243, #244, #245, #246, #249, #250, #263, #273, #277,
-    #318, #334. #245 may already be fixed (`cd9a2ab`);
-    check before working it. #244's "exact path" premise looks wrong.
-    (#316 closed 2026-11-24.)
+  - Accuracy: #215, #249, #250, #263, #277, #318, #334; #273 and #369 are
+    fixed on `v3/audit-leftovers`. (#316 closed 2026-11-24, #243 to #246
+    2027-01-01.)
   - Oracle and test tooling: #259, #260, #261.
   - Concurrency: #182, #217.
   - Contracts, API and docs: #253, #269. (#268 closed 2026-11-24.)
