@@ -207,16 +207,16 @@ double LogNormalDistribution::getVariance() const {
 double LogNormalDistribution::getSkewness() const {
     double sigma;
     withCacheSnapshot([&] { sigma = sigma_; });
-    const double esigma2 = std::exp(sigma * sigma);
-    return (esigma2 + detail::TWO) * std::sqrt(esigma2 - detail::ONE);
+    const double u = std::expm1(sigma * sigma);
+    return (u + detail::THREE) * std::sqrt(u);
 }
 
 double LogNormalDistribution::getKurtosis() const {
     double sigma;
     withCacheSnapshot([&] { sigma = sigma_; });
-    const double s2 = sigma * sigma;
-    return std::exp(detail::FOUR * s2) + detail::TWO * std::exp(detail::THREE * s2) +
-           detail::THREE * std::exp(detail::TWO * s2) - detail::SIX;
+    // w⁴ + 2w³ + 3w² − 6 at w = e^σ², over u = w − 1
+    const double u = std::expm1(sigma * sigma);
+    return u * (16.0 + u * (15.0 + u * (detail::SIX + u)));
 }
 
 //==============================================================================

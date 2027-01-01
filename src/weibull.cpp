@@ -11,6 +11,7 @@
 #include "text_format.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -23,6 +24,51 @@
 namespace stats {
 
 namespace {
+
+// Central moments over powers of the mean, as series in e = 1/k: variance/mean² = e²·P2(e), third
+// e³·P3(e), fourth e⁴·P4(e). Formed from Γ(1 + n/k), all near 1, they cancel to those orders: the
+// kurtosis was 20% off at k = 1e4 and the variance negative at k = 1e13. Thirty terms reach 1e-17
+// relative from k = 16. Coefficients: scripts/gen_weibull_moment_series.py.
+constexpr double kMomentSeriesShape = 16.0;
+constexpr std::array<double, 30> kMoment2 = {
+    1.6449340668482264, -2.4041138063191885, 5.141035360127907, -10.176175231454812,
+    20.375465474724987, -40.743987816707964, 81.48792393561038, -162.9749962158658,
+    325.94955505023,    -651.8988001260199,  1303.797396075081, -2607.5946557735665,
+    5215.189220671365,  -10430.378380759998, 20860.75672113352, -41721.51341534338,
+    83443.02681273794,  -166886.0536135101,  333772.107219043,  -667544.214432768,
+    1335088.4288619906, -2670176.857721618,  5340353.71544166,  -10680707.43088227,
+    21361414.86176384,  -42722829.72352721,  85445659.4470541,  -170891318.894108,
+    341782637.7882159,  -683565275.5764316,
+};
+constexpr std::array<double, 30> kMoment3 = {
+    -2.4041138063191885, 17.85833335623378,  -66.69931095965242,  232.3896571292965,
+    -758.0400849266214,  2397.31434736477,   -7437.301074340566,  22802.36457149247,
+    -69387.18212164848,  210120.620475257,   -634278.3146137745,  1910665.3202771668,
+    -5747652.916696094,  17274266.96746622,  -51885408.79581522,  155781429.36251712,
+    -467594674.82019025, 1403284769.0996883, -4210855753.338122,  12634570087.233753,
+    -37907715818.851974, 113731158424.92528, -341209496992.61646, 1023660534085.1833,
+    -3071045687977.6978, 9213265234638.607,  -27640052044218.676, 82920668811599.48,
+    -248763031790191.97, 746291146077622.9,
+};
+constexpr std::array<double, 30> kMoment4 = {
+    14.611363655100366,      -120.95548885758441,    764.208674359849,
+    -3980.853143955183,      18973.252883647772,     -85499.57900926215,
+    371795.8864453327,       -1578486.464255545,     6591689.094513316,
+    -27207633.310941048,     111368446.13826104,     -453118060.1511877,
+    1835466103.85382,        -7410968020.717287,     29851426844.34226,
+    -120028859424.4942,      481985869172.21704,     -1933556721488.5476,
+    7751070520674.08,        -31054820786848.203,    124370914858858.8,
+    -497938585766392.94,     1993119184449373.5,     -7976571386727469.0,
+    3.1918569743252016e+16,  -1.277111320611315e+17, 5.1095508850707936e+17,
+    -2.0441520368123267e+18, 8.177603199594008e+18,  -3.2713397963395445e+19,
+};
+
+[[nodiscard]] double momentSeries(const std::array<double, 30>& c, double e) noexcept {
+    double sum = detail::ZERO_DOUBLE;
+    for (std::size_t i = c.size(); i-- > 0;)
+        sum = sum * e + c[i];
+    return sum;
+}
 // PARALLEL runs the batch kernel over slices of this many elements (#191).
 constexpr std::size_t kBatchSlice = 1024;
 }  // namespace
@@ -231,6 +277,10 @@ double WeibullDistribution::getVariance() const {
 double WeibullDistribution::getSkewness() const {
     double k;
     withCacheSnapshot([&] { k = shape_; });
+    if (k >= kMomentSeriesShape) {
+        const double p2 = momentSeries(kMoment2, detail::ONE / k);
+        return momentSeries(kMoment3, detail::ONE / k) / (p2 * std::sqrt(p2));
+    }
     const double l1 = detail::lgamma(detail::ONE + detail::ONE / k);
     const double l2 = detail::lgamma(detail::ONE + detail::TWO / k);
     const double l3 = detail::lgamma(detail::ONE + detail::THREE / k);
@@ -253,6 +303,10 @@ double WeibullDistribution::getSkewness() const {
 double WeibullDistribution::getKurtosis() const {
     double k;
     withCacheSnapshot([&] { k = shape_; });
+    if (k >= kMomentSeriesShape) {
+        const double p2 = momentSeries(kMoment2, detail::ONE / k);
+        return momentSeries(kMoment4, detail::ONE / k) / (p2 * p2) - detail::THREE;
+    }
     const double l1 = detail::lgamma(detail::ONE + detail::ONE / k);
     const double l2 = detail::lgamma(detail::ONE + detail::TWO / k);
     const double l3 = detail::lgamma(detail::ONE + detail::THREE / k);
@@ -921,7 +975,10 @@ void WeibullDistribution::updateCacheUnsafe() const noexcept {
     const double l2 = detail::lgamma(detail::ONE + detail::TWO / shape_);
     const double g2 = std::exp(l2);
     if (std::isfinite(g2)) {
-        const double v = g2 - g1 * g1;
+        const double e = detail::ONE / shape_;
+        const double v = shape_ >= kMomentSeriesShape
+                             ? (g1 * e) * (g1 * e) * momentSeries(kMoment2, e)
+                             : g2 - g1 * g1;
         const double scale_sq = scale_ * scale_;
         variance_ = (std::isfinite(scale_sq) && scale_sq >= std::numeric_limits<double>::min())
                         ? scale_sq * v

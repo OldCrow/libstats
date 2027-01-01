@@ -152,6 +152,30 @@ an overflowed `c * x`, with `c` a compile-time constant, to mean `x = ±inf`
 comparison is strict because `fl(DBL_MAX / c)` may round up. Evidence and
 scope: `docs/bench-evidence/2026-10-13-gcc-overflow-guard/README.md`.
 
+### Cancellation rule
+
+**Never subtract two nearly equal computed values where the difference is the
+result.** corvus gives each function to the last digits, but the difference of
+two of them keeps only the digits that do not cancel; corvus's `USER-GUIDE.md`
+says the same of `log1p(t) - t`. Use the function of the other side, or a form
+in which the large terms cancel on paper:
+
+| Not | But |
+|---|---|
+| `1 - F(x)`, `log(1 - F(x))` | `getSurvival(x)`; `erfc`, `gamma_q`, `beta_q` |
+| `exp(t) - 1`, `log(1 + t)`, `log1p(t) - t` | `expm1`, `log1p`, `corvus::log1pmx` |
+| `1 - I1(k)/I0(k)` | `detail::bessel_i1_i0_complement` |
+| `log(x) - digamma(x)`, `trigamma(x) - 1/x` | `detail::log_minus_digamma`, `trigamma_minus_inverse` |
+| `digamma(b + a) - digamma(b)` | `detail::digamma_step` |
+| `a + lgamma(a) + (1 - a) * digamma(a)` | `detail::unit_gamma_entropy` |
+| `log(mean(x)) - mean(log(x))` | the mean of `-detail::log_ratio_deficit(x, mean)` |
+| raw moments, `E[X^2] - E[X]^2` | sums of `(x - mean)^2`; a series where the parameter is large |
+
+A solver has the same hazard in its equation, and an absolute tolerance on an
+equation whose terms shrink with the parameter stops early: stop on the relative
+step. A new moment, entropy or estimator gets rows in
+`scripts/gen_cancellation_vectors.py` at ordinary and at extreme parameters.
+
 ## Testing
 
 ```bash

@@ -219,6 +219,27 @@ namespace detail {
  */
 [[nodiscard]] double trigamma(double x) noexcept;
 
+// Differences of nearly equal values. corvus gives each special function to full precision, but the
+// difference of two of them has only the digits that do not cancel. Use these forms, or the corvus
+// function of the other side (erfc, gamma_q, beta_q, expm1, log1pmx), not the subtraction.
+
+/// log(x) − ψ(x) for x > 0, ~1/(2x) at large x.
+[[nodiscard]] double log_minus_digamma(double x) noexcept;
+
+/// ψ'(x) − 1/x for x > 0, the negated derivative of log_minus_digamma; ~1/(2x²) at large x.
+[[nodiscard]] double trigamma_minus_inverse(double x) noexcept;
+
+/// ψ(b + a) − ψ(b) for a, b > 0, ~a/b at large b.
+[[nodiscard]] double digamma_step(double b, double a) noexcept;
+
+/// Entropy of the Gamma distribution with shape a and rate 1: a + lgamma(a) + (1 − a)·ψ(a).
+/// The Beta, F and inverse gamma entropies are sums of it and ψ.
+[[nodiscard]] double unit_gamma_entropy(double a) noexcept;
+
+/// log(x/m) − (x − m)/m for x, m > 0, ~−½((x − m)/m)² near m. Its mean over data with mean m is
+/// mean(log x) − log(m).
+[[nodiscard]] double log_ratio_deficit(double x, double m) noexcept;
+
 /**
  * @brief Inverse of the regularized incomplete beta function I_x(a,b)
  * @param p Probability value in [0,1]

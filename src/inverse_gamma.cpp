@@ -372,7 +372,8 @@ double InverseGammaDistribution::getEntropy() const {
         b = beta_;
     });
     // H = alpha + ln(beta) + lnGamma(alpha) - (1+alpha) psi(alpha)
-    return a + std::log(b) + detail::lgamma(a) - (detail::ONE + a) * detail::digamma(a);
+    // a + log(b) + lgamma(a) − (1 + a)·ψ(a)
+    return detail::unit_gamma_entropy(a) - detail::TWO * detail::digamma(a) + std::log(b);
 }
 
 //==============================================================================

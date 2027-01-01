@@ -59,7 +59,7 @@ namespace stats {
  *         fastDecay.fit(waitTimes);
  *
  *         // Compute survival probability P(X > t)
- *         double survivalProb = 1.0 - fastDecay.getCumulativeProbability(2.0);
+ *         double survivalProb = fastDecay.getSurvival(2.0);
  *     }
  * }
  * @endcode

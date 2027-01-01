@@ -52,7 +52,7 @@ namespace stats {
  *     auto& t_dist = result.unwrap();
  *
  *     double t_stat = 2.8;
- *     double p_value = 2.0 * (1.0 - t_dist.getCumulativeProbability(std::abs(t_stat)));
+ *     double p_value = 2.0 * t_dist.getSurvival(std::abs(t_stat));
  *     // p_value < 0.05: reject H0
  *
  *     // Critical value for two-tailed α=0.05

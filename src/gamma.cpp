@@ -366,27 +366,6 @@ constexpr double kRateProductShape = detail::STIRLING_PREFACTOR_SHAPE;
     return gammaQAtRateProduct(alpha, beta, x, y);
 }
 
-// Entropy at shapes from kEntropyStirlingShape: the direct form α + lgamma(α) + (1 − α)ψ(α)
-// cancels at α·log α (DH2 M2: 7.5e-7 relative at 1e10, −64 for 19.84 at 1e16). From the
-// Stirling series of lgamma and ψ with Bernoulli numbers B_2k,
-//   h = ½·log(2πeα) − 1/(2α) + Σ_k B_2k / ((2k−1) α^(2k−1)) − Σ_k B_2k / (2k α^(2k)),
-// whose first terms are −1/(3α) − 1/(12α²) − 1/(90α³) + 1/(120α⁴) + 1/(210α⁵) − 1/(252α⁶)
-// − 1/(210α⁷) + 1/(240α⁸). The next term, 5/(594α⁹), is 8e-21 at α = 100; the direct form's
-// error there is ~α·log α·ε = 1e-13.
-constexpr double kEntropyStirlingShape = 100.0;
-
-[[nodiscard]] inline double gammaEntropyStirling(double alpha) noexcept {
-    const double t = detail::ONE / alpha;
-    const double tail =
-        t * (-1.0 / 3.0 +
-             t * (-1.0 / 12.0 +
-                  t * (-1.0 / 90.0 +
-                       t * (1.0 / 120.0 +
-                            t * (1.0 / 210.0 +
-                                 t * (-1.0 / 252.0 + t * (-1.0 / 210.0 + t * (1.0 / 240.0))))))));
-    return detail::HALF * (detail::LN_2PI + detail::ONE + std::log(alpha)) + tail;
-}
-
 // log of the Gamma(α, rate β) density at a finite x > 0. From α = 8 it is log P(α, βx) − log x,
 // with P = (βx)^α·e^{−βx}/Γ(α) in Stirling form: the direct α·log β − lgamma(α) + (α − 1)·log x −
 // βx cancels terms of size α·log α, 2e-11 relative at α = 1e4. density_constant is
@@ -858,17 +837,12 @@ double GammaDistribution::getDegreesOfFreedom() const {
 }
 
 double GammaDistribution::getEntropy() const {
-    double a, lb, lga;
+    double a, lb;
     withCacheSnapshot([&] {
         a = alpha_;
         lb = logBeta_;
-        lga = logGammaAlpha_;
     });
-    // H(X) = α - log(β) + log(Γ(α)) + (1-α)ψ(α); the Stirling form from α = 100 (DH2 M2).
-    // detail::digamma carries its series to B₁₄ from x ≥ 10, 4.4e-17 truncation (DH3).
-    if (a >= kEntropyStirlingShape)
-        return gammaEntropyStirling(a) - lb;
-    return a - lb + lga + (detail::ONE - a) * detail::digamma(a);
+    return detail::unit_gamma_entropy(a) - lb;
 }
 
 bool GammaDistribution::canUseNormalApproximation() const noexcept {
@@ -1313,21 +1287,16 @@ void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) 
         return;
     }
 
-    size_t n = values.size();
-    double sum_x = std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE);
-    double sum_log_x = detail::ZERO_DOUBLE;
-    for (double x : values) {
-        sum_log_x += std::log(x);
-    }
+    const double n = static_cast<double>(values.size());
+    const double mean_x = std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE) / n;
 
-    double mean_x = sum_x / static_cast<double>(n);
-    double mean_log_x = sum_log_x / static_cast<double>(n);
-
-    // Initial guess using method of moments
-    double s = std::log(mean_x) - mean_log_x;
-    // s = log(mean) − mean(log) ≥ 0 (Jensen), and 0 for one point or all-equal data, where the
-    // Choi-Wette estimate is 0/0 (DH D13). Rounding can leave s just above 0 there, and the fit
-    // then returned α near 1e14 (#220).
+    // s = log(mean) − mean(log) ≥ 0 (Jensen), ~1/(2α): summed per value, since the difference of
+    // the two means keeps no digits once α nears 1e16. It is 0 for one point or all-equal data,
+    // where the Choi-Wette estimate is 0/0 (DH D13, #220).
+    double s = detail::ZERO_DOUBLE;
+    for (double x : values)
+        s -= detail::log_ratio_deficit(x, mean_x);
+    s /= n;
     if (detail::allEqual(values) || !(s > detail::ZERO_DOUBLE) || !std::isfinite(s))
         throw std::invalid_argument(
             "Gamma MLE needs at least two distinct observations (data has zero variance)");
@@ -1335,23 +1304,15 @@ void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) 
         (detail::THREE - s + std::sqrt((s - detail::THREE) * (s - detail::THREE) + 24.0 * s)) /
         (12.0 * s);
 
-    // Newton-Raphson iteration for α
-    const double tolerance = detail::NEWTON_RAPHSON_TOLERANCE;
-    const int max_iterations = detail::MAX_NEWTON_ITERATIONS;
-
-    for (int i = 0; i < max_iterations; ++i) {
-        double digamma_alpha = detail::digamma(alpha_est);
-        double trigamma_alpha = detail::trigamma(alpha_est);
-
-        double f = std::log(alpha_est) - digamma_alpha - s;
-        double df = detail::ONE / alpha_est - trigamma_alpha;
-
-        if (std::abs(f) < tolerance) {
+    // Newton-Raphson on log(α) − ψ(α) = s. Both sides shrink as 1/α, so the steps, not the
+    // residual, decide when it has converged.
+    for (std::size_t i = 0; i < detail::MAX_NEWTON_ITERATIONS; ++i) {
+        const double step =
+            (detail::log_minus_digamma(alpha_est) - s) / detail::trigamma_minus_inverse(alpha_est);
+        const double next = alpha_est + step;
+        alpha_est = next > detail::ZERO_DOUBLE ? next : detail::HALF * alpha_est;
+        if (std::abs(step) <= 1e-14 * alpha_est)
             break;
-        }
-
-        alpha_est = alpha_est - f / df;
-        alpha_est = std::max(alpha_est, detail::NEWTON_RAPHSON_TOLERANCE);  // Ensure positive
     }
 
     double beta_est = alpha_est / mean_x;

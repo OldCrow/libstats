@@ -123,8 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397, #398, #399, #400, #401, #402, #403. PR 5,
-     on `v3/test-audit-rest`, strengthens the cases that could not fail on what they name.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #404.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -134,6 +133,10 @@ What follows from the probes' rows is decided in "What the probes decide", below
        on `v3/count-entropy`. The geometric's `log(1 - p)` at small p is fixed with it.
      - The Poisson entropy above lambda = 20 was up to 1e-4 off: fixed in the same PR (#403) [DECIDED,
        user, 2027-01-01].
+     - Subtractions of nearly equal values, in the moments, entropies, fits and Anderson-Darling, are
+       fixed before the runbook [DECIDED, user, 2027-01-01], on `v3/cancellation`. It covers what was left
+       of #245 and #246. The rule is in `AGENTS.md`, the test is `test_cancellation_accuracy`. K, I and M
+       run it at the joint visit. The Weibull fit still throws from shape 1e6, its documented limit.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
