@@ -134,7 +134,7 @@ checklist in `include/libstats/core/distribution_meta.h` (authoritative):
    - Full statistical interface: PDF/LogPDF/CDF/quantile/sampling/MLE/`parallelBatchFit`.
    - Parameter validation and factory methods (`Result<T>`/`VoidResult` API).
    - SIMD-optimized batch operations via the `VectorOps` pipeline in `*BatchUnsafeImpl`.
-   - Tests: `*_basic.cpp` standalone + `*_enhanced.cpp` GTest asserting the birth
+   - Tests: a case in `test_distribution_api.cpp` + `*_enhanced.cpp` GTest asserting the birth
      contracts (#103 ±inf limits, #104 quantiles, batch NaN propagation). Enhanced
      binaries carry NO timing label and no speedup assertions (#135) so the
      contract gates run in CI's correctness pass.

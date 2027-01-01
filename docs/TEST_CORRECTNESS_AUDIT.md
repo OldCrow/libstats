@@ -1,6 +1,7 @@
 # Test correctness audit (PLAN.md, step 6)
 
-In progress, 2026-12-31: inventory, proposal, PR 1 (#397), PR 2 (#398), the library fixes (#399), all merged, and PR 3. "Seen" means the defect was
+In progress, 2026-12-31: inventory, proposal, PR 1 (#397), PR 2 (#398), the library fixes (#399), PR 3 (#400), all merged,
+and PR 4. "Seen" means the defect was
 planted and the suite was run; "read" means the source was read and the claim is not yet planted.
 
 ## Baseline at `3a4f74bd` (Zen 4, Release)
@@ -242,6 +243,80 @@ Correctness suites with PR 3 (Zen 4, Release), no compiler warning: clang-cl 154
 GCC 15.2 150 of 150, Clang 23.1.7 150 of 150. `test_vector_ops`, `test_numerical_safety` and
 `test_platform_optimizations` also pass in builds capped at SSE2 and at AVX. NEON: not run yet.
 
+## PR 4: the basic programs
+
+Finding 6. The 27 `test_*_basic.cpp` printed most of what they computed. One new test, `test_distribution_api.cpp`, holds all
+27 distributions to the same checks, and the basic programs are gone.
+
+Each defect below was planted in all 27 distributions at once; the numbers are how many distributions have a test that fails.
+"Rest before" is the 27 enhanced programs and ten shared ones, without the new test.
+
+| Defect | Basic | Rest before | Now |
+|---|---:|---:|---:|
+| A setter does nothing | 2 | 26 | **27** |
+| A `trySet` does nothing | 13 | 20 | **27** |
+| `==` always true; `!=` always false | 2 | 0 | **27** |
+| `sample(rng)` draws from a wrong law | 0 | 2 | **27** |
+| `sample(rng, n)` draws from a wrong law | 3 | 19 | **27** |
+| Mode off by 1e-9 | 2 | 16 | **27** |
+| Median off by 1e-9 | 3 | 11 | **27** |
+| Entropy off by 1e-9 | 3 | 12 | **26** (a) |
+| Validation accepts NaN and infinity | 15 | 20 | **25** (b) |
+| Parameter count; name; discrete flag | 0 | 6 | **27** |
+| Cache kept after a setter | 0 | 12 | **21** (c) |
+| Cache kept after a `trySet` | not run | not run | **24** (c) |
+| PDF, log PDF, CDF off by 1e-9 | 26 to 27 | 27 | **27** |
+| Quantile off by 1e-9 | 7 | 27 | **27** |
+| Mean, variance off by 1e-9 | 14, 15 | 26 | **26** (d) |
+| Skewness off by 1e-9 | 4 | 20 | **26** (d) |
+| Excess kurtosis off by 1e-9 | 3 | 17 | **26** (d) |
+| One element of a batch off by 1e-7 | 26 to 27 | 27 | **27** |
+| `fit` does nothing | 2 | 27 | **27** |
+| `reset` does nothing | 6 | 27 | **27** |
+| `>>` does nothing | 10 | 27 | **27** |
+
+"Rest before" counts a shared case only when it is named after the distribution, so it can be low; `>>` was read from the
+failure messages of `test_text_format`. (a) The negative binomial: the finding below. (b) Discrete takes integers; the
+truncated normal refuses NaN a second time. (c) The others keep no cached value of their own that a result uses. (d) The
+Cauchy distribution has no moments. No defect was caught by the basic programs alone.
+
+Changed:
+- `test_distribution_api.cpp` (new): name, parameter count, kind; `==` and `!=`; every setter in both forms, with a filled
+  cache, against a new object, scalar and batch; refused values leave the object as it was; mode, median, entropy and four
+  moments against mpmath; both samplers against the CDF (20,000 draws, fixed seed).
+- It also runs against the shared library, for all 27 distributions; the basic programs did for two.
+
+Removed, with what covers them now:
+
+| Removed | Covered by |
+|---|---|
+| 27 `test_*_basic.cpp`: setters, `==`, sampling, refused parameters, mode, median, entropy | `test_distribution_api.cpp` |
+| the same: values, moments, batch against scalar, fit | `test_*_enhanced.cpp`, `test_distribution_identities.cpp`, `test_distribution_api.cpp` |
+| the same: copy, move, `reset()` | `test_copy_move_cache.cpp` |
+| the same: stream output and input | `test_text_format.cpp` |
+| `test_gaussian_basic_dynamic`, `test_exponential_basic_dynamic` | `test_distribution_api_dynamic` |
+| `include/basic_test_runner.h`, `BasicTestFormatter` in `fixtures.h` | unused |
+
+- **Library finding (Medium; the user decided on 2027-01-01 to fix it in its own PR):** `getEntropy()` uses the normal approximation ½ log(2πe σ²) for the
+  negative binomial at every r (`src/negative_binomial.cpp:712`) and for the binomial above n = 1000
+  (`src/binomial.cpp:538`). It can be far off, and negative, which the entropy of a discrete distribution never is. The
+  header says "for large r". The case for the negative binomial's entropy is left out of the new test until it is fixed.
+
+  | Distribution | `getEntropy()` | By summation |
+  |---|---:|---:|
+  | Negative binomial (0.5, 0.05) | 4.042 | 3.189 |
+  | Negative binomial (1, 0.5) | 1.766 | 1.386, as Geometric(0.5) gives |
+  | Negative binomial (5, 0.3) | 3.249 | 3.175 |
+  | Negative binomial (5, 0.99) | −0.069 | 0.202 |
+  | Negative binomial (100, 0.3) | 4.747 | 4.744 |
+  | Binomial (1000, 1e-5) | 0.056 | 0.056 |
+  | Binomial (1001, 1e-5) | **−0.883** | 0.056 |
+  | Binomial (100000, 1e-5) | 1.419 | 1.305 |
+
+Correctness suites with PR 4 (Zen 4, Release), no compiler warning: clang-cl 127 of 127, cl.exe 126 of 126,
+GCC 15.2 123 of 123, Clang 23.1.7 123 of 123: 27 fewer each, for 29 programs removed and 2 added. The new test also
+passes in builds capped at SSE2 and at AVX. AppleClang and NEON: not run yet.
+
 ## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
 
 Library defects are most likely to turn up in 1 and 2, so they come first.
@@ -251,7 +326,7 @@ Library defects are most likely to turn up in 1 and 2, so they come first.
    moments, erf, `reset()` for all 27 classes.
 3. **Tests that cannot fail.** Findings 2 and 7: fix or remove.
 4. **Basic into enhanced.** Finding 6: move each check that is not already in `*_enhanced`, then remove the
-   27 basic programs. Gaussian and exponential keep a run against the shared library.
+   27 basic programs. A run against the shared library stays. Done with one shared test; see "PR 4".
 5. **The rest.** Plant a defect for every case not yet seen to fail; fix or remove what survives; final
    report, `docs/test_architecture.md`, `PLAN.md`; clang-cl, cl.exe, GCC and Clang.
 

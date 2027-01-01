@@ -306,7 +306,7 @@ make run_all_tests
 ./build/tools/simd_verification
 
 # Run a specific test
-ctest -R test_gaussian_basic
+ctest -R test_gaussian_enhanced
 ```
 
 Tests are labelled: **no label** = correctness (parallel-safe); **timing** = speedup assertions (run serially); **benchmark** = performance tools (not in standard suite). The `*_enhanced` GTest tests use the system GTest when present and otherwise fetch googletest automatically (FetchContent), so they always build.

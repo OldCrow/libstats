@@ -125,18 +125,24 @@ What follows from the probes' rows is decided in "What the probes decide", below
      **Under way** [2026-12-31], report `docs/TEST_CORRECTNESS_AUDIT.md`: inventory done; 7 of 14 planted
      defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
      #345), PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) and the library fixes
-     and PR 3 (tests that cannot fail) are merged (#397, #398, #399, #400).
-     Order from here: the NaN library PR (below), PR 4 (the 27 basic programs into the enhanced
-     ones), PR 5 (the rest and the final report).
+     and PR 3 (tests that cannot fail) are merged (#397, #398, #399, #400), and so is the NaN library
+     PR (#401). PR 4 is written on `v3/test-audit-basic`: one test of the shared interface,
+     `test_distribution_api.cpp`, replaces the 27 basic programs [removal approved, user, 2027-01-01].
+     Then PR 5 (the rest and the final report).
+     - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
+       visit ("One visit before the freeze"), which runs the suite; no separate rerun [DERIVED].
+     - Next, its own library PR [DECIDED, user, 2027-01-01]: `getEntropy()` of the negative binomial,
+       and of the binomial above n = 1000, is the normal approximation: 0.94 nats off at the worst value
+       tried, and negative for small variance. Found by PR 4; values in the report.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
-       of z. K, I and M must rerun the suite with them.
+       of z.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.
-     - Now: the rest of the NaN-hiding helpers return NaN for NaN, in one library PR before
-       v3.0.0 [DECIDED, user, 2026-12-31]. On `v3/nan-helpers`. The KS and AD tests are
+     - The rest of the NaN-hiding helpers return NaN for NaN [DECIDED, user, 2026-12-31]; merged
+       in #401. The KS and AD tests are
        in it: with NaN data the KS test gave statistic 0 and p = 1. The helpers:
        `isLogZero`, the `safety.h` scalar and `vector_` forms of `safe_log`, `safe_exp`, `safe_sqrt`,
        `clamp_probability` and `clamp_log_probability`, and `log_sum_exp`, `clamp_safe` and
@@ -324,7 +330,8 @@ of the test audit. Z's sitting comes first, so a fault found on K after the free
 The runbook is to be written once 4.6 is in dev. It holds:
 - *K, I and M*: `scripts/sweep_ab.sh --old 02acb4ab --new HEAD` at the machine's own tier, which
   runs the suite too. M has not compared bits since #377 and the one-load loops. Whatever 4.6
-  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check.
+  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check. Expect one
+  difference from the test audit: the Cauchy CDF and survival past the overflow of z (#399).
 - *I*: its 4.4 check again, with the seven rows ("Item 4" of the deferred fixes), and a short run at
   256 to 1,024 elements: `kAlignedHeadMin` was set on Z.
 - *K and C*: read the configure output for the layout warning. C should show it, K should not.

@@ -47,6 +47,9 @@ and LogNormal CDFs; 200- to 320-bit precision for the SIMD trig/exp/log kernels)
   and others).
 - `test_vector_ops`: the dispatched `VectorOps` calls against scalar references, at every tail
   length; a new operation gets a check there.
+- `test_distribution_api`: the interface every distribution shares (setters, refused values, `==`,
+  moments, mode, median, entropy, sampling), one case each; also run against the shared library.
+  A new distribution gets a case there.
 - `test_distribution_identities` and `test_io_fit_fuzz`: oracle-free
   identities and round trips over all 27 distributions, and stream/fit
   fuzzing.

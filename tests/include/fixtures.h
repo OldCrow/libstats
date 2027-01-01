@@ -96,89 +96,6 @@ namespace tests {
 namespace fixtures {
 
 //==============================================================================
-// Basic Test Utilities (formerly BasicTestUtilities)
-//==============================================================================
-
-/**
- * @brief Standardized basic test framework for distribution implementations
- */
-class BasicTestFormatter {
-   public:
-    static void printTestHeader(const std::string& distributionName) {
-        std::cout << "Testing " << distributionName << "Distribution Implementation" << std::endl;
-        std::cout << std::string(40 + distributionName.length(), '=') << std::endl << std::endl;
-    }
-
-    static void printTestStart(int testNumber, const std::string& testName) {
-        std::cout << "Test " << testNumber << ": " << testName << std::endl;
-    }
-
-    static void printTestSuccess(const std::string& message = "") {
-        std::cout << "✅ " << (message.empty() ? "Test passed successfully" : message) << std::endl;
-    }
-
-    static void printTestError(const std::string& message) {
-        std::cout << "❌ " << message << std::endl;
-    }
-
-    static void printProperty(const std::string& name, double value, int precision = 6) {
-        std::cout << name << ": " << std::fixed << std::setprecision(precision) << value
-                  << std::endl;
-    }
-
-    static void printPropertyInt(const std::string& name, int value) {
-        std::cout << name << ": " << value << std::endl;
-    }
-
-    static void printSamples(const std::vector<double>& samples,
-                             const std::string& prefix = "Samples", int precision = 3) {
-        std::cout << prefix << ": ";
-        for (double sample : samples) {
-            std::cout << std::fixed << std::setprecision(precision) << sample << " ";
-        }
-        std::cout << std::endl;
-    }
-
-    static void printIntegerSamples(const std::vector<int>& samples,
-                                    const std::string& prefix = "Integer samples") {
-        std::cout << prefix << ": ";
-        for (int sample : samples) {
-            std::cout << sample << " ";
-        }
-        std::cout << std::endl;
-    }
-
-    static void printBatchResults(const std::vector<double>& results, const std::string& prefix,
-                                  int precision = 4) {
-        std::cout << prefix << ": ";
-        for (double result : results) {
-            std::cout << std::fixed << std::setprecision(precision) << result << " ";
-        }
-        std::cout << std::endl;
-    }
-
-    static void printLargeBatchValidation(double firstValue, double lastValue,
-                                          const std::string& testType) {
-        std::cout << "Large batch " << testType << " (first): " << std::fixed
-                  << std::setprecision(6) << firstValue << std::endl;
-        std::cout << "All values equal: " << (firstValue == lastValue ? "YES" : "NO") << std::endl;
-    }
-
-    static void printCompletionMessage(const std::string& distributionName) {
-        std::cout << "\n🎉 All " << distributionName << "Distribution tests completed successfully!"
-                  << std::endl;
-    }
-
-    static void printSummaryHeader() { std::cout << "\n=== SUMMARY ===" << std::endl; }
-
-    static void printSummaryItem(const std::string& item) {
-        std::cout << "✓ " << item << std::endl;
-    }
-
-    static void printNewline() { std::cout << std::endl; }
-};
-
-//==============================================================================
 // Standard Test Data Generators
 //==============================================================================
 
@@ -496,7 +413,6 @@ class EdgeCaseTester {
 // Backward compatibility aliases for easier migration
 namespace legacy {
 // Import old namespace for backward compatibility
-using BasicTestFormatter = fixtures::BasicTestFormatter;
 using TestDataGenerators = fixtures::TestDataGenerators;
 using BenchmarkFormatter = fixtures::BenchmarkFormatter;
 using StatisticalTestUtils = fixtures::StatisticalTestUtils;
@@ -504,7 +420,6 @@ template <typename Distribution>
 using EdgeCaseTester = fixtures::EdgeCaseTester<Distribution>;
 
 // Legacy class names
-using StandardizedBasicTest = BasicTestFormatter;
 using StandardizedBenchmark = BenchmarkFormatter;
 }  // namespace legacy
 
