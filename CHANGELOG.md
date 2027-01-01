@@ -187,6 +187,13 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- `LogSpaceOps::logSumExp` returns NaN when either value is NaN, as
+  `logSumExpArray` does; it dropped the NaN. `logMatrixVectorMultiply` and its
+  transposed form follow, also for a product of log-zero and `+inf`.
+  `logSumExp(+inf, +inf)` is `+inf`; it was NaN.
+- `LogSpaceOps::safeLog` and `precomputeLogMatrix` return NaN for a NaN
+  probability; they returned log-zero. Zero and negative values still give
+  log-zero.
 - `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
   the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
   and had lost digits above it.

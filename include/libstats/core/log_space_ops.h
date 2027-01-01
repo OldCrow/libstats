@@ -37,7 +37,7 @@ class LogSpaceOps {
      *
      * @param logA First log value
      * @param logB Second log value
-     * @return log(exp(logA) + exp(logB))
+     * @return log(exp(logA) + exp(logB)); NaN if either value is NaN
      */
     static double logSumExp(double logA, double logB) noexcept;
 
@@ -55,6 +55,7 @@ class LogSpaceOps {
      *
      * Converts probability matrix to log-space once and caches results.
      * Much faster than repeated log() calls during computation.
+     * Each element is safeLog of the probability; the two matrices may be the same one.
      *
      * @param probMatrix Input probability matrix
      * @param logMatrix Output log matrix (must be pre-allocated)
@@ -67,7 +68,7 @@ class LogSpaceOps {
     /**
      * @brief SIMD-optimized log-space matrix-vector multiplication
      *
-     * Performs: result[i] = logSumExp_j(logMatrix[i*cols + j] + logVector[j])
+     * Performs: result[i] = logSumExp_j(logMatrix[i*cols + j] + logVector[j]), NaN included
      *
      * @param logMatrix Log-space matrix (row-major)
      * @param logVector Log-space vector
@@ -82,7 +83,7 @@ class LogSpaceOps {
     /**
      * @brief SIMD-optimized transposed log-space matrix-vector multiplication
      *
-     * Performs: result[j] = logSumExp_i(logMatrix[i*cols + j] + logVector[i])
+     * Performs: result[j] = logSumExp_i(logMatrix[i*cols + j] + logVector[i]), NaN included
      *
      * @param logMatrix Log-space matrix (row-major)
      * @param logVector Log-space vector
@@ -103,8 +104,13 @@ class LogSpaceOps {
 
     /**
      * @brief Safe conversion from probability to log-space
+     *
+     * Zero gives LOG_ZERO, and so does a negative value (a zero that rounding pushed below 0). NaN
+     * gives NaN.
      */
-    static double safeLog(double prob) noexcept { return (prob > 0.0) ? std::log(prob) : LOG_ZERO; }
+    static double safeLog(double prob) noexcept {
+        return (prob <= 0.0) ? LOG_ZERO : std::log(prob);
+    }
 
    private:
     /// SIMD implementations
