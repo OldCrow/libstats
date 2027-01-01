@@ -98,6 +98,8 @@ mismatch. `scalar` in place of `parallel` is the control: it must mismatch.
 
 Generic analysis coverage:
 
+- `test_analysis_reference.cpp`: every statistic, p-value and interval against reference values
+  (`scripts/gen_analysis_reference_values.py`); a new analysis function gets a row there
 - `test_goodness_of_fit.cpp`
 - generic `stats::analysis` functions in enhanced distribution tests
 

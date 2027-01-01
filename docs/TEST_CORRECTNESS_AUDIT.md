@@ -1,6 +1,6 @@
 # Test correctness audit (PLAN.md, step 6)
 
-In progress, 2026-12-31: inventory, proposal and PR 1. "Seen" means the defect was
+In progress, 2026-12-31: inventory, proposal, PR 1 (merged, #397) and PR 2. "Seen" means the defect was
 planted and the suite was run; "read" means the source was read and the claim is not yet planted.
 
 ## Baseline at `3a4f74bd` (Zen 4, Release)
@@ -117,7 +117,7 @@ Open:
   prints a figure. Proposed for removal; needs the user's approval.
 
 - Not run: macOS. The removed 126 allowance was measured with MSVC in CI and the von Mises one on libc++; the
-  cases pass with cl.exe here, and CI must show the macOS result.
+  cases pass with cl.exe here, and the macOS jobs of #397 passed.
 
 Correctness suites with PR 1 (Zen 4, Release), all without a compiler warning:
 
@@ -127,6 +127,49 @@ Correctness suites with PR 1 (Zen 4, Release), all without a compiler warning:
 | cl.exe 19.52 | 153 of 153 pass | as the baseline |
 | GCC 15.2 (WSL) | 150 of 150 pass | 17: the same 16 and `TextFormat.DoesNotDependOnTheLocale` |
 | Clang 23.1.7 (WSL) | 150 of 150 pass | 17: the same |
+## PR 2: missing reference values
+
+Findings 1 and 8, the stale erf and LogNormal tolerances, and `reset()` for all 27 classes. 75 defects planted
+in the analysis functions, the moments, `logSumExpArray`, erf/erfc and the 27 `reset()` methods, against the
+tests that call them:
+
+| Area | Defects | Old tests catch | New tests catch |
+|---|---:|---:|---:|
+| `stats::analysis`, moments, `logSumExpArray`, `detail::vector_erf` | 45 | 9 | **45** |
+| `reset()` does nothing, one class at a time | 27 | 7 | **27** |
+| `VectorOps::vector_erf`, `detail::erf`, `detail::erfc`: 1e-14 relative | 3 | not run | **3** |
+
+Without a defect every case passes. The survivors of the pilot (`logSumExpArray`, Shapiro-Wilk, Anderson-Darling,
+Poisson `reset()`, `vector_erf`, skewness) are all caught now; PR 1 caught the Student-t quantile.
+
+What changed:
+- `test_analysis_reference.cpp` (new, 18 cases) checks every function of `stats::analysis` that returns a statistic,
+  a p-value, a decision or an interval, to 1e-12 relative (M-estimators 1e-5, their iteration's step). The values
+  come from `scripts/gen_analysis_reference_values.py`: mpmath from the published definition, checked against
+  SciPy where it has the same statistic.
+- Bootstrap and k-fold results depend on the standard library's shuffle. Their cases use data whose answer
+  does not: a two-valued sample, whose mean is binomial, and one fold per element.
+- `test_copy_move_cache.cpp`: each class after `reset()` must equal a default-constructed one in every result.
+- `vector_erf` against erf and the LogNormal CDF batch: 1e-15 (was 2e-7, for an approximation no longer used).
+
+Library findings (not fixed; [OPEN] in PLAN.md):
+- **Medium: p-values lost in the tail.** `likelihoodRatioTest` and `chiSquaredGoodnessOfFit`
+  (`goodness_of_fit.h:169`, `:256`) return 1 − F, so a p-value below about 1e-16 comes back as 0 and one near it loses its
+  digits. For `kA`, mean 0 against 5.5: 0, exact 2.5e-36. The other tests use the upper tail directly.
+- **Medium: Hampel weight.** `gaussian_analysis.cpp:312` halves the third segment, c(3 − r/c)/(2r), so the weight jumps
+  from 1/2 to 1/4 at r = 2c. Hampel's function is continuous there: c(3 − r/c)/r. 30 values near 5 and
+  one at 7, c = 1.7: location 5.0085, continuous form 5.0183. No reference case covers that segment until this is decided.
+- **Low: Shapiro-Wilk comment.** The header and source say χ²(1); exp(−x/2) is the χ²(2) tail.
+- **Low: expected counts.** Both chi-squared tests sum expected counts over the data's range only, so the model's mass
+  outside it is missing from the statistic (30 counts, λ = 2: 0.865, with the whole tail 0.833).
+
+For the timing part: `PoissonEnhanced.SIMDAndParallelBatchImplementations` failed in 5 of 46 runs with
+8 programs at once and passes alone. Its speed-up assertions
+(`test_poisson_enhanced.cpp:364`, `:372`) depend on the machine's load, in a test without the `timing` label.
+
+Correctness suites with PR 2 (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
+GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. macOS: PR 1 passed in CI, PR 2 not run yet.
+
 ## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
 
 Library defects are most likely to turn up in 1 and 2, so they come first.

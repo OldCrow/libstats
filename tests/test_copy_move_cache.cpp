@@ -12,7 +12,8 @@
 // target with different parameters, so a stale target cache is the wrong
 // answer) before the operation, then requires the result to agree with a
 // fresh instance of the source parameters on scalar pdf/logpdf/cdf/quantile,
-// the forced-SIMD batch pdf/logpdf/cdf, and the mean and variance.
+// the forced-SIMD batch pdf/logpdf/cdf, and the mean and variance. reset() is held to the same
+// rule against a default-constructed instance.
 
 #define LIBSTATS_FULL_INTERFACE
 #include "libstats/libstats.h"
@@ -22,6 +23,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -120,6 +122,15 @@ void checkCopyMove(const char* name, MakeA makeA, MakeB makeB, const std::vector
         warm(dst, x0);
         dst = std::move(src);
         expectSameAs(n + " move-assigned", dst, ref, probes);
+    }
+    {
+        // reset() gives the default parameters, whatever the cache held.
+        using Dist = std::decay_t<decltype(ref)>;
+        auto d = makeA();
+        warm(d, x0);
+        d.reset();
+        EXPECT_TRUE(d == Dist()) << n << " after reset(): " << d.toString();
+        expectSameAs(n + " reset", d, Dist(), probes);
     }
 }
 

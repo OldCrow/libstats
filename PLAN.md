@@ -122,12 +122,16 @@ What follows from the probes' rows is decided in "What the probes decide", below
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
-     **Under way** [2026-12-31], branch `v3/test-audit-correctness`, report `docs/TEST_CORRECTNESS_AUDIT.md`:
-     inventory done; 7 of 14 planted defects passed the whole suite. Five PRs are proposed; PR 1 (gates that
-     let a defect through, and #345) is written and passes with clang-cl, cl.exe, GCC and Clang on Z.
-     Next: PR 2, missing reference values.
+     **Under way** [2026-12-31], report `docs/TEST_CORRECTNESS_AUDIT.md`: inventory done; 7 of 14 planted
+     defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
+     #345) is merged (#397). PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) is on
+     `v3/test-audit-reference-values`. Next: PR 3, tests that cannot fail.
      - [OPEN] The Cauchy CDF and survival function return 0 for a subnormal result where (x − x₀)/γ
        overflows (`src/cauchy.cpp:306`, `:320`). Fix or accept: user.
+     - [OPEN] `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` return 1 − F, so a p-value below about 1e-16
+       reads 0 (`goodness_of_fit.h:169`, `:256`). Fix: user.
+     - [OPEN] `robustEstimation("hampel")` halves the weight past 2c, a jump from 1/2 to 1/4
+       (`gaussian_analysis.cpp:312`). Fix or document: user.
      - [OPEN] Remove `BetaQuantileAccuracy.BudgetUsage`, which cannot fail: user.
    - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
      lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a
@@ -1607,9 +1611,9 @@ fixed and guarded here, each with a status comment.
 - **Pool design, merged with #346 (2):** #323 (slice arithmetic) and #333
   (no wake-up on submit; a timer tick on Windows).
 - #52, #291, #323 and #333 close with the release.
-- **#345**: `ConcurrencyGates.PoissonMedianUnderSetLambda` can trip its
-  60 s watchdog when a loaded machine starves the reader. Not a deadlock;
-  the fix proposed on the issue is test only.
+- **#345**: `ConcurrencyGates.PoissonMedianUnderSetLambda` could trip its
+  60 s watchdog when a loaded machine starved the reader. Not a deadlock;
+  fixed in the test and closed 2026-12-31 (#397).
 - **Include cleanup, filed 2026-12-09 [user], done 2026-12-31 in #394 (2):** #343
   and #344, each item checked here by removing the include in a scratch
   copy (`c++ -fsyntax-only`, GCC, AVX; tests and tools not compiled).

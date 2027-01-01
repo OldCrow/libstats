@@ -114,9 +114,7 @@ TEST_F(LogNormalEnhancedTest, BatchMatchesScalar) {
     for (size_t i = 0; i < N; ++i) {
         EXPECT_NEAR(pdf_b[i], std_ln_.getProbability(xs[i]), 1e-10) << "PDF i=" << i;
         EXPECT_NEAR(lpdf_b[i], std_ln_.getLogProbability(xs[i]), 1e-10) << "LogPDF i=" << i;
-        // CDF tolerance relaxed to 2e-7: SIMD vector_erf uses A&S approximation
-        // (documented max error ~1.5e-7) vs std::erf in the scalar path.
-        EXPECT_NEAR(cdf_b[i], std_ln_.getCumulativeProbability(xs[i]), 2e-7) << "CDF i=" << i;
+        EXPECT_NEAR(cdf_b[i], std_ln_.getCumulativeProbability(xs[i]), 1e-15) << "CDF i=" << i;
     }
 }
 
@@ -140,8 +138,7 @@ TEST_F(LogNormalEnhancedTest, VectorizedMatchesScalar) {
     std_ln_.getCumulativeProbability(span<const double>(xs), span<double>(out_vec), hint_vec);
     std_ln_.getCumulativeProbability(span<const double>(xs), span<double>(out_scl), hint_scl);
     for (size_t i = 0; i < N; ++i) {
-        // erf SIMD approx vs std::erf; tighter than A&S tolerance for most values
-        EXPECT_NEAR(out_vec[i], out_scl[i], 2e-7) << "CDF SIMD mismatch at i=" << i;
+        EXPECT_NEAR(out_vec[i], out_scl[i], 1e-15) << "CDF SIMD mismatch at i=" << i;
     }
 }
 
