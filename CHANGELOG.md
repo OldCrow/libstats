@@ -187,6 +187,31 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- The hypothesis tests reject true hypotheses at the stated level, and their
+  p-values change. `shapiroWilkTest` uses Royston's weights and p-value, as R and
+  SciPy do: it rejected less than 0.1% of normal samples at the 5% level, and 10%
+  of exponential samples of size 20 where it now rejects 84%.
+  `excessZerosTest` allows for the estimated rate and is one-sided; it rejected
+  0.25% at rate 1 and called too few zeros an excess.
+  `andersonDarlingTest`, `kolmogorovSmirnovTest` and the two p-values of
+  `validate` compute the tail instead of a one-term formula, which was off by a
+  factor of 2 to 10 away from p = 0.05 for Anderson-Darling.
+- `chiSquaredGoodnessOfFit`, `frequencyTest` and `poisson::chiSquareGoodnessOfFit`
+  take their cells from the distribution, over its whole support. They left out
+  the values beyond the smallest and largest observation, so a die that never
+  showed a 1 or a 6 in 30 rolls passed (p = 0.16, now 0.0095), and a small last
+  cell rejected up to 12% of true hypotheses. An impossible observation gives
+  p = 0. `poisson::chiSquareGoodnessOfFit` takes the number of estimated
+  parameters as an optional last argument; the default stays 1.
+- Analysis functions no longer depend on the units or a common offset of the data:
+  `robustEstimation` (also where half the values are equal, which gave NaN),
+  `jarqueBeraTest`, Welch's `twoSampleTTest`, `sample_moments`,
+  `confidenceIntervalMean` with known variance, `bayesianEstimation` and
+  `normalApproximationTest`. `twoProportionZTest` accepts counts whose sum exceeds
+  `int`, and `rateStabilityTest` calls a constant count stable.
+- `shapiroWilkTest`, `runsTest`, `robustEstimation`, `frequencyTest` and
+  `chiSquaredGoodnessOfFit` return NaN for data with a NaN, and Shapiro-Wilk also
+  for constant data. They gave a normal-looking result.
 - `LogSpaceOps::logSumExp` returns NaN when either value is NaN, as
   `logSumExpArray` does; it dropped the NaN. `logMatrixVectorMultiply` and its
   transposed form follow, also for a product of log-zero and `+inf`.

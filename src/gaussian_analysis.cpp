@@ -4,15 +4,91 @@
 #include "libstats/core/math_constants.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/statistical_constants.h"
+#include "sample_moments.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <string>
 
 namespace stats::analysis::gaussian {
+
+namespace {
+
+double firstNotFinite(const std::vector<double>& x) noexcept {
+    const auto it = std::find_if(x.begin(), x.end(), [](double v) { return !std::isfinite(v); });
+    return it == x.end() ? 0.0 : std::numeric_limits<double>::quiet_NaN();
+}
+
+// c[0] + c[1] x + c[2] x^2 + ...
+template <std::size_t N>
+double polynomial(const std::array<double, N>& c, double x) noexcept {
+    double sum = 0.0;
+    for (std::size_t i = N; i-- > 0;)
+        sum = sum * x + c[i];
+    return sum;
+}
+
+// Royston (1995), algorithm AS R94: the weights of the lower half of the ordered sample, negated.
+// The upper half mirrors them, and all n squares add up to 1.
+std::vector<double> shapiroWilkWeights(std::size_t n) {
+    std::vector<double> a(n / 2);
+    if (n == 3) {
+        a[0] = std::sqrt(0.5);
+        return a;
+    }
+    const double nd = static_cast<double>(n);
+    double squares = 0.0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        a[i] = -detail::inverse_normal_cdf((static_cast<double>(i) + 0.625) / (nd + 0.25));
+        squares += 2.0 * a[i] * a[i];
+    }
+    const double norm = std::sqrt(squares), x = 1.0 / std::sqrt(nd);
+    const double m0 = a[0], m1 = a[1];
+    a[0] = m0 / norm +
+           polynomial(std::array{0.0, 0.221157, -0.147981, -2.07119, 4.434685, -2.706056}, x);
+    std::size_t fixed = 1;
+    double left = squares - 2.0 * m0 * m0, share = 1.0 - 2.0 * a[0] * a[0];
+    if (n > 5) {
+        a[1] = m1 / norm +
+               polynomial(std::array{0.0, 0.042981, -0.293762, -1.752461, 5.682633, -3.582633}, x);
+        fixed = 2;
+        left -= 2.0 * m1 * m1;
+        share -= 2.0 * a[1] * a[1];
+    }
+    const double scale = std::sqrt(share / left);
+    for (std::size_t i = fixed; i < a.size(); ++i)
+        a[i] *= scale;
+    return a;
+}
+
+// Royston's p-value from 1 - W.
+double shapiroWilkPValue(double oneMinusW, std::size_t n) {
+    const double nd = static_cast<double>(n);
+    if (n == 3)  // exact: W is at least 3/4
+        return std::clamp(1.0 - 6.0 / detail::PI * std::asin(std::sqrt(std::min(1.0, oneMinusW))),
+                          0.0, 1.0);
+    const double y = std::log(oneMinusW);
+    if (n <= 11) {
+        const double limit = -2.273 + 0.459 * nd;
+        if (y >= limit)
+            return 0.0;
+        const double mean = polynomial(std::array{0.5440, -0.39978, 0.025054, -6.714e-4}, nd);
+        const double sd =
+            std::exp(polynomial(std::array{1.3822, -0.77857, 0.062767, -0.0020322}, nd));
+        return detail::normal_cdf((mean + std::log(limit - y)) / sd);
+    }
+    const double x = std::log(nd);
+    const double mean = polynomial(std::array{-1.5861, -0.31082, -0.083751, 0.0038915}, x);
+    const double sd = std::exp(polynomial(std::array{-0.4803, -0.082676, 0.0030302}, x));
+    return detail::normal_cdf((mean - y) / sd);
+}
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // Normality tests
@@ -24,40 +100,36 @@ std::tuple<double, double, bool> shapiroWilkTest(const std::vector<double>& data
     if (alpha <= 0.0 || alpha >= 1.0)
         throw std::invalid_argument("Alpha must be between 0 and 1");
 
-    std::vector<double> sorted = data;
-    std::sort(sorted.begin(), sorted.end());
-    const std::size_t n = sorted.size();
-
-    const double mean = std::accumulate(sorted.begin(), sorted.end(), 0.0) / static_cast<double>(n);
-    double ss = 0.0;
-    for (double x : sorted)
-        ss += (x - mean) * (x - mean);
-
-    // Shapiro-Wilk approximate coefficients via Blom (1958) expected order statistics.
-    // Normalization factor m_norm_sq ensures W ∈ [0, 1] (Cauchy-Schwarz bound).
-    double numerator = 0.0;
-    double m_norm_sq = 0.0;
-    for (std::size_t i = 0; i < n / 2; ++i) {
-        // Blom plotting position (i is 0-indexed): p = (i + 0.625) / (n + 0.25)
-        const double p_i = (static_cast<double>(i) + 1.0 - 0.375) / (static_cast<double>(n) + 0.25);
-        const double m_i = detail::inverse_normal_cdf(p_i);
-        m_norm_sq += 2.0 * m_i * m_i;  // symmetric pair contributes 2*m_i^2
-        numerator += m_i * (sorted[n - 1 - i] - sorted[i]);
+    if (const double bad = firstNotFinite(data); std::isnan(bad))
+        return {bad, bad, false};
+    if (detail::allEqual(data)) {
+        const double none = std::numeric_limits<double>::quiet_NaN();
+        return {none, none, false};  // W is 0 / 0
     }
 
-    const double w = (m_norm_sq > detail::ZERO && ss > detail::ZERO)
-                         ? std::min(1.0, (numerator * numerator) / (ss * m_norm_sq))
-                         : 0.0;
+    std::vector<double> x = data;
+    std::sort(x.begin(), x.end());
+    const std::size_t n = x.size();
+    // By the range, so that no square under- or overflows. W does not change.
+    const double middle = x[n / 2], range = x.back() - x.front();
+    for (double& v : x)
+        v = (v - middle) / range;
+    const auto [mean, sum_squares] = detail::sampleMoments(x);
+    const double norm = std::sqrt(sum_squares);
 
-    // p-value: asymptotic approximation n·(1−W) ~ χ²(1) under H₀ (MC-13).
-    // This formula is crude and known to over-reject for small n or extreme W.
-    // Royston (1992) provides a more accurate normalising transformation of W;
-    // implementing it requires distribution-specific coefficient tables. For
-    // better accuracy on small samples (n < 50) prefer a table-lookup or Monte
-    // Carlo p-value; this approximation is retained for its zero-dependency
-    // property and is adequate for large samples and exploratory analysis.
-    const double chi2_approx = static_cast<double>(n) * (1.0 - w);
-    const double p_value = std::min(1.0, std::max(0.0, std::exp(-chi2_approx / 2.0)));
+    // W = r^2, with r the correlation of the ordered sample and the weights. For two unit vectors
+    // 1 - r is half the squared distance, so a W near 1 does not cancel.
+    const std::vector<double> weights = shapiroWilkWeights(n);
+    double distance = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double weight = i < n / 2 ? -weights[i] : i >= n - n / 2 ? weights[n - 1 - i] : 0.0;
+        const double d = (x[i] - mean) / norm - weight;
+        distance += d * d;
+    }
+    const double one_minus_r = 0.5 * distance;
+    const double one_minus_w = one_minus_r * (2.0 - one_minus_r);
+    const double w = 1.0 - one_minus_w;
+    const double p_value = shapiroWilkPValue(one_minus_w, n);
 
     return {w, p_value, p_value < alpha};
 }
@@ -69,11 +141,15 @@ std::tuple<double, double, bool> jarqueBeraTest(const std::vector<double>& data,
         throw std::invalid_argument("Alpha must be between 0 and 1");
 
     const std::size_t n = data.size();
-    const double mean = std::accumulate(data.begin(), data.end(), 0.0) / static_cast<double>(n);
+    const double mean = detail::sampleMoments(data).mean;
+    double largest = 0.0;
+    for (double x : data)
+        largest = std::max(largest, std::abs(x - mean));
 
+    // In units of the largest deviation: the fourth power of a small one underflows.
     double m2 = 0.0, m3 = 0.0, m4 = 0.0;
     for (double x : data) {
-        const double d = x - mean;
+        const double d = (x - mean) / largest;
         const double d2 = d * d;
         m2 += d2;
         m3 += d2 * d;
@@ -117,9 +193,7 @@ std::pair<double, double> confidenceIntervalMean(const std::vector<double>& data
     // is reserved for the truly-known-population case.
     if (population_variance_known) {
         // Population variance known: plug-in biased estimator, z critical value.
-        const double var = std::inner_product(data.begin(), data.end(), data.begin(), 0.0) /
-                               static_cast<double>(n) -
-                           mean * mean;
+        const double var = detail::sampleMoments(data).sumSquares / static_cast<double>(n);
         const double z = detail::inverse_normal_cdf(1.0 - alpha * 0.5);
         margin = z * std::sqrt(var) / std::sqrt(static_cast<double>(n));
     } else {
@@ -222,12 +296,11 @@ std::tuple<double, double, bool> twoSampleTTest(const std::vector<double>& data1
     } else {
         const double se = std::sqrt(v1 / static_cast<double>(n1) + v2 / static_cast<double>(n2));
         t = (m1 - m2) / se;
-        const double num =
-            std::pow(v1 / static_cast<double>(n1) + v2 / static_cast<double>(n2), 2.0);
-        const double den =
-            std::pow(v1 / static_cast<double>(n1), 2.0) / static_cast<double>(n1 - 1) +
-            std::pow(v2 / static_cast<double>(n2), 2.0) / static_cast<double>(n2 - 1);
-        df = num / den;
+        // Welch-Satterthwaite through the first sample's share, which needs no fourth power.
+        const double share = (v1 / static_cast<double>(n1)) /
+                             (v1 / static_cast<double>(n1) + v2 / static_cast<double>(n2));
+        df = 1.0 / (share * share / static_cast<double>(n1 - 1) +
+                    (1.0 - share) * (1.0 - share) / static_cast<double>(n2 - 1));
     }
 
     const double p = 2.0 * detail::t_cdf(-std::abs(t), df);
@@ -260,14 +333,12 @@ std::tuple<double, double, double, double> bayesianEstimation(const std::vector<
         throw std::invalid_argument("Data vector cannot be empty");
 
     const std::size_t n = data.size();
-    const double sm = std::accumulate(data.begin(), data.end(), 0.0) / static_cast<double>(n);
-    const double ssq = std::inner_product(data.begin(), data.end(), data.begin(), 0.0);
+    const auto [sm, sum_sq_dev] = detail::sampleMoments(data);
 
     const double post_prec = prior_precision + static_cast<double>(n);
     const double post_mean =
         (prior_precision * prior_mean + static_cast<double>(n) * sm) / post_prec;
     const double post_shape = prior_shape + static_cast<double>(n) / 2.0;
-    const double sum_sq_dev = ssq - static_cast<double>(n) * sm * sm;
     const double d = sm - prior_mean;
     const double post_rate = prior_rate + 0.5 * sum_sq_dev +
                              0.5 * (prior_precision * static_cast<double>(n) * d * d) / post_prec;
@@ -321,54 +392,61 @@ std::pair<double, double> robustEstimation(const std::vector<double>& data,
     if (data.empty())
         throw std::invalid_argument("Data vector cannot be empty");
 
-    // Initial location/scale from median + MAD
-    std::vector<double> sorted = data;
-    std::sort(sorted.begin(), sorted.end());
-    const std::size_t n = sorted.size();
+    (void)compute_robust_weight(0.0, estimator_type, tuning_constant);  // throws on an unknown type
+    if (const double bad = firstNotFinite(data); std::isnan(bad))
+        return {bad, bad};
 
-    const double median = (n % 2 == 0) ? (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0 : sorted[n / 2];
+    const std::size_t n = data.size();
+    const auto median_of = [n](std::vector<double> v) {
+        std::sort(v.begin(), v.end());
+        return (n % 2 == 0) ? (v[n / 2 - 1] + v[n / 2]) / 2.0 : v[n / 2];
+    };
 
-    std::vector<double> abs_dev(n);
-    std::transform(data.begin(), data.end(), abs_dev.begin(),
-                   [median](double x) { return std::abs(x - median); });
-    std::sort(abs_dev.begin(), abs_dev.end());
-    const double mad = (n % 2 == 0) ? (abs_dev[n / 2 - 1] + abs_dev[n / 2]) / 2.0 : abs_dev[n / 2];
+    // Work with the distances to the median: the stop rule is relative to the scale, and a large
+    // common offset would leave rounding noise above it.
+    const double median = median_of(data);
+    std::vector<double> x(n), abs_dev(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        x[i] = data[i] - median;
+        abs_dev[i] = std::abs(x[i]);
+    }
+    double loc = 0.0;
+    double scale = median_of(abs_dev) * detail::MAD_SCALING_FACTOR;
+    if (scale == 0.0)  // half the sample is equal: start from the mean deviation
+        scale = std::accumulate(abs_dev.begin(), abs_dev.end(), 0.0) / static_cast<double>(n) *
+                std::sqrt(0.5 * detail::PI);
 
-    double loc = median;
-    double scale = mad * detail::MAD_SCALING_FACTOR;
-
-    // IRLS M-estimator loop (MC-8 documentation):
-    // Scale update uses weighted RMS without Fisher-consistency factor;
-    // Hampel uses equal weights in scale update (see MC-8 comment above).
-    for (int iter = 0; iter < 50; ++iter) {
+    // Iteratively reweighted least squares. The scale is the weighted RMS without a consistency
+    // factor; Hampel takes weight 1 in it (see the header).
+    constexpr double kTolerance = 1e-13;
+    for (int iter = 0; iter < 1000 && scale > 0.0; ++iter) {
         double sum_w = 0.0, sum_wx = 0.0;
-        for (double x : data) {
+        for (double v : x) {
             const double w =
-                compute_robust_weight((x - loc) / scale, estimator_type, tuning_constant);
+                compute_robust_weight((v - loc) / scale, estimator_type, tuning_constant);
             sum_w += w;
-            sum_wx += w * x;
+            sum_wx += w * v;
         }
         const double new_loc = sum_wx / sum_w;
 
-        // Scale update: Huber/Tukey use their weights; Hampel uses w=1 (see MC-8).
         double wsq = 0.0;
-        for (double x : data) {
-            const double r = x - new_loc;
-            const double sr = r / scale;
+        for (double v : x) {
+            const double sr = (v - new_loc) / scale;
             const double w = (estimator_type == "hampel")
                                  ? 1.0
                                  : compute_robust_weight(sr, estimator_type, tuning_constant);
-            wsq += w * r * r;
+            wsq += w * sr * sr;
         }
-        const double new_scale = std::sqrt(wsq / sum_w);
+        const double new_scale = scale * std::sqrt(wsq / sum_w);
 
-        const bool converged = (std::abs(new_loc - loc) < detail::MIN_STD_DEV &&
-                                std::abs(new_scale - scale) < detail::MIN_STD_DEV);
+        const bool converged = std::abs(new_loc - loc) < kTolerance * scale &&
+                               std::abs(new_scale - scale) < kTolerance * scale;
         loc = new_loc;
         scale = new_scale;
         if (converged)
             break;
     }
+    loc += median;
     return {loc, scale};
 }
 

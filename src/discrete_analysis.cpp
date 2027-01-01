@@ -20,6 +20,9 @@ std::tuple<double, double, bool> runsTest(const std::vector<double>& data, doubl
         throw std::invalid_argument("Alpha must be between 0 and 1");
 
     const std::size_t n = data.size();
+    for (double x : data)
+        if (std::isnan(x))
+            return {x, x, false};  // no order, so no median
 
     // Compute sample median.
     std::vector<double> sorted = data;
@@ -83,8 +86,8 @@ std::tuple<double, double, bool> frequencyTest(const std::vector<double>& data, 
     std::vector<double> filtered;
     filtered.reserve(data.size());
     for (double v : data) {
-        const int k = static_cast<int>(std::round(v));
-        if (k >= lo && k <= hi)
+        const double k = std::round(v);
+        if (std::isnan(k) || (k >= lo && k <= hi))  // a NaN makes the result NaN
             filtered.push_back(v);
     }
 

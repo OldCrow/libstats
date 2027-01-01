@@ -6,6 +6,7 @@
 #include "libstats/core/performance_dispatcher.h"
 #include "libstats/core/safety.h"
 #include "libstats/core/statistical_constants.h"
+#include "libstats/stats/analysis/goodness_of_fit.h"
 
 #include <algorithm>   // for std::sort, std::abs
 #include <cmath>       // for std::log, std::exp, std::sqrt, std::isfinite
@@ -170,28 +171,13 @@ ValidationResult DistributionBase::validate(const std::vector<double>& data) con
         // Kolmogorov-Smirnov test
         result.ks_statistic = detail::calculate_ks_statistic(data, *this);
 
-        // Simple p-value approximation for KS test
-        double n = static_cast<double>(data.size());
-        double lambda =
-            (std::sqrt(n) + detail::KS_APPROX_COEFF_1 + detail::KS_APPROX_COEFF_2 / std::sqrt(n)) *
-            result.ks_statistic;
-        result.ks_p_value = detail::TWO * std::exp(detail::NEG_TWO * lambda * lambda);
-        result.ks_p_value = detail::clamp_probability(result.ks_p_value);
+        result.ks_p_value =
+            detail::kolmogorovPValue(result.ks_statistic, static_cast<double>(data.size()));
 
         // Anderson-Darling test
         result.ad_statistic = detail::calculate_ad_statistic(data, *this);
 
-        // LP-14: Continuous exponential p-value approximation (same formula as
-        // stats::analysis::andersonDarlingTest in goodness_of_fit.h) — replaces the
-        // 4-bucket step function that mapped very different statistic values to the same p-value.
-        if (result.ad_statistic >= 13.0) {
-            result.ad_p_value = 0.0;
-        } else if (result.ad_statistic >= 6.0) {
-            result.ad_p_value = std::exp(-1.28 * result.ad_statistic);
-        } else {
-            result.ad_p_value = std::exp(-1.8 * result.ad_statistic + 1.5);
-        }
-        result.ad_p_value = std::clamp(result.ad_p_value, 0.0, 1.0);  // keeps a NaN
+        result.ad_p_value = detail::andersonDarlingPValue(result.ad_statistic);
 
         // Overall assessment
         result.distribution_adequate =

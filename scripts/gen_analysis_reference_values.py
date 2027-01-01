@@ -104,14 +104,47 @@ l2 = mp.fsum([abs(a - b) for i, a in enumerate(A) for b in A[:i]]) / (n * (n - 1
 emit("kLMomentSigma", l2 * mp.sqrt(mp.pi))
 
 # --- normality --------------------------------------------------------------------------------
-# W with Blom scores (Shapiro-Francia form): the squared correlation of the order statistics and scores.
-for tag, D in (("12", A), ("40", L)):
+# Royston (1995), algorithm AS R94: the weights, W and the normal approximation of log(1 - W).
+def poly(c, x):
+    return mp.fsum([mpf(a) * x**i for i, a in enumerate(c)])
+
+
+def shapiro(D):
     nn, s = len(D), sorted(D)
     m = [zq((mpf(i) - mpf(3) / 8) / (nn + mpf(1) / 4)) for i in range(1, nn + 1)]
-    mm = mean(s)
-    w = mp.fsum([a * (x - mm) for a, x in zip(m, s)]) ** 2 / (ss(D) * mp.fsum([a * a for a in m]))
-    r = np.corrcoef(F(s), st.norm.ppf((np.arange(1, nn + 1) - 0.375) / (nn + 0.25)))[0, 1]
-    emit("kShapiroW" + tag, w, r * r)
+    mm, x = mp.fsum([v * v for v in m]), 1 / mp.sqrt(nn)
+    if nn == 3:
+        a = [-mp.sqrt(mpf(1) / 2), mpf(0), mp.sqrt(mpf(1) / 2)]
+    else:
+        an = m[-1] / mp.sqrt(mm) + poly(("0", "0.221157", "-0.147981", "-2.07119", "4.434685", "-2.706056"), x)
+        ends = [an]
+        if nn > 5:
+            ends.append(m[-2] / mp.sqrt(mm) + poly(("0", "0.042981", "-0.293762", "-1.752461", "5.682633", "-3.582633"), x))
+        k = len(ends)
+        phi_ = (mm - 2 * mp.fsum([v * v for v in m[-k:]])) / (1 - 2 * mp.fsum([v * v for v in ends]))
+        a = [v / mp.sqrt(phi_) for v in m]
+        for i, v in enumerate(ends):
+            a[i], a[nn - 1 - i] = -v, v
+    w = mp.fsum([c * v for c, v in zip(a, s)]) ** 2 / ss(D)
+    if nn == 3:
+        return w, 6 / mp.pi * (mp.asin(mp.sqrt(w)) - mp.asin(mp.sqrt(mpf(3) / 4)))
+    y = mp.log(1 - w)
+    if nn <= 11:
+        y = -mp.log(mpf("-2.273") + mpf("0.459") * nn - y)
+        mu = poly(("0.5440", "-0.39978", "0.025054", "-6.714e-4"), nn)
+        sd = mp.exp(poly(("1.3822", "-0.77857", "0.062767", "-0.0020322"), nn))
+    else:
+        mu = poly(("-1.5861", "-0.31082", "-0.083751", "0.0038915"), mp.log(nn))
+        sd = mp.exp(poly(("-0.4803", "-0.082676", "0.0030302"), mp.log(nn)))
+    return w, phi((mu - y) / sd)
+
+
+for tag, D in (("3", A[:3]), ("5", E[:5]), ("9", B), ("12", A), ("15", E), ("40", L)):
+    (w, p), sp = shapiro(D), st.shapiro(F(D))
+    emit("kShapiroW" + tag, w, sp.statistic)
+    emit("kShapiroP" + tag, p, sp.pvalue)
+for tag, D in (("12", A), ("40", L)):
+    nn = len(D)
     dd = [x - mean(D) for x in D]
     k2 = mp.fsum([d**2 for d in dd]) / nn
     S, K = mp.fsum([d**3 for d in dd]) / nn / k2**1.5, mp.fsum([d**4 for d in dd]) / nn / k2**2 - 3
@@ -257,24 +290,66 @@ lam, nc = mpf(2), len(C)
 pois = [mp.exp(-lam) * lam**k / mp.factorial(k) for k in range(60)]
 
 
-def merged(lo, hi, tail):
-    o, e, oa, ea = [], [], 0, mpf(0)
-    for k in range(lo, hi + 1):
-        oa += C.count(k)
-        ea += nc * pois[k] if k < hi or not tail else nc * mp.fsum(pois[k:])
-        if ea >= 5 or k == hi:
-            o.append(oa), e.append(ea)
-            oa, ea = 0, mpf(0)
-    return o, e
+# Cells from 0 up, each closed once it expects 5; a rest that expects less than 5 joins the last cell.
+ends, last = [], -1
+for k in range(50):
+    if nc * mp.fsum(pois[last + 1 : k + 1]) >= 5:
+        if nc * mp.fsum(pois[k + 1 :]) < 5:
+            break
+        ends.append(k)
+        last = k
+lo = [0] + [k + 1 for k in ends]
+hi = ends + [len(pois) - 1]
+o = [sum(a <= c <= b for c in C) for a, b in zip(lo, hi)]
+e = [nc * mp.fsum(pois[a : b + 1]) for a, b in zip(lo, hi)]
+print("Poisson cells:", lo, o, [float(x) for x in e])
+x2 = pearson(o, e)
+sp = st.chisquare(o, F(e), sum_check=False)
+emit("kPoissonChi2", x2, sp.statistic)
+emit("kPoissonChi2GivenP", chi2_sf(x2, len(o) - 1), sp.pvalue)
+emit("kPoissonChi2FittedP", chi2_sf(x2, len(o) - 2))  # the rate counts as estimated
+# A die that never shows a 1 or a 6 in 30 rolls.
+sp = st.chisquare([0, 7, 8, 7, 8, 0])
+emit("kTwoFacesMissingChi2", pearson([0, 7, 8, 7, 8, 0], [mpf(5)] * 6), sp.statistic)
+emit("kTwoFacesMissingP", chi2_sf(mpf(226) / 5 - 30, 5), sp.pvalue)
+
+# --- Kolmogorov-Smirnov and Anderson-Darling p-values ------------------------------------------
+# Twice the exact one-sided tail (Birnbaum and Tingey), which is the two-sided one from D = 1/2 up.
+def ks_tail(nn, d):
+    d = mpf(d)
+    return 2 * d * mp.fsum([mp.binomial(nn, j) * (d + mpf(j) / nn) ** (j - 1) * (1 - d - mpf(j) / nn) ** (nn - j)
+                            for j in range(nn) if d + mpf(j) / nn < 1])
 
 
-o, e = merged(0, 7, False)
-emit("kPoissonChi2InRange", pearson(o, e))
-emit("kPoissonChi2InRangeP", chi2_sf(pearson(o, e), len(o) - 1))
-emit("kPoissonChi2FittedP", chi2_sf(pearson(o, e), len(o) - 2))  # the rate counts as estimated
-print("Poisson cells in range:", o, [float(x) for x in e], "sum", float(sum(e)))
-o, e = merged(0, 7, True)
-print("Poisson cells, whole tail:", o, [float(x) for x in e], "chi2", float(pearson(o, e)))
+KS = [(1, 0.75), (2, 0.5), (5, 0.875), (10, 0.5), (50, 0.25), (200, 0.125), (200, 0.0859375), (1000, 0.0625)]
+arrays.append(("kKsN", [float(a) for a, _ in KS]))
+arrays.append(("kKsD", [b for _, b in KS]))
+arrays.append(("kKsTail", [float(ks_tail(a, b)) for a, b in KS]))
+for (a, b), v in zip(KS, arrays[-1][1]):
+    assert abs(v / st.kstwo.sf(b, a) - 1) < (1e-9 if b >= 0.5 else 2e-4), (a, b, v)
+KB = [(5, 0.25), (20, 0.125), (50, 0.125), (200, 0.0625), (1000, 0.03125)]  # the body
+arrays.append(("kKsBodyN", [float(a) for a, _ in KB]))
+arrays.append(("kKsBodyD", [b for _, b in KB]))
+arrays.append(("kKsBodyP", [float(st.kstwo.sf(b, a)) for a, b in KB]))
+
+
+# The distribution function of the limiting Anderson-Darling law (Anderson and Darling 1952).
+def ad_p(z):
+    z = mpf(z)
+
+    def term(j):
+        c = (4 * j + 1) ** 2 * mp.pi**2 / (8 * z)
+        cut = mp.sqrt(120 / c)
+        return (mp.binomial(mpf(-1) / 2, j) * (4 * j + 1) * mp.exp(-c) *
+                mp.quad(lambda w: mp.exp(z / (8 * (w * w + 1)) - c * w * w), [0, cut / 16, cut / 4, cut]))
+
+    return 1 - mp.sqrt(2 * mp.pi) / z * mp.fsum([term(j) for j in range(int(5 * mp.sqrt(z)) + 6)])
+
+
+Z2 = array("kAdA", [0.0625, 0.25, 0.5, 1.0, 2.0, 2.5, 3.875, 6.0, 10.0, 20.0])
+arrays.append(("kAdP", [float(ad_p(z)) for z in Z2]))
+emit("kAdGaussP", ad_p(dict(values)["kAdGauss"]))
+emit("kAdExpP", ad_p(dict(values)["kAdExp"]))
 
 # --- Poisson and exponential rates ------------------------------------------------------------
 T = mp.fsum(C)
@@ -283,9 +358,9 @@ emit("kPoissonCiHi", chi2q(mpf("0.975"), 2 * T + 2) / (2 * nc), st.chi2.ppf(0.97
 emit("kDispersion", var(C) / mean(C))
 emit("kDispersionP", chi2_sf(ss(C) / mean(C), nc - 1), st.chi2.sf(float(ss(C) / mean(C)), nc - 1))
 p0 = mp.exp(-mean(C))
-z = (C.count(0) - nc * p0) / mp.sqrt(nc * p0 * (1 - p0))
+z = (C.count(0) - nc * p0) / mp.sqrt(nc * p0 * (1 - p0 - mean(C) * p0))  # score test, rate estimated
 emit("kZeros", z)
-emit("kZerosP", 2 * phi(-abs(z)))
+emit("kZerosP", phi(-z))
 xs = [mpf(i) for i in range(1, nc + 1)]
 sxx, sxy = ss(xs), mp.fsum([(x - mean(xs)) * (y - mean(C)) for x, y in zip(xs, C)])
 r2 = sxy**2 / (sxx * ss(C))

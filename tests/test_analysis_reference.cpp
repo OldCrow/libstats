@@ -118,11 +118,14 @@ TEST(AnalysisReference, Normality) {
     const auto jb = [](const std::vector<double>& x) {
         return [&x](double alpha) { return an::gaussian::jarqueBeraTest(x, alpha); };
     };
-    // The p-value is the library's own approximation, exp(-n (1 - W) / 2).
-    expectTest("Shapiro-Wilk, n = 12", shapiro(kA), kShapiroW12,
-               std::exp(-6.0 * (1.0 - kShapiroW12)));
-    expectTest("Shapiro-Wilk, n = 40", shapiro(kLong), kShapiroW40,
-               std::exp(-20.0 * (1.0 - kShapiroW40)));
+    const std::vector<double> three(kA.begin(), kA.begin() + 3),
+        five(kPositive.begin(), kPositive.begin() + 5);
+    expectTest("Shapiro-Wilk, n = 3", shapiro(three), kShapiroW3, kShapiroP3);
+    expectTest("Shapiro-Wilk, n = 5", shapiro(five), kShapiroW5, kShapiroP5);
+    expectTest("Shapiro-Wilk, n = 9", shapiro(kB), kShapiroW9, kShapiroP9);
+    expectTest("Shapiro-Wilk, n = 12", shapiro(kA), kShapiroW12, kShapiroP12);
+    expectTest("Shapiro-Wilk, n = 15", shapiro(kPositive), kShapiroW15, kShapiroP15);
+    expectTest("Shapiro-Wilk, n = 40", shapiro(kLong), kShapiroW40, kShapiroP40);
     expectTest("Jarque-Bera, n = 12", jb(kA), kJarqueBera12, kJarqueBeraP12);
     expectTest("Jarque-Bera, n = 40", jb(kLong), kJarqueBera40, kJarqueBeraP40);
 }
@@ -164,16 +167,15 @@ TEST(AnalysisReference, BayesianEstimation) {
 }
 
 TEST(AnalysisReference, RobustEstimation) {
-    // The iteration stops when a step is below 1e-6.
     expectPair("Huber", an::gaussian::robustEstimation(kOutliers, "huber", 1.345), kHuberLoc,
-               kHuberScale, 1e-5);
+               kHuberScale, 1e-11);
     expectPair("Tukey", an::gaussian::robustEstimation(kOutliers, "tukey", 4.685), kTukeyLoc,
-               kTukeyScale, 1e-5);
+               kTukeyScale, 1e-11);
     expectPair("Hampel", an::gaussian::robustEstimation(kOutliers, "hampel", 1.7), kHampelLoc,
-               kHampelScale, 1e-5);
+               kHampelScale, 1e-11);
     // One residual between 2c and 3c, where the weight falls from 1/2 to 0.
     expectPair("Hampel, far outlier", an::gaussian::robustEstimation(kFarOutlier, "hampel", 1.7),
-               kHampelFarLoc, kHampelFarScale, 1e-5);
+               kHampelFarLoc, kHampelFarScale, 1e-11);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -182,19 +184,41 @@ TEST(AnalysisReference, RobustEstimation) {
 
 TEST(AnalysisReference, KolmogorovSmirnovAndAndersonDarling) {
     const auto check = [](const std::string& name, const std::vector<double>& x, const auto& dist,
-                          double ks, double ad) {
-        // Documented approximations: 2 exp(-2 n D^2) and exp(1.5 - 1.8 A), at most 1.
-        const double n = static_cast<double>(x.size());
+                          double ks, double ad, double ad_p) {
+        // The body of the KS p-value is Stephens' approximation; KolmogorovSmirnovPValue has its
+        // distance to the exact law.
+        const double root = std::sqrt(static_cast<double>(x.size()));
+        const double arg = (root + 0.12 + 0.11 / root) * ks;
+        double p = 0.0;
+        for (int j = 20; j > 0; --j)
+            p += (j % 2 == 1 ? 2.0 : -2.0) * std::exp(-2.0 * j * j * arg * arg);
         expectTest(
-            name + " KS", [&](double a) { return an::kolmogorovSmirnovTest(x, dist, a); }, ks,
-            std::min(1.0, 2.0 * std::exp(-2.0 * n * ks * ks)));
+            name + " KS", [&](double a) { return an::kolmogorovSmirnovTest(x, dist, a); }, ks, p);
         expectTest(
-            name + " AD", [&](double a) { return an::andersonDarlingTest(x, dist, a); }, ad,
-            std::min(1.0, std::exp(1.5 - 1.8 * ad)));
+            name + " AD", [&](double a) { return an::andersonDarlingTest(x, dist, a); }, ad, ad_p);
     };
-    check("Gaussian(5.5, 1.5)", kA, gauss(5.5, 1.5), kKsGauss, kAdGauss);
+    check("Gaussian(5.5, 1.5)", kA, gauss(5.5, 1.5), kKsGauss, kAdGauss, kAdGaussP);
     check("Exponential(0.5)", kPositive, ExponentialDistribution::create(0.5).unwrap(), kKsExp,
-          kAdExp);
+          kAdExp, kAdExpP);
+}
+
+TEST(AnalysisReference, KolmogorovSmirnovPValue) {
+    for (std::size_t i = 0; i < kKsN.size(); ++i)
+        expectRel("n = " + std::to_string(kKsN[i]) + ", D = " + std::to_string(kKsD[i]),
+                  detail::kolmogorovPValue(kKsD[i], kKsN[i]), kKsTail[i], 1e-11);
+    for (std::size_t i = 0; i < kKsBodyN.size(); ++i)
+        EXPECT_NEAR(detail::kolmogorovPValue(kKsBodyD[i], kKsBodyN[i]), kKsBodyP[i], 0.02)
+            << kKsBodyN[i];
+    EXPECT_EQ(detail::kolmogorovPValue(0.0, 10.0), 1.0);
+    EXPECT_EQ(detail::kolmogorovPValue(1.0, 10.0), 0.0);
+}
+
+TEST(AnalysisReference, AndersonDarlingPValue) {
+    for (std::size_t i = 0; i < kAdA.size(); ++i)
+        expectRel("A = " + std::to_string(kAdA[i]), detail::andersonDarlingPValue(kAdA[i]), kAdP[i],
+                  1e-11);
+    EXPECT_EQ(detail::andersonDarlingPValue(0.0), 1.0);
+    EXPECT_EQ(detail::andersonDarlingPValue(std::numeric_limits<double>::infinity()), 0.0);
 }
 
 TEST(AnalysisReference, LikelihoodRatio) {
@@ -228,15 +252,24 @@ TEST(AnalysisReference, ChiSquared) {
     expectTest(
         "loaded die", [&](double a) { return an::discrete::frequencyTest(loaded, 0, 5, a); },
         kLoadedChi2, kLoadedP);
+    std::vector<double> faces;  // 30 rolls, never a 0 or a 5
+    for (int face = 1; face < 5; ++face)
+        faces.insert(faces.end(), face % 2 == 1 ? 7 : 8, face);
+    expectTest(
+        "two faces missing", [&](double a) { return an::discrete::frequencyTest(faces, 0, 5, a); },
+        kTwoFacesMissingChi2, kTwoFacesMissingP);
     const auto poisson = PoissonDistribution::create(2.0).unwrap();
-    // Documented: expected counts are taken over [min, max] of the data only.
     expectTest(
         "Poisson", [&](double a) { return an::chiSquaredGoodnessOfFit(kCounts, poisson, a); },
-        kPoissonChi2InRange, kPoissonChi2InRangeP);
+        kPoissonChi2, kPoissonChi2GivenP);
+    expectTest(
+        "Poisson, given rate",
+        [&](double a) { return an::poisson::chiSquareGoodnessOfFit(kCounts, poisson, a, 0); },
+        kPoissonChi2, kPoissonChi2GivenP);
     expectTest(
         "Poisson, fitted rate",
         [&](double a) { return an::poisson::chiSquareGoodnessOfFit(kCounts, poisson, a); },
-        kPoissonChi2InRange, kPoissonChi2FittedP);
+        kPoissonChi2, kPoissonChi2FittedP);
 }
 
 // -------------------------------------------------------------------------------------------------
