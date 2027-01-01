@@ -137,13 +137,6 @@ TEST(CrossValidation, KFold_BadKThrows) {
                  std::invalid_argument);
 }
 
-// ── LOOCV ────────────────────────────────────────────────────────────────────
-TEST(CrossValidation, LOOCV_FiniteResults) {
-    auto data = normalSample(20);
-    const auto ll = stats::analysis::leaveOneOutCrossValidation<GaussianDistribution>(data);
-    EXPECT_TRUE(std::isfinite(ll));
-}
-
 // ── Bootstrap ────────────────────────────────────────────────────────────────
 TEST(Bootstrap, MeanCI_ContainsTrueMean) {
     auto data = normalSample(200, 3.0, 1.0);

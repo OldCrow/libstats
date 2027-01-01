@@ -7,7 +7,7 @@
  * Provides four TYPED_TEST_P patterns enforced across every distribution:
  *   1. LogPDFConsistency   — log(PDF(x)) == LogPDF(x) for domain() values
  *   2. BatchMatchesScalar  — batch span API matches scalar call element-wise
- *   3. QuantileRoundTrip   — CDF(quantile(p)) ≈ p  (continuous only)
+ *   3. QuantileRoundTrip   — CDF(quantile(p)) ≈ p; the smallest k with CDF(k) ≥ p if discrete
  *   4. InvalidParameters   — create() returns isError() for each bad scenario
  *
  * MLEFit stays per-distribution because parameter names and tolerances vary.
@@ -30,7 +30,7 @@
  *            return { [] { return MyDistribution::create(-1.0).isError(); } };
  *        }
  *        // Override these when needed:
- *        // static constexpr bool is_discrete = true;  // skips QuantileRoundTrip
+ *        // static constexpr bool is_discrete = true;  // QuantileRoundTrip's discrete form
  *        // static double pdf_tolerance() { return 1e-10; }
  *        // static double cdf_tolerance() { return 1e-8; }
  *        // static double quantile_tolerance() { return 1e-6; }
@@ -68,7 +68,7 @@ namespace tests {
  * member in the specialisation to change the value for one distribution.
  */
 struct DistTraitsDefaults {
-    /// true for PMF-based discrete distributions; gates QuantileRoundTrip.
+    /// true for PMF-based discrete distributions; selects QuantileRoundTrip's discrete form.
     static constexpr bool is_discrete = false;
 
     /// Tolerance for PDF and LogPDF batch-vs-scalar comparisons.
@@ -196,15 +196,19 @@ TYPED_TEST_P(DistributionEnhancedTest, BatchMatchesScalar) {
 }
 
 //------------------------------------------------------------------------------
-// 3. QuantileRoundTrip  (continuous distributions only)
+// 3. QuantileRoundTrip: CDF(quantile(p)) == p; for a discrete distribution, the smallest k with
+//    CDF(k) >= p
 //------------------------------------------------------------------------------
 TYPED_TEST_P(DistributionEnhancedTest, QuantileRoundTrip) {
     using Traits = stats::tests::DistTraits<TypeParam>;
-    if constexpr (Traits::is_discrete) {
-        GTEST_SKIP() << "QuantileRoundTrip is undefined for discrete distributions";
-    }
     for (double p : Traits::quantile_probs()) {
         const double q = this->dist_.getQuantile(p);
+        if constexpr (Traits::is_discrete) {
+            EXPECT_EQ(q, std::floor(q)) << "p = " << p;
+            EXPECT_GE(this->dist_.getCumulativeProbability(q), p) << "quantile " << q;
+            EXPECT_LT(this->dist_.getCumulativeProbability(q - 1.0), p) << "quantile " << q;
+            continue;
+        }
         EXPECT_NEAR(this->dist_.getCumulativeProbability(q), p, Traits::quantile_tolerance())
             << "CDF(quantile(" << p << ")) != " << p;
     }

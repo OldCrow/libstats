@@ -95,8 +95,8 @@ TEST(StatisticalUtilities, CalculateQuantilesExtremes) {
 }
 
 TEST(StatisticalUtilities, CalculateQuantilesMedianUniform) {
-    // Uniform {1,2,3,4,5}: median should be 3.0.
-    std::vector<double> data = {5.0, 1.0, 3.0, 2.0, 4.0};
+    // The middle element of the unsorted data is not the median.
+    std::vector<double> data = {5.0, 1.0, 2.0, 3.0, 4.0};
     std::vector<double> qs = {0.5};
     auto result = calculate_quantiles(std::span<const double>(data), std::span<const double>(qs));
     ASSERT_EQ(result.size(), 1u);

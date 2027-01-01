@@ -33,7 +33,7 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Steps 4.5 and 4.6 are in dev; the test audit is next. K, I and M make one joint visit, just before the freeze ("One visit
+AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. K, I and M make one joint visit, just before the freeze ("One visit
 before the freeze", below).
 
 **Where each machine stands** (update your own column when you push; steps
@@ -122,13 +122,11 @@ What follows from the probes' rows is decided in "What the probes decide", below
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
-     **Under way** [2026-12-31], report `docs/TEST_CORRECTNESS_AUDIT.md`: inventory done; 7 of 14 planted
-     defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
-     #345), PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) and the library fixes
-     and PR 3 (tests that cannot fail) are merged (#397, #398, #399, #400), and so is the NaN library
-     PR (#401). PR 4 (#402) is merged: one test of the shared interface,
-     `test_distribution_api.cpp`, replaces the 27 basic programs [removal approved, user, 2027-01-01].
-     Then PR 5 (the rest and the final report).
+     **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
+     fail on a planted defect, except seven that proved nothing. Merged: #397, #398, #399, #400, #401, #402, #403. PR 5,
+     on `v3/test-audit-rest`, strengthens the cases that could not fail on what they name.
+     - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
+       2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
        visit ("One visit before the freeze"), which runs the suite; no separate rerun [DERIVED].
      - `getEntropy()` of the negative binomial, and of the binomial above n = 1000, was the normal
@@ -136,9 +134,6 @@ What follows from the probes' rows is decided in "What the probes decide", below
        on `v3/count-entropy`. The geometric's `log(1 - p)` at small p is fixed with it.
      - The Poisson entropy above lambda = 20 was up to 1e-4 off: fixed in the same PR (#403) [DECIDED,
        user, 2027-01-01].
-     - For PR 5 [DERIVED, 2027-01-01]: on Windows an incremental build can run the shared-library tests against
-       an old `stats.dll`. The copy beside them is a step of `test_dynamic_linking`, which cl.exe does not relink
-       when the DLL's exports are unchanged. Seen on Z; a clean build is not affected.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
@@ -300,7 +295,8 @@ requests, one worktree each (`libstats-46-<name>`, branch `v3/4.6-<name>`):
 the way: `v3/4.6-f-fit` #390 (F by maximum likelihood) and `v3/4.6-retire-tools` #391. The
 correctness suites of clang-cl, cl.exe, GCC 15 and Clang 23 pass on Z without a warning, and CI is green.
 Each new guard fails on the old code, except the double CPU detection fix, which has no test. Closed:
-#181, #220, #319, #343, #344. **Next: the test audit** (step 6 of "Way ahead").
+#181, #220, #319, #343, #344. The correctness part of the test audit is done (step 6 of "Way ahead"). **Next: the
+runbook for the joint visit.**
 - *Not run here*: macOS and NEON, and the installed package. CI covers both.
 - *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
   Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all

@@ -125,11 +125,47 @@ function(create_libstats_test TEST_NAME SOURCE_FILE)
     configure_common_test_settings(${TEST_NAME})
 endfunction()
 
+# Windows loads stats.dll from the program's own directory: copy it beside the tests and beside the
+# unload plugin. One step for all of them, because parallel copies raced ("Permission denied"). It
+# depends on the DLL itself: as a POST_BUILD step of one test it was skipped when that test did not
+# relink, and the tests ran against the old library.
+if(WIN32)
+    set(_runtime_stamp ${CMAKE_CURRENT_BINARY_DIR}/libstats_test_runtime-$<CONFIG>.stamp)
+    set(_runtime_dirs
+        $<TARGET_FILE_DIR:test_dynamic_linking>
+        $<TARGET_FILE_DIR:pool_unload_plugin_shared>
+    )
+    set(_runtime_copies)
+    foreach(_dir IN LISTS _runtime_dirs)
+        list(
+            APPEND _runtime_copies
+            COMMAND
+            ${CMAKE_COMMAND}
+            -E
+            make_directory
+            ${_dir}
+        )
+        list(
+            APPEND _runtime_copies
+            COMMAND
+            ${CMAKE_COMMAND}
+            -E
+            copy_if_different
+            $<TARGET_FILE:libstats_shared>
+            ${_dir}
+        )
+    endforeach()
+    add_custom_command(
+        OUTPUT ${_runtime_stamp} ${_runtime_copies}
+        COMMAND ${CMAKE_COMMAND} -E touch ${_runtime_stamp}
+        DEPENDS libstats_shared $<TARGET_FILE:libstats_shared>
+        COMMENT "Copying the shared libstats runtime next to the tests"
+        VERBATIM
+    )
+    add_custom_target(libstats_test_runtime DEPENDS ${_runtime_stamp})
+endif()
+
 # Function to create a test executable linked to dynamic library.
-#
-# On Windows, copy stats.dll next to the dynamic test EXEs so runtime loading does not depend on
-# PATH. Combined with per-config output directories above, this avoids both STATUS_DLL_NOT_FOUND and
-# stale Debug/Release binary collisions.
 function(create_libstats_test_dynamic TEST_NAME SOURCE_FILE)
     add_executable(${TEST_NAME} ${SOURCE_FILE})
 
@@ -139,27 +175,8 @@ function(create_libstats_test_dynamic TEST_NAME SOURCE_FILE)
     # Apply common test settings
     configure_common_test_settings(${TEST_NAME})
 
-    # Every dynamic test shares one output directory, and their parallel POST_BUILD copies of the
-    # same DLL raced ("Permission denied"). The first dynamic test copies; the rest build after it.
-    # The unload plugin copies too, into the same directory in Release, so the first waits for it.
     if(WIN32)
-        get_property(_runtime_owner GLOBAL PROPERTY LIBSTATS_TEST_RUNTIME_OWNER)
-        if(NOT _runtime_owner)
-            set_property(GLOBAL PROPERTY LIBSTATS_TEST_RUNTIME_OWNER ${TEST_NAME})
-            add_custom_command(
-                TARGET ${TEST_NAME}
-                POST_BUILD
-                COMMAND
-                    ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:libstats_shared>
-                    $<TARGET_FILE_DIR:${TEST_NAME}>
-                COMMENT "Copying shared libstats runtime next to the dynamic tests"
-            )
-            if(TARGET pool_unload_plugin_shared)
-                add_dependencies(${TEST_NAME} pool_unload_plugin_shared)
-            endif()
-        else()
-            add_dependencies(${TEST_NAME} ${_runtime_owner})
-        endif()
+        add_dependencies(${TEST_NAME} libstats_test_runtime)
     endif()
 endfunction()
 
@@ -337,13 +354,7 @@ if(WIN32)
     configure_common_test_settings(test_pool_unload_windows)
     add_dependencies(test_pool_unload_windows pool_unload_plugin_shared pool_unload_plugin_static)
     # The shared plugin needs stats.dll beside it.
-    add_custom_command(
-        TARGET pool_unload_plugin_shared
-        POST_BUILD
-        COMMAND
-            ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:libstats_shared>
-            $<TARGET_FILE_DIR:pool_unload_plugin_shared>
-    )
+    add_dependencies(test_pool_unload_windows libstats_test_runtime)
     set_tests_properties(test_pool_unload_windows PROPERTIES DISABLED TRUE) # the cases below run it
     foreach(_case shared static)
         add_test(
@@ -822,13 +833,6 @@ create_libstats_gtest(test_integration_workflow test_integration_workflow.cpp)
 # =======================================================================
 # These test cross-cutting functionality and integration scenarios
 
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/test_copy_move_fix.cpp)
-    create_libstats_test(test_copy_move_fix test_copy_move_fix.cpp)
-    set(HAS_COPY_MOVE_FIX TRUE)
-else()
-    set(HAS_COPY_MOVE_FIX FALSE)
-endif()
-
 # test_new_constants removed - functionality is covered by test_constants --platform --simd
 
 # Dynamic library linking tests
@@ -1019,8 +1023,6 @@ add_custom_target(
         test_distribution_api
         test_distribution_api_dynamic
         test_integration_workflow
-        # On-demand tests (stress, diagnostic, redundant)
-        $<$<BOOL:${HAS_COPY_MOVE_FIX}>:test_copy_move_fix>
     COMMENT "Running ALL libstats tests in dependency order (Levels 0-7 + on-demand)"
 )
 
@@ -1040,7 +1042,7 @@ add_custom_target(
     run_tests_correctness
     COMMAND
         ${CMAKE_CTEST_COMMAND} -C $<CONFIG> --output-on-failure -LE "timing|benchmark" -E
-        "stress|comprehensive|dynamic|_fix"
+        "stress|comprehensive|dynamic"
     COMMENT "Running standard libstats test suite (correctness only, timing tests excluded)"
     # VERBATIM quotes the regexes for each generator's shell: without it the Visual Studio
     # generator wrote them bare into a cmd.exe rule, which read each | as a pipe (exit 255).

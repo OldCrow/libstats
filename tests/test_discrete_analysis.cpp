@@ -30,21 +30,6 @@ TEST(RunsTest, ThrowsOnBadAlpha) {
     EXPECT_THROW((void)runsTest(data, -0.1), std::invalid_argument);
 }
 
-TEST(RunsTest, RandomDataDoesNotReject) {
-    // Alternating sequence has many runs — should NOT reject H₀ of randomness.
-    std::vector<double> alternating;
-    for (int i = 0; i < 40; ++i)
-        alternating.push_back(i % 2 == 0 ? 1.0 : -1.0);
-
-    auto [z, p, reject] = runsTest(alternating);
-
-    EXPECT_TRUE(std::isfinite(z)) << "z-statistic must be finite";
-    EXPECT_GE(p, 0.0) << "p-value must be non-negative";
-    EXPECT_LE(p, 1.0) << "p-value must be at most 1";
-    // Alternating sequence is NOT random; many runs → reject randomness.
-    // The test just validates output shape regardless of the decision.
-}
-
 TEST(RunsTest, TrendedDataRejectsRandomness) {
     // A monotone sequence has very few runs and should reject H₀.
     std::vector<double> trend;
@@ -59,19 +44,6 @@ TEST(RunsTest, TrendedDataRejectsRandomness) {
     // A strictly increasing sequence has exactly 1 run → tiny p-value.
     EXPECT_LT(p, 0.001) << "monotone trend should strongly reject H₀";
     EXPECT_TRUE(reject) << "monotone trend should be flagged as non-random";
-}
-
-TEST(RunsTest, ReturnTupleOrder) {
-    // Verify the return is {z, p, reject} in the documented order.
-    std::vector<double> data(20);
-    for (std::size_t i = 0; i < 20; ++i)
-        data[i] = (i % 2 == 0) ? 1.0 : 2.0;
-    auto result = runsTest(data);
-    auto [z, p, reject] = result;
-    // p-value must be in [0,1]; z can be any finite real.
-    EXPECT_TRUE(std::isfinite(z));
-    EXPECT_GE(p, 0.0);
-    EXPECT_LE(p, 1.0);
 }
 
 // =============================================================================
@@ -128,15 +100,4 @@ TEST(FrequencyTest, SkewedDataRejectsUniformity) {
     EXPECT_GT(chi2, 0.0);
     EXPECT_LT(p, 0.001) << "heavily skewed data should strongly reject uniformity";
     EXPECT_TRUE(reject) << "heavily skewed data should be flagged as non-uniform";
-}
-
-TEST(FrequencyTest, ReturnTupleOrder) {
-    // {chi2, p, reject} — chi2 >= 0, p in [0,1].
-    std::vector<double> data;
-    for (int i = 0; i < 30; ++i)
-        data.push_back(static_cast<double>(1 + i % 3));
-    auto [chi2, p, reject] = frequencyTest(data, 1, 3);
-    EXPECT_GE(chi2, 0.0);
-    EXPECT_GE(p, 0.0);
-    EXPECT_LE(p, 1.0);
 }

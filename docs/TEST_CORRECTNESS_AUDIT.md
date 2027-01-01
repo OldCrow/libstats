@@ -1,8 +1,8 @@
 # Test correctness audit (PLAN.md, step 6)
 
-In progress, 2026-12-31: inventory, proposal, PR 1 (#397), PR 2 (#398), the library fixes (#399), PR 3 (#400), all merged,
-and PR 4. "Seen" means the defect was
-planted and the suite was run; "read" means the source was read and the claim is not yet planted.
+Complete for Zen 4, 2027-01-01. PR 1 (#397), PR 2 (#398), the library fixes (#399, #401,
+#403), PR 3 (#400) and PR 4 (#402) are merged. K, I and M run the suite at the joint visit. "Seen" means the defect was
+planted and the case failed; "read" means the source was read only.
 
 ## Baseline at `3a4f74bd` (Zen 4, Release)
 
@@ -319,6 +319,71 @@ Removed, with what covers them now:
 Correctness suites with PR 4 (Zen 4, Release), no compiler warning: clang-cl 127 of 127, cl.exe 126 of 126,
 GCC 15.2 123 of 123, Clang 23.1.7 123 of 123: 27 fewer each, for 29 programs removed and 2 added. The new test also
 passes in builds capped at SSE2 and at AVX. AppleClang and NEON: not run yet.
+
+## PR 5: the rest
+
+Every case not yet seen to fail. 345 defects were built into one scratch copy, each behind a switch, so that one build serves
+all of them; a log of the switches a case reaches limits each defect to the cases it can affect. 40 more defects, in constants,
+headers, reference data and compiler flags, needed a build of their own. Without a defect every case passes, except
+`test_portable_kernels`, which rejects the switches themselves. All runs had a memory limit, after a defect that made
+the pool size 0 filled 87 GB and crashed the machine.
+
+| | Cases |
+|---|---:|
+| Correctness cases, without the stress test | 1,321 |
+| Seen to fail on a switched defect | 1,271 |
+| Seen to fail on a defect with its own build, or on a file made for a script check | 43 |
+| No defect makes them fail: removed, below | 7 |
+| `test_concurrency_stress` (rounds scaled to 0.1): seen to fail | 109 of 109 |
+
+The nine NEON cases do not run on x86. Their checks ran there with the guard lifted, against the x86 kernels, and failed on
+the planted defects; that shows the checks work, not that the NEON kernels pass.
+
+**Fixed: cases that could not fail on what they name.** Each was seen to fail after the change.
+
+| Case | Fault | Defect it catches now |
+|---|---|---|
+| `GaussianEnhancedTest.ParallelBatchPerformanceBenchmark` | compared scalar results with scalar calls | one element of a batch off by 1e-7 |
+| the same case for Poisson and Discrete; `verifyBatchCorrectness` in `fixtures.h` | "PMF" and "LogPMF" were unknown names, skipped with a tick | the same; an unknown name fails |
+| `QuantileRoundTrip`, 6 discrete distributions | skipped on every machine | quantile off; the case asks for the smallest k with F(k) >= p |
+| `NegativeBinomialEnhancedTest.MLERealR` | accepted any r > 0 | `fit` without its Newton steps; `fit` returning r = 50 |
+| `CalculateQuantilesMedianUniform` | the middle element of the unsorted data was the median | quantiles without the sort |
+| `test_math_comprehensive`, `VectorizedEdgeCases` | no check on the results | erf of NaN, infinity and tiny values |
+| `test_parallel_exception_propagation`, `TestExercisesTheChunkedPath` | compared a range with the threshold it came from | the loop runs on the caller's thread |
+| `test_performance_initialization`, two cases | results only finite and not negative | any wrong density |
+| `test_copy_move_cache`, 27 cases | no check that a move is `noexcept` | a move that may throw does not compile |
+
+Also fixed:
+- **`tests/CMakeLists.txt`: tests against an old `stats.dll`.** The copy beside the tests was a step of `test_dynamic_linking`.
+  `cl.exe` does not relink that test when the DLL's exports are unchanged, so the copy stayed old. One step now depends on
+  the DLL itself. Seen with `cl.exe`: change a source, build, compare the two files; they differed before, and agree now.
+- A stray `SUCCEED()` in `test_system_capabilities.cpp`.
+
+**Removed** (approved by the user, 2027-01-01):
+
+| Removed | Why | Covered by |
+|---|---|---|
+| `Constants.StatisticalMethods`, `.CompileTimeValidation` | no checks | nothing to cover |
+| `Constants.TestInfrastructure` | checks constants the tests define for themselves | nothing to cover |
+| `ErrorHandling.StressTests`, `.Benchmarks` | print only | nothing to cover |
+| `test_copy_move_fix.cpp` | prints only; its compile-time checks covered 19 distributions | `test_copy_move_cache.cpp`: values after each copy and move, and the compile-time checks for all 27 |
+| `FrequencyTest.ReturnTupleOrder` | passes with the statistic and the p-value swapped | `AnalysisReference.ChiSquared` fails on that swap |
+| `RunsTest.RandomDataDoesNotReject`, `.ReturnTupleOrder` | ranges only; the data of the first does reject | `AnalysisReference.BinomialAndRuns` |
+| `GaussianAnalysis.ShapiroWilkReturnsValidStatistic`, `.ShapiroWilkLargerStatisticForNonNormal` | ranges only; the second compares nothing | `AnalysisReference.Normality` |
+| `CrossValidation.LOOCV_FiniteResults` | passes when the training data include the held-out point | `AnalysisReference.CrossValidation` fails on that |
+
+The first five rows are the 7 that no defect makes fail. The last three rows fail on gross defects, but not on what their names claim.
+
+Open, not part of this audit:
+- Timing: `test_math_comprehensive`, `ErfPerformance` and `GammaPerformance` assert a speed-up in a test without the `timing` label,
+  as does `test_poisson_enhanced.cpp`.
+- `test_simd_dispatch_gates.cpp` (finding 10) cannot show that a tier needs DQ or FMA on a CPU that has both. It needs the gate to take
+  its CPU bits as arguments, a change in `src/simd_gates.h`.
+- The Shapiro-Wilk comment says χ²(1); the code uses χ²(2). The chi-squared tests leave out the expected mass outside the
+  range of the data.
+
+Correctness suites with PR 5 (Zen 4, Release), no compiler warning: clang-cl 126 of 126, cl.exe 125 of 125, GCC 15.2 122 of 122, Clang 23.1.7 122 of 122.
+AppleClang and NEON: not run yet.
 
 ## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
 

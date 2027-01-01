@@ -283,21 +283,17 @@ class StatisticalTestUtils {
 
         // Compute expected results with scalar calls. This helper verifies that
         // a batch result vector matches the distribution's scalar semantics.
-        if (operation_name == "PDF") {
+        if (operation_name == "PDF" || operation_name == "PMF") {
             for (std::size_t i = 0; i < check_count; ++i)
                 expected_results[i] = dist.getProbability(check_values[i]);
-        } else if (operation_name == "LogPDF") {
+        } else if (operation_name == "LogPDF" || operation_name == "LogPMF") {
             for (std::size_t i = 0; i < check_count; ++i)
                 expected_results[i] = dist.getLogProbability(check_values[i]);
         } else if (operation_name == "CDF") {
             for (std::size_t i = 0; i < check_count; ++i)
                 expected_results[i] = dist.getCumulativeProbability(check_values[i]);
         } else {
-            // Skip unknown operations
-            std::cout << "  ✓ " << operation_name
-                      << " batch operations completed (verification skipped for unknown operation)"
-                      << std::endl;
-            return;
+            FAIL() << "unknown operation " << operation_name;
         }
 
         // Now compare batch results with expected results

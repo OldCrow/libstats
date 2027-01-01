@@ -294,12 +294,12 @@ and the per-distribution headers.
 
 ```bash
 # Correctness suite — parallel-safe, always reliable
-ctest -LE "timing|benchmark"             # 132 tests; make run_tests_correctness runs 122 (no stress/dynamic)
+ctest -LE "timing|benchmark"             # make run_tests_correctness leaves out stress and dynamic
 
 # Timing/speedup tests — run serially for accurate results
 make run_tests_timing                    # or: ctest -j1 -L timing
 
-# Everything (148 tests, including dynamic linking tests)
+# Everything, including the dynamic linking tests
 make run_all_tests
 
 # SIMD correctness and speedup measurement

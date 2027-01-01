@@ -741,16 +741,16 @@ TEST_F(GaussianEnhancedTest, ParallelBatchPerformanceBenchmark) {
 
         benchmark_results.push_back(result);
 
-        // Verify correctness for this operation type (using baseline results)
+        // The batch results against scalar calls
         if (op == "PDF") {
             fixtures::StatisticalTestUtils::verifyBatchCorrectness(stdNormal, test_values,
-                                                                   baseline_pdf_results, "PDF");
+                                                                   pdf_results, "PDF");
         } else if (op == "LogPDF") {
-            fixtures::StatisticalTestUtils::verifyBatchCorrectness(
-                stdNormal, test_values, baseline_log_pdf_results, "LogPDF");
+            fixtures::StatisticalTestUtils::verifyBatchCorrectness(stdNormal, test_values,
+                                                                   log_pdf_results, "LogPDF");
         } else if (op == "CDF") {
             fixtures::StatisticalTestUtils::verifyBatchCorrectness(stdNormal, test_values,
-                                                                   baseline_cdf_results, "CDF");
+                                                                   cdf_results, "CDF");
         }
     }
 

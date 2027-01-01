@@ -163,9 +163,21 @@ TEST_F(NegativeBinomialEnhancedTest, MLERealR) {
     const auto data = source.sample(rng, 800);
     auto fitted = NegativeBinomialDistribution::create(1.0, 0.5).unwrap();
     fitted.fit(data);
-    EXPECT_GT(fitted.getR(), 0.0);
-    EXPECT_GT(fitted.getP(), 0.0);
-    EXPECT_LE(fitted.getP(), 1.0);
+    // The fit maximises the profile likelihood: r, with p = r / (r + mean).
+    double mean = 0.0;
+    for (const double k : data)
+        mean += k / static_cast<double>(data.size());
+    const auto profile = [&](double r) {
+        const auto d = NegativeBinomialDistribution::create(r, r / (r + mean)).unwrap();
+        double total = 0.0;
+        for (const double k : data)
+            total += d.getLogProbability(k);
+        return total;
+    };
+    const double r = fitted.getR();
+    EXPECT_NEAR(fitted.getP(), r / (r + mean), 1e-9);
+    EXPECT_GT(profile(r), profile(0.99 * r)) << "r = " << r;
+    EXPECT_GT(profile(r), profile(1.01 * r)) << "r = " << r;
 }
 
 // Invalid parameters rejected
