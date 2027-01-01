@@ -163,41 +163,39 @@ function(create_libstats_test_dynamic TEST_NAME SOURCE_FILE)
     endif()
 endfunction()
 
+# Function to link GTest and its main() to a test executable
+function(link_gtest_main TEST_NAME)
+    # Link GTest libraries (prefer modern CMake targets to avoid duplicate warnings)
+    if(TARGET GTest::gtest AND TARGET GTest::gtest_main)
+        # Modern CMake targets - these handle dependencies correctly
+        target_link_libraries(${TEST_NAME} PRIVATE GTest::gtest_main GTest::gtest)
+    elseif(TARGET GTest::GTest AND TARGET GTest::Main)
+        # Alternative modern target name
+        target_link_libraries(${TEST_NAME} PRIVATE GTest::Main GTest::GTest)
+    else()
+        # Fallback to manual linking - be more careful about duplicates
+        if(GTEST_MAIN_LIBRARIES)
+            target_link_libraries(${TEST_NAME} PRIVATE ${GTEST_MAIN_LIBRARIES})
+            # Add each gtest library the main list does not already hold. Matching the
+            # list's text against "gtest" was always true (the path holds gtest_main), so
+            # libgtest.a was never linked on this path.
+            foreach(_libstats_gtest_lib IN LISTS GTEST_LIBRARIES)
+                if(NOT _libstats_gtest_lib IN_LIST GTEST_MAIN_LIBRARIES)
+                    target_link_libraries(${TEST_NAME} PRIVATE ${_libstats_gtest_lib})
+                endif()
+            endforeach()
+        elseif(GTEST_LIBRARIES)
+            target_link_libraries(${TEST_NAME} PRIVATE ${GTEST_LIBRARIES})
+        endif()
+        target_include_directories(${TEST_NAME} PRIVATE ${GTEST_INCLUDE_DIRS})
+    endif()
+endfunction()
+
 # Function to create a GTest-based test executable
 function(create_libstats_gtest TEST_NAME SOURCE_FILE)
     if(GTEST_FOUND)
-        add_executable(${TEST_NAME} ${SOURCE_FILE})
-
-        # Link against static library and GTest
-        target_link_libraries(${TEST_NAME} PRIVATE libstats_static)
-
-        # Link GTest libraries (prefer modern CMake targets to avoid duplicate warnings)
-        if(TARGET GTest::gtest AND TARGET GTest::gtest_main)
-            # Modern CMake targets - these handle dependencies correctly
-            target_link_libraries(${TEST_NAME} PRIVATE GTest::gtest_main GTest::gtest)
-        elseif(TARGET GTest::GTest AND TARGET GTest::Main)
-            # Alternative modern target name
-            target_link_libraries(${TEST_NAME} PRIVATE GTest::Main GTest::GTest)
-        else()
-            # Fallback to manual linking - be more careful about duplicates
-            if(GTEST_MAIN_LIBRARIES)
-                target_link_libraries(${TEST_NAME} PRIVATE ${GTEST_MAIN_LIBRARIES})
-                # Add each gtest library the main list does not already hold. Matching the
-                # list's text against "gtest" was always true (the path holds gtest_main), so
-                # libgtest.a was never linked on this path.
-                foreach(_libstats_gtest_lib IN LISTS GTEST_LIBRARIES)
-                    if(NOT _libstats_gtest_lib IN_LIST GTEST_MAIN_LIBRARIES)
-                        target_link_libraries(${TEST_NAME} PRIVATE ${_libstats_gtest_lib})
-                    endif()
-                endforeach()
-            elseif(GTEST_LIBRARIES)
-                target_link_libraries(${TEST_NAME} PRIVATE ${GTEST_LIBRARIES})
-            endif()
-            target_include_directories(${TEST_NAME} PRIVATE ${GTEST_INCLUDE_DIRS})
-        endif()
-
-        # Apply common test settings
-        configure_common_test_settings(${TEST_NAME})
+        create_libstats_test(${TEST_NAME} ${SOURCE_FILE})
+        link_gtest_main(${TEST_NAME})
     else()
         message(WARNING "GTest not found - skipping GTest-based test: ${TEST_NAME}")
     endif()
@@ -434,7 +432,6 @@ create_libstats_gtest(test_performance_initialization test_performance_initializ
 # Test concrete distribution implementations using the complete framework
 
 # gaussian.h - Gaussian/Normal distribution implementation (CONSOLIDATED)
-create_libstats_test(test_gaussian_basic test_gaussian_basic.cpp)
 create_libstats_gtest(test_gaussian_enhanced test_gaussian_enhanced.cpp)
 create_libstats_gtest(test_gaussian_analysis test_gaussian_analysis.cpp)
 create_libstats_gtest(test_poisson_analysis test_poisson_analysis.cpp)
@@ -442,58 +439,45 @@ create_libstats_gtest(test_distribution_analysis test_distribution_analysis.cpp)
 create_libstats_gtest(test_batch_math_regressions test_batch_math_regressions.cpp)
 
 # exponential.h - Exponential distribution implementation (CONSOLIDATED)
-create_libstats_test(test_exponential_basic test_exponential_basic.cpp)
 create_libstats_gtest(test_exponential_enhanced test_exponential_enhanced.cpp)
 
 # discrete.h - Discrete uniform distribution implementation (CONSOLIDATED)
-create_libstats_test(test_discrete_basic test_discrete_basic.cpp)
 create_libstats_gtest(test_discrete_enhanced test_discrete_enhanced.cpp)
 
 # Parameter updates - setters followed by getters, and getters read during concurrent updates
 create_libstats_gtest(test_parameter_updates test_parameter_updates.cpp)
 
 # uniform.h - Uniform distribution implementation
-create_libstats_test(test_uniform_basic test_uniform_basic.cpp)
 create_libstats_gtest(test_uniform_enhanced test_uniform_enhanced.cpp)
 
 # poisson.h - Poisson distribution implementation
-create_libstats_test(test_poisson_basic test_poisson_basic.cpp)
 create_libstats_gtest(test_poisson_enhanced test_poisson_enhanced.cpp)
 
 # gamma.h - Gamma distribution implementation
-create_libstats_test(test_gamma_basic test_gamma_basic.cpp)
 create_libstats_gtest(test_gamma_enhanced test_gamma_enhanced.cpp)
 
 # chi_squared.h - Chi-squared distribution (delegation wrapper over Gamma)
-create_libstats_test(test_chi_squared_basic test_chi_squared_basic.cpp)
 create_libstats_gtest(test_chi_squared_enhanced test_chi_squared_enhanced.cpp)
 
 # student_t.h - Student's t distribution (full real-line, log-space SIMD)
-create_libstats_test(test_student_t_basic test_student_t_basic.cpp)
 create_libstats_gtest(test_student_t_enhanced test_student_t_enhanced.cpp)
 
 # beta.h - Beta distribution (bounded support [0,1], two-log SIMD pipeline)
-create_libstats_test(test_beta_basic test_beta_basic.cpp)
 create_libstats_gtest(test_beta_enhanced test_beta_enhanced.cpp)
 
 # lognormal.h - Log-normal distribution (log+exp pipeline, positive real-line)
-create_libstats_test(test_lognormal_basic test_lognormal_basic.cpp)
 create_libstats_gtest(test_lognormal_enhanced test_lognormal_enhanced.cpp)
 
 # pareto.h - Pareto distribution (log-only pipeline, power-law tail)
-create_libstats_test(test_pareto_basic test_pareto_basic.cpp)
 create_libstats_gtest(test_pareto_enhanced test_pareto_enhanced.cpp)
 
 # weibull.h - Weibull distribution (log+exp pipeline, reliability engineering)
-create_libstats_test(test_weibull_basic test_weibull_basic.cpp)
 create_libstats_gtest(test_weibull_enhanced test_weibull_enhanced.cpp)
 
 # rayleigh.h - Rayleigh distribution (x² pipeline, signal processing)
-create_libstats_test(test_rayleigh_basic test_rayleigh_basic.cpp)
 create_libstats_gtest(test_rayleigh_enhanced test_rayleigh_enhanced.cpp)
 
 # von_mises.h - Von Mises distribution (circular, Bessel functions; PARALLEL preferred)
-create_libstats_test(test_von_mises_basic test_von_mises_basic.cpp)
 create_libstats_gtest(test_von_mises_enhanced test_von_mises_enhanced.cpp)
 
 # #97 guards: which Bessel tier a TU compiles, and that both tiers agree on the negative axis.
@@ -523,6 +507,7 @@ create_libstats_gtest(test_batch_nan_gates test_batch_nan_gates.cpp)
 # #163 guard: copy/move construction and assignment across all 27 distributions must carry the
 # source's parameters and cache, never a validity flag without the cached values behind it.
 create_libstats_gtest(test_copy_move_cache test_copy_move_cache.cpp)
+create_libstats_gtest(test_distribution_api test_distribution_api.cpp)
 
 # #161/#164/#165 guard: pdf/logpdf at the support boundary (x = 0 by shape, x = +-inf,
 # out-of-support counts) take their limits, scalar and batch, under every forced strategy.
@@ -770,15 +755,12 @@ create_libstats_gtest(test_gaussian_cdf_accuracy test_gaussian_cdf_accuracy.cpp)
 create_libstats_gtest(test_parallel_exception_propagation test_parallel_exception_propagation.cpp)
 
 # binomial.h - Binomial distribution (discrete, lgamma log-space PMF, beta_i CDF)
-create_libstats_test(test_binomial_basic test_binomial_basic.cpp)
 create_libstats_gtest(test_binomial_enhanced test_binomial_enhanced.cpp)
 
 # negative_binomial.h - Negative Binomial distribution (discrete, Newton-Raphson MLE)
-create_libstats_test(test_negative_binomial_basic test_negative_binomial_basic.cpp)
 create_libstats_gtest(test_negative_binomial_enhanced test_negative_binomial_enhanced.cpp)
 
 # geometric.h - Geometric distribution (discrete, delegation wrapper over NegBinomial(r=1))
-create_libstats_test(test_geometric_basic test_geometric_basic.cpp)
 create_libstats_gtest(test_geometric_enhanced test_geometric_enhanced.cpp)
 
 # #116 guard: NegativeBinomial/Geometric getQuantile search bound past INT_MAX. A separate binary
@@ -789,53 +771,43 @@ create_libstats_gtest(test_geometric_enhanced test_geometric_enhanced.cpp)
 create_libstats_gtest(test_discrete_quantile_bounds test_discrete_quantile_bounds.cpp)
 
 # laplace.h - Laplace distribution (double-exponential, standalone, median/MAD MLE)
-create_libstats_test(test_laplace_basic test_laplace_basic.cpp)
 create_libstats_gtest(test_laplace_enhanced test_laplace_enhanced.cpp)
 
 # cauchy.h - Cauchy distribution (delegation wrapper over StudentT(nu=1), Fisher-scoring MLE)
-create_libstats_test(test_cauchy_basic test_cauchy_basic.cpp)
 create_libstats_gtest(test_cauchy_enhanced test_cauchy_enhanced.cpp)
 
 # half_normal.h - Half-Normal distribution (|N(0,sigma)|, erf CDF pipeline) (#57) Deliberately NOT
 # in the "timing" label block: the enhanced binary carries the Born-compliant edge contracts
 # (#103/#104) and mpmath accuracy gates but no speedup assertions, and CI's correctness run is -LE
 # "timing|benchmark".
-create_libstats_test(test_half_normal_basic test_half_normal_basic.cpp)
 create_libstats_gtest(test_half_normal_enhanced test_half_normal_enhanced.cpp)
 
 # truncated_normal.h - Truncated Normal (regime-split erf/erfc normalization) (#57) Same reasoning
 # as test_half_normal_*: no speedup assertions, so NOT timing-labelled — the same-tail cancellation
 # gates must run in CI's correctness pass.
-create_libstats_test(test_truncated_normal_basic test_truncated_normal_basic.cpp)
 create_libstats_gtest(test_truncated_normal_enhanced test_truncated_normal_enhanced.cpp)
 
 # bernoulli.h - Bernoulli distribution (discrete, delegation wrapper over Binomial(n=1))
-create_libstats_test(test_bernoulli_basic test_bernoulli_basic.cpp)
 create_libstats_gtest(test_bernoulli_enhanced test_bernoulli_enhanced.cpp)
 
 # erlang.h - Erlang distribution (delegation wrapper over Gamma(k, lambda), integer shape)
-create_libstats_test(test_erlang_basic test_erlang_basic.cpp)
 create_libstats_gtest(test_erlang_enhanced test_erlang_enhanced.cpp)
 
 # fisher_f.h - F (Fisher-Snedecor) distribution (Beta(d1/2,d2/2) transform wrapper)
-create_libstats_test(test_fisher_f_basic test_fisher_f_basic.cpp)
 create_libstats_gtest(test_fisher_f_enhanced test_fisher_f_enhanced.cpp)
 create_libstats_gtest(test_fisher_f_fit test_fisher_f_fit.cpp)
 
 # inverse_gamma.h - Inverse Gamma distribution (reciprocal-transform wrapper over Gamma)
-create_libstats_test(test_inverse_gamma_basic test_inverse_gamma_basic.cpp)
 create_libstats_gtest(test_inverse_gamma_enhanced test_inverse_gamma_enhanced.cpp)
 
 # logistic.h - Logistic distribution (sigmoid CDF, symmetric vector_exp pipeline, conditional-MLE
 # scale via safeguarded Newton). Deliberately NOT added to the "timing" label block below: the
 # enhanced binary carries no speedup assertion, only a FORCE_VECTORIZED-vs-FORCE_SCALAR equality
 # check, so it must run in the correctness suite (-LE "timing|benchmark").
-create_libstats_test(test_logistic_basic test_logistic_basic.cpp)
 create_libstats_gtest(test_logistic_enhanced test_logistic_enhanced.cpp)
 
 # gumbel.h - Gumbel distribution (Type I extreme value, max-stable / gumbel_r only;
 # double-exponential CDF, method-of-moments fit). Same no-timing-label reasoning.
-create_libstats_test(test_gumbel_basic test_gumbel_basic.cpp)
 create_libstats_gtest(test_gumbel_enhanced test_gumbel_enhanced.cpp)
 
 # =======================================================================
@@ -862,9 +834,11 @@ endif()
 # Dynamic library linking tests
 create_libstats_test_dynamic(test_dynamic_linking test_dynamic_linking.cpp)
 
-# Basic tests run against the shared library
-create_libstats_test_dynamic(test_gaussian_basic_dynamic test_gaussian_basic.cpp)
-create_libstats_test_dynamic(test_exponential_basic_dynamic test_exponential_basic.cpp)
+# The interface of all 27 distributions, against the shared library
+if(GTEST_FOUND)
+    create_libstats_test_dynamic(test_distribution_api_dynamic test_distribution_api.cpp)
+    link_gtest_main(test_distribution_api_dynamic)
+endif()
 
 # =======================================================================
 # TEST LABELS
@@ -1009,22 +983,6 @@ add_custom_target(
         test_system_capabilities
         test_performance_initialization
         # Level 5: Basic distribution tests
-        test_gaussian_basic
-        test_exponential_basic
-        test_uniform_basic
-        test_poisson_basic
-        test_discrete_basic
-        test_gamma_basic
-        test_chi_squared_basic
-        test_student_t_basic
-        test_beta_basic
-        test_lognormal_basic
-        test_pareto_basic
-        test_weibull_basic
-        test_rayleigh_basic
-        test_von_mises_basic
-        test_binomial_basic
-        test_negative_binomial_basic
         test_parameter_updates
         # Level 6: Enhanced distribution tests
         test_gaussian_enhanced
@@ -1043,36 +1001,25 @@ add_custom_target(
         test_von_mises_enhanced
         test_binomial_enhanced
         test_negative_binomial_enhanced
-        test_geometric_basic
         test_geometric_enhanced
         test_discrete_quantile_bounds
-        test_laplace_basic
         test_laplace_enhanced
-        test_cauchy_basic
         test_cauchy_enhanced
-        test_bernoulli_basic
         test_bernoulli_enhanced
-        test_erlang_basic
         test_erlang_enhanced
-        test_logistic_basic
         test_logistic_enhanced
-        test_gumbel_basic
         test_gumbel_enhanced
-        test_half_normal_basic
         test_half_normal_enhanced
-        test_truncated_normal_basic
         test_truncated_normal_enhanced
-        test_fisher_f_basic
         test_fisher_f_enhanced
         test_fisher_f_fit
-        test_inverse_gamma_basic
         test_inverse_gamma_enhanced
         # Level 6: Integration tests
         test_dynamic_linking
+        test_distribution_api
+        test_distribution_api_dynamic
         test_integration_workflow
         # On-demand tests (stress, diagnostic, redundant)
-        test_gaussian_basic_dynamic
-        test_exponential_basic_dynamic
         $<$<BOOL:${HAS_COPY_MOVE_FIX}>:test_copy_move_fix>
     COMMENT "Running ALL libstats tests in dependency order (Levels 0-7 + on-demand)"
 )

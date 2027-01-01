@@ -43,12 +43,9 @@ recently implemented (2026-09-03); for any future distribution (N+1), follow all
 
    *Source* `src/dist.cpp`: full implementations in the numbered section structure.
 
-   *Basic test* `tests/test_dist_basic.cpp`:
-   - `#include "include/basic_test_runner.h"`
-   - Define `stats::tests::BasicDistConfig cfg{name, small_values, lo, hi, invalid_scenarios};`
-   - Keep Tests 1–5 and 7 per-distribution.
-   - Call `stats::tests::runBatchTests(cfg, dist);` for Test 6.
-   - Call `stats::tests::runErrorTests(cfg);` for Test 8.
+   *Shared tests*: add one case to each of `tests/test_distribution_api.cpp` (name, setters,
+   refused values, `==`, mode, median, entropy, sampling; the references come from mpmath, not
+   from the code), `tests/test_copy_move_cache.cpp` and `tests/test_text_format.cpp`.
 
    *Enhanced test* `tests/test_dist_enhanced.cpp`:
    - `#include "include/enhanced_test_suite.h"`
@@ -70,13 +67,12 @@ recently implemented (2026-09-03); for any future distribution (N+1), follow all
    *`tests/CMakeLists.txt` — Level-5 registration block* (under the
    "LEVEL 5 TESTS: Concrete Distribution Implementations" banner comment):
    ```cmake
-   create_libstats_test(test_dist_basic test_dist_basic.cpp)
    create_libstats_gtest(test_dist_enhanced test_dist_enhanced.cpp)
    ```
 
    *`tests/CMakeLists.txt` — `run_all_tests` DEPENDS block* (the
    `add_custom_target(run_all_tests ...)` near the end of the file):
-   Add `test_dist_basic` and `test_dist_enhanced` to the dependency list.
+   Add `test_dist_enhanced` to the dependency list.
 
    *`tests/CMakeLists.txt` — timing label* (if the enhanced test has speedup assertions):
    Add `test_dist_enhanced` to the `set_tests_properties(... PROPERTIES LABELS "timing")` call.

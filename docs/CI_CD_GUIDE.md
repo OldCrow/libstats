@@ -221,12 +221,12 @@ Tools link `libstats_static`. The Visual Studio generator writes Release test ex
 Windows dynamic tests require `stats.dll` beside the test executable. The CMake test helper copies the DLL after building dynamic test targets.
 
 After any clean rebuild, or if a dynamic test crashes, verify that
-`test_gaussian_basic_dynamic.exe` and `test_exponential_basic_dynamic.exe`
+`test_dynamic_linking.exe` and `test_distribution_api_dynamic.exe`
 are not stale Debug builds linked against the Release DLL:
 
 ```powershell
-dumpbin /imports build\tests\Release\test_gaussian_basic_dynamic.exe | Select-String vcruntime
-dumpbin /imports build\tests\Release\test_exponential_basic_dynamic.exe | Select-String vcruntime
+dumpbin /imports build\tests\Release\test_dynamic_linking.exe | Select-String vcruntime
+dumpbin /imports build\tests\Release\test_distribution_api_dynamic.exe | Select-String vcruntime
 ```
 
 Expected Release result:
@@ -240,8 +240,8 @@ Bad stale Debug result:
 Fix:
 
 ```powershell
-Remove-Item build\tests\Release\test_gaussian_basic_dynamic.exe, build\tests\Release\test_exponential_basic_dynamic.exe -Force
-cmake --build build --config Release --target test_gaussian_basic_dynamic test_exponential_basic_dynamic
+Remove-Item build\tests\Release\test_dynamic_linking.exe, build\tests\Release\test_distribution_api_dynamic.exe -Force
+cmake --build build --config Release --target test_dynamic_linking test_distribution_api_dynamic
 ```
 
 ## GitHub CLI debugging
