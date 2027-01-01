@@ -910,6 +910,70 @@ double trigamma(double x) noexcept {
     return corvus::trigamma(x);
 }
 
+// From here the Bernoulli series below are exact to 1e-16; under it the subtraction loses at most
+// two digits.
+static constexpr double kDigammaSeriesMin = 16.0;
+
+double log_minus_digamma(double x) noexcept {
+    if (!(x >= kDigammaSeriesMin))
+        return std::log(x) - digamma(x);
+    // 1/(2x) + Σ B_2k/(2k x^2k)
+    const double r = detail::ONE / (x * x);
+    return detail::HALF / x +
+           r * (1.0 / 12.0 -
+                r * (1.0 / 120.0 - r * (1.0 / 252.0 - r * (1.0 / 240.0 - r * (1.0 / 132.0)))));
+}
+
+double trigamma_minus_inverse(double x) noexcept {
+    if (!(x >= kDigammaSeriesMin))
+        return trigamma(x) - detail::ONE / x;
+    // 1/(2x²) + Σ B_2k/x^(2k+1)
+    const double t = detail::ONE / x;
+    const double r = t * t;
+    return r * (detail::HALF +
+                t * (1.0 / 6.0 -
+                     r * (1.0 / 30.0 - r * (1.0 / 42.0 - r * (1.0 / 30.0 - r * (5.0 / 66.0))))));
+}
+
+double digamma_step(double b, double a) noexcept {
+    if (b < kDigammaSeriesMin)
+        return digamma(b + a) - digamma(b);
+    return std::log1p(a / b) + (log_minus_digamma(b) - log_minus_digamma(b + a));
+}
+
+// Entropy at shapes from kEntropyStirlingShape: the direct form α + lgamma(α) + (1 − α)ψ(α)
+// cancels at α·log α (DH2 M2: 7.5e-7 relative at 1e10, −64 for 19.84 at 1e16). From the
+// Stirling series of lgamma and ψ with Bernoulli numbers B_2k,
+//   h = ½·log(2πeα) − 1/(2α) + Σ_k B_2k / ((2k−1) α^(2k−1)) − Σ_k B_2k / (2k α^(2k)),
+// whose first terms are −1/(3α) − 1/(12α²) − 1/(90α³) + 1/(120α⁴) + 1/(210α⁵) − 1/(252α⁶)
+// − 1/(210α⁷) + 1/(240α⁸). The next term, 5/(594α⁹), is 8e-21 at α = 100; the direct form's
+// error there is ~α·log α·ε = 1e-13.
+static constexpr double kEntropyStirlingShape = 100.0;
+
+static double gammaEntropyStirling(double alpha) noexcept {
+    const double t = detail::ONE / alpha;
+    const double tail =
+        t * (-1.0 / 3.0 +
+             t * (-1.0 / 12.0 +
+                  t * (-1.0 / 90.0 +
+                       t * (1.0 / 120.0 +
+                            t * (1.0 / 210.0 +
+                                 t * (-1.0 / 252.0 + t * (-1.0 / 210.0 + t * (1.0 / 240.0))))))));
+    return detail::HALF * (detail::LN_2PI + detail::ONE + std::log(alpha)) + tail;
+}
+
+double unit_gamma_entropy(double a) noexcept {
+    if (a >= kEntropyStirlingShape)
+        return gammaEntropyStirling(a);
+    return a + lgamma(a) + (detail::ONE - a) * digamma(a);
+}
+
+double log_ratio_deficit(double x, double m) noexcept {
+    const double t = (x - m) / m;
+    // Far from m, log1p(t) would lose the digits of x that t rounded away.
+    return std::fabs(t) < detail::HALF ? corvus::log1pmx(t) : std::log(x / m) - t;
+}
+
 // x with I_x(a, b) = p (#137), by Newton in the logit u = log(x/(1 − x)) on the small side of
 // the probability scale, the gamma_p_inv pattern. For p > ½ the problem is reflected,
 // I_y(b, a) = 1 − p with y = 1 − x, so the target is always exact (1 − p is exact for p ≥ ½)
@@ -1210,14 +1274,20 @@ double calculate_ad_statistic(const std::vector<double>& data,
             return F_xi;  // the clamp below would make it a probability
         }
 
-        // Clamp F values to avoid numerical issues with log(0) and log(negative)
-        // Use
-        F_xi = std::max(detail::ANDERSON_DARLING_MIN_PROB,
-                        std::min(detail::ONE - detail::ANDERSON_DARLING_MIN_PROB, F_xi));
+        // The survival function, not 1 − F: past 8.3σ of a Gaussian 1 − F is 0, its log −inf, and
+        // one such point made the statistic infinite and the p-value 0.
+        double S_xi = dist.getSurvival(sorted_data[i]);
+        if (std::isnan(S_xi)) {
+            return S_xi;
+        }
+
+        // A point outside the support has probability 0 on one side; keep its log finite.
+        F_xi = std::max(detail::ANDERSON_DARLING_MIN_PROB, F_xi);
+        S_xi = std::max(detail::ANDERSON_DARLING_MIN_PROB, S_xi);
 
         // Calculate log terms with safe bounds
         double log_F_xi = std::log(F_xi);
-        double log_one_minus_F_xi = std::log(detail::ONE - F_xi);
+        double log_one_minus_F_xi = std::log(S_xi);
 
         // Correct Anderson-Darling formula with proper indexing (i+1 for 1-based indexing)
         ad_sum += (detail::TWO * static_cast<double>(i + 1) - detail::ONE) * log_F_xi +

@@ -67,7 +67,7 @@ namespace stats {
  *         dice.fit(rolls);
  *
  *         // Probability of rolling 4 or higher
- *         double highRoll = 1.0 - dice.getCumulativeProbability(3);
+ *         double highRoll = dice.getSurvival(3);
  *
  *         // Generate random roll
  *         std::mt19937 rng(42);

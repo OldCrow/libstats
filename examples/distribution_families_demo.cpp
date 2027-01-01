@@ -115,7 +115,7 @@ void demo_symmetric_continuous() {
               << "~ Logistic(mu=60, s=8). The pass mark is 70. What fraction pass?\n";
     auto skill = stats::LogisticDistribution::create(60.0, 8.0).unwrap();
     std::cout << std::setprecision(4);
-    std::cout << "  P(score >= 70)     = " << (1.0 - skill.getCumulativeProbability(70.0)) << "\n";
+    std::cout << "  P(score >= 70)     = " << skill.getSurvival(70.0) << "\n";
     std::cout << "  Median             = " << skill.getQuantile(0.5) << "  (= mu, symmetric)\n";
     std::cout << "  90th percentile    = " << skill.getQuantile(0.90) << "\n";
 
@@ -127,11 +127,11 @@ void demo_symmetric_continuous() {
               << "more probability far from zero.\n"
               << "\n"
               << "P(|X| > 2.5) for different degrees of freedom vs. Gaussian:\n";
-    double p_gauss = 2.0 * (1.0 - z.getCumulativeProbability(2.5));
+    double p_gauss = 2.0 * z.getSurvival(2.5);
     std::cout << "  Gaussian (nu->inf):  " << p_gauss * 100 << "%\n";
     for (double nu : {2.0, 5.0, 15.0, 30.0}) {
         auto t = stats::StudentTDistribution::create(nu).unwrap();
-        double p = 2.0 * (1.0 - t.getCumulativeProbability(2.5));
+        double p = 2.0 * t.getSurvival(2.5);
         std::cout << "  Student's t(nu=" << std::setw(2) << static_cast<int>(nu)
                   << "):  " << p * 100 << "%\n";
     }
@@ -177,7 +177,7 @@ void demo_positive_support() {
     auto req = stats::ExponentialDistribution::create(20.0).unwrap();
     std::cout << "  Mean inter-arrival   = " << req.getMean() * 1000 << " ms\n";
     std::cout << "  P(next <= 0.1 s)     = " << req.getCumulativeProbability(0.1) << "\n";
-    std::cout << "  P(wait > 0.2 s)      = " << (1.0 - req.getCumulativeProbability(0.2)) << "\n";
+    std::cout << "  P(wait > 0.2 s)      = " << req.getSurvival(0.2) << "\n";
 
     // --- Gamma --------------------------------------------------------------
     subsection("Gamma distribution");
@@ -233,8 +233,7 @@ void demo_positive_support() {
     std::cout << std::setprecision(4);
     std::cout << "  Median              = " << latency.getMedian() << " ms\n";
     std::cout << "  Mean                = " << latency.getMean() << " ms\n";
-    std::cout << "  P(latency > 300ms)  = " << (1.0 - latency.getCumulativeProbability(300.0))
-              << "\n";
+    std::cout << "  P(latency > 300ms)  = " << latency.getSurvival(300.0) << "\n";
 
     // --- Weibull ------------------------------------------------------------
     subsection("Weibull distribution");
@@ -251,8 +250,7 @@ void demo_positive_support() {
     auto bearing = stats::WeibullDistribution::create(2.5, 1000.0).unwrap();
     std::cout << std::setprecision(4);
     std::cout << "  Mean lifetime       = " << bearing.getMean() << " hr\n";
-    std::cout << "  P(survive > 800 hr) = " << (1.0 - bearing.getCumulativeProbability(800.0))
-              << "\n";
+    std::cout << "  P(survive > 800 hr) = " << bearing.getSurvival(800.0) << "\n";
     std::cout << "  10th percentile     = " << bearing.getQuantile(0.10) << " hr\n";
 
     // --- Pareto -------------------------------------------------------------
@@ -269,7 +267,7 @@ void demo_positive_support() {
               << "What fraction of files exceed 10 MB?\n";
     auto files = stats::ParetoDistribution::create(1.0, 1.5).unwrap();
     std::cout << std::setprecision(4);
-    std::cout << "  P(size > 10 MB)     = " << (1.0 - files.getCumulativeProbability(10.0)) << "\n";
+    std::cout << "  P(size > 10 MB)     = " << files.getSurvival(10.0) << "\n";
     std::cout << "  Mean file size      = " << files.getMean() << " MB\n";
     std::cout << "  90th percentile     = " << files.getQuantile(0.90) << " MB\n";
 
@@ -339,7 +337,7 @@ void demo_positive_support() {
     auto f_stat = stats::FisherF::create(5.0, 30.0).unwrap();
     std::cout << std::setprecision(3);
     std::cout << "  F_{0.95, 5, 30}     = " << f_stat.getQuantile(0.95) << "\n";
-    std::cout << "  P(F > 3.0 | H0)     = " << (1.0 - f_stat.getCumulativeProbability(3.0))
+    std::cout << "  P(F > 3.0 | H0)     = " << f_stat.getSurvival(3.0)
               << "  (p-value for an observed F of 3.0)\n";
 
     // --- Half-Normal --------------------------------------------------------
@@ -357,8 +355,7 @@ void demo_positive_support() {
     auto abs_err = stats::HalfNormalDistribution::create(0.02).unwrap();
     std::cout << std::setprecision(4);
     std::cout << "  Mean |error|        = " << abs_err.getMean() << " mm\n";
-    std::cout << "  P(|error| > 0.05)   = " << (1.0 - abs_err.getCumulativeProbability(0.05))
-              << "\n";
+    std::cout << "  P(|error| > 0.05)   = " << abs_err.getSurvival(0.05) << "\n";
 
     // --- Within-family comparison -------------------------------------------
     subsection("Choosing within the positive-support family");
@@ -450,8 +447,7 @@ void demo_bounded_continuous() {
               << "  (point estimate)\n";
     std::cout << "  95% credible interval  = [" << posterior.getQuantile(0.025) << ", "
               << posterior.getQuantile(0.975) << "]\n";
-    std::cout << "  P(true rate > 0.5)     = " << (1.0 - posterior.getCumulativeProbability(0.5))
-              << "\n";
+    std::cout << "  P(true rate > 0.5)     = " << posterior.getSurvival(0.5) << "\n";
 
     // --- Truncated Normal ---------------------------------------------------
     subsection("Truncated Normal distribution");
@@ -522,7 +518,7 @@ void demo_discrete() {
               << "In a 30-minute window (lambda=6), what is the probability of\n"
               << "10 or more calls (triggering an alert threshold)?\n";
     auto calls = stats::PoissonDistribution::create(6.0).unwrap();
-    double p_over = 1.0 - calls.getCumulativeProbability(9);
+    double p_over = calls.getSurvival(9);
     std::cout << std::setprecision(4);
     std::cout << "  lambda = 6 calls / 30 min\n";
     std::cout << "  P(calls >= 10)   = " << p_over << "\n";
@@ -539,7 +535,7 @@ void demo_discrete() {
               << "Scenario: Fair six-sided die -- expected value and P(roll >= 5):\n";
     auto die = stats::DiscreteDistribution::create(1, 6).unwrap();
     std::cout << "  Expected value    = " << die.getMean() << "\n";
-    std::cout << "  P(roll >= 5)      = " << (1.0 - die.getCumulativeProbability(4)) << "\n";
+    std::cout << "  P(roll >= 5)      = " << die.getSurvival(4) << "\n";
     std::cout << "  P(roll = 3)       = " << die.getProbability(3) << "  (1/6 for all faces)\n";
 
     // --- Bernoulli ----------------------------------------------------------
@@ -573,8 +569,7 @@ void demo_discrete() {
     auto inspect = stats::BinomialDistribution::create(20, 0.02).unwrap();
     std::cout << std::setprecision(4);
     std::cout << "  Mean defects        = " << inspect.getMean() << "\n";
-    std::cout << "  P(defects >= 2)     = " << (1.0 - inspect.getCumulativeProbability(1.0))
-              << "\n";
+    std::cout << "  P(defects >= 2)     = " << inspect.getSurvival(1.0) << "\n";
     std::cout << "  P(defects = 0)      = " << inspect.getProbability(0) << "  (all pass)\n";
 
     // --- Geometric ----------------------------------------------------------
@@ -593,7 +588,7 @@ void demo_discrete() {
     std::cout << std::setprecision(4);
     std::cout << "  Mean failures       = " << retry.getMean() << "\n";
     std::cout << "  P(0 retries needed) = " << retry.getProbability(0) << "\n";
-    std::cout << "  P(>= 3 failures)    = " << (1.0 - retry.getCumulativeProbability(2)) << "\n";
+    std::cout << "  P(>= 3 failures)    = " << retry.getSurvival(2) << "\n";
 
     // --- NegativeBinomial ---------------------------------------------------
     subsection("Negative Binomial distribution");
@@ -612,7 +607,7 @@ void demo_discrete() {
     std::cout << "  Mean rejections     = " << hiring.getMean() << "\n";
     std::cout << "  90th percentile     = " << hiring.getQuantile(0.90) << " rejections\n";
     std::cout << std::setprecision(4);
-    std::cout << "  P(>= 10 rejections) = " << (1.0 - hiring.getCumulativeProbability(9.0)) << "\n";
+    std::cout << "  P(>= 10 rejections) = " << hiring.getSurvival(9.0) << "\n";
 
     // --- Within-family comparison -------------------------------------------
     subsection("The discrete family is built from Bernoulli");
@@ -710,7 +705,7 @@ void demo_real_line() {
               << "Scenario: A DP query adds Laplace(0, b=2) noise to a count.\n"
               << "How often does the noise exceed +/-5?\n";
     auto dp_noise = stats::LaplaceDistribution::create(0.0, 2.0).unwrap();
-    double p_big = 2.0 * (1.0 - dp_noise.getCumulativeProbability(5.0));
+    double p_big = 2.0 * dp_noise.getSurvival(5.0);
     std::cout << std::setprecision(4);
     std::cout << "  P(|noise| > 5)     = " << p_big << "\n";
     std::cout << "  95th percentile    = " << dp_noise.getQuantile(0.95) << "\n";
@@ -731,7 +726,7 @@ void demo_real_line() {
     std::cout << "  Median             = " << cauchy.getMedian() << "\n";
     std::cout << "  IQR                = [" << cauchy.getQuantile(0.25) << ", "
               << cauchy.getQuantile(0.75) << "]  (= +/-gamma)\n";
-    std::cout << "  P(|X| > 10)        = " << 2.0 * (1.0 - cauchy.getCumulativeProbability(10.0))
+    std::cout << "  P(|X| > 10)        = " << 2.0 * cauchy.getSurvival(10.0)
               << "  (vs ~0 for Gaussian)\n";
 
     // --- Gumbel -------------------------------------------------------------
@@ -748,7 +743,7 @@ void demo_real_line() {
     auto flood = stats::GumbelDistribution::create(4.0, 0.6).unwrap();
     std::cout << std::setprecision(3);
     std::cout << "  100-year level     = " << flood.getQuantile(0.99) << " m\n";
-    std::cout << "  P(exceed 6 m/yr)   = " << (1.0 - flood.getCumulativeProbability(6.0)) << "\n";
+    std::cout << "  P(exceed 6 m/yr)   = " << flood.getSurvival(6.0) << "\n";
 
     // --- Within-family comparison -------------------------------------------
     subsection("Choosing within the real-line family");

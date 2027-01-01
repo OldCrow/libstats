@@ -618,76 +618,59 @@ void BetaDistribution::fit(const std::vector<double>& values) {
 
     const double n = static_cast<double>(values.size());
 
-    // Precompute log(x) and log(1-x) sums
-    double log_x_sum = 0.0, log_1mx_sum = 0.0;
-    double sum = 0.0, sum_sq = 0.0;
+    double sum = 0.0, log_1mx_sum = 0.0;
     for (double v : values) {
-        log_x_sum += std::log(v);
-        log_1mx_sum += std::log1p(-v);
         sum += v;
-        sum_sq += v * v;
+        log_1mx_sum += std::log1p(-v);
     }
     const double mean_x = sum / n;
-    const double var_x = sum_sq / n - mean_x * mean_x;
+    double ss = 0.0, log_x_sum = 0.0;
+    for (double v : values) {
+        ss += (v - mean_x) * (v - mean_x);
+        log_x_sum += std::log(v);
+    }
+    const double var_x = ss / n;
 
     // Method-of-moments initial estimates
-    double alpha_est = 2.0, beta_est = 2.0;
+    double alpha_cur = 2.0, beta_cur = 2.0;
     if (var_x > detail::ZERO_DOUBLE && var_x < mean_x * (detail::ONE - mean_x)) {
         const double c = mean_x * (detail::ONE - mean_x) / var_x - detail::ONE;
         if (c > detail::ZERO_DOUBLE) {
-            alpha_est = std::max(0.1, mean_x * c);
-            beta_est = std::max(0.1, (detail::ONE - mean_x) * c);
+            alpha_cur = std::max(0.1, mean_x * c);
+            beta_cur = std::max(0.1, (detail::ONE - mean_x) * c);
         }
     }
 
     // Newton-Raphson on the two-dimensional score system:
-    //   dL/dalpha = n*[psi(alpha) - psi(alpha+beta)] - sum(log(x)) = 0
-    //   dL/dbeta  = n*[psi(beta)  - psi(alpha+beta)] - sum(log(1-x)) = 0
+    //   psi(alpha) - psi(alpha+beta) - mean(log(x))   = 0
+    //   psi(beta)  - psi(alpha+beta) - mean(log(1-x)) = 0
+    // The terms shrink as the shapes grow, so the relative step decides when it has converged.
     const double log_x_bar = log_x_sum / n;
     const double log_1mx_bar = log_1mx_sum / n;
+    for (int iter = 0; iter < 100; ++iter) {
+        const double a = alpha_cur, b = beta_cur, s = a + b;
+        const double sa = -detail::digamma_step(a, b) - log_x_bar;
+        const double sb = -detail::digamma_step(b, a) - log_1mx_bar;
 
-    const int max_iter = 100;
-    const double tol = 1e-8;
-    double alpha_cur = alpha_est, beta_cur = beta_est;
-
-    for (int iter = 0; iter < max_iter; ++iter) {
-        const double ab = alpha_cur + beta_cur;
-        const double psi_a = detail::digamma(alpha_cur);
-        const double psi_b = detail::digamma(beta_cur);
-        const double psi_ab = detail::digamma(ab);
-
-        const double sa = psi_a - psi_ab - log_x_bar;
-        const double sb = psi_b - psi_ab - log_1mx_bar;
-
-        if (std::abs(sa) < tol && std::abs(sb) < tol)
+        // J = [[psi'(a) - psi'(s), -psi'(s)], [-psi'(s), psi'(b) - psi'(s)]]. With
+        // psi'(x) = 1/x + q(x) the leading terms of its determinant cancel exactly; they are left
+        // out.
+        const double qa = detail::trigamma_minus_inverse(a);
+        const double qb = detail::trigamma_minus_inverse(b);
+        const double qs = detail::trigamma_minus_inverse(s);
+        const double tpsi_a = detail::ONE / a + qa;
+        const double tpsi_b = detail::ONE / b + qb;
+        const double tpsi_s = detail::ONE / s + qs;
+        const double det =
+            qb * (b / a / s) + qa * (a / b / s) + qa * qb - qs * (s / a / b + qa + qb);
+        const double delta_a = (tpsi_b * sa - tpsi_s * (sa - sb)) / det;
+        const double delta_b = (tpsi_a * sb - tpsi_s * (sb - sa)) / det;
+        if (!std::isfinite(delta_a) || !std::isfinite(delta_b))
             break;
 
-        // Diagonal Newton step (FIT-3): use detail::trigamma() directly instead of
-        // finite-differencing digamma (which required 6 digamma calls per step).
-        // Exact derivatives give quadratic Newton convergence.
-        const double tpsi_a = detail::trigamma(alpha_cur);
-        const double tpsi_b = detail::trigamma(beta_cur);
-        const double tpsi_ab = detail::trigamma(ab);
-
-        // 2×2 Jacobian (negated Hessian of log-likelihood per observation):
-        // J = [[tpsi_a - tpsi_ab, -tpsi_ab],
-        //      [-tpsi_ab,          tpsi_b - tpsi_ab]]
-        const double Jaa = tpsi_a - tpsi_ab;
-        const double Jbb = tpsi_b - tpsi_ab;
-        const double Jab = -tpsi_ab;
-        const double det = Jaa * Jbb - Jab * Jab;
-
-        if (std::abs(det) < 1e-15)
-            break;
-
-        // Newton step: [Δα, Δβ] = J^{-1} * [sa, sb]
-        const double delta_a = (Jbb * sa - Jab * sb) / det;
-        const double delta_b = (Jaa * sb - Jab * sa) / det;
-
-        alpha_cur = std::max(0.01, alpha_cur - delta_a);
-        beta_cur = std::max(0.01, beta_cur - delta_b);
-
-        if (std::abs(delta_a) < tol && std::abs(delta_b) < tol)
+        alpha_cur = a > delta_a ? a - delta_a : detail::HALF * a;
+        beta_cur = b > delta_b ? b - delta_b : detail::HALF * b;
+        if (std::abs(delta_a) <= 1e-13 * alpha_cur && std::abs(delta_b) <= 1e-13 * beta_cur)
             break;
     }
 
@@ -719,10 +702,11 @@ std::string BetaDistribution::toString() const {
 
 double BetaDistribution::getEntropy() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
-    // H = lbeta(α,β) - (α-1)*ψ(α) - (β-1)*ψ(β) + (α+β-2)*ψ(α+β)
     const double ab = alpha_ + beta_;
-    return detail::lbeta(alpha_, beta_) - alphaMinus1_ * detail::digamma(alpha_) -
-           betaMinus1_ * detail::digamma(beta_) + (ab - detail::TWO) * detail::digamma(ab);
+    // log B(α, β) − (α − 1)ψ(α) − (β − 1)ψ(β) + (α + β − 2)ψ(α + β), whose terms grow as α·log α
+    // and cancel; h(a) = a + lgamma(a) + (1 − a)ψ(a) grows as log a.
+    return detail::unit_gamma_entropy(alpha_) + detail::unit_gamma_entropy(beta_) -
+           detail::unit_gamma_entropy(ab) - detail::digamma(ab);
 }
 
 //==============================================================================

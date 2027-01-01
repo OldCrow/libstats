@@ -532,10 +532,8 @@ double StudentTDistribution::getEntropy() const {
     // where B is the beta function.
     // Simplified: H = halfNuPlusOne_*(psi(halfNuPlusOne_) - psi(halfNu_)) + lbeta(halfNu_, 0.5)
     //                 + 0.5*log(nu)
-    const double psi_plus = detail::digamma(halfNuPlusOne_);
-    const double psi_half = detail::digamma(halfNu_);
-    return halfNuPlusOne_ * (psi_plus - psi_half) + detail::lbeta(halfNu_, detail::HALF) +
-           detail::HALF * std::log(nu_);
+    return halfNuPlusOne_ * detail::digamma_step(halfNu_, detail::HALF) +
+           detail::lbeta(halfNu_, detail::HALF) + detail::HALF * std::log(nu_);
 }
 
 //==============================================================================

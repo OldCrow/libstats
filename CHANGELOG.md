@@ -216,6 +216,22 @@ and only its special-function calls were re-pointed at corvus.
   there. Both are now good to about 1e-12 relative. The geometric's lost digits
   for small p, and 1 nat below p = 1e-16. The Poisson's, 1e-4 off at lambda = 20
   and less above, is good to about 1e-13 everywhere.
+- `andersonDarlingTest` uses the survival function in the upper tail. One
+  observation more than about 8.3 standard deviations above a Gaussian made the
+  statistic infinite and the p-value 0; the statistic is 1.79 for such a sample
+  of 20. Data with the outlier below were right.
+- Values formed from nearly equal terms keep their digits at every parameter:
+  the Weibull variance, skewness and kurtosis (the kurtosis was 20% off at shape
+  1e4, the variance negative at 1e13); the LogNormal skewness and kurtosis
+  (100% and 11% off at sigma 1e-8); the Beta, F, Student-t and inverse gamma
+  entropies (up to 5e-2 off at 1e13).
+- `fit()` of the Gamma, inverse gamma, Beta, negative binomial and von Mises
+  converges on the relative step. At large shapes it stopped early or solved a
+  rounded equation: 98% off for a negative binomial with r near 5e8, 3e-4 for
+  a Gamma shape of 1e11. At ordinary shapes estimates move by about 1e-7 or less.
+- `FDistribution::fit` finds the maximum where the likelihood is nearly flat, with
+  one of the parameters in the hundreds or above. It stopped short there: 1e-6
+  off, and far from the limit of 1e6 when it should have reached it.
 - `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
   the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
   and had lost digits above it.

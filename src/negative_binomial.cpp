@@ -631,28 +631,36 @@ void NegativeBinomialDistribution::fit(const std::vector<double>& values) {
 
     // Newton-Raphson on the profile score equation:
     //   f(r) = Σᵢ [ψ(kᵢ+r) − ψ(r)] + n·[log(r) − log(r+k̄)] = 0
-    //   f'(r) = Σᵢ [ψ'(kᵢ+r) − ψ'(r)] + n·[1/r − 1/(r+k̄)]
+    // With ψ(x) = log(x) − d(x) and Σ(kᵢ − k̄) = 0 it is a sum of small terms,
+    //   f(r)  = Σᵢ [log(1+δᵢ) − δᵢ + d(r) − d(kᵢ+r)],   δᵢ = (kᵢ − k̄)/(r + k̄)
+    //   f'(r) = Σᵢ [δᵢ²/(1+δᵢ)/(r+k̄) − e(r) + e(kᵢ+r)],  e(x) = ψ'(x) − 1/x
+    // where the first form cancels to ~n/r² at large r.
     //
     // After convergence: p̂ = r / (r + k̄)
-    //
-    // Reference: Ported from libhmm's nb_mle_solve.
     constexpr int MAX_ITER = 200;
-    constexpr double CONV_TOL = 1e-11;
+    constexpr double CONV_TOL = 1e-13;
 
     double r_curr = r_hat;
     for (int iter = 0; iter < MAX_ITER; ++iter) {
+        const double centre = r_curr + mean;
+        const double d_r = detail::log_minus_digamma(r_curr);
+        const double e_r = detail::trigamma_minus_inverse(r_curr);
         double score = detail::ZERO_DOUBLE;
         double d_score = detail::ZERO_DOUBLE;
         for (double k : obs) {
-            score += detail::digamma(k + r_curr) - detail::digamma(r_curr);
-            d_score += detail::trigamma(k + r_curr) - detail::trigamma(r_curr);
+            const double x = k + r_curr;
+            const double delta = (k - mean) / centre;
+            score += detail::log_ratio_deficit(x, centre);
+            d_score += delta * delta / x;
+            if (k > detail::ZERO_DOUBLE) {
+                score += d_r - detail::log_minus_digamma(x);
+                d_score += detail::trigamma_minus_inverse(x) - e_r;
+            }
         }
-        score += n * (std::log(r_curr) - std::log(r_curr + mean));
-        d_score += n * (detail::ONE / r_curr - detail::ONE / (r_curr + mean));
 
-        if (std::fabs(d_score) < 1e-15)
-            break;
         const double dr = score / d_score;
+        if (!std::isfinite(dr))
+            break;
         r_curr -= dr;
         if (r_curr <= detail::ZERO_DOUBLE) {
             r_curr = detail::HIGH_PRECISION_TOLERANCE;

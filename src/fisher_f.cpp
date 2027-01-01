@@ -277,9 +277,11 @@ double FDistribution::getEntropy() const {
         a = a_;
         b = b_;
     });
-    // H = ln B(a,b) + ln(d2/d1) - (a-1)psi(a) - (b+1)psi(b) + (a+b)psi(a+b)
-    return detail::lbeta(a, b) + std::log(d2 / d1) - (a - detail::ONE) * detail::digamma(a) -
-           (b + detail::ONE) * detail::digamma(b) + (a + b) * detail::digamma(a + b);
+    // log B(a, b) + log(d2/d1) − (a − 1)ψ(a) − (b + 1)ψ(b) + (a + b)ψ(a + b), in the form of the
+    // Beta entropy.
+    return detail::unit_gamma_entropy(a) + detail::unit_gamma_entropy(b) -
+           detail::unit_gamma_entropy(a + b) + std::log(d2 / d1) - detail::digamma(b) +
+           detail::digamma_step(b, a);
 }
 
 //==============================================================================
@@ -755,56 +757,63 @@ namespace {
 // about 1e-6 of.
 constexpr double kFitMaxDF = 1.0e6;
 
-// ψ(b + a) − ψ(b). For large b the difference is ~a/b, and subtracting the two values would leave
-// it with an absolute error near 1e-15, too much for the slope in q (~1/b) at the limit.
-double digammaStep(double b, double a) {
-    if (b < 64.0)
-        return detail::digamma(b + a) - detail::digamma(b);
-    // ψ(z) = log z − 1/(2z) − 1/(12z²) + 1/(120z⁴) − 1/(252z⁶) + O(z⁻⁸)
-    const auto tail = [](double z) {
-        const double r = detail::ONE / (z * z);
-        return detail::HALF / z + r * (1.0 / 12.0 - r * (1.0 / 120.0 - r / 252.0));
-    };
-    return std::log1p(a / b) + (tail(b) - tail(b + a));
-}
-
 struct FFitPoint {
     double logLik;  // mean log density, without the terms in x alone
     double gp, gq;  // gradient in p, q
     double hpp, hpq, hqq;
 };
 
+// With t_i = 1/(1 + e^{-v_i}), v_i = log(a·x_i/b), u_i = 1 − t_i, s = a + b and q(z) = ψ'(z) − 1/z,
+// the gradient in log a and log b is written without the terms that cancel when one shape is large;
+// the direct score, b·(ψ(s) − ψ(b) − mean log(1 + e^v)) − (a − s·t̄), left the estimate 1e-6 off
+// there.
+//   g_b = b·[log1p(a/b) − a/b] − b·mean(log(1 + e^{v_i}) − t_i) + a·t̄ + b·(ψ(s) − log s − ψ(b) +
+//   log b)
+// and g_a is the same with a and b, v and −v exchanged. The Hessian uses M = s·mean((t_i − a/s)²):
+//   h_aa = g_a + M + a²(q(s) − q(a)),  h_bb = g_b + M + b²(q(s) − q(b)),  h_ab = −M + ab·q(s).
 FFitPoint evalFFit(const std::vector<double>& logX, double meanLogX, double a, double b) {
     const double shift = std::log(a / b);
-    double sumSoft = 0.0, sumT = 0.0, sumU = 0.0, sumTU = 0.0;
+    const double s = a + b;
+    const double centreT = a / s, centreU = b / s;
+    double sumSoft = 0.0, sumT = 0.0, sumU = 0.0, sumExcessT = 0.0, sumExcessU = 0.0, sumSq = 0.0;
     for (const double lx : logX) {
-        // log1p(e^v), t = 1/(1 + e^-v) and u = 1 − t, each formed from the small exponential.
+        // t and u, each formed from the small exponential.
         const double v = shift + lx;
         const double e = std::exp(-std::abs(v));
         const double large = detail::ONE / (detail::ONE + e);
-        const double rest = e / (detail::ONE + e);
-        const double t = v > 0.0 ? large : rest;
-        const double u = v > 0.0 ? rest : large;
-        sumSoft += std::max(v, 0.0) + std::log1p(e);
+        const double small = e / (detail::ONE + e);
+        const double soft = std::log1p(e);
+        // log(1 + e^{−|v|}) − small = −[log1p(−small) + small], ~small²/2
+        const double excessSmall =
+            small < 0.1 ? -detail::log_ratio_deficit(large, detail::ONE) : soft - small;
+        const double excessLarge = std::abs(v) + soft - large;
+        const bool up = v > 0.0;
+        const double t = up ? large : small;
+        const double u = up ? small : large;
+        sumSoft += std::max(v, 0.0) + soft;
         sumT += t;
         sumU += u;
-        sumTU += large * rest;
+        sumExcessT += up ? excessLarge : excessSmall;
+        sumExcessU += up ? excessSmall : excessLarge;
+        const double d = t < u ? t - centreT : centreU - u;
+        sumSq += d * d;
     }
     const double n = static_cast<double>(logX.size());
-    const double soft = sumSoft / n, t = sumT / n, u = sumU / n, w = sumTU / n;
-    const double s = a + b;
-
-    // a − s·t = −(b − s·u), from whichever of t and u is small.
-    const double balance = t < u ? a - s * t : s * u - b;
-    const double triS = detail::trigamma(s), triA = detail::trigamma(a), triB = detail::trigamma(b);
+    const double m = s * sumSq / n;
+    const double dS = detail::log_minus_digamma(s);
+    const double qS = detail::trigamma_minus_inverse(s);
+    const auto score = [&](double x, double y, double excess, double mean) {
+        return x * (detail::log_ratio_deficit(s, x) - excess + detail::log_minus_digamma(x) - dS) +
+               y * mean;
+    };
 
     FFitPoint r;
-    r.logLik = a * (shift + meanLogX) - s * soft - detail::lbeta(a, b);
-    r.gp = a * (shift + meanLogX - soft + digammaStep(a, b)) + balance;
-    r.gq = b * (digammaStep(b, a) - soft) - balance;
-    r.hpp = r.gp + a * u + b * t - s * w + a * a * (triS - triA);
-    r.hqq = r.gq + b * t + a * u - s * w + b * b * (triS - triB);
-    r.hpq = s * w - a * u - b * t + a * b * triS;
+    r.logLik = a * (shift + meanLogX) - s * sumSoft / n - detail::lbeta(a, b);
+    r.gp = score(a, b, sumExcessU / n, sumU / n);
+    r.gq = score(b, a, sumExcessT / n, sumT / n);
+    r.hpp = r.gp + m + a * a * (qS - detail::trigamma_minus_inverse(a));
+    r.hqq = r.gq + m + b * b * (qS - detail::trigamma_minus_inverse(b));
+    r.hpq = a * b * qS - m;
     return r;
 }
 
@@ -838,10 +847,11 @@ void FDistribution::fit(const std::vector<double>& values) {
 
     constexpr int kMaxIterations = 200;
     constexpr double kStepTol = 1e-10;
+    constexpr double kNoiseStep = 1e-6;  // larger steps are progress along a flat ridge
     constexpr double kMaxStep = 2.0;
     FFitPoint at = evalFFit(logX, meanLogX, std::exp(p), std::exp(q));
     bool converged = false;
-    int polished = 0;
+    double lastPolish = std::numeric_limits<double>::infinity();
     for (int iter = 0; iter < kMaxIterations && !converged; ++iter) {
         // A parameter at the limit stays there while the likelihood still rises towards it.
         const bool holdP = p >= hi && at.gp >= 0.0;
@@ -875,17 +885,19 @@ void FDistribution::fit(const std::vector<double>& values) {
                     dq *= kMaxStep / longest;
                 }
                 // Once a step can gain less than the likelihood's rounding error, the gradient
-                // alone decides: Newton's convergence is quadratic, so three such steps reach its
-                // limit.
+                // alone decides, until its steps stop shrinking: that is the gradient's rounding
+                // error. A fixed count of three left 1e-6 where the likelihood is nearly flat.
                 const double gain = at.gp * dp + at.gq * dq;
-                const bool polish = gain < 1e-11 * (detail::ONE + std::abs(at.logLik));
+                // The likelihood's terms grow as the shapes do, and its rounding error with them.
+                const bool polish = gain < 1e-11 * (detail::ONE + std::abs(at.logLik)) +
+                                               1e-14 * (std::exp(p) + std::exp(q));
                 const double pNew = std::min(hi, p + dp), qNew = std::min(hi, q + dq);
                 const FFitPoint next = evalFFit(logX, meanLogX, std::exp(pNew), std::exp(qNew));
                 if (polish || next.logLik > at.logLik) {
-                    polished = polish ? polished + 1 : 0;
-                    converged =
-                        polished == 3 ||
-                        (polish && std::max(std::abs(pNew - p), std::abs(qNew - q)) < kStepTol);
+                    const double step = std::max(std::abs(pNew - p), std::abs(qNew - q));
+                    converged = polish && (step < kStepTol ||
+                                           (step < kNoiseStep && step > detail::HALF * lastPolish));
+                    lastPolish = polish ? step : std::numeric_limits<double>::infinity();
                     p = pNew;
                     q = qNew;
                     at = next;

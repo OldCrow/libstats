@@ -187,6 +187,29 @@ the two points where z overflows, 0 before and γ/(π·abs(x − x₀)) now.
 Correctness suites with the fixes (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
 GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. Not run on K, I or M; no timing taken.
 
+## Cancellation fixes
+
+Decided by the user on 2027-01-01, after the audit. 2,311 moments and entropies over parameters from 1e-8 to 1e13, then
+the fits and the Anderson-Darling statistic, were compared with mpmath. The density and distribution functions avoid
+subtracting nearly equal values; the code around them did not. Errors are relative.
+
+| Value | Error before | Fix |
+|---|---|---|
+| Anderson-Darling, one point beyond 8.3 sigma above | infinite, p = 0 | survival function for the upper tail |
+| Weibull variance, skewness, kurtosis | 2e-1 (kurtosis, shape 1e4); negative variance at 1e13 | series in 1/shape from shape 16 |
+| LogNormal skewness, kurtosis | 1 and 1e-1 at sigma 1e-8 | `expm1` |
+| Entropy of F, Beta, Student-t, inverse gamma | 5e-2, 4e-3, 2e-3, 3e-4 at 1e13 | `unit_gamma_entropy`, `digamma_step` |
+| Negative binomial fit | 1 (98%) at r = 5e8 | score as a sum of small terms |
+| Gamma and inverse gamma fit | 3e-4 at shape 1e11 | `log_minus_digamma`; stop on the relative step |
+| Beta fit | 1e-7 at ordinary shapes | `digamma_step`; stop on the relative step |
+| F fit, likelihood nearly flat in one parameter | 1e-6 at d2 = 1e3; 8e-1 where the limit of 1e6 is the answer | score without cancelling terms; stop when the steps reach rounding noise |
+| Von Mises fit | 4e-5 at kappa 1e11 | 1 - R from half-angle sines |
+
+`test_cancellation_accuracy` keeps the comparison; with the old formulas put back, all 18 of its library quantities fail.
+Left as they are: the Gumbel fit, 1e-3 from the maximum likelihood estimate because it is a moment fit by design; the
+Weibull fit, which throws from shape 1e6, its limit; the Beta fit at shapes near 1e11, 5e-5 off from the rounding of the
+data's logarithms. Mode and median, read only: no such subtraction. Not compared: sampling at extreme parameters.
+
 ## PR 3: tests that cannot fail
 
 Findings 2 and 7, and the three unchecked items under Low. 29 defects planted in what these tests name, against the suite as

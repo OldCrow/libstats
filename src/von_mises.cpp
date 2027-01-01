@@ -160,11 +160,22 @@ struct DoubleDouble {
     return dd_div(num, dd_mul(c, c)).hi;
 }
 
-[[nodiscard]] double kappa_from_r_bar(double R_bar) noexcept {
+// κ with A(κ) = R̄, from R̄ and its complement 1 − R̄.
+[[nodiscard]] double kappa_from_r_bar(double R_bar, double one_minus_R) noexcept {
     if (R_bar <= 0.0)
         return 0.0;
-    if (R_bar >= 1.0)
-        return 1.0e6;  // effectively point mass
+    // Concentrated angles: 1 − A(κ) ~ 1/(2κ), so κ·(1 − A(κ))/(1 − R̄) is a contraction by ~1/(4κ).
+    if (one_minus_R < 0.01) {
+        double kappa = detail::HALF / one_minus_R;
+        for (int iter = 0; iter < 20; ++iter) {
+            const double next = kappa * (detail::bessel_i1_i0_complement(kappa) / one_minus_R);
+            const bool done = std::fabs(next - kappa) <= 1e-15 * kappa;
+            kappa = next;
+            if (done)
+                break;
+        }
+        return kappa;
+    }
 
     double kappa;
     if (R_bar < 0.53) {
@@ -1502,7 +1513,14 @@ void VonMisesDistribution::fit(const std::vector<double>& values) {
     // κ̂ → ∞ as the spread goes to 0. R̄ of equal angles can round to just below 1, so compare them.
     if (!spread || !(R_bar < detail::ONE))
         throw std::invalid_argument("Cannot fit Von Mises: the angles have no measurable spread");
-    const double kappa_hat = kappa_from_r_bar(R_bar);
+    // 1 − R̄ = mean(1 − cos(x − μ̂)) = 2·mean(sin²((x − μ̂)/2)); 1 − R̄ itself keeps few digits when
+    // the angles are close together.
+    double one_minus_R = detail::ZERO_DOUBLE;
+    for (double x : values) {
+        const double h = std::sin(detail::HALF * (x - mu_hat));
+        one_minus_R += h * h;
+    }
+    const double kappa_hat = kappa_from_r_bar(R_bar, detail::TWO * one_minus_R / n);
 
     setParameters(mu_hat, kappa_hat);
 }

@@ -752,6 +752,10 @@ create_libstats_gtest(test_von_mises_tails test_von_mises_tails.cpp)
 # nothing.
 create_libstats_gtest(test_lognormal_cdf_accuracy test_lognormal_cdf_accuracy.cpp)
 
+# Moments, entropies, fits and the Anderson-Darling statistic where nearly equal terms cancel,
+# against mpmath. No timing assertions, so no "timing" label.
+create_libstats_gtest(test_cancellation_accuracy test_cancellation_accuracy.cpp)
+
 # #49-pattern guard for Gaussian: GaussianDistribution's CDF paths never routed through
 # detail::normal_cdf and reproduced the same erf cancellation bug; same gate structure as
 # test_lognormal_cdf_accuracy above, closed-form erfc oracle. Deliberately NOT added to the "timing"
