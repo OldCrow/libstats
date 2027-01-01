@@ -236,6 +236,19 @@ With the old formulas back in a scratch copy, all 13 cases of `test_analysis_pro
 `test_analysis_reference` fail. Left as they are: `confidenceIntervalMean` uses the normal quantile from n = 30, as
 documented, and Kolmogorov-Smirnov and Anderson-Darling assume a distribution given in advance.
 
+## Comparison, sampling and extreme parameters
+
+| Where | Before | Now | Test |
+|---|---|---|---|
+| `operator==` | within an absolute 1e-8 or 1e-15: `Exponential(1e-9)` equalled `Exponential(5e-9)` | exact | `DistributionApi.EqualityIsExact` |
+| `isApproximatelyEqual` | compared mean, variance and support: a Cauchy differed from itself, Student-t 1.2 equalled 1.9 | compares the parameters, relative tolerance | `DistributionApi.ApproximateEquality` |
+| Student-t `sample()` below nu = 1 | 2.4% infinite at nu = 0.01 (0.08% is right), 69% at 0.001 (49%) | follows the CDF | `StudentTEnhancedTest.SamplesFollowTheCdfAtSmallNu` |
+| `DiscreteDistribution` chi-squared and uniformity tests | dropped NaN and values outside the range: p = 1 with half the data impossible | p = 0; NaN gives NaN | `DiscreteEnhancedTest.ChiSquaredCountsEveryObservation` |
+| Beta moments (#369) | variance 0 or NaN from shapes of 1e103; mean 0 at 1e308 | right to 1e-13 | `BetaEnhancedTest.MomentsAtExtremeShapes` |
+| Truncated normal moments (#273) | variance 0 on windows below 1e-154 sigma | right to 1e-14 | `TruncatedNormalEnhancedTest.WindowFarNarrowerThanSigma` |
+
+Each test failed on the old code.
+
 ## PR 3: tests that cannot fail
 
 Findings 2 and 7, and the three unchecked items under Low. 29 defects planted in what these tests name, against the suite as

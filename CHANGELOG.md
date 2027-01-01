@@ -196,6 +196,19 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- Student-t samples follow the CDF below nu = 1. The chi-squared variate
+  underflowed, so at nu = 0.01 2.4% of the samples were infinite where 0.08% is
+  right. Samples drawn below nu = 1 change; the others do not.
+- `DiscreteDistribution::chiSquaredGoodnessOfFitTest` and `discreteUniformityTest`
+  count every observation. They dropped NaN and values outside the range, so a
+  sample with half its values impossible gave p = 1. Such a value now gives an
+  infinite statistic and p = 0, a NaN gives NaN, and values are rounded to
+  integers.
+- Beta's mean, variance, skewness, kurtosis, mode and entropy are right at every
+  shape (#369). Their products overflowed or underflowed: the variance was 0 or
+  NaN from shapes of about 1e103, and the mean of Beta(1e308, 1e308) was 0.
+- The truncated normal's variance, skewness and kurtosis are right on windows
+  narrower than 1e-154 sigma (#273); the variance was 0.
 - The hypothesis tests reject true hypotheses at the stated level, and their
   p-values change. `shapiroWilkTest` uses Royston's weights and p-value, as R and
   SciPy do: it rejected less than 0.1% of normal samples at the 5% level, and 10%

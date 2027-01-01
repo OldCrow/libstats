@@ -723,10 +723,6 @@ void GammaDistribution::fit(const std::vector<double>& values) {
         }
     }
 
-    // FIT-2: fitMethodOfMoments() was called here as an initial-estimate step but
-    // fitMaximumLikelihood() computes its own Choi-Wette initial estimate and
-    // overwrites alpha_/beta_ unconditionally.  The MoM call was pure dead work;
-    // removed to avoid two wasted lock acquisitions and O(n) compute per fit call.
     fitMaximumLikelihood(values);
 }
 
@@ -1253,30 +1249,6 @@ double GammaDistribution::computeQuantile(double p) const noexcept {
         b = beta_;
     });
     return detail::gamma_p_inv(a, p) / b;
-}
-
-void GammaDistribution::fitMethodOfMoments(const std::vector<double>& values) {
-    // Method of moments parameter estimation
-    if (values.empty()) {
-        return;
-    }
-
-    // Method-of-moments estimates for Gamma(α, β): α̂ = mean²/var, β̂ = mean/var
-    const std::size_t nv = values.size();
-    double sum_x = std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE);
-    double sum_x2 =
-        std::inner_product(values.begin(), values.end(), values.begin(), detail::ZERO_DOUBLE);
-    double mean_x = sum_x / static_cast<double>(nv);
-    double var_x = sum_x2 / static_cast<double>(nv) - mean_x * mean_x;
-    double alpha_hat = (var_x > detail::ZERO) ? (mean_x * mean_x / var_x) : detail::ONE;
-    double beta_hat = (var_x > detail::ZERO) ? (mean_x / var_x) : detail::ONE;
-
-    // Update parameters using the estimates
-    std::unique_lock<std::shared_mutex> lock(cache_mutex_);
-    alpha_ = alpha_hat;
-    beta_ = beta_hat;
-    cache_valid_ = false;
-    cacheValidAtomic_.store(false, std::memory_order_release);
 }
 
 void GammaDistribution::fitMaximumLikelihood(const std::vector<double>& values) {

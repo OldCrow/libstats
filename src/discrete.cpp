@@ -574,6 +574,39 @@ std::string DiscreteDistribution::toString() const {
 // 7. ADVANCED STATISTICAL METHODS
 //==========================================================================
 
+namespace {
+
+// Pearson's test that `data`, rounded to integers, is uniform on lo..hi. An observation outside
+// gives an infinite statistic, a NaN a NaN.
+std::tuple<double, double, bool> uniformChiSquared(const std::vector<double>& data, double lo,
+                                                   double hi, double alpha) {
+    std::map<double, double> counts;
+    bool impossible = false;
+    for (double value : data) {
+        if (std::isnan(value))
+            return {value, value, false};
+        const double k = std::round(value);
+        if (k >= lo && k <= hi)
+            counts[k] += detail::ONE;
+        else
+            impossible = true;
+    }
+    if (impossible)
+        return {std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE, true};
+
+    const double cells = hi - lo + detail::ONE;
+    const double expected = static_cast<double>(data.size()) / cells;
+    // An empty cell adds its expected count.
+    double statistic = (cells - static_cast<double>(counts.size())) * expected;
+    for (const auto& [k, count] : counts)
+        statistic += (count - expected) * (count - expected) / expected;
+    const double p_value =
+        detail::gamma_q(detail::HALF * (cells - detail::ONE), detail::HALF * statistic);
+    return {statistic, p_value, p_value < alpha};
+}
+
+}  // namespace
+
 std::tuple<double, double, bool> DiscreteDistribution::discreteUniformityTest(
     const std::vector<double>& data, double significance_level) {
     if (data.empty()) {
@@ -584,44 +617,18 @@ std::tuple<double, double, bool> DiscreteDistribution::discreteUniformityTest(
         throw std::invalid_argument("Significance level must be between 0 and 1");
     }
 
-    // Convert to integers and find range
-    std::map<int, int> frequency_map;
-    int min_val = std::numeric_limits<int>::max();
-    int max_val = std::numeric_limits<int>::min();
-    int total_count = 0;
-
-    for (double val : data) {
-        if (std::floor(val) == val && isValidIntegerValue(val)) {
-            int int_val = static_cast<int>(val);
-            frequency_map[int_val]++;
-            min_val = std::min(min_val, int_val);
-            max_val = std::max(max_val, int_val);
-            total_count++;
+    // Uniform on the range of the data, which int must hold as it holds the parameters.
+    constexpr double kLowest = std::numeric_limits<int>::min();
+    constexpr double kHighest = std::numeric_limits<int>::max();
+    double lo = kHighest, hi = kLowest;
+    for (double value : data) {
+        const double k = std::round(value);
+        if (k >= kLowest && k <= kHighest) {
+            lo = std::min(lo, k);
+            hi = std::max(hi, k);
         }
     }
-
-    if (total_count == 0) {
-        throw std::invalid_argument("No valid integer values in data");
-    }
-
-    const int range = max_val - min_val + detail::ONE_INT;
-    const double expected_frequency = static_cast<double>(total_count) / range;
-
-    // Chi-squared test for uniformity
-    double chi_squared = detail::ZERO_DOUBLE;
-    for (int k = min_val; k <= max_val; ++k) {
-        const int observed = frequency_map[k];  // defaults to 0 if not found
-        const double diff = observed - expected_frequency;
-        chi_squared += (diff * diff) / expected_frequency;
-    }
-
-    // Degrees of freedom = number of categories - 1
-    const int degrees_of_freedom = range - detail::ONE_INT;
-    const double p_value =
-        detail::gamma_q(detail::HALF * degrees_of_freedom, detail::HALF * chi_squared);
-    const bool reject_uniformity = p_value < significance_level;
-
-    return std::make_tuple(chi_squared, p_value, reject_uniformity);
+    return uniformChiSquared(data, lo, hi, significance_level);
 }
 
 //==========================================================================
@@ -638,49 +645,8 @@ std::tuple<double, double, bool> DiscreteDistribution::chiSquaredGoodnessOfFitTe
         throw std::invalid_argument("Alpha must be between 0 and 1");
     }
 
-    // Get distribution parameters
-    const int a = distribution.getLowerBound();
-    const int b = distribution.getUpperBound();
-    const int range = b - a + detail::ONE_INT;
-
-    // Count observed frequencies for each possible outcome
-    std::map<int, int> observed_counts;
-    int total_count = 0;
-
-    for (double value : data) {
-        if (std::floor(value) == value && value >= a && value <= b) {
-            int k = static_cast<int>(value);
-            observed_counts[k]++;
-            total_count++;
-        }
-    }
-
-    // Calculate expected frequency for each outcome
-    const double expected_freq = static_cast<double>(total_count) / range;
-
-    // Check minimum expected frequency requirement (typically >= 5)
-    if (expected_freq < detail::FIVE) {
-        // Chi-squared test may not be reliable with low expected frequencies
-        // But we'll proceed with a warning
-    }
-
-    // Calculate chi-squared statistic
-    double chi_squared = detail::ZERO_DOUBLE;
-    for (int k = a; k <= b; ++k) {
-        const int observed = observed_counts[k];  // defaults to 0 if not found
-        const double diff = observed - expected_freq;
-        chi_squared += (diff * diff) / expected_freq;
-    }
-
-    // Degrees of freedom = number of categories - 1 - number of estimated parameters
-    // For discrete uniform, we estimate 0 parameters (a and b are given)
-    const int degrees_of_freedom = range - detail::ONE_INT;
-
-    const double p_value =
-        detail::gamma_q(detail::HALF * degrees_of_freedom, detail::HALF * chi_squared);
-    const bool reject_null = p_value < alpha;
-
-    return std::make_tuple(chi_squared, p_value, reject_null);
+    return uniformChiSquared(data, distribution.getLowerBound(), distribution.getUpperBound(),
+                             alpha);
 }
 
 //==============================================================================

@@ -310,19 +310,42 @@ double StudentTDistribution::getQuantile(double p) const {
     return detail::inverse_t_cdf(p, cached_nu);
 }
 
+namespace {
+
+// Draws t = Z / sqrt(chi2 / nu) with chi2 ~ Gamma(nu/2, 2).
+//
+// Below nu = 1 chi2 can underflow while the quotient is still finite. There it uses
+// Gamma(a) = Gamma(a + 1) U^(1/a), so that t = Z / sqrt(chi2' / nu) U^(-1/nu), taken in logs.
+class TSampler {
+   public:
+    TSampler(double nu, double half_nu)
+        : nu_(nu), gamma_(nu < detail::ONE ? half_nu + detail::ONE : half_nu, detail::TWO) {}
+
+    double operator()(std::mt19937& rng) {
+        const double z = normal_(rng);
+        const double t = z / std::sqrt(gamma_(rng) / nu_);
+        if (nu_ >= detail::ONE)
+            return t;
+        const double log_u = std::log1p(-uniform_(rng));  // of a value in (0, 1]
+        return std::copysign(std::exp(std::log(std::abs(t)) - log_u / nu_), z);
+    }
+
+   private:
+    double nu_;
+    std::normal_distribution<double> normal_{detail::ZERO_DOUBLE, detail::ONE};
+    std::gamma_distribution<double> gamma_;
+    std::uniform_real_distribution<double> uniform_{detail::ZERO_DOUBLE, detail::ONE};
+};
+
+}  // namespace
+
 double StudentTDistribution::sample(std::mt19937& rng) const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     const double cached_half_nu = halfNu_;
     const double cached_nu = nu_;
     lock.unlock();
 
-    // t = Z / sqrt(chi2 / nu)  where chi2 ~ Gamma(nu/2, 2) = chi-squared(nu)
-    std::normal_distribution<double> normal(detail::ZERO_DOUBLE, detail::ONE);
-    std::gamma_distribution<double> gamma_gen(cached_half_nu, detail::TWO);
-
-    const double z = normal(rng);
-    const double chi2 = gamma_gen(rng);
-    return z / std::sqrt(chi2 / cached_nu);
+    return TSampler(cached_nu, cached_half_nu)(rng);
 }
 
 std::vector<double> StudentTDistribution::sample(std::mt19937& rng, size_t n) const {
@@ -332,15 +355,11 @@ std::vector<double> StudentTDistribution::sample(std::mt19937& rng, size_t n) co
     const double cached_nu = nu_;
     lock.unlock();
 
-    std::normal_distribution<double> normal(detail::ZERO_DOUBLE, detail::ONE);
-    std::gamma_distribution<double> gamma_gen(cached_half_nu, detail::TWO);
+    TSampler draw(cached_nu, cached_half_nu);
     std::vector<double> samples;
     samples.reserve(n);
-    for (size_t i = 0; i < n; ++i) {
-        const double z = normal(rng);
-        const double chi2 = gamma_gen(rng);
-        samples.push_back(z / std::sqrt(chi2 / cached_nu));
-    }
+    for (size_t i = 0; i < n; ++i)
+        samples.push_back(draw(rng));
     return samples;
 }
 

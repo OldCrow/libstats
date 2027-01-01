@@ -930,6 +930,27 @@ TEST_F(TruncatedNormalEnhancedTest, InvalidParameters) {
     EXPECT_DOUBLE_EQ(d.getUpperBound(), 2.0);
 }
 
+// A window of 1e-154 sigma or less: its standardized variance underflows, its variance does not
+// (#273). The density is flat there, so the moments are those of Uniform(a, b).
+TEST_F(TruncatedNormalEnhancedTest, WindowFarNarrowerThanSigma) {
+    for (double sigma : {1e10, 1e100, 1e153, 1e154, 1e155, 1e160, 1e200, 1e300}) {
+        for (double unit : {1e-3, 1.0, 1e3}) {
+            SCOPED_TRACE(::testing::Message() << "sigma " << sigma << ", unit " << unit);
+            for (const auto& [lo, hi] :
+                 {std::pair{-1.0, 1.0}, {-1.0, 3.0}, {2.0, 5.0}, {-5.0, -2.0}}) {
+                const double a = lo * unit, b = hi * unit;
+                const auto d = TruncatedNormalDistribution::create(0.0, sigma, a, b).unwrap();
+                const double variance = (b - a) * (b - a) / 12.0;
+                EXPECT_NEAR(d.getVariance(), variance, 1e-14 * variance);
+                EXPECT_NEAR(d.getSkewness(), 0.0, 1e-9 * 1e10 / sigma + 1e-13);
+                EXPECT_NEAR(d.getKurtosis(), -1.2, 1e-13);
+                EXPECT_NEAR(d.getMean(), 0.5 * (a + b), 1e-14 * (b - a));
+                EXPECT_NEAR(d.getEntropy(), std::log(b - a), 2e-13);
+            }
+        }
+    }
+}
+
 }  // namespace stats
 
 //==============================================================================

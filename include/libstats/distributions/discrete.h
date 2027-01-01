@@ -611,12 +611,12 @@ class DiscreteDistribution : public DistributionBase {
     /**
      * @brief Discrete uniformity test using chi-square goodness-of-fit
      *
-     * Tests whether the data follows a discrete uniform distribution.
-     * Uses exact discrete probability calculations for small ranges.
+     * Tests whether the data follows a discrete uniform distribution on its own range.
      *
-     * @param data Vector of observed integer data (as doubles)
+     * @param data Observed values, rounded to integers. One outside the range of int gives an
+     *        infinite statistic and p = 0, a NaN gives NaN.
      * @param significance_level Significance level for test
-     * @return Tuple of (test_statistic, p_value, uniformity_is_valid)
+     * @return Tuple of (test_statistic, p_value, reject_uniformity)
      */
     [[nodiscard]] static std::tuple<double, double, bool> discreteUniformityTest(
         const std::vector<double>& data, double significance_level = 0.05);
@@ -629,9 +629,11 @@ class DiscreteDistribution : public DistributionBase {
      * @brief Chi-squared goodness-of-fit test for discrete distributions
      *
      * Tests the null hypothesis that observed data follows the specified discrete distribution.
-     * Particularly appropriate for discrete distributions.
+     * Every value of the distribution is a cell, however small its expected count;
+     * stats::analysis::chiSquaredGoodnessOfFit groups them.
      *
-     * @param data Sample data to test
+     * @param data Observed values, rounded to integers. One outside the support gives an infinite
+     *        statistic and p = 0, a NaN gives NaN.
      * @param distribution Theoretical distribution to test against
      * @param alpha Significance level (default: 0.05)
      * @return Tuple of (chi_squared_statistic, p_value, reject_null)
