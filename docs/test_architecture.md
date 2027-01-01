@@ -45,6 +45,8 @@ and LogNormal CDFs; 200- to 320-bit precision for the SIMD trig/exp/log kernels)
   `test_probit_accuracy`, `test_tail_and_tie_accuracy`,
   `test_survival_tails`, `test_student_t_tails`, `test_von_mises_tails`
   and others).
+- `test_vector_ops`: the dispatched `VectorOps` calls against scalar references, at every tail
+  length; a new operation gets a check there.
 - `test_distribution_identities` and `test_io_fit_fuzz`: oracle-free
   identities and round trips over all 27 distributions, and stream/fit
   fuzzing.

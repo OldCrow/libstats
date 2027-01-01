@@ -210,8 +210,7 @@ endfunction()
 
 # Basic constants and platform tests
 create_libstats_gtest(test_constants test_constants.cpp)
-create_libstats_test(test_cpu_detection test_cpu_detection.cpp)
-create_libstats_test(test_simd_comprehensive test_simd_comprehensive.cpp)
+create_libstats_gtest(test_vector_ops test_vector_ops.cpp)
 create_libstats_gtest(test_platform_optimizations test_platform_optimizations.cpp)
 create_libstats_gtest(test_simd_policy test_simd_policy.cpp)
 
@@ -406,10 +405,7 @@ if(GTEST_FOUND)
     add_test(NAME test_header_facts COMMAND $<TARGET_FILE:test_header_facts>)
 endif()
 
-# benchmark.h - Performance measurement utilities
-create_libstats_test(test_benchmark_basic test_benchmark_basic.cpp)
-
-# benchmark.h - Comprehensive benchmark infrastructure testing
+# benchmark.h - Timer, statistics and comparison of the benchmark infrastructure
 create_libstats_gtest(test_benchmark test_benchmark.cpp)
 
 # performance_dispatcher.h - Smart auto-dispatch system
@@ -866,7 +862,7 @@ endif()
 # Dynamic library linking tests
 create_libstats_test_dynamic(test_dynamic_linking test_dynamic_linking.cpp)
 
-# Dynamic versions of all _simple tests Note: SIMD tests consolidated into test_simd_comprehensive
+# Basic tests run against the shared library
 create_libstats_test_dynamic(test_gaussian_basic_dynamic test_gaussian_basic.cpp)
 create_libstats_test_dynamic(test_exponential_basic_dynamic test_exponential_basic.cpp)
 
@@ -966,17 +962,6 @@ if(GTEST_FOUND)
     libstats_split_timing_cases(test_pareto_enhanced ParetoEnhancedTest.VectorizedSpeedup)
     libstats_split_timing_cases(test_rayleigh_enhanced RayleighEnhancedTest.VectorizedSpeedup)
     libstats_split_timing_cases(test_weibull_enhanced WeibullEnhancedTest.VectorizedSpeedup)
-
-    # test_benchmark is a benchmark, not a correctness test. It used to be kept
-    # out of run_tests (now run_tests_correctness) by name, via "^test_benchmark$" in that target's -E
-    # regex -- and that literal $ is exactly what made the target unusable
-    # under the Ninja generator, which requires it written as $$ and treats the
-    # malformed line as invalidating the whole build.ninja. Labelling it
-    # removes the $ and is the more consistent treatment anyway:
-    # benchmark_simd_all is already excluded this way. The name-anchored form
-    # was load-bearing (test_benchmark_basic IS a correctness test and must
-    # stay in the suite), so it could not simply be dropped.
-    set_tests_properties(test_benchmark PROPERTIES LABELS "benchmark")
 endif()
 set_tests_properties(benchmark_simd_all PROPERTIES LABELS "benchmark")
 
@@ -989,8 +974,7 @@ add_custom_target(
     COMMAND ${CMAKE_CTEST_COMMAND} -C $<CONFIG> --output-on-failure
     DEPENDS # Level 0: Foundational tests (most critical)
         test_constants
-        test_cpu_detection
-        test_simd_comprehensive
+        test_vector_ops
         test_platform_optimizations
         test_simd_policy
         test_simd_dispatch_gates
@@ -1019,7 +1003,7 @@ add_custom_target(
         test_thread_pool
         test_parallel_exception_propagation
         test_grain_sizes
-        test_benchmark_basic
+        test_benchmark
         # Level 4: Performance framework tests
         test_performance_dispatcher
         test_system_capabilities
@@ -1087,7 +1071,6 @@ add_custom_target(
         test_dynamic_linking
         test_integration_workflow
         # On-demand tests (stress, diagnostic, redundant)
-        test_benchmark
         test_gaussian_basic_dynamic
         test_exponential_basic_dynamic
         $<$<BOOL:${HAS_COPY_MOVE_FIX}>:test_copy_move_fix>

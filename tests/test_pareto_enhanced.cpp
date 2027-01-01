@@ -138,16 +138,12 @@ TEST_F(ParetoEnhancedTest, BatchMatchesScalar) {
     }
 }
 
-// VECTORIZED matches SCALAR (exercises the 3-step LogPDF SIMD pipeline)
+// VECTORIZED matches SCALAR for the LogPDF and the CDF
 TEST_F(ParetoEnhancedTest, VectorizedMatchesScalar) {
     const size_t N = 1024;
     vector<double> xs(N), out_vec(N), out_scl(N);
     for (size_t i = 0; i < N; ++i)
         xs[i] = 1.0 + 0.05 * static_cast<double>(i + 1);
-
-    for (size_t i = 0; i < N; ++i) {
-        EXPECT_NEAR(out_vec[i], out_scl[i], 1e-10) << "LogPDF SIMD mismatch at i=" << i;
-    }
 
     detail::PerformanceHint hint_vec, hint_scl;
     hint_vec.strategy = detail::PerformanceHint::PreferredStrategy::FORCE_VECTORIZED;
@@ -155,7 +151,12 @@ TEST_F(ParetoEnhancedTest, VectorizedMatchesScalar) {
     p12_.getLogProbability(span<const double>(xs), span<double>(out_vec), hint_vec);
     p12_.getLogProbability(span<const double>(xs), span<double>(out_scl), hint_scl);
     for (size_t i = 0; i < N; ++i) {
-        EXPECT_NEAR(out_vec[i], out_scl[i], 1e-10) << "CDF SIMD mismatch at i=" << i;
+        EXPECT_NEAR(out_vec[i], out_scl[i], 1e-12) << "LogPDF SIMD mismatch at i=" << i;
+    }
+    p12_.getCumulativeProbability(span<const double>(xs), span<double>(out_vec), hint_vec);
+    p12_.getCumulativeProbability(span<const double>(xs), span<double>(out_scl), hint_scl);
+    for (size_t i = 0; i < N; ++i) {
+        EXPECT_NEAR(out_vec[i], out_scl[i], 1e-14) << "CDF SIMD mismatch at i=" << i;
     }
 }
 

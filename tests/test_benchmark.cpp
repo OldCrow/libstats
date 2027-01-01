@@ -2,21 +2,10 @@
  * @file test_benchmark.cpp
  * @brief Comprehensive test suite for platform/benchmark.h infrastructure
  *
- * Tests the Timer, BenchmarkStats, BenchmarkResult, and Benchmark classes
- * with command-line options for selective testing:
- * --all/-a           Test all benchmark components (default)
- * --timer/-t         Test Timer class functionality
- * --stats/-s         Test BenchmarkStats calculations
- * --benchmark/-b     Test Benchmark class operations
- * --comparison/-c    Test benchmark result comparisons
- * --throughput/-T    Test throughput measurements
- * --stress/-S        Run stress tests with large iterations
- * --help/-h          Show this help
+ * Tests the Timer, BenchmarkStats, BenchmarkResult and Benchmark classes. No case depends on how
+ * fast the machine is: a measured time is compared only with one taken around it.
  */
 
-#include "libstats/distributions/cauchy.h"
-#include "libstats/distributions/geometric.h"
-#include "libstats/distributions/laplace.h"
 #include "libstats/platform/benchmark.h"
 
 // Standard library includes
@@ -31,12 +20,6 @@
 #include <vector>    // for std::vector
 
 using namespace stats;
-
-//==============================================================================
-// COMMAND-LINE ARGUMENT PARSING
-//==============================================================================
-
-;
 
 //==============================================================================
 // TEST FUNCTIONS
@@ -96,7 +79,6 @@ void test_timer_functionality() {
         // All times should be positive and reasonably consistent
         for ([[maybe_unused]] auto time : times) {
             EXPECT_TRUE(time > 0.0);
-            EXPECT_TRUE(time < 1.0);  // Should be less than 1 second
         }
 
         std::cout << "   ✓ Multiple timer cycles passed\n";
@@ -104,23 +86,19 @@ void test_timer_functionality() {
 
     // Test 3: Timer precision and accuracy
     {
+        // The timer's interval holds the inner clock's and lies in the outer clock's.
+        using Clock = std::chrono::steady_clock;
+        const auto seconds = [](auto d) { return std::chrono::duration<double>(d).count(); };
         Timer timer;
+        const auto outer = Clock::now();
         timer.start();
-
-        // Precise delay
-        auto start = std::chrono::high_resolution_clock::now();
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        auto end = std::chrono::high_resolution_clock::now();
-
-        double timer_elapsed = timer.stop();
-        double reference_elapsed = std::chrono::duration<double>(end - start).count();
-
-        // Timer should be reasonably accurate (within 20% due to scheduler variance)
-        double relative_error = std::abs(timer_elapsed - reference_elapsed) / reference_elapsed;
-        EXPECT_TRUE(relative_error < 0.5);  // Allow 50% variance for CI environments
-
-        std::cout << "   ✓ Timer precision test passed (error: " << (relative_error * 100)
-                  << "%)\n";
+        const auto inner = Clock::now();
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const double inside = seconds(Clock::now() - inner);
+        const double elapsed = timer.stop();
+        const double outside = seconds(Clock::now() - outer);
+        EXPECT_GE(elapsed, inside - 1e-6);
+        EXPECT_LE(elapsed, outside + 1e-6);
     }
 
     std::cout << "\n";
@@ -189,9 +167,7 @@ void test_benchmark_class() {
         EXPECT_TRUE(!results.empty());
         EXPECT_TRUE(results.size() == 1);
         EXPECT_TRUE(results[0].name == "simple_add");
-        EXPECT_TRUE(results[0].stats.samples > 0);
-        EXPECT_TRUE(results[0].stats.mean >=
-                    0.0);  // >= 0: mean=0 on fast machines where op is below timer resolution
+        EXPECT_EQ(results[0].stats.samples, 10u);
 
         std::cout << "   ✓ Basic benchmark functionality passed\n";
     }
@@ -282,7 +258,9 @@ void test_benchmark_comparison() {
         Benchmark::compareResults(baseline, comparison, oss);
 
         std::string comparison_output = oss.str();
-        EXPECT_TRUE(!comparison_output.empty());
+        // 1.0 s to 0.8 s: 1.25 times as fast, 20% less time.
+        EXPECT_NE(comparison_output.find("1.25x (FASTER)"), std::string::npos) << comparison_output;
+        EXPECT_NE(comparison_output.find("-20.0%"), std::string::npos) << comparison_output;
 
         std::cout << "   ✓ Benchmark comparison functionality passed\n";
     }
@@ -320,7 +298,7 @@ void test_throughput_measurements() {
         double expected_ops_per_sec = operations_per_iteration / result.stats.mean;
         [[maybe_unused]] double relative_error =
             std::abs(result.stats.throughput - expected_ops_per_sec) / expected_ops_per_sec;
-        EXPECT_TRUE(relative_error < 0.1);  // Within 10%
+        EXPECT_TRUE(relative_error < 1e-12);
 
         std::cout << "   ✓ Throughput calculation test passed\n";
         std::cout << "     Throughput: " << result.stats.throughput << " ops/sec\n";
@@ -353,7 +331,6 @@ void test_stress_conditions() {
 
         EXPECT_TRUE(!results.empty());
         EXPECT_TRUE(results[0].stats.samples == 100);
-        EXPECT_TRUE(total_time < 10.0);  // Should complete in reasonable time
 
         std::cout << "   ✓ High iteration stress test passed (" << total_time << "s)\n";
     }
@@ -379,7 +356,6 @@ void test_stress_conditions() {
         auto results = bench.runAll();
         EXPECT_TRUE(!results.empty());
         EXPECT_TRUE(results[0].stats.mean > 0.0);
-        EXPECT_TRUE(results[0].stats.stddev >= 0.0);
 
         std::cout << "   ✓ Memory allocation stress test passed\n";
     }
@@ -410,93 +386,17 @@ TEST(BenchmarkInfrastructure, StressConditions) {
     test_stress_conditions();
 }
 
-//==============================================================================
-// DISTRIBUTION THROUGHPUT BENCHMARKS
-//==============================================================================
-
-TEST(DistributionBenchmark, GeometricPDFLogPDFCDF) {
-    auto dist = GeometricDistribution::create(0.3).unwrap();
-    constexpr size_t N = 10000;
-    std::vector<double> xs(N);
-    for (size_t i = 0; i < N; ++i)
-        xs[i] = static_cast<double>(i % 50 + 1);
-
+TEST(BenchmarkInfrastructure, TestVectors) {
+    const auto vectors = StatsBenchmarkUtils::createTestVectors(100, 1000, 5);
+    ASSERT_EQ(vectors.size(), 5u);
+    for (const auto& v : vectors) {
+        EXPECT_GE(v.size(), 100u);
+        EXPECT_LE(v.size(), 1000u);
+    }
     Benchmark bench(false, 5);
-    bench.addTest("Geometric PDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getProbability(xs[i]);
-    });
-    bench.addTest("Geometric LogPDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getLogProbability(xs[i]);
-    });
-    bench.addTest("Geometric CDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getCumulativeProbability(xs[i]);
-    });
-    auto results = bench.runAll();
-    EXPECT_EQ(results.size(), 3u);
+    StatsBenchmarkUtils::benchmarkBasicStats(vectors, bench);
+    const auto results = bench.runAll();
+    EXPECT_FALSE(results.empty());
     for (const auto& r : results)
-        EXPECT_GT(r.stats.mean, 0.0);
-}
-
-TEST(DistributionBenchmark, LaplacePDFLogPDFCDF) {
-    auto dist = LaplaceDistribution::create(0.0, 1.0).unwrap();
-    constexpr size_t N = 10000;
-    std::vector<double> xs(N);
-    for (size_t i = 0; i < N; ++i)
-        xs[i] = -5.0 + 10.0 * static_cast<double>(i) / static_cast<double>(N);
-
-    Benchmark bench(false, 5);
-    bench.addTest("Laplace PDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getProbability(xs[i]);
-    });
-    bench.addTest("Laplace LogPDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getLogProbability(xs[i]);
-    });
-    bench.addTest("Laplace CDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getCumulativeProbability(xs[i]);
-    });
-    auto results = bench.runAll();
-    EXPECT_EQ(results.size(), 3u);
-    for (const auto& r : results)
-        EXPECT_GT(r.stats.mean, 0.0);
-}
-
-TEST(DistributionBenchmark, CauchyPDFLogPDFCDF) {
-    auto dist = CauchyDistribution::create(0.0, 1.0).unwrap();
-    constexpr size_t N = 10000;
-    std::vector<double> xs(N);
-    for (size_t i = 0; i < N; ++i)
-        xs[i] = -5.0 + 10.0 * static_cast<double>(i) / static_cast<double>(N);
-
-    Benchmark bench(false, 5);
-    bench.addTest("Cauchy PDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getProbability(xs[i]);
-    });
-    bench.addTest("Cauchy LogPDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getLogProbability(xs[i]);
-    });
-    bench.addTest("Cauchy CDF", [&]() {
-        volatile double sink = 0.0;
-        for (size_t i = 0; i < N; ++i)
-            sink = sink + dist.getCumulativeProbability(xs[i]);
-    });
-    auto results = bench.runAll();
-    EXPECT_EQ(results.size(), 3u);
-    for (const auto& r : results)
-        EXPECT_GT(r.stats.mean, 0.0);
+        EXPECT_EQ(r.stats.samples, 5u) << r.name;
 }

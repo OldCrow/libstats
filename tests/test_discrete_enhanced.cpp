@@ -378,17 +378,6 @@ TEST_F(DiscreteEnhancedTest, SIMDAndParallelBatchImplementations) {
 }
 
 //==============================================================================
-// ADVANCED STATISTICAL METHODS TESTS
-//==============================================================================
-
-TEST_F(DiscreteEnhancedTest, AdvancedStatisticalMethods) {
-    // v2.0.0: per-distribution CI, MoM, and LR methods were removed as part of
-    // the analysis-utility extraction. Generic methods are in stats::analysis::.
-    // Use fit() + stats::analysis:: functions for comparable functionality.
-    SUCCEED();  // Placeholder — methods moved to stats::analysis::
-}
-
-//==============================================================================
 // CACHING SPEEDUP VERIFICATION TESTS
 //==============================================================================
 
