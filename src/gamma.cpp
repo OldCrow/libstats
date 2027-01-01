@@ -14,6 +14,7 @@
 
 // Platform headers - use forward declarations where available
 #include "batch_scratch.h"
+#include "gamma_variate.h"
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "portable_fma.h"
 #include "sample_moments.h"
@@ -600,6 +601,10 @@ double GammaDistribution::sample(std::mt19937& rng) const {
     // Choose sampling method based on cached α — lock released.
     // Inline the sampling algorithms using cached parameters to avoid
     // calling private helpers that would read unlocked member variables.
+    if (cached_alpha >= detail::kLargeGammaShape) {
+        std::normal_distribution<double> normal(detail::ZERO_DOUBLE, detail::ONE);
+        return detail::largeGamma(rng, normal, cached_alpha) / cached_beta;
+    }
     if (cached_alpha >= detail::ONE) {
         // Marsaglia-Tsang "squeeze" method for α ≥ 1
         std::uniform_real_distribution<double> uniform(detail::ZERO_DOUBLE, detail::ONE);
@@ -654,6 +659,13 @@ std::vector<double> GammaDistribution::sample(std::mt19937& rng, size_t n) const
 
     std::vector<double> samples;
     samples.reserve(n);
+
+    if (cached_alpha >= detail::kLargeGammaShape) {
+        std::normal_distribution<double> normal(detail::ZERO_DOUBLE, detail::ONE);
+        for (size_t i = 0; i < n; ++i)
+            samples.push_back(detail::largeGamma(rng, normal, cached_alpha) / cached_beta);
+        return samples;
+    }
 
     if (cached_alpha >= detail::ONE) {
         // Marsaglia-Tsang method for α ≥ 1

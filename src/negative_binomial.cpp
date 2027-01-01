@@ -1,6 +1,7 @@
 #include "libstats/distributions/negative_binomial.h"
 
 #include "count_entropy.h"
+#include "gamma_variate.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_thresholds.h"
@@ -354,7 +355,7 @@ double NegativeBinomialDistribution::getVariance() const {
 double NegativeBinomialDistribution::getSkewness() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     const double denom = r_ * (detail::ONE - p_);
-    if (denom <= detail::ZERO)
+    if (denom == detail::ZERO_DOUBLE)  // p = 1, a point mass
         return detail::ZERO_DOUBLE;
     return (detail::TWO - p_) / std::sqrt(denom);
 }
@@ -363,7 +364,7 @@ double NegativeBinomialDistribution::getKurtosis() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     const double q = detail::ONE - p_;
     const double denom = r_ * q;
-    if (denom <= detail::ZERO)
+    if (denom == detail::ZERO_DOUBLE)  // p = 1, a point mass
         return detail::ZERO_DOUBLE;
     return detail::SIX / r_ + (p_ * p_) / denom;
 }
@@ -551,7 +552,7 @@ double NegativeBinomialDistribution::sample(std::mt19937& rng) const {
     const double p = p_;
     lock.unlock();
     // Gamma-Poisson mixture: λ ~ Gamma(r, (1-p)/p), then X ~ Poisson(λ)
-    std::gamma_distribution<double> gamma_dist(r, (detail::ONE - p) / p);
+    detail::GammaVariate gamma_dist(r, (detail::ONE - p) / p);
     const double lambda = gamma_dist(rng);
     std::poisson_distribution<int> poisson_dist(1.0);
     return poissonCount(lambda, poisson_dist, rng);
@@ -564,7 +565,7 @@ std::vector<double> NegativeBinomialDistribution::sample(std::mt19937& rng, size
     const double r = r_;
     const double p = p_;
     lock.unlock();
-    std::gamma_distribution<double> gamma_dist(r, (detail::ONE - p) / p);
+    detail::GammaVariate gamma_dist(r, (detail::ONE - p) / p);
     std::poisson_distribution<int> poisson_dist(1.0);
     for (size_t i = 0; i < count; ++i) {
         const double lambda = gamma_dist(rng);

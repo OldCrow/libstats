@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -351,7 +352,12 @@ void LogisticDistribution::fit(const std::vector<double>& values) {
         throw std::invalid_argument("Logistic MLE requires at least two observations");
 
     // ---- μ̂ = median (the logistic median equals μ, so this is consistent) ----
-    std::vector<double> sorted = values;
+    // Everything below is in units of a power of two near the largest |x|.
+    const double unit = detail::powerOfTwoUnit(values);
+    std::vector<double> scaled(n);
+    std::transform(values.begin(), values.end(), scaled.begin(),
+                   [&](double v) { return v / unit; });
+    std::vector<double> sorted = scaled;
     std::sort(sorted.begin(), sorted.end());
     const double mu_hat =
         (n % 2 == 1) ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) * detail::HALF;
@@ -362,9 +368,9 @@ void LogisticDistribution::fit(const std::vector<double>& values) {
 
     // ---- Starting value: method of moments, Var = s²π²/3 → s = sd·√3/π ----
     const double mean =
-        std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE) / static_cast<double>(n);
+        std::accumulate(scaled.begin(), scaled.end(), detail::ZERO_DOUBLE) / static_cast<double>(n);
     double ss = detail::ZERO_DOUBLE;
-    for (double v : values)
+    for (double v : scaled)
         ss += (v - mean) * (v - mean);
     const double sd = std::sqrt(ss / static_cast<double>(n - 1));
     double s0 = sd * std::sqrt(detail::THREE) / detail::PI;
@@ -381,7 +387,7 @@ void LogisticDistribution::fit(const std::vector<double>& values) {
         const double inv_s = std::exp(-u);
         g = -static_cast<double>(n);
         gp = detail::ZERO_DOUBLE;
-        for (double v : values) {
+        for (double v : scaled) {
             const double z = (v - mu_hat) * inv_s;
             const double t = logisticTanhHalf(z);
             g += z * t;
@@ -428,11 +434,11 @@ void LogisticDistribution::fit(const std::vector<double>& values) {
             break;
     }
 
-    const double s_hat = std::exp(u);
+    const double s_hat = std::exp(u) * unit;
     if (!std::isfinite(s_hat) || s_hat <= detail::ZERO_DOUBLE)
         throw std::invalid_argument("Logistic MLE produced a degenerate scale estimate (s ≤ 0)");
 
-    setParameters(mu_hat, s_hat);
+    setParameters(mu_hat * unit, s_hat);
 }
 
 void LogisticDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

@@ -217,6 +217,58 @@ TEST_F(WeibullEnhancedTest, VectorizedSpeedup) {
     EXPECT_GT(speedup, 1.5) << "VECTORIZED should be at least 1.5x faster";
 }
 
+// log(x/λ) was log x − log λ, whose rounding the shape multiplies: 2.5e-10 relative error in the
+// CDF at k = λ = 1e5. References: mpmath at 50 digits.
+TEST_F(WeibullEnhancedTest, LargeShapeKeepsItsDigitsAtAnyScale) {
+    struct Case {
+        double k, lambda, x, cdf, log_pdf;
+    };
+    const Case cases[] = {
+        {1000.0, 97.0, 96.8545, 0.199788354032042743, 0.610540271494475108},
+        {1000.0, 97.0, 97.0388, 0.775011364794818988, 1.24085901353171405},
+        {100000.0, 100000.0, 99998.5, 0.199987278786006699, -1.72312389992314606},
+        {100000.0, 100000.0, 100000.4, 0.775037937965943478, -1.09182830417217599},
+        {100000.0, 1e-09, 9.99985e-10, 0.199987278785555438, 30.5130674019915295},
+        {3.0, 1e-09, 5e-10, 0.117503097415404597, 20.3105837644946302},
+        {3.0, 1e-09, 1.1333333333333333e-09, 0.766763823023122862, 20.6165007078188292},
+        {20.0, 2.5, 2.55, 0.773712145112645673, 0.96974406432889688},
+        {20.0, 2.5, 1.0, 1.09951162173137092e-8, -15.3300823749242266},  // x < λ/2
+    };
+    for (const Case& c : cases) {
+        const auto d = WeibullDistribution::create(c.k, c.lambda).unwrap();
+        const std::vector<double> x(33, c.x);  // the batch path, and its last partial vector
+        std::vector<double> cdf(x.size()), log_pdf(x.size()), pdf(x.size());
+        d.getCumulativeProbability(span<const double>(x), span<double>(cdf));
+        d.getLogProbability(span<const double>(x), span<double>(log_pdf));
+        d.getProbability(span<const double>(x), span<double>(pdf));
+        const auto check = [&](double f, double lf, double p, const char* path) {
+            EXPECT_NEAR(f, c.cdf, 5e-15 * c.cdf) << path << " k " << c.k << " x " << c.x;
+            EXPECT_NEAR(lf, c.log_pdf, 5e-15 * (1.0 + std::abs(c.log_pdf))) << path << " k " << c.k;
+            EXPECT_NEAR(p, std::exp(c.log_pdf), 1e-13 * std::exp(c.log_pdf)) << path;
+        };
+        check(d.getCumulativeProbability(c.x), d.getLogProbability(c.x), d.getProbability(c.x),
+              "scalar");
+        check(cdf.front(), log_pdf.front(), pdf.front(), "batch");
+        check(cdf.back(), log_pdf.back(), pdf.back(), "batch tail");
+        EXPECT_NEAR(d.getSurvival(c.x), 1.0 - c.cdf, 5e-15);
+    }
+}
+
+// x/λ outside double's range, in the scalar and batch forms.
+TEST_F(WeibullEnhancedTest, RatioToTheScaleOutsideTheDoubleRange) {
+    for (const auto& [lambda, x] : {std::pair{1e-200, 1e200}, std::pair{1e200, 1e-200}}) {
+        const auto d = WeibullDistribution::create(0.001, lambda).unwrap();
+        const double power = std::exp(0.001 * (std::log(x) - std::log(lambda)));
+        const double want = -std::expm1(-power);
+        EXPECT_NEAR(d.getCumulativeProbability(x), want, 1e-14 * want);
+        const std::vector<double> xs(33, x);
+        std::vector<double> out(xs.size());
+        d.getCumulativeProbability(span<const double>(xs), span<double>(out));
+        EXPECT_NEAR(out.front(), want, 1e-14 * want);
+        EXPECT_NEAR(out.back(), want, 1e-14 * want);
+    }
+}
+
 }  // namespace stats
 
 //==============================================================================

@@ -123,7 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397 to #407.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #408.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -151,13 +151,20 @@ What follows from the probes' rows is decided in "What the probes decide", below
        2027-01-01], in #407. It compared mean, variance and support within an absolute one: a Cauchy
        differed from itself and Student-t 1.2 equalled 1.9.
      - Student-t samples at small nu follow the CDF, and Gamma's private `fitMethodOfMoments`, unused since
-       v2.0.0, is gone [DECIDED, user, 2027-01-01], on `v3/audit-leftovers`. At nu = 0.01, 2.4% of the
+       v2.0.0, is gone [DECIDED, user, 2027-01-01], in #408. At nu = 0.01, 2.4% of the
        samples were infinite; 0.08% is right.
-     - Three more wrong results are fixed on the same branch [DECIDED, user, 2027-01-01]:
+     - Three more wrong results are fixed in the same PR [DECIDED, user, 2027-01-01]:
        `DiscreteDistribution::chiSquaredGoodnessOfFitTest` and `discreteUniformityTest` left out values
        outside the range and NaN (p = 1 with half the data impossible); Beta's moments at extreme shapes
        (#369); the truncated normal variance on windows below 1e-154 sigma (#273). #138, #243 to #246 and
        #252 were fixed before and are closed.
+     - Seven more wrong results, found by testing every class for the patterns fixed in one or two
+       [DECIDED, user, 2027-01-01], on `v3/audit-wider-check`, before the runbook: the uniformity
+       test never rejected; the chi-squared fit was the sample mean; Weibull and Pareto lost digits at
+       large shapes; Logistic, Erlang and Gumbel fits depended on the units; Beta, F and negative
+       binomial samples spread too widely from shapes near 1e16; skewness and kurtosis of rare counts
+       read 0; Pareto's moments overflowed. Weibull and Pareto density kernels changed, so
+       their timings on K, I and M must come from this code or later.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.
@@ -716,7 +723,7 @@ their 4.4 check.
   Exponential CDF at 1,000 or more, 1.35× on evenly spread inputs but 0.75× on
   its own samples; Student-t CDF at ν = 16–40, up to 1.29×.
 - *Found on the way*: Beta's moments at extreme shapes, the variance from
-  about 1e103 (#369), fixed on `v3/audit-leftovers`.
+  about 1e103 (#369), fixed in #408.
 
 ### Step 4.4 plan [DECIDED, user, 2026-12-28]
 
@@ -1882,7 +1889,7 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 - **#8 Accuracy, contracts & kernel hygiene patch** (22 open, 14 closed),
   a v3.0.x:
   - Accuracy: #215, #249, #250, #263, #277, #318, #334; #273 and #369 are
-    fixed on `v3/audit-leftovers`. (#316 closed 2026-11-24, #243 to #246
+    fixed in #408. (#316 closed 2026-11-24, #243 to #246
     2027-01-01.)
   - Oracle and test tooling: #259, #260, #261.
   - Concurrency: #182, #217.

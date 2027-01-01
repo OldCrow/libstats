@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <span>
 
@@ -21,6 +22,16 @@ namespace stats::detail {
 // Compares the values themselves: a variance computed from equal values can round to above 0.
 [[nodiscard]] inline bool allEqual(std::span<const double> x) noexcept {
     return std::all_of(x.begin(), x.end(), [&](double v) { return v == x.front(); });
+}
+
+// A power of two near the largest |x|, 1 for all zeros. Dividing finite data by it changes no bits,
+// and keeps the squares a fit forms inside double's range whatever the data's units: squares of
+// values past 1e154 overflow, and of values below 1e-154 vanish.
+[[nodiscard]] inline double powerOfTwoUnit(std::span<const double> x) noexcept {
+    double largest = 0.0;
+    for (double v : x)
+        largest = std::max(largest, std::abs(v));
+    return largest > 0.0 ? std::ldexp(1.0, std::ilogb(largest)) : 1.0;
 }
 
 struct SampleMoments {

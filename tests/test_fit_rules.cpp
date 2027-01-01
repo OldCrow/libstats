@@ -126,6 +126,54 @@ TEST(FitRules, CauchyFitFollowsTheScale) {
 // Counts with no more variance than their mean have no finite r: the limit is Poisson. The fit
 // returns r = 1e6 * max(1, mean). Unfixed: r where the search stopped, 605,069 for twenty 5s and
 // 3,062,068 for two thousand.
+// Multiplying the data by a power of two multiplies the scale estimates by it and leaves the
+// shapes. Unfixed, squares of the data over- or underflowed: at 2^-900 Logistic returned a scale
+// 1e184 times too large and Erlang k = 2^31 − 1, at 2^900 k = 1, and Gumbel threw.
+TEST(FitRules, FitsFollowTheUnitsOfTheData) {
+    std::mt19937 rng(3);
+    const Data logistic = stats::LogisticDistribution(0.7, 1.3).sample(rng, 500);
+    const Data erlang = stats::ErlangDistribution(3, 1.3).sample(rng, 500);
+    const Data gumbel = stats::GumbelDistribution(0.7, 1.3).sample(rng, 500);
+    const auto times = [](Data x, double unit) {
+        for (double& v : x)
+            v *= unit;
+        return x;
+    };
+    stats::LogisticDistribution l1, l;
+    stats::ErlangDistribution e1, e;
+    stats::GumbelDistribution g1, g;
+    l1.fit(logistic);
+    e1.fit(erlang);
+    g1.fit(gumbel);
+    EXPECT_EQ(e1.getK(), 3);
+    for (const int power : {-900, -600, -60, 60, 600, 900}) {
+        const double unit = std::ldexp(1.0, power);
+        l.fit(times(logistic, unit));
+        EXPECT_NEAR(l.getMu() / unit, l1.getMu(), 1e-13) << power;
+        EXPECT_NEAR(l.getS() / unit, l1.getS(), 1e-12) << power;
+        e.fit(times(erlang, unit));
+        EXPECT_EQ(e.getK(), e1.getK()) << power;
+        EXPECT_NEAR(e.getLambda() * unit, e1.getLambda(), 1e-13) << power;
+        g.fit(times(gumbel, unit));
+        EXPECT_NEAR(g.getMu() / unit, g1.getMu(), 1e-13) << power;
+        EXPECT_NEAR(g.getBeta() / unit, g1.getBeta(), 1e-13) << power;
+    }
+    // Scales the class accepts, which the fit refused below 1e-30.
+    stats::RayleighDistribution r1, r;
+    r1.fit(erlang);
+    r.fit(times(erlang, 0x1p-400));
+    EXPECT_EQ(r.getSigma() / 0x1p-400, r1.getSigma());
+}
+
+// Erlang's variance was E[x²] − E[x]², which keeps few digits at a small relative spread: k was
+// 32 off here.
+TEST(FitRules, ErlangShapeComesFromTheDeviations) {
+    stats::ErlangDistribution e;
+    const double d = (0x1p26 + 1.0) * 0x1p-41;  // mean 1, variance d²
+    e.fit({1.0 - d, 1.0 + d});
+    EXPECT_EQ(e.getK(), static_cast<int>(std::round(1.0 / (d * d))));
+}
+
 TEST(FitRules, NegativeBinomialStopsAtThePoissonLimit) {
     const auto repeat = [](const Data& pattern, int times) {
         Data data;

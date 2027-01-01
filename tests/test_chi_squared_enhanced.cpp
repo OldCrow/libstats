@@ -9,6 +9,7 @@
 #include "libstats/distributions/chi_squared.h"
 #include "libstats/distributions/gamma.h"
 
+#include <algorithm>
 #include <cmath>
 #include <gtest/gtest.h>
 #include <random>
@@ -142,7 +143,7 @@ TEST_F(ChiSquaredEnhancedTest, BatchMatchesScalar) {
 }
 
 //==============================================================================
-// FIT: MLE k_hat = sample_mean
+// FIT: maximum likelihood
 //==============================================================================
 
 TEST_F(ChiSquaredEnhancedTest, MLEFit) {
@@ -155,9 +156,38 @@ TEST_F(ChiSquaredEnhancedTest, MLEFit) {
     auto fitted = ChiSquaredDistribution::create(1.0).unwrap();
     fitted.fit(data);
 
-    // With 500 samples, sample mean should be within 10% of 5
     EXPECT_NEAR(fitted.getK(), 5.0, 1.0) << "Fitted k should be close to true k=5";
     EXPECT_GT(fitted.getK(), 0.0);
+}
+
+// The fit returned the sample mean, a moment estimate, as the MLE.
+TEST_F(ChiSquaredEnhancedTest, FitMaximizesTheLikelihood) {
+    ChiSquaredDistribution d(5.0);
+    // ψ(k/2) = log(x/2) for one value x: ψ(1) = −γ, and ψ is 0 at 1.4616321449683623.
+    d.fit({2.0 * std::exp(-0.57721566490153286)});
+    EXPECT_NEAR(d.getK(), 2.0, 1e-14);
+    d.fit({2.0});
+    EXPECT_NEAR(d.getK(), 2.9232642899367246, 1e-14);
+
+    std::mt19937 rng(77);
+    for (const double k : {0.01, 0.3, 3.0, 80.0, 1e6}) {
+        const auto x = ChiSquaredDistribution(k).sample(rng, 300);
+        if (std::find(x.begin(), x.end(), 0.0) != x.end())
+            continue;  // below double's range, which fit refuses
+        d.fit(x);
+        const auto log_likelihood = [&](double at) {
+            const ChiSquaredDistribution c(at);
+            double sum = 0.0;
+            for (double v : x)
+                sum += c.getLogProbability(v);
+            return sum;
+        };
+        const double best = log_likelihood(d.getK());
+        // A step of half a standard error, √(2/(n·ψ'(k/2))) or so
+        const double h = 0.03 * std::min(1.0, std::sqrt(2.0 / k));
+        EXPECT_GT(best, log_likelihood(d.getK() * (1.0 + h))) << k;
+        EXPECT_GT(best, log_likelihood(d.getK() * (1.0 - h))) << k;
+    }
 }
 
 //==============================================================================

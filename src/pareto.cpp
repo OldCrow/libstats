@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <limits>
 #include <numeric>
@@ -41,16 +42,21 @@ constexpr double kLogRatioDirect = 1e300;
     return std::log1p((x - scale) / scale);
 }
 
-// From α = 2^53, where α + 1 = α, log f = log α − log x − α·log(x/s). The cached form
-// log α + α·log s − (α + 1)·log x subtracts terms of size α·|log s| that overflow at a huge α
-// (Pareto(3, DBL_MAX) was NaN at x = 3, #315), and holds no digit of the density well before.
-constexpr double kHugeAlpha = 0x1p53;
+// log f at x ≥ s, as log(α/s) − (α + 1)·log(x/s), with log_norm = log(α/s). The form
+// log α + α·log s − (α + 1)·log x subtracts terms of size α·|log s|: 6e-11 relative error at
+// α = 1e5, s = 1e5, and NaN where they overflow (Pareto(3, DBL_MAX) at x = 3, #315).
+[[nodiscard]] inline double paretoLogDensity(double x, double scale, double neg_alpha_p1,
+                                             double log_norm) noexcept {
+    return log_norm + neg_alpha_p1 * paretoLogRatio(x, scale);
+}
 
-[[nodiscard]] inline double paretoLogDensityHugeAlpha(double x, double scale,
-                                                      double alpha) noexcept {
-    if (x < scale || x == std::numeric_limits<double>::infinity())
-        return detail::NEGATIVE_INFINITY;
-    return (std::log(alpha) - std::log(x)) - alpha * paretoLogRatio(x, scale);
+// Such elements are rare. The compiler vectorizes this count, so a batch without one is cheap.
+[[nodiscard]] inline std::int64_t countAtLeast(const double* x, std::size_t n,
+                                               double bound) noexcept {
+    std::int64_t count = 0;
+    for (std::size_t i = 0; i < n; ++i)
+        count += static_cast<std::int64_t>(x[i] >= bound);
+    return count;
 }
 
 [[nodiscard]] inline double paretoCdf(double x, double scale, double alpha) noexcept {
@@ -290,9 +296,7 @@ double ParetoDistribution::getProbability(double x) const {
     });
     if (x < scale)
         return detail::ZERO_DOUBLE;
-    if (-neg_ap1 >= kHugeAlpha)
-        return std::exp(paretoLogDensityHugeAlpha(x, scale, -neg_ap1));
-    return std::exp(lnc + neg_ap1 * std::log(x));
+    return std::exp(paretoLogDensity(x, scale, neg_ap1, lnc));
 }
 
 double ParetoDistribution::getLogProbability(double x) const {
@@ -304,9 +308,7 @@ double ParetoDistribution::getLogProbability(double x) const {
     });
     if (x < scale)
         return detail::NEGATIVE_INFINITY;
-    if (-neg_ap1 >= kHugeAlpha)
-        return paretoLogDensityHugeAlpha(x, scale, -neg_ap1);
-    return lnc + neg_ap1 * std::log(x);
+    return paretoLogDensity(x, scale, neg_ap1, lnc);
 }
 
 double ParetoDistribution::getCumulativeProbability(double x) const {
@@ -612,10 +614,10 @@ std::istream& operator>>(std::istream& is, ParetoDistribution& d) {
 //==============================================================================
 // 18. PRIVATE BATCH IMPLEMENTATION METHODS
 //
-// LogPDF pipeline (three steps — the simplest in the library):
-//   results = log(x)              [vector_log]
-//   results *= −(α+1)             [scalar_multiply]
-//   results += log_norm_const     [scalar_add]
+// LogPDF pipeline (three steps):
+//   results = (x − x_m)/x_m       [shift_divide]
+//   results = log1p(...)          [vector_log1p]   → log(x/x_m)
+//   results = results·−(α+1) + log(α/x_m)   [affine]
 //
 // PDF: append vector_exp.
 //
@@ -630,16 +632,8 @@ std::istream& operator>>(std::istream& is, ParetoDistribution& d) {
 void ParetoDistribution::getProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_scale,
     double cached_neg_alpha_p1, double cached_log_norm_const) const noexcept {
-    if (-cached_neg_alpha_p1 >= kHugeAlpha) {
-        for (std::size_t i = 0; i < count; ++i)
-            results[i] =
-                std::exp(paretoLogDensityHugeAlpha(values[i], cached_scale, -cached_neg_alpha_p1));
-        return;
-    }
-    arch::simd::VectorOps::vector_log(values, results, count);
-    detail::batchKernels().affine(
-        results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
-        {cached_scale, std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE});
+    getLogProbabilityBatchUnsafeImpl(values, results, count, cached_scale, cached_neg_alpha_p1,
+                                     cached_log_norm_const);
     arch::simd::VectorOps::vector_exp(results, results, count);
     detail::batchKernels().settle(
         results, values, results, count,
@@ -649,15 +643,21 @@ void ParetoDistribution::getProbabilityBatchUnsafeImpl(
 void ParetoDistribution::getLogProbabilityBatchUnsafeImpl(
     const double* values, double* results, std::size_t count, double cached_scale,
     double cached_neg_alpha_p1, double cached_log_norm_const) const noexcept {
-    if (-cached_neg_alpha_p1 >= kHugeAlpha) {
-        for (std::size_t i = 0; i < count; ++i)
-            results[i] = paretoLogDensityHugeAlpha(values[i], cached_scale, -cached_neg_alpha_p1);
-        return;
-    }
-    arch::simd::VectorOps::vector_log(values, results, count);
+    detail::batchKernels().shift_divide(
+        values, results, count, -cached_scale, cached_scale,
+        {cached_scale, std::numeric_limits<double>::infinity(), detail::ONE});
+    arch::simd::VectorOps::vector_log1p(results, results, count);
     detail::batchKernels().affine(
         results, values, results, count, cached_neg_alpha_p1, cached_log_norm_const,
         {cached_scale, std::numeric_limits<double>::infinity(), detail::NEGATIVE_INFINITY});
+    // Where (x − x_m)/x_m can overflow, as in the CDF below.
+    const double direct_above = cached_scale * kLogRatioDirect;
+    const std::int64_t direct = countAtLeast(values, count, direct_above);
+    for (std::size_t i = 0; direct > 0 && i < count; ++i) {
+        if (values[i] >= direct_above)
+            results[i] = paretoLogDensity(values[i], cached_scale, cached_neg_alpha_p1,
+                                          cached_log_norm_const);
+    }
 }
 
 void ParetoDistribution::getCumulativeProbabilityBatchUnsafeImpl(
@@ -684,7 +684,8 @@ void ParetoDistribution::getCumulativeProbabilityBatchUnsafeImpl(
     // Fixup: x < scale is outside support; CDF = 0. From x = s·1e300 the step-1 ratio can
     // overflow (#216): those lanes take the scalar form, log x − log s.
     const double direct_above = cached_scale * kLogRatioDirect;
-    for (std::size_t i = 0; i < count; ++i) {
+    const std::int64_t direct = countAtLeast(values, count, direct_above);
+    for (std::size_t i = 0; direct > 0 && i < count; ++i) {
         if (values[i] >= direct_above)
             results[i] = paretoCdf(values[i], cached_scale, -cached_neg_alpha);
     }
@@ -698,18 +699,19 @@ void ParetoDistribution::updateCacheUnsafe() const noexcept {
     logScale_ = std::log(scale_);
     logAlpha_ = std::log(alpha_);
     negAlphaPlusOne_ = -(alpha_ + detail::ONE);
-    logNormConst_ = logAlpha_ + alpha_ * logScale_;
+    logNormConst_ = logAlpha_ - logScale_;
     negAlpha_ = -alpha_;
     invAlpha_ = detail::ONE / alpha_;
 
     // Mean: α·x_m/(α−1) for α > 1; +∞ otherwise.
-    mean_ = (alpha_ > detail::ONE) ? alpha_ * scale_ / (alpha_ - detail::ONE)
+    mean_ = (alpha_ > detail::ONE) ? scale_ * (alpha_ / (alpha_ - detail::ONE))
                                    : std::numeric_limits<double>::infinity();
 
     // Variance: x_m²·α/((α−1)²·(α−2)) for α > 2; +∞ otherwise.
     if (alpha_ > detail::TWO) {
-        const double am1 = alpha_ - detail::ONE;
-        variance_ = scale_ * scale_ * alpha_ / (am1 * am1 * (alpha_ - detail::TWO));
+        // In factors that leave double's range only where the variance does.
+        const double t = scale_ / (alpha_ - detail::ONE);
+        variance_ = t * (t * (alpha_ / (alpha_ - detail::TWO)));
     } else {
         variance_ = std::numeric_limits<double>::infinity();
     }

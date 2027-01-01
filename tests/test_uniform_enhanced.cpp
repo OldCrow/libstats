@@ -874,6 +874,70 @@ TEST_F(UniformEnhancedTest, NumericalStabilityAndEdgeCases) {
     fixtures::EdgeCaseTester<UniformDistribution>::testEmptyBatchOperations(uniform, "Uniform");
 }
 
+// The p-value was 2·min(T, 2 − T) of the statistic itself: up to 2, and above 0.05 for every kind
+// of data, so the test never rejected.
+TEST_F(UniformEnhancedTest, UniformityTestRejectsAtItsLevel) {
+    std::mt19937 rng(2027);
+    std::uniform_real_distribution<double> uniform(-3.0, 8.0);
+    std::normal_distribution<double> normal(0.0, 1.0);
+    for (const std::size_t n : {3u, 4u, 5u, 10u, 100u}) {
+        constexpr int kSamples = 10000;
+        int rejected = 0, rejected_low = 0;
+        for (int i = 0; i < kSamples; ++i) {
+            std::vector<double> x(n);
+            for (double& v : x)
+                v = uniform(rng);
+            const auto [t, p, valid] = UniformDistribution::uniformityTest(x, 0.05);
+            ASSERT_TRUE(p >= 0.0 && p <= 1.0) << p;
+            ASSERT_EQ(valid, p > 0.05);
+            rejected += !valid;
+            rejected_low += p <= 0.3;
+        }
+        // At n = 4 the p-value is approximate: 0.068 and 0.272 in 200,000 samples
+        const double slack = n == 4 ? 2.5 : 1.0;
+        EXPECT_NEAR(rejected / double(kSamples), 0.05, slack * 0.011) << "n = " << n;
+        EXPECT_NEAR(rejected_low / double(kSamples), 0.3, slack * 0.022) << "n = " << n;
+    }
+    int normal_rejected = 0, clumped_rejected = 0;
+    for (int i = 0; i < 200; ++i) {
+        std::vector<double> x(200), y(200);
+        for (double& v : x)
+            v = normal(rng);
+        for (double& v : y)
+            v = std::pow((uniform(rng) + 3.0) / 11.0, 4);
+        normal_rejected += !std::get<2>(UniformDistribution::uniformityTest(x, 0.05));
+        clumped_rejected += !std::get<2>(UniformDistribution::uniformityTest(y, 0.05));
+    }
+    EXPECT_GE(normal_rejected, 190);
+    EXPECT_GE(clumped_rejected, 100);
+}
+
+TEST_F(UniformEnhancedTest, UniformityTestEdges) {
+    // Exact at n = 3: S − 1/2 = (2/3)·w² with w uniform on [−1/2, 1/2], so P(S ≤ s) = 2|w|.
+    const auto [t, p, valid] = UniformDistribution::uniformityTest({0.0, 1.0, 0.6}, 0.05);
+    EXPECT_NEAR(t, 6.0 * (0.5 + 2.0 / 3.0 * 0.01), 1e-14);
+    EXPECT_NEAR(p, 0.4, 1e-13);
+    EXPECT_TRUE(valid);
+
+    // The units do not matter, up to a range past the largest double.
+    std::vector<double> x = {-1.0, -0.4, 0.1, 0.15, 0.7, 1.0};
+    const double p1 = std::get<1>(UniformDistribution::uniformityTest(x));
+    for (const double unit : {0x1p-1000, 0x1p1023}) {
+        std::vector<double> y = x;
+        for (double& v : y)
+            v *= unit;
+        EXPECT_NEAR(std::get<1>(UniformDistribution::uniformityTest(y)), p1, 1e-12) << unit;
+    }
+
+    EXPECT_THROW((void)UniformDistribution::uniformityTest({1.0, 2.0}), std::invalid_argument);
+    EXPECT_FALSE(std::get<2>(UniformDistribution::uniformityTest({2.0, 2.0, 2.0})));
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_TRUE(std::isnan(std::get<1>(UniformDistribution::uniformityTest({nan, 1.0, 2.0, 3.0}))));
+    EXPECT_EQ(std::get<1>(UniformDistribution::uniformityTest(
+                  {1.0, 2.0, std::numeric_limits<double>::infinity()})),
+              0.0);
+}
+
 }  // namespace stats
 
 #ifdef _MSC_VER

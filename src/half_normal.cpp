@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -343,11 +344,13 @@ void HalfNormalDistribution::fit(const std::vector<double>& values) {
             throw std::invalid_argument(
                 "Half-Normal distribution requires non-negative finite values");
         }
-        sum_sq += v * v;
     }
+    const double unit = detail::powerOfTwoUnit(values);
+    for (double v : values)
+        sum_sq += (v / unit) * (v / unit);
 
     // σ̂ = √(Σxᵢ²/n)
-    const double sigma_hat = std::sqrt(sum_sq / static_cast<double>(values.size()));
+    const double sigma_hat = unit * std::sqrt(sum_sq / static_cast<double>(values.size()));
     if (std::isfinite(sigma_hat) && sigma_hat > detail::ZERO_DOUBLE) {
         setSigma(sigma_hat);
     } else {

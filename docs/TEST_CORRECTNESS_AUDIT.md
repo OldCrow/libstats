@@ -249,6 +249,33 @@ documented, and Kolmogorov-Smirnov and Anderson-Darling assume a distribution gi
 
 Each test failed on the old code.
 
+## Every class tested for the patterns found in a few
+
+The fixes above each cured one or two classes. These checks ran every class over shapes and scales
+from 1e-300 to 1e300: samples against the CDF, moments against mpmath, fits for a maximum of the
+likelihood and for independence from the units, and confidence intervals for their coverage.
+
+| Where | Before | Now | Test |
+|---|---|---|---|
+| `UniformDistribution::uniformityTest` | the "p-value" was 2 min(T, 2 - T), up to 2; never rejected | 5.0 to 5.6% of uniform samples at the 5% level, 6.8% at n = 4 | `UniformEnhancedTest.UniformityTestRejectsAtItsLevel`, `UniformityTestEdges` |
+| `ChiSquaredDistribution::fit` | the sample mean, documented as the MLE; variance 6.9 times the MLE's at k = 0.3 | the MLE | `ChiSquaredEnhancedTest.FitMaximizesTheLikelihood` |
+| Weibull density, CDF, survival | log x - log(scale), times the shape: 2.5e-10 at shape and scale 1e5 | within 5e-15 | `WeibullEnhancedTest.LargeShapeKeepsItsDigitsAtAnyScale` |
+| Pareto density | the same: 6e-11 | within 5e-15 | `ParetoEnhancedTest.LargeShapeDensityKeepsItsDigitsAtAnyScale` |
+| Logistic, Erlang, Gumbel, Rayleigh fits | squares left double's range: wrong parameters near 1e-180 and 1e180, or a throw | follow the units | `FitRules.FitsFollowTheUnitsOfTheData`, `ErlangShapeComesFromTheDeviations` |
+| Beta, F, negative binomial samples | variance 2.6 times too large at shape 1e17 (Microsoft's `std::gamma_distribution`) | right | `DistributionApi.SamplesAtLargeShapesHaveTheRightSpread` |
+| Skewness and kurtosis of rare counts; F skewness at d1 = 1e300 | 0 | right to 1e-14 | `DistributionApi.ShapeMomentsOfRareCounts` |
+| Pareto mean and variance | infinite at scale 1e160 with a large alpha | finite | `ParetoEnhancedTest.MomentsStayFiniteWhereTheyAre` |
+
+Each test failed on the old code. Two more guard code with no defect, and failed on a planted one:
+`WeibullEnhancedTest.RatioToTheScaleOutsideTheDoubleRange` and `DiscreteEnhancedTest.AllOutcomes`.
+
+Confidence intervals and the other samplers had no new defect. Gaussian mean intervals cover 94.1% at
+n = 30, where they switch to z, as documented. Not run: the helpers no library code calls, such as the
+root finders in `math_utils.h` and `normalize_probabilities` in `safety.h`.
+
+The digits cost time. Per value, on Zen 4 in batches of 1,000: the Weibull log-density 1.5 to 1.9 ns
+(2.5 ns from shape 16), its CDF 3.2 to 3.6 ns (4.2 ns), the Pareto log-density 0.8 to 1.7 ns.
+
 ## PR 3: tests that cannot fail
 
 Findings 2 and 7, and the three unchecked items under Low. 29 defects planted in what these tests name, against the suite as

@@ -568,12 +568,16 @@ class UniformDistribution : public DistributionBase {
     /**
      * @brief Uniformity test using range/variance ratio
      *
-     * Tests whether the data could naturally arise from a Uniform distribution.
-     * For large samples, compares range and variance ratio.
+     * Tests whether the data could come from a Uniform distribution with unknown bounds.
+     * The statistic is the sample variance over range²/12, near 1 for uniform data; the
+     * p-value is two-sided, and approximate at n = 4 and 5 (6.8% and 5.6% rejected at the 5%
+     * level). Data that is not uniform but has that ratio passes.
      *
      * @param data Vector of observed data
      * @param significance_level Significance level for test
-     * @return Tuple of (test_statistic, p_value, uniformity_is_valid)
+     * @return Tuple of (test_statistic, p_value, uniformity_is_valid); NaN, NaN and false
+     *         for data with a NaN
+     * @throws std::invalid_argument for fewer than 3 values or a level outside (0, 1)
      */
     [[nodiscard]] static std::tuple<double, double, bool> uniformityTest(
         const std::vector<double>& data, double significance_level = 0.05);

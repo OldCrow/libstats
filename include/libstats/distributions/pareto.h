@@ -17,7 +17,7 @@ namespace stats {
  *
  * @par Mathematical Definition:
  * - PDF:     f(x; x_m, α) = α·x_m^α / x^(α+1)  for x ≥ x_m
- * - LogPDF:  log(α) + α·log(x_m) − (α+1)·log(x) = logNormConst_ + neg_alpha_p1·log(x)
+ * - LogPDF:  log(α/x_m) − (α+1)·log(x/x_m) = logNormConst_ + neg_alpha_p1·log(x/x_m)
  * - CDF:     1 − (x_m/x)^α  for x ≥ x_m; 0 otherwise
  * - Quantile: x_m·(1−p)^(−1/α) = x_m/(1−p)^(1/α)
  * - Parameters: x_m > 0 (scale, minimum value), α > 0 (shape)
@@ -32,13 +32,9 @@ namespace stats {
  * - Excess kurtosis: 6(α³+α²−6α−2)/(α(α−3)(α−4))   for α > 4
  *
  * @par Batch SIMD:
- * LogPDF reduces to a single vector_log followed by two scalar operations — the
- * simplest SIMD pipeline of any distribution in the library:
- *   results = log(x)              [vector_log]
- *   results *= −(α+1)             [scalar_multiply(neg_alpha_p1_)]
- *   results += log_norm_const     [scalar_add(log_norm_const_)]
- * PDF: append vector_exp.
- * CDF uses vector_log + 2 scalars + vector_exp + 2 scalars (6 steps, no temp buffer).
+ * LogPDF is vector_log1p of (x − x_m)/x_m, then one scale and shift; PDF appends vector_exp.
+ * log(x/x_m) is never formed as log x − log x_m, which loses the digits that α multiplies.
+ * The CDF is −expm1(−α·log(x/x_m)). The steps are listed in pareto.cpp.
  * Expected speedup: LogPDF ~20–30×, PDF ~15–20×, CDF ~10–15×.
  *
  * @par Applications:
@@ -341,15 +337,9 @@ class ParetoDistribution : public DistributionBase {
     //==========================================================================
 
     /**
-     * @brief SIMD pipeline for LogPDF — the simplest in the library.
+     * @brief SIMD LogPDF and PDF pipelines; the steps are listed in pareto.cpp.
      *
-     * Three steps, no temp buffer:
-     *   Step 1: results = log(x)              [vector_log]
-     *   Step 2: results *= −(α+1)             [scalar_multiply(neg_alpha_p1_)]
-     *   Step 3: results += log_norm_const      [scalar_add(log_norm_const_)]
-     *
-     * PDF: append vector_exp.
-     * Scalar fixup: x < scale_ → −∞ (LogPDF) or 0 (PDF).
+     * x < scale_ gives −∞ (LogPDF) or 0 (PDF).
      */
     void getProbabilityBatchUnsafeImpl(const double* values, double* results, std::size_t count,
                                        double cached_scale, double cached_neg_alpha_p1,
@@ -422,7 +412,7 @@ class ParetoDistribution : public DistributionBase {
     /** @brief −(α+1) — multiplier of log(x) in the LogPDF SIMD pipeline. */
     mutable double negAlphaPlusOne_{-detail::TWO};
 
-    /** @brief log(α) + α·log(x_m) — the additive normalisation in LogPDF. */
+    /** @brief log(α/x_m) — the additive normalisation in LogPDF. */
     mutable double logNormConst_{detail::ZERO_DOUBLE};
 
     /** @brief −α — multiplier in the CDF SIMD pipeline (step 3). */

@@ -845,11 +845,11 @@ TEST(ContractGates, F21_DelegateAgreement_ChiSquared) {
         EXPECT_TRUE(in.fail()) << "operator>> accepted a k the delegate rejects";
         EXPECT_EQ(s.getK(), 3.0);
         EXPECT_EQ(s.getMean(), 3.0);
+        // The sample mean, which fit once returned, is a k the delegate rejects; the MLE is not.
         D fitted(3.0);
-        EXPECT_THROW(fitted.fit(std::vector<double>{kDenormMin, kDenormMin}),
-                     std::invalid_argument);
-        EXPECT_EQ(fitted.getK(), 3.0);
-        EXPECT_EQ(fitted.getMean(), 3.0);
+        fitted.fit(std::vector<double>{kDenormMin, kDenormMin});
+        EXPECT_NEAR(fitted.getK(), 0.0026861566653488264, 1e-17);
+        EXPECT_EQ(fitted.getMean(), fitted.getK());
         // Last: unfixed, create() reached Gamma's throwing constructor from a noexcept path and
         // called std::terminate.
         EXPECT_THROW(D{kDenormMin}, std::invalid_argument);

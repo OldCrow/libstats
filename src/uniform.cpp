@@ -15,6 +15,7 @@
 
 // Platform headers - use forward declarations where available
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
+#include "sample_moments.h"
 #include "text_format.h"
 // Note: thread_pool.h is transitively included via dispatch_utils.h
 
@@ -494,39 +495,51 @@ std::tuple<double, double, bool> UniformDistribution::uniformityTest(
     }
 
     const size_t n = data.size();
-    const double sample_min = *std::min_element(data.begin(), data.end());
-    const double sample_max = *std::max_element(data.begin(), data.end());
-    const double sample_range = sample_max - sample_min;
+    if (n < 3)
+        throw std::invalid_argument("The uniformity test needs at least 3 observations");
+    if (std::any_of(data.begin(), data.end(), [](double x) { return std::isnan(x); })) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return {nan, nan, false};
+    }
 
-    if (sample_range == detail::ZERO_DOUBLE) {
-        // All data points are identical - not uniform
+    const auto [min_it, max_it] = std::minmax_element(data.begin(), data.end());
+    const double low = *min_it;
+    const double high = *max_it;
+    if (low == high || std::isinf(low) || std::isinf(high)) {
+        // All data points are identical, or some infinite: no uniform distribution gives that
         return {std::numeric_limits<double>::infinity(), detail::ZERO_DOUBLE, false};
     }
 
-    // Use range/variance ratio test
-    // For uniform distribution: Var = Range²/12
-    // Test statistic: T = 12 * Var / Range²
-    // Should be close to 1 for uniform data
+    // On [0, 1]; halved first, since high − low can overflow.
+    const double half_range = detail::HALF * high - detail::HALF * low;
+    std::vector<double> y(n);
+    std::transform(data.begin(), data.end(), y.begin(),
+                   [&](double x) { return (detail::HALF * x - detail::HALF * low) / half_range; });
 
-    double sample_variance = detail::ZERO_DOUBLE;
-    double sample_mean = detail::ZERO_DOUBLE;
-    for (double x : data) {
-        sample_mean += x;
-    }
-    sample_mean /= static_cast<double>(n);
+    // T = variance/(range²/12), near 1 for uniform data
+    const double nd = static_cast<double>(n);
+    const double sum_squares = detail::sampleMoments(y).sumSquares;
+    const double test_statistic = 12.0 * sum_squares / (nd - detail::ONE);
 
-    for (double x : data) {
-        sample_variance += (x - sample_mean) * (x - sample_mean);
-    }
-    sample_variance /= static_cast<double>(n - 1);
-
-    const double expected_variance = sample_range * sample_range / 12.0;
-    const double test_statistic = sample_variance / expected_variance;
-
-    // For large n, this approximately follows a known distribution
-    // Simplified p-value calculation
-    const double p_value =
-        detail::TWO * std::min(test_statistic, detail::TWO - test_statistic);  // Symmetric around 1
+    // Given the two extremes, the other m = n − 2 values of a uniform sample are independent and
+    // uniform between them. That gives the mean and variance of S, the sum of squares; S lies in
+    // [1/2, 1/2 + width]. The p-value takes (S − 1/2)/width as the Beta variable with the same
+    // mean and variance, which is exact for n = 3. At level
+    // 0.05 it rejects 6.8% of uniform samples at n = 4, 5.6% at n = 5 and 5.0 to 5.2% from n = 6.
+    const double m = nd - detail::TWO;
+    const double width = (n % 2 == 0) ? m / 4.0 : (nd * m - detail::ONE) / (4.0 * nd);
+    const double mean = m * (nd - detail::ONE) / (12.0 * nd) / width;
+    const double variance =
+        (m / 180.0 - m / (90.0 * nd) +
+         (m / 80.0 + m * (detail::TWO * m - detail::THREE) / 144.0) / (nd * nd)) /
+        (width * width);
+    const double total = mean * (detail::ONE - mean) / variance - detail::ONE;
+    const double a = mean * total;
+    const double b = (detail::ONE - mean) * total;
+    const double s =
+        std::clamp((sum_squares - detail::HALF) / width, detail::ZERO_DOUBLE, detail::ONE);
+    const double tail = std::min(detail::beta_i(s, a, b), detail::beta_i(detail::ONE - s, b, a));
+    const double p_value = std::min(detail::ONE, detail::TWO * tail);
 
     const bool uniformity_is_valid = (p_value > significance_level);
 

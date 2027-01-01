@@ -342,8 +342,7 @@ class ChiSquaredDistribution : public DistributionBase {
     /**
      * @brief Fit k to data using MLE.
      *
-     * For chi-squared, MLE is k̂ = sample_mean (since E[X] = k).
-     * No iterative solver required.
+     * k̂ solves ψ(k/2) = mean(log(x/2)), by Newton's method.
      *
      * @param values Observed positive data
      * @throws std::invalid_argument if values is empty or contains non-positive values
