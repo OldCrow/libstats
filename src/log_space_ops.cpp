@@ -19,17 +19,24 @@ namespace stats {
 // =============================================================================
 
 double LogSpaceOps::logSumExp(double logA, double logB) noexcept {
-    // Handle special cases
-    if (isLogZero(logA)) {
-        return isLogZero(logB) ? LOG_ZERO : logB;
+    // A NaN propagates, as in logSumExpArray (isLogZero would count it as log-zero).
+    if (std::isnan(logA) || std::isnan(logB)) {
+        return logA + logB;
     }
-    if (isLogZero(logB)) {
+    if (logA == LOG_ZERO) {
+        return logB;
+    }
+    if (logB == LOG_ZERO) {
         return logA;
     }
 
     // Ensure logA >= logB for numerical stability
     if (logA < logB) {
         std::swap(logA, logB);
+    }
+
+    if (std::isinf(logA)) {
+        return logA;  // +inf: with two of them the difference would be NaN
     }
 
     double diff = logB - logA;  // diff is in (-inf, 0]
@@ -76,13 +83,15 @@ void LogSpaceOps::precomputeLogMatrix(const double* probMatrix, double* logMatri
     // Use SIMD for large matrices
     if constexpr (arch::simd::has_simd_support()) {
         if (arch::simd::SIMDPolicy::shouldUseSIMD(total_size)) {
-            arch::simd::VectorOps::vector_log(probMatrix, logMatrix, total_size);
-            // Harmonise with safeLog semantics: vector_log returns NaN for
-            // non-positive inputs; safeLog returns -inf. Replace NaN → -inf so
-            // SIMD and scalar paths agree for zero-probability transitions.
-            for (std::size_t i = 0; i < total_size; ++i)
-                if (std::isnan(logMatrix[i]))
-                    logMatrix[i] = -std::numeric_limits<double>::infinity();
+            // vector_log gives NaN for a negative value; safeLog gives log-zero, and NaN only for
+            // NaN. Telling them apart needs the input, so the logs go through a stack buffer: the
+            // caller may pass one matrix as both.
+            alignas(64) double logs[detail::batch_scratch::kChunkCapacity];
+            detail::batch_scratch::forEachChunk(total_size, [&](std::size_t off, std::size_t n) {
+                arch::simd::VectorOps::vector_log(probMatrix + off, logs, n);
+                for (std::size_t k = 0; k < n; ++k)
+                    logMatrix[off + k] = probMatrix[off + k] <= 0.0 ? LOG_ZERO : logs[k];
+            });
             return;
         }
     }
@@ -107,9 +116,7 @@ void LogSpaceOps::logMatrixVectorMultiply(const double* logMatrix, const double*
             const std::size_t matrix_idx = i * cols + j;
             const double logProduct = logMatrix[matrix_idx] + logVector[j];
 
-            if (!isLogZero(logProduct)) {
-                result[i] = logSumExp(result[i], logProduct);
-            }
+            result[i] = logSumExp(result[i], logProduct);
         }
     }
 }
@@ -128,9 +135,7 @@ void LogSpaceOps::logMatrixVectorMultiplyTransposed(const double* logMatrix,
             const std::size_t matrix_idx = i * cols + j;
             const double logProduct = logMatrix[matrix_idx] + logVector[i];
 
-            if (!isLogZero(logProduct)) {
-                result[j] = logSumExp(result[j], logProduct);
-            }
+            result[j] = logSumExp(result[j], logProduct);
         }
     }
 }

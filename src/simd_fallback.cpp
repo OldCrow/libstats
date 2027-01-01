@@ -3,7 +3,6 @@
 
 #include "libstats/common/simd_implementation_common.h"
 
-#include <algorithm>
 #include <cmath>
 
 namespace stats {
@@ -113,10 +112,8 @@ bool VectorOps::should_use_simd(std::size_t size) noexcept {
 }
 
 std::size_t VectorOps::min_simd_size() noexcept {
-    // Return platform-adaptive minimum size, ensuring it's at least as large as the vector width
-    std::size_t platform_min = stats::arch::get_min_simd_size();
-    std::size_t vector_width = double_vector_width();
-    return std::max(platform_min, vector_width);
+    // The size from which should_use_simd() says yes.
+    return arch::simd::SIMDPolicy::getMinThreshold();
 }
 
 bool VectorOps::supports_vectorization() noexcept {
@@ -133,8 +130,9 @@ bool VectorOps::supports_vectorization() noexcept {
 }
 
 std::size_t VectorOps::double_vector_width() noexcept {
-    // Return platform-optimal SIMD register width for double precision
-    return stats::arch::get_optimal_simd_block_size();
+    // The register width of the instruction set in use. get_optimal_simd_block_size() is a tuning
+    // constant per vendor (48 on Apple Silicon, 4 on an AVX-512 CPU).
+    return arch::simd::SIMDPolicy::getOptimalBlockSize();
 }
 
 }  // namespace ops

@@ -8,16 +8,12 @@
 
 // Standard library includes
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <gtest/gtest.h>
-#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <random>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -111,9 +107,9 @@ void test_scalar_safety() {
     {
         stats.record(approx_equal(clamp_probability(0.5), 0.5, 1e-10),
                      "clamp_probability(0.5) == 0.5");
-        stats.record(approx_equal(clamp_probability(0.0), MIN_PROBABILITY, 1e-10),
+        stats.record(clamp_probability(0.0) == MIN_PROBABILITY,
                      "clamp_probability(0.0) == MIN_PROBABILITY");
-        stats.record(approx_equal(clamp_probability(1.0), MAX_PROBABILITY, 1e-10),
+        stats.record(clamp_probability(1.0) == MAX_PROBABILITY,
                      "clamp_probability(1.0) == MAX_PROBABILITY");
         stats.record(clamp_probability(-0.5) == MIN_PROBABILITY,
                      "clamp_probability(-0.5) clamps to MIN");
@@ -282,8 +278,7 @@ void test_log_space_operations() {
 
         // Test empty array
         result = LogSpaceOps::logSumExpArray(nullptr, 0);
-        stats.record(result == LogSpaceOps::LOG_ZERO || isnan(result),
-                     "logSumExpArray handles empty array");
+        stats.record(result == LogSpaceOps::LOG_ZERO, "logSumExpArray handles empty array");
     }
 
     // Test helper functions
@@ -384,8 +379,7 @@ void test_edge_cases() {
         stats.record(approx_equal(result, large_val, 1e-10), "logSumExp with large difference");
 
         result = LogSpaceOps::logSumExp(numeric_limits<double>::quiet_NaN(), log(5.0));
-        stats.record(isnan(result) || approx_equal(result, log(5.0), 1e-10),
-                     "logSumExp handles NaN input");
+        stats.record(isnan(result), "logSumExp(NaN, log(5)) is NaN");
 
         result = LogSpaceOps::logSumExp(numeric_limits<double>::infinity(), log(5.0));
         stats.record(isinf(result) && result > 0, "logSumExp handles positive infinity");
@@ -412,267 +406,141 @@ void test_edge_cases() {
 }
 
 //==============================================================================
-// PERFORMANCE BENCHMARKS
-//==============================================================================
-
-void test_benchmarks() {
-    cout << "\n=== Performance Benchmarks ===" << endl;
-    cout << "Benchmark size: " << 10000 << " elements\n" << endl;
-
-    const size_t size = 10000;
-    vector<double> input(size);
-    vector<double> output(size);
-
-    // Generate test data
-    mt19937 rng(42);
-    uniform_real_distribution<> dist(-50, 50);
-    for (auto& val : input)
-        val = dist(rng);
-
-    // Benchmark scalar vs vectorized safe_log
-    {
-        auto start = chrono::high_resolution_clock::now();
-        for (size_t i = 0; i < size; ++i) {
-            output[i] = safe_log(input[i]);
-        }
-        auto end = chrono::high_resolution_clock::now();
-        auto scalar_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        start = chrono::high_resolution_clock::now();
-        vector_safe_log(input, output);
-        end = chrono::high_resolution_clock::now();
-        auto vector_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        cout << "safe_log performance:" << endl;
-        cout << "  Scalar: " << scalar_time.count() << " μs" << endl;
-        cout << "  Vector: " << vector_time.count() << " μs" << endl;
-        cout << "  Speedup: " << fixed << setprecision(2)
-             << static_cast<double>(scalar_time.count()) / static_cast<double>(vector_time.count())
-             << "x" << endl;
-    }
-
-    // Benchmark logSumExpArray
-    {
-        vector<double> log_values(size);
-        for (auto& val : log_values)
-            val = dist(rng);
-
-        auto start = chrono::high_resolution_clock::now();
-        for (int i = 0; i < 100; ++i) {
-            double result = LogSpaceOps::logSumExpArray(log_values.data(), log_values.size());
-            (void)result;  // Avoid unused variable warning
-        }
-        auto end = chrono::high_resolution_clock::now();
-        auto array_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        start = chrono::high_resolution_clock::now();
-        for (int i = 0; i < 100; ++i) {
-            double sum = LogSpaceOps::LOG_ZERO;
-            for (size_t j = 0; j < size; ++j) {
-                sum = LogSpaceOps::logSumExp(sum, log_values[j]);
-            }
-            (void)sum;
-        }
-        end = chrono::high_resolution_clock::now();
-        auto pairwise_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        cout << "\nlogSumExp performance (100 iterations):" << endl;
-        cout << "  Array method: " << array_time.count() << " μs" << endl;
-        cout << "  Pairwise method: " << pairwise_time.count() << " μs" << endl;
-        cout << "  Speedup: " << fixed << setprecision(2)
-             << static_cast<double>(pairwise_time.count()) / static_cast<double>(array_time.count())
-             << "x" << endl;
-    }
-
-    // Benchmark matrix operations
-    {
-        size_t mat_size = static_cast<size_t>(sqrt(size));
-        vector<double> log_matrix(mat_size * mat_size);
-        vector<double> log_vector(mat_size);
-        vector<double> result_vec(mat_size);
-
-        for (auto& val : log_matrix)
-            val = dist(rng);
-        for (auto& val : log_vector)
-            val = dist(rng);
-
-        auto start = chrono::high_resolution_clock::now();
-        for (int i = 0; i < 1000; ++i) {
-            LogSpaceOps::logMatrixVectorMultiply(log_matrix.data(), log_vector.data(),
-                                                 result_vec.data(), mat_size, mat_size);
-        }
-        auto end = chrono::high_resolution_clock::now();
-        auto duration = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        cout << "\nlogMatrixVectorMultiply (" << mat_size << "x" << mat_size
-             << ", 1000 iterations): " << duration.count() << " μs" << endl;
-    }
-}
-
-//==============================================================================
-// PRECISION TESTS
+// PRECISION, SPECIAL VALUES, LARGE ARRAYS
 //==============================================================================
 
 void test_precision() {
-    cout << "\n=== Precision and Accuracy Tests ===" << endl;
-
     mt19937 rng(42);
     uniform_real_distribution<> dist(-50, 10);
+    for (int i = 0; i < 1000; ++i) {
+        const double a = dist(rng);
+        const double b = dist(rng);
+        EXPECT_NEAR(LogSpaceOps::logSumExp(a, b), reference_log_sum_exp(a, b), 1e-13)
+            << a << ", " << b;
+    }
+    // In range the safe functions are the plain ones.
+    for (double v : {1e-300, 0.5, 1.0, 2.0, M_E, 10.0, 1e300}) {
+        EXPECT_EQ(safe_log(v), std::log(v)) << v;
+        EXPECT_EQ(safe_sqrt(v), std::sqrt(v)) << v;
+    }
+    for (double v : {-700.0, -1.0, 0.0, 0.5, 2.0, 699.0})
+        EXPECT_EQ(safe_exp(v), std::exp(v)) << v;
+}
 
-    // Test logSumExp accuracy
-    {
-        double max_error = 0.0;
-        double total_error = 0.0;
-        int test_count = 1000;
-
-        for (int i = 0; i < test_count; ++i) {
-            double a = dist(rng);
-            double b = dist(rng);
-
-            double result = LogSpaceOps::logSumExp(a, b);
-            double reference = reference_log_sum_exp(a, b);
-
-            double error = abs(result - reference);
-            max_error = max(max_error, error);
-            total_error += error;
+// The edge values at every position of an array long enough for the vector path, where the small
+// arrays above never go. The vector functions must give what their scalar forms give.
+void test_special_values_in_long_arrays() {
+    const double inf = numeric_limits<double>::infinity();
+    const double nan = numeric_limits<double>::quiet_NaN();
+    const vector<double> special = {0.0,
+                                    -0.0,
+                                    -1.0,
+                                    nan,
+                                    inf,
+                                    -inf,
+                                    numeric_limits<double>::max(),
+                                    -numeric_limits<double>::max()};
+    const size_t size = vectorized_safety_threshold() + 5;
+    for (double edge : special) {
+        for (size_t at = 0; at < size; ++at) {
+            vector<double> in(size, 0.75), out(size);
+            in[at] = edge;
+            vector_safe_log(in, out);
+            EXPECT_EQ(out[at], safe_log(edge)) << "log of " << edge << " at " << at;
+            vector_safe_exp(in, out);
+            EXPECT_EQ(out[at], safe_exp(edge)) << "exp of " << edge << " at " << at;
+            vector_safe_sqrt(in, out);
+            EXPECT_EQ(out[at], safe_sqrt(edge)) << "sqrt of " << edge << " at " << at;
+            vector_clamp_probability(in, out);
+            EXPECT_EQ(out[at], clamp_probability(edge)) << "clamp of " << edge << " at " << at;
+            vector_clamp_log_probability(in, out);
+            EXPECT_EQ(out[at], clamp_log_probability(edge)) << "log clamp of " << edge;
         }
-
-        cout << "logSumExp accuracy (" << test_count << " tests):" << endl;
-        cout << "  Maximum error: " << scientific << max_error << endl;
-        cout << "  Average error: " << total_error / test_count << endl;
-        cout << "  All errors < 1e-8: " << (max_error < 1e-8 ? "✓" : "✗") << endl;
     }
 
-    // Test safe function precision preservation
-    {
-        cout << "\nSafe function precision preservation:" << endl;
-
-        // Test that safe functions preserve precision for valid inputs
-        vector<double> test_values = {1.0, M_E, M_PI, 0.5, 2.0, 10.0};
-        bool all_precise = true;
-
-        for (double val : test_values) {
-            double log_result = safe_log(val);
-            double exp_result = safe_exp(log_result);
-            if (!approx_equal(exp_result, val, 1e-10)) {
-                all_precise = false;
-                if (false) {
-                    cout << "  Precision loss: exp(safe_log(" << val << ")) = " << exp_result
-                         << endl;
-                }
-            }
-        }
-        cout << "  Round-trip exp(safe_log(x)) == x: " << (all_precise ? "✓" : "✗") << endl;
-
-        // Test sqrt precision
-        all_precise = true;
-        for (double val : test_values) {
-            double sqrt_result = safe_sqrt(val);
-            double squared = sqrt_result * sqrt_result;
-            if (!approx_equal(squared, val, 1e-10)) {
-                all_precise = false;
-            }
-        }
-        cout << "  safe_sqrt(x)² == x: " << (all_precise ? "✓" : "✗") << endl;
+    // log of a probability matrix: 0, and a negative entry, are log-zero on both paths.
+    vector<double> prob(40, 0.25), log_matrix(40);
+    prob[3] = 0.0;
+    prob[21] = -0.5;
+    LogSpaceOps::precomputeLogMatrix(prob.data(), log_matrix.data(), 5, 8);
+    for (size_t i = 0; i < prob.size(); ++i) {
+        if (i == 3 || i == 21)
+            EXPECT_EQ(log_matrix[i], LogSpaceOps::LOG_ZERO) << i;
+        else
+            EXPECT_NEAR(log_matrix[i], std::log(0.25), 1e-15) << i;
     }
 }
 
-//==============================================================================
-// STRESS TESTS
-//==============================================================================
+// The pair, the array and both matrix forms are one sum, so they agree on the special values: a NaN
+// gives NaN, and +inf wins over everything else.
+void test_log_sums_agree_on_special_values() {
+    const double inf = numeric_limits<double>::infinity();
+    const double nan = numeric_limits<double>::quiet_NaN();
+    const auto same = [](double a, double b) { return a == b || (isnan(a) && isnan(b)); };
+    for (double a : {nan, inf, -inf, 0.5}) {
+        for (double b : {nan, inf, -inf, 0.5}) {
+            const double want = isnan(a) || isnan(b)   ? nan
+                                : a == inf || b == inf ? inf
+                                : a == -inf            ? b
+                                : b == -inf            ? a
+                                                       : 0.5 + LN2;
+            const double pair[2] = {a, b};
+            const double zero[2] = {0.0, 0.0};
+            double row = 0.0, column = 0.0;
+            LogSpaceOps::logMatrixVectorMultiply(pair, zero, &row, 1, 2);
+            LogSpaceOps::logMatrixVectorMultiplyTransposed(pair, zero, &column, 2, 1);
+            EXPECT_TRUE(same(LogSpaceOps::logSumExp(a, b), want)) << a << ", " << b;
+            EXPECT_TRUE(same(LogSpaceOps::logSumExpArray(pair, 2), want)) << a << ", " << b;
+            EXPECT_TRUE(same(row, want)) << a << ", " << b << ": " << row;
+            EXPECT_TRUE(same(column, want)) << a << ", " << b << ": " << column;
+        }
+    }
+}
 
-void test_stress() {
-    cout << "\n=== Stress Tests ===" << endl;
-    cout << "Running " << 1000 << " iterations..." << endl;
+// Zero and below are log-zero, a NaN stays a NaN, at every size (scalar and vector path) and in
+// place.
+void test_log_matrix_special_values() {
+    const double inf = numeric_limits<double>::infinity();
+    const double nan = numeric_limits<double>::quiet_NaN();
+    EXPECT_TRUE(isnan(LogSpaceOps::safeLog(nan)));
+    EXPECT_EQ(LogSpaceOps::safeLog(inf), inf);
+    const double values[] = {0.25, nan, 0.0, -0.5, 1.0, -0.0, inf};
+    for (size_t n : {1, 2, 3, 5, 7, 8, 9, 16, 31, 40, 1000, 1027}) {
+        vector<double> prob(n), separate(n);
+        for (size_t i = 0; i < n; ++i)
+            prob[i] = values[(i + n) % 7];
+        vector<double> in_place = prob;
+        LogSpaceOps::precomputeLogMatrix(prob.data(), separate.data(), 1, n);
+        LogSpaceOps::precomputeLogMatrix(in_place.data(), in_place.data(), 1, n);
+        for (size_t i = 0; i < n; ++i) {
+            for (double got : {separate[i], in_place[i]}) {
+                if (isnan(prob[i]))
+                    EXPECT_TRUE(isnan(got)) << "size " << n << ", at " << i << ": " << got;
+                else if (prob[i] <= 0.0)
+                    EXPECT_EQ(got, LogSpaceOps::LOG_ZERO) << "size " << n << ", at " << i;
+                else
+                    EXPECT_DOUBLE_EQ(got, std::log(prob[i])) << "size " << n << ", at " << i;
+            }
+        }
+    }
+}
 
+void test_large_arrays() {
     mt19937 rng(42);
-    uniform_real_distribution<> dist(-100, 100);
-
-    // Stress test with extreme values
-    {
-        cout << "\nTesting extreme values:" << endl;
-        int crashes = 0;
-        int invalid = 0;
-
-        for (size_t i = 0; i < 1000; ++i) {
-            vector<double> extreme_values = {LogSpaceOps::LOG_ZERO,
-                                             numeric_limits<double>::max(),
-                                             -numeric_limits<double>::max(),
-                                             numeric_limits<double>::quiet_NaN(),
-                                             numeric_limits<double>::infinity(),
-                                             -numeric_limits<double>::infinity(),
-                                             dist(rng)};
-
-            try {
-                // Test scalar safety functions
-                for (double val : extreme_values) {
-                    double r1 = safe_log(val);
-                    double r2 = safe_exp(val);
-                    double r3 = safe_sqrt(abs(val));
-                    double r4 = clamp_probability(val);
-                    double r5 = clamp_log_probability(val);
-                    (void)r1;
-                    (void)r2;
-                    (void)r3;
-                    (void)r4;
-                    (void)r5;
-                }
-
-                // Test log-space operations
-                double result =
-                    LogSpaceOps::logSumExpArray(extreme_values.data(), extreme_values.size());
-                if (isnan(result) && !any_of(extreme_values.begin(), extreme_values.end(),
-                                             [](double x) { return isnan(x); })) {
-                    invalid++;
-                }
-            } catch (...) {
-                crashes++;
-            }
+    uniform_real_distribution<> dist(-5, 5);
+    for (size_t size : {size_t{255}, size_t{1000}, size_t{10000}, size_t{100000}}) {
+        vector<double> v(size);
+        double sum = 0.0;
+        for (auto& x : v) {
+            x = dist(rng);
+            sum += std::exp(x);  // no overflow: the plain sum is the reference
         }
-
-        cout << "  Completed: " << (1000 - static_cast<size_t>(crashes)) << "/" << 1000 << endl;
-        cout << "  Invalid results: " << invalid << endl;
-        cout << "  Crashes: " << crashes << endl;
-    }
-
-    // Stress test with large arrays
-    {
-        cout << "\nTesting large arrays:" << endl;
-
-        for (size_t size = 1000; size <= 100000; size *= 10) {
-            vector<double> large_array(size);
-            for (auto& val : large_array)
-                val = dist(rng);
-
-            auto start = chrono::high_resolution_clock::now();
-
-            // Test vectorized operations
-            vector<double> output(size);
-            vector_safe_log(large_array, output);
-            vector_safe_exp(large_array, output);
-
-            // Test log-space array operations
-            double result = LogSpaceOps::logSumExpArray(large_array.data(), size);
-
-            auto end = chrono::high_resolution_clock::now();
-            auto duration = chrono::duration_cast<chrono::milliseconds>(end - start);
-
-            cout << "  Size " << setw(6) << size << ": " << setw(5) << duration.count() << " ms";
-            if (!isfinite(result) && !isinf(result)) {
-                cout << " [WARNING: non-finite result]";
-            }
-            cout << endl;
-        }
-    }
-
-    // Thread safety stress test (if applicable)
-    if (false) {
-        cout << "\nNote: Thread safety testing would require multi-threading support" << endl;
+        EXPECT_NEAR(LogSpaceOps::logSumExpArray(v.data(), size), std::log(sum), 1e-12) << size;
     }
 }
 
 //==============================================================================
-// MAIN FUNCTION AND ARGUMENT PARSING
+// TEST CASES
 //==============================================================================
 
 TEST(NumericalSafety, ScalarSafety) {
@@ -690,9 +558,15 @@ TEST(NumericalSafety, EdgeCases) {
 TEST(NumericalSafety, Precision) {
     test_precision();
 }
-TEST(NumericalSafety, Benchmarks) {
-    test_benchmarks();
+TEST(NumericalSafety, SpecialValuesInLongArrays) {
+    test_special_values_in_long_arrays();
 }
-TEST(NumericalSafety, StressTests) {
-    test_stress();
+TEST(NumericalSafety, LogSumsAgreeOnSpecialValues) {
+    test_log_sums_agree_on_special_values();
+}
+TEST(NumericalSafety, LogMatrixSpecialValues) {
+    test_log_matrix_special_values();
+}
+TEST(NumericalSafety, LargeArrays) {
+    test_large_arrays();
 }

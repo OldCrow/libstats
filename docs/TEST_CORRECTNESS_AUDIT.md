@@ -1,6 +1,6 @@
 # Test correctness audit (PLAN.md, step 6)
 
-In progress, 2026-12-31: inventory, proposal, PR 1 (merged, #397) and PR 2. "Seen" means the defect was
+In progress, 2026-12-31: inventory, proposal, PR 1 (#397), PR 2 (#398), the library fixes (#399), all merged, and PR 3. "Seen" means the defect was
 planted and the suite was run; "read" means the source was read and the claim is not yet planted.
 
 ## Baseline at `3a4f74bd` (Zen 4, Release)
@@ -185,6 +185,62 @@ the two points where z overflows, 0 before and γ/(π·abs(x − x₀)) now.
 
 Correctness suites with the fixes (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
 GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. Not run on K, I or M; no timing taken.
+
+## PR 3: tests that cannot fail
+
+Findings 2 and 7, and the three unchecked items under Low. 29 defects planted in what these tests name, against the suite as
+it was (121 correctness programs, and `test_benchmark` for its four) and the changed tests:
+
+| Area | Defects | Old tests catch | New tests catch |
+|---|---:|---:|---:|
+| `VectorOps`: wrong last element, dropped tail, write past the end, 1e-12 in exp, log, pow | 11 | 8 | **11** |
+| `safety.h`, `log_space_ops.h`: edge values, precision, long arrays | 8 | 4 | **8** |
+| CPU features, SIMD threshold, empty batch, Pareto CDF batch, shared library | 6 | 4 | **6** |
+| `benchmark.h`: timer, comparison, test vectors, throughput | 4 | 1 | **4** |
+
+Nothing in the suite caught a wrong `vector_add`, `vector_subtract` or `dot_product`. `test_benchmark` had the label
+`benchmark`, so CI never ran it.
+
+Changed:
+- `test_vector_ops.cpp` (new) replaces `test_simd_comprehensive.cpp`: 11 operations, every size from 0 to 67 and six larger,
+  unaligned, with guards around the output. Arithmetic bit for bit, the rest to 1e-15.
+- `test_numerical_safety.cpp`: the precision and stress cases assert. Edge values go through every position of an array long
+  enough for the vector path. Two checks that took either of two answers take one.
+- `test_dynamic_linking.cpp` checks scalar values, a parallel batch and an exception from the shared library.
+- `test_benchmark.cpp`: no case depends on the machine's speed, so the label is gone and CI runs it.
+- `test_platform_optimizations.cpp`: the SIMD thresholds must agree; vendor, cache line and the order of the parallel thresholds
+  are checked.
+- `fixtures.h`, `testEmptyBatchOperations`: calls each batch function with nothing, under every strategy.
+- `test_pareto_enhanced.cpp`: the CDF batch is compared; two arrays of zeros were.
+
+Removed, with what covers them now:
+
+| Removed | Why | Covered by |
+|---|---|---|
+| `test_simd_comprehensive.cpp` | printed FAILED, exited 0 | `test_vector_ops.cpp` |
+| `test_cpu_detection.cpp` | printed only | `test_platform_optimizations.cpp`, `test_simd_dispatch_gates.cpp`; `system_inspector` prints the same facts |
+| `test_benchmark_basic.cpp` | printed only | `test_benchmark.cpp` |
+| `BetaQuantileAccuracy.BudgetUsage` | `EXPECT_GE(x, 0)` of a maximum that starts at 0 | the row tests, which hold each row to its budget |
+| Four `AdvancedStatisticalMethods` cases | `SUCCEED()` | `test_analysis_reference.cpp` |
+| Three `DistributionBenchmark` cases | results discarded | the distributions' own tests |
+| Cache, scaling and thread-loop cases of `test_platform_optimizations.cpp`, `NumericalSafety.Benchmarks` | timed the test's own loops, printed only | nothing to cover |
+| `include/benchmarks.h` | unused | |
+
+- **Library finding (fixed here, decided by the user on 2026-12-31):** `LogSpaceOps::logSumExp(NaN, x)` returned x and
+  `logSumExpArray` NaN; the old check took either answer. `logMatrixVectorMultiply` and its transposed form dropped a NaN
+  too, and `logSumExp(+inf, +inf)` was NaN. All four now agree: a NaN gives NaN, two `+inf` give `+inf`.
+  `NumericalSafety.LogSumsAgreeOnSpecialValues` failed on the unfixed library for 8 of its 16 pairs. `safeLog` and
+  `precomputeLogMatrix` turned a NaN probability into log-zero; they return NaN now, and still log-zero for zero and
+  negative values (`NumericalSafety.LogMatrixSpecialValues`, seen to fail first).
+
+- **Library finding (Low, fixed here, decided by the user on 2026-12-31):** `VectorOps::double_vector_width()` returned a
+  tuning constant, 48 on Apple Silicon and 4 on AVX-512, and `min_simd_size()` took it as a floor, so on macOS it said 48
+  where the library uses SIMD from 4. CI's macOS jobs failed on the new `PlatformOptimizations.SimdThresholdAlignment`. The
+  floor came with `95e4d566`, added to satisfy a test. The width check failed on Zen 4 first (4, not 8).
+
+Correctness suites with PR 3 (Zen 4, Release), no compiler warning: clang-cl 154 of 154, cl.exe 153 of 153,
+GCC 15.2 150 of 150, Clang 23.1.7 150 of 150. `test_vector_ops`, `test_numerical_safety` and
+`test_platform_optimizations` also pass in builds capped at SSE2 and at AVX. NEON: not run yet.
 
 ## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
 

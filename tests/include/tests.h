@@ -4,12 +4,11 @@
  * @file tests/tests.h
  * @brief Unified test infrastructure header
  *
- * Single include for all test infrastructure: constants, fixtures,
- * validators, and benchmarks, all under the stats::tests:: namespace.
+ * Single include for all test infrastructure: constants, fixtures and
+ * validators, all under the stats::tests:: namespace.
  */
 
 // Core test infrastructure components
-#include "benchmarks.h"
 #include "constants.h"
 #include "fixtures.h"
 #include "validators.h"
@@ -25,7 +24,6 @@ namespace tests {
 #define TEST_CONSTANTS stats::tests::constants
 #define TEST_FIXTURES stats::tests::fixtures
 #define TEST_VALIDATORS stats::tests::validators
-#define TEST_BENCHMARKS stats::tests::benchmarks
 
 // Convenience macros for architecture-aware validation
 #define EXPECT_SIMD_SPEEDUP(measured, batch_size, is_complex)                                      \
@@ -49,4 +47,3 @@ namespace tests {
 // using TestConstants = stats::tests::constants;
 // using TestFixtures = stats::tests::fixtures;
 // using TestValidators = stats::tests::validators;
-// using TestBenchmarks = stats::tests::benchmarks;

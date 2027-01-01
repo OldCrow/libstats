@@ -377,17 +377,6 @@ TEST_F(ExponentialEnhancedTest, SIMDAndParallelBatchImplementations) {
 }
 
 //==============================================================================
-// ADVANCED STATISTICAL METHODS TESTS
-//==============================================================================
-
-TEST_F(ExponentialEnhancedTest, AdvancedStatisticalMethods) {
-    // v2.0.0: per-distribution CI, MoM, and Bayesian methods were removed as part of
-    // the analysis-utility extraction. Use stats::analysis:: for generic functions
-    // and stats::analysis::gaussian:: for Gaussian-specific analysis.
-    SUCCEED();  // Placeholder — methods moved to stats::analysis::
-}
-
-//==============================================================================
 // CACHING SPEEDUP VERIFICATION TESTS
 //==============================================================================
 

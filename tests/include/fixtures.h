@@ -474,15 +474,22 @@ class EdgeCaseTester {
         std::cout << "  ✓ " << dist_name << " extreme value handling test passed" << std::endl;
     }
 
-    static void testEmptyBatchOperations([[maybe_unused]] const Distribution& dist,
-                                         const std::string& dist_name) {
-        std::vector<double> empty_values;
-        std::vector<double> empty_results;
-
-        // These should not crash
-
-        std::cout << "  ✓ " << dist_name << " empty batch operations handled gracefully"
-                  << std::endl;
+    // An empty batch is legal under every strategy and writes nothing.
+    static void testEmptyBatchOperations(const Distribution& dist, const std::string& dist_name) {
+        using PS = stats::detail::PerformanceHint::PreferredStrategy;
+        const double value = 1.0;
+        double guard = -12345.0;
+        const std::span<const double> in(&value, 0);
+        const std::span<double> out(&guard, 0);
+        for (PS s : {PS::AUTO, PS::FORCE_SCALAR, PS::FORCE_VECTORIZED, PS::FORCE_PARALLEL,
+                     PS::MINIMIZE_LATENCY, PS::MAXIMIZE_THROUGHPUT}) {
+            stats::detail::PerformanceHint hint;
+            hint.strategy = s;
+            EXPECT_NO_THROW(dist.getProbability(in, out, hint)) << dist_name;
+            EXPECT_NO_THROW(dist.getLogProbability(in, out, hint)) << dist_name;
+            EXPECT_NO_THROW(dist.getCumulativeProbability(in, out, hint)) << dist_name;
+            EXPECT_EQ(guard, -12345.0) << dist_name;
+        }
     }
 };
 

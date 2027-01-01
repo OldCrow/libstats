@@ -139,8 +139,6 @@ constexpr double kLargeShapeBudget = 1e-9;
 
 constexpr double kEps = 0x1p-52;
 
-double g_worst_usage = 0.0;  // worst |error| / allowance over every row, printed by BudgetUsage
-
 // The achievable-accuracy law (tests/test_gamma_quantile_accuracy.cpp): a tail probability q
 // is reachable only to a relative |ln q|·2^-52, and the quantile turns that into a relative
 // error in the small-side distance s (x, or 1 − x above the median) of the same times
@@ -174,8 +172,6 @@ void expectQuantile(const std::string& what, double got, const Row& r, double bu
     const double want = upper ? r.comp : r.x;
     const double have = upper ? 1.0 - got : got;
     const double ulp = (upper ? 0.5 : r.x) * kEps;
-    if (budget > 0.0)  // solver error past the ulp allowance, as a fraction of the law budget
-        g_worst_usage = std::max(g_worst_usage, (std::fabs(have - want) - ulp) / (budget * want));
     EXPECT_LE(std::fabs(have - want), budget * want + ulp)
         << what << " = " << got << ", want " << (upper ? 1.0 - r.comp : r.x) << " (small side "
         << have << " vs " << want << ", rel " << std::fabs(have - want) / want << ", budget "
@@ -528,16 +524,6 @@ TEST(BetaQuantileAccuracy, Edges) {
     EXPECT_TRUE(std::isnan(detail::inverse_beta_i(std::nan(""), 2.0, 3.0)));
     EXPECT_TRUE(std::isnan(detail::inverse_beta_i(0.5, -1.0, 3.0)));
     EXPECT_TRUE(std::isnan(detail::inverse_beta_i(0.5, 2.0, 0.0)));
-}
-
-TEST(BetaQuantileAccuracy, BudgetUsage) {
-    // Runs after the row tests (gtest keeps definition order within a suite): how much of the
-    // allowance the worst row used, so a platform that lands near the edge is visible.
-    std::printf("worst row used %.3f of its allowance\n", g_worst_usage);
-    // 0 is a legitimate reading since v3.0.0: corvus beta_p_inv lands within an ulp of every row's
-    // reference, so no row spends any allowance. The printed figure is the signal; the gate only
-    // guards the accumulator against a negative (mis-signed) usage.
-    EXPECT_GE(g_worst_usage, 0.0);
 }
 
 TEST(BetaQuantileAccuracy, FisherFDelegateConsistent) {
