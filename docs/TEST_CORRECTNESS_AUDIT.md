@@ -260,7 +260,7 @@ Each defect below was planted in all 27 distributions at once; the numbers are h
 | `sample(rng, n)` draws from a wrong law | 3 | 19 | **27** |
 | Mode off by 1e-9 | 2 | 16 | **27** |
 | Median off by 1e-9 | 3 | 11 | **27** |
-| Entropy off by 1e-9 | 3 | 12 | **26** (a) |
+| Entropy off by 1e-9 | 3 | 12 | **27** (a) |
 | Validation accepts NaN and infinity | 15 | 20 | **25** (b) |
 | Parameter count; name; discrete flag | 0 | 6 | **27** |
 | Cache kept after a setter | 0 | 12 | **21** (c) |
@@ -276,7 +276,7 @@ Each defect below was planted in all 27 distributions at once; the numbers are h
 | `>>` does nothing | 10 | 27 | **27** |
 
 "Rest before" counts a shared case only when it is named after the distribution, so it can be low; `>>` was read from the
-failure messages of `test_text_format`. (a) The negative binomial: the finding below. (b) Discrete takes integers; the
+failure messages of `test_text_format`. (a) 26 until the finding below was fixed. (b) Discrete takes integers; the
 truncated normal refuses NaN a second time. (c) The others keep no cached value of their own that a result uses. (d) The
 Cauchy distribution has no moments. No defect was caught by the basic programs alone.
 
@@ -299,8 +299,11 @@ Removed, with what covers them now:
 
 - **Library finding (Medium; the user decided on 2027-01-01 to fix it in its own PR):** `getEntropy()` uses the normal approximation ½ log(2πe σ²) for the
   negative binomial at every r (`src/negative_binomial.cpp:712`) and for the binomial above n = 1000
-  (`src/binomial.cpp:538`). It can be far off, and negative, which the entropy of a discrete distribution never is. The
-  header says "for large r". The case for the negative binomial's entropy is left out of the new test until it is fixed.
+  (`src/binomial.cpp:538`). It can be far off, and negative, which the entropy of a discrete distribution never is. The header
+  said "for large r". Fixed on `v3/count-entropy`: a sum, a series or an integral, by size (`src/count_entropy.h`). Over
+  370 random parameter sets the worst relative error against mpmath is 8e-13. `EntropyOfCountsAtEveryScale` failed first.
+  It also showed that the geometric's entropy took `log(1 - p)` of a rounded 1 - p: 3e-8 off at p = 1e-9, 1 nat below 1e-16.
+  Fixed there too.
 
   | Distribution | `getEntropy()` | By summation |
   |---|---:|---:|

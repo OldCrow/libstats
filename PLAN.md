@@ -131,9 +131,11 @@ What follows from the probes' rows is decided in "What the probes decide", below
      Then PR 5 (the rest and the final report).
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
        visit ("One visit before the freeze"), which runs the suite; no separate rerun [DERIVED].
-     - Next, its own library PR [DECIDED, user, 2027-01-01]: `getEntropy()` of the negative binomial,
-       and of the binomial above n = 1000, is the normal approximation: 0.94 nats off at the worst value
-       tried, and negative for small variance. Found by PR 4; values in the report.
+     - `getEntropy()` of the negative binomial, and of the binomial above n = 1000, was the normal
+       approximation, and negative for small variance: fixed in its own PR [DECIDED, user, 2027-01-01],
+       on `v3/count-entropy`. The geometric's `log(1 - p)` at small p is fixed with it.
+     - [OPEN, user] The Poisson entropy above lambda = 20 keeps one correction term: 1e-4 off at 20, 2e-5
+       at 50. `entropySeries` in `src/count_entropy.h` serves it with 1/n = 0.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
