@@ -105,7 +105,7 @@ What changed:
 - Reference values from mpmath: NegativeBinomial log-pmf to 1e-11 (was 1e-3), Poisson(1e6) quantiles exact.
 
 Open:
-- **Library finding (not fixed):** the Cauchy CDF and survival function return 0 where the exact value is
+- **Library finding (fixed, see "Library fixes"):** the Cauchy CDF and survival function return 0 where the exact value is
   subnormal and (x − x₀)/γ overflows. `Cauchy(0, 1e-6)` at x = −3.1830988618379162e303: 0, exact 1e-310.
   Cause: `src/cauchy.cpp:306` and `:320` use z without the overflow branch the density has (`:274`). The test
   excuses only a 0 at such an x.
@@ -152,13 +152,13 @@ What changed:
 - `test_copy_move_cache.cpp`: each class after `reset()` must equal a default-constructed one in every result.
 - `vector_erf` against erf and the LogNormal CDF batch: 1e-15 (was 2e-7, for an approximation no longer used).
 
-Library findings (not fixed; [OPEN] in PLAN.md):
+Library findings (the two medium ones are fixed, see "Library fixes"; line numbers are from before the fix):
 - **Medium: p-values lost in the tail.** `likelihoodRatioTest` and `chiSquaredGoodnessOfFit`
   (`goodness_of_fit.h:169`, `:256`) return 1 − F, so a p-value below about 1e-16 comes back as 0 and one near it loses its
   digits. For `kA`, mean 0 against 5.5: 0, exact 2.5e-36. The other tests use the upper tail directly.
 - **Medium: Hampel weight.** `gaussian_analysis.cpp:312` halves the third segment, c(3 − r/c)/(2r), so the weight jumps
   from 1/2 to 1/4 at r = 2c. Hampel's function is continuous there: c(3 − r/c)/r. 30 values near 5 and
-  one at 7, c = 1.7: location 5.0085, continuous form 5.0183. No reference case covers that segment until this is decided.
+  one at 7, c = 1.7: location 5.0085, continuous form 5.0183.
 - **Low: Shapiro-Wilk comment.** The header and source say χ²(1); exp(−x/2) is the χ²(2) tail.
 - **Low: expected counts.** Both chi-squared tests sum expected counts over the data's range only, so the model's mass
   outside it is missing from the statistic (30 counts, λ = 2: 0.865, with the whole tail 0.833).
@@ -169,6 +169,22 @@ For the timing part: `PoissonEnhanced.SIMDAndParallelBatchImplementations` faile
 
 Correctness suites with PR 2 (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
 GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. macOS: PR 1 passed in CI, PR 2 not run yet.
+
+## Library fixes
+
+Decided by the user on 2026-12-31. Each new case failed on the unfixed library first.
+
+| Defect | Fix | Case that failed |
+|---|---|---|
+| p-value 1 − F reads 0 | `detail::gamma_q`, the upper tail (`goodness_of_fit.h:170`, `:257`) | `AnalysisReference.LikelihoodRatio` (2.5e-36), `.ChiSquared` (loaded die, 1.1e-103) |
+| Hampel weight jumps at 2c | c(3 − r/c)/r (`gaussian_analysis.cpp:312`) | `AnalysisReference.RobustEstimation` (one residual between 2c and 3c) |
+| Cauchy tail reads 0 past the overflow of z | γ/(π·abs(x − x₀)), scaled as the density is (`cauchy.cpp`, `cauchy_tail_past_overflow`) | `ContractGates.CauchyTailPastOverflowedZ`; `DistributionIdentities.Cauchy`, whose exception is removed |
+
+Cauchy CDF and survival, old library against new (clang-cl, 480,000 points, 24 instances): bit-identical except at
+the two points where z overflows, 0 before and γ/(π·abs(x − x₀)) now.
+
+Correctness suites with the fixes (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
+GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. Not run on K, I or M; no timing taken.
 
 ## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
 

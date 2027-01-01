@@ -389,11 +389,6 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
         double budget = kCdfRelUlps * kEps * p + spread;
         budget += 2 * std::numeric_limits<double>::denorm_min();  // a subnormal F
         const double err = std::fabs(Fq - p);
-        // Cauchy: (x - x0) / gamma overflows for a finite x, and F reads 0 where the exact value is
-        // a subnormal (Cauchy(0, 1e-6) at -3.18e303: 1e-310). Reported in the test audit; only a 0
-        // at such an x is excused.
-        if (in.family == "cauchy" && Fq == 0.0 && std::isinf((q - in.par[0]) / in.par[1]))
-            continue;
         if (!(err <= budget))
             r.add(Where{in.family, in.par, "fq", p, Fq}, in.name, err / budget,
                   "p=" + fmt(p) + " Q(p)=" + fmt(q) + " F(Q)=" + fmt(Fq) + " err=" + fmt(err) +

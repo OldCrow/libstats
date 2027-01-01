@@ -309,7 +309,7 @@ static double compute_robust_weight(double sr, const std::string& type, double c
         if (asr <= 2.0 * c)
             return c / asr;
         if (asr <= 3.0 * c)
-            return c * (3.0 - asr / c) / (2.0 * asr);
+            return c * (3.0 - asr / c) / asr;  // 1/2 at 2c, where the segments meet; 0 at 3c
         return 0.0;
     }
     throw std::invalid_argument("Unknown estimator type. Use 'huber', 'tukey', or 'hampel'");

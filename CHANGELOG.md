@@ -187,6 +187,15 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
+  the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
+  and had lost digits above it.
+- `robustEstimation("hampel")` gave half the weight to residuals between two and
+  three times the tuning constant, so the weight jumped from 1/2 to 1/4. It now
+  falls from 1/2 to 0 as Hampel's function does; estimates change for data with
+  residuals there.
+- The Cauchy CDF and survival function return the subnormal tail where
+  `(x - x0) / gamma` overflows; they returned 0.
 - `BinomialDistribution::getMedian` and `NegativeBinomialDistribution::getMedian`
   return the median; they inherited a `NaN` (#220).
 - `FDistribution`'s variance, skewness and kurtosis and
