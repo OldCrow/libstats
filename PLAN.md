@@ -124,14 +124,12 @@ What follows from the probes' rows is decided in "What the probes decide", below
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Under way** [2026-12-31], report `docs/TEST_CORRECTNESS_AUDIT.md`: inventory done; 7 of 14 planted
      defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
-     #345) is merged (#397). PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) is on
-     `v3/test-audit-reference-values`. Next: PR 3, tests that cannot fail.
-     - [OPEN] The Cauchy CDF and survival function return 0 for a subnormal result where (x − x₀)/γ
-       overflows (`src/cauchy.cpp:306`, `:320`). Fix or accept: user.
-     - [OPEN] `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` return 1 − F, so a p-value below about 1e-16
-       reads 0 (`goodness_of_fit.h:169`, `:256`). Fix: user.
-     - [OPEN] `robustEstimation("hampel")` halves the weight past 2c, a jump from 1/2 to 1/4
-       (`gaussian_analysis.cpp:312`). Fix or document: user.
+     #345) is merged (#397). PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) is
+     #398. Next: PR 3, tests that cannot fail.
+     - Three library defects the audit found are fixed on `v3/fix-audit-findings`, cut from PR 2 [DECIDED,
+       user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
+       read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
+       of z. K, I and M must rerun the suite with them.
      - [OPEN] Remove `BetaQuantileAccuracy.BudgetUsage`, which cannot fail: user.
    - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
      lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a

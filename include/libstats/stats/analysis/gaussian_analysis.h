@@ -145,7 +145,8 @@ namespace stats::analysis::gaussian {
  * @param data           Sample data.
  * @param estimator_type Influence function: "huber" (default), "tukey", or "hampel".
  * @param tuning_constant Robustness tuning constant (default 1.345, calibrated for
- *                        95% Gaussian efficiency with Huber).
+ *                        95% Gaussian efficiency with Huber). Hampel's three
+ *                        corners are c, 2c and 3c.
  * @return {robust_location, robust_scale}
  *
  * @note The returned scale is a raw weighted-RMS estimate. It does not include

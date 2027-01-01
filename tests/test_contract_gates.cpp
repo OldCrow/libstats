@@ -2776,6 +2776,44 @@ TEST(ContractGates, Fix7C_CauchySubnormalScaleAndOverflowedZ) {
     EXPECT_LT(relErr(wide.getSurvival(1e308), 0.14758361765043327418), 1e-15);
 }
 
+// Where z = (x - x0) / gamma overflows for a finite x the small tail is gamma / (pi |x - x0|), a
+// subnormal down to gamma = DBL_MIN; the CDF and the survival function read 0. The large side is
+// 1, and the infinities stay exact. Values: mpmath.
+TEST(ContractGates, CauchyTailPastOverflowedZ) {
+    struct Row {
+        double x0, gamma, x, f;
+    };
+    const Row rows[] = {
+        {0.0, 1e-6, -3.1830988618379162e303, 9.9999999999999698576e-311},
+        {0.0, 1e-300, -1e10, 3.1830988618379067951e-311},
+        {5.0, 1e-9, -1e300, 3.1830988618379067465e-310},
+        {1e308, 0.25, -1e308, 3.9788735772973833505e-310},  // x - x0 overflows as well
+        {0.0, std::numeric_limits<double>::min(), -1.7e308, 0.0},
+    };
+    const double inf = std::numeric_limits<double>::infinity();
+    for (const Row& r : rows) {
+        const CauchyDistribution left(r.x0, r.gamma);
+        const CauchyDistribution right(-r.x0, r.gamma);
+        const double f = left.getCumulativeProbability(r.x);
+        const double s = right.getSurvival(-r.x);
+        if (r.f == 0.0) {
+            EXPECT_EQ(f, 0.0);
+            EXPECT_EQ(s, 0.0);
+        } else {
+            EXPECT_LT(relErr(f, r.f), 1e-12) << r.x;
+            EXPECT_LT(relErr(s, r.f), 1e-12) << r.x;
+            expectAllStrategies(left, r.x, r.f, 1e-12, kCdfBatch, "cauchy cdf");
+        }
+        EXPECT_EQ(left.getSurvival(r.x), 1.0);
+        EXPECT_EQ(right.getCumulativeProbability(-r.x), 1.0);
+        expectAllStrategies(right, -r.x, 1.0, 0.0, kCdfBatch, "cauchy cdf");
+        EXPECT_EQ(left.getCumulativeProbability(-inf), 0.0);
+        EXPECT_EQ(left.getCumulativeProbability(inf), 1.0);
+        EXPECT_EQ(left.getSurvival(inf), 0.0);
+        EXPECT_EQ(left.getSurvival(-inf), 1.0);
+    }
+}
+
 // Gaussian and LogNormal accepted σ below √DBL_MIN, where their cached −1/(2σ²) is −inf: the
 // density at the mean was 0·inf = NaN, and elsewhere the batch NaN where the scalar path read 0
 // (Gaussian(0, 1e-160)). They now reject it, as HalfNormal and Rayleigh do (MIN_SQUARABLE_SCALE),

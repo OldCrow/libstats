@@ -171,6 +171,9 @@ TEST(AnalysisReference, RobustEstimation) {
                kTukeyScale, 1e-5);
     expectPair("Hampel", an::gaussian::robustEstimation(kOutliers, "hampel", 1.7), kHampelLoc,
                kHampelScale, 1e-5);
+    // One residual between 2c and 3c, where the weight falls from 1/2 to 0.
+    expectPair("Hampel, far outlier", an::gaussian::robustEstimation(kFarOutlier, "hampel", 1.7),
+               kHampelFarLoc, kHampelFarScale, 1e-5);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -203,8 +206,7 @@ TEST(AnalysisReference, LikelihoodRatio) {
         kLr, kLrP);
     const auto [stat, p, reject] = an::likelihoodRatioTest(kA, gauss(0.0, 1.5), gauss(5.5, 1.5), 1);
     expectRel("mean 0 against 5.5", stat, kLrFar);
-    // p is 1 - F, so 2.5e-36 comes back as 0: reported in the audit, checked absolutely here.
-    EXPECT_NEAR(p, kLrFarP, 1e-15);
+    expectRel("mean 0 against 5.5, p-value", p, kLrFarP);  // 2.5e-36: 1 - F gave 0
     EXPECT_TRUE(reject);
 }
 
@@ -220,6 +222,12 @@ TEST(AnalysisReference, ChiSquared) {
     expectTest(
         "dice", [](double a) { return an::discrete::frequencyTest(kDice, 0, 5, a); }, kDiceChi2,
         kDiceP);
+    std::vector<double> loaded(150, 5.0);
+    for (int face = 0; face < 5; ++face)
+        loaded.insert(loaded.end(), 10, face);
+    expectTest(
+        "loaded die", [&](double a) { return an::discrete::frequencyTest(loaded, 0, 5, a); },
+        kLoadedChi2, kLoadedP);
     const auto poisson = PoissonDistribution::create(2.0).unwrap();
     // Documented: expected counts are taken over [min, max] of the data only.
     expectTest(

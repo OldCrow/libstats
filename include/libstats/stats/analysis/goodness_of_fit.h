@@ -166,7 +166,8 @@ template <concepts::AnyDistribution D>
     if (lr_stat <= 0.0)
         return {0.0, 1.0, false};
 
-    const double p_value = 1.0 - detail::chi_squared_cdf(lr_stat, df);
+    // The upper tail itself: 1 - F cancels to 0 for p below about 1e-16.
+    const double p_value = detail::gamma_q(0.5 * df, 0.5 * lr_stat);
     return {lr_stat, p_value, p_value < alpha};
 }
 
@@ -253,7 +254,7 @@ template <concepts::DiscreteDistribution D>
         throw std::invalid_argument(
             "Insufficient distinct values after cell merging; collect more data");
 
-    const double p_value = 1.0 - detail::chi_squared_cdf(chi2, static_cast<double>(df));
+    const double p_value = detail::gamma_q(0.5 * df, 0.5 * chi2);  // not 1 - F, as above
     return {chi2, p_value, p_value < alpha};
 }
 

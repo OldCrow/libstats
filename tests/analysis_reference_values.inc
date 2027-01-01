@@ -61,6 +61,16 @@ const std::vector<double> kOutliers = {
     4.7, 5.05, 9.7, 12.0,
     -3.0,
 };
+const std::vector<double> kFarOutlier = {
+    5.0, 5.432, 4.564, 5.008,
+    5.427, 4.56, 5.017, 5.423,
+    4.556, 5.025, 5.418, 4.552,
+    5.034, 5.414, 4.549, 5.042,
+    5.409, 4.545, 5.05, 5.404,
+    4.542, 5.059, 5.399, 4.538,
+    5.067, 5.394, 4.535, 5.075,
+    5.389, 4.532, 5.084, 7.0,
+};
 const std::vector<double> kLarge = {
     103.1, 98.4, 101.7, 99.9,
     97.2, 102.6, 100.3, 96.8,
@@ -189,6 +199,8 @@ constexpr double kTukeyLoc = 5.006902827106163;
 constexpr double kTukeyScale = 0.23282856679860706;
 constexpr double kHampelLoc = 5.431818181818182;
 constexpr double kHampelScale = 3.2833042246692203;
+constexpr double kHampelFarLoc = 5.019122352568128;
+constexpr double kHampelFarScale = 0.49620991706741885;
 constexpr double kKsGauss = 0.11186737496710866;
 constexpr double kAdGauss = 0.2284033892311862;
 constexpr double kKsExp = 0.09974115627719625;
@@ -203,6 +215,8 @@ constexpr double kBic = 51.099945135528536;
 constexpr double kAicc = 51.46346516928587;
 constexpr double kDiceChi2 = 3.3333333333333335;
 constexpr double kDiceP = 0.6487423586675933;
+constexpr double kLoadedChi2 = 490.0;
+constexpr double kLoadedP = 1.1497967644154374e-103;
 constexpr double kPoissonChi2InRange = 0.8649216486896524;
 constexpr double kPoissonChi2InRangeP = 0.8338836892911563;
 constexpr double kPoissonChi2FittedP = 0.648910274121646;

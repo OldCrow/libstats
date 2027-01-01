@@ -83,6 +83,8 @@ E = array("kPositive", [0.31, 1.7, 0.05, 2.9, 0.88, 4.6, 1.1, 0.42, 3.3, 0.19, 7
 C = array("kCounts", [2, 0, 3, 1, 4, 2, 2, 5, 0, 1, 3, 2, 1, 6, 2, 0, 3, 4, 1, 2, 3, 1, 0, 2, 7, 1, 3, 2, 4, 1])
 U = array("kDice", [1, 3, 0, 5, 2, 4, 4, 1, 0, 3, 5, 5, 2, 0, 1, 3, 4, 5, 5, 2, 1, 0, 3, 5, 4, 2, 5, 1, 3, 5, 0, 4, 5, 5, 2, 1])
 R = array("kOutliers", [4.8, 5.1, 5.3, 4.6, 5.0, 5.2, 4.9, 5.4, 4.7, 5.05, 9.7, 12.0, -3.0])
+# One value between 2c and 3c of the Hampel fit at c = 1.7, an even number of values.
+H = array("kFarOutlier", [round(5 + 0.5 * np.sin(2.1 * i), 3) for i in range(31)] + [7.0])
 V = array("kLarge", [103.1, 98.4, 101.7, 99.9, 97.2, 102.6, 100.3, 96.8, 104.0, 100.9])
 
 # --- moments ----------------------------------------------------------------------------------
@@ -178,8 +180,12 @@ def psi_over_r(r, kind, c):
 
 
 def m_estimate(D, kind, c):
-    med = mp.mpf(sorted(D)[len(D) // 2])
-    mad = sorted([abs(x - med) for x in D])[len(D) // 2]
+    def median(v):
+        v = sorted(v)
+        return (v[(len(v) - 1) // 2] + v[len(v) // 2]) / 2
+
+    med = median(D)
+    mad = median([abs(x - med) for x in D])
     loc, sc = med, mad * mpf("1.4826")
     for _ in range(3000):
         w = [psi_over_r((x - loc) / sc, kind, c) for x in D]
@@ -197,6 +203,11 @@ for kind, c in (("huber", "1.345"), ("tukey", "4.685"), ("hampel", "1.7")):
     loc, sc = m_estimate(R, kind, mpf(float(c)))
     emit("k" + kind.capitalize() + "Loc", loc)
     emit("k" + kind.capitalize() + "Scale", sc)
+
+loc, sc = m_estimate(H, "hampel", mpf(1.7))
+assert 2 * 1.7 < (7 - loc) / sc < 3 * 1.7
+emit("kHampelFarLoc", loc)
+emit("kHampelFarScale", sc)
 
 # --- goodness of fit --------------------------------------------------------------------------
 for tag, D, cdf, name, args in (
@@ -238,6 +249,10 @@ x2 = pearson(obs, [mpf(len(U)) / 6] * 6)
 sp = st.chisquare(obs)
 emit("kDiceChi2", x2, sp.statistic)
 emit("kDiceP", chi2_sf(x2, 5), sp.pvalue)
+x2 = pearson([10] * 5 + [150], [mpf(200) / 6] * 6)  # a loaded die: a p-value far below 1e-16
+sp = st.chisquare([10] * 5 + [150])
+emit("kLoadedChi2", x2, sp.statistic)
+emit("kLoadedP", chi2_sf(x2, 5), sp.pvalue)
 lam, nc = mpf(2), len(C)
 pois = [mp.exp(-lam) * lam**k / mp.factorial(k) for k in range(60)]
 

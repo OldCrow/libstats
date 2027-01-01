@@ -249,6 +249,29 @@ constexpr int kCauchyDensityScale = 1000;
     return std::ldexp(detail::INV_PI * q / ad, -kCauchyDensityScale);
 }
 
+// The small tail there, F(x) left of x₀ and S(x) right of it: γ/(π·|d|), which read 0. It is below
+// 1/(π·DBL_MAX) = 1.8e-309, always subnormal, so it is scaled like the density. |d|/2 comes from
+// the halves, so it holds where d itself overflows.
+[[nodiscard]] double cauchy_tail_past_overflow(double x, double x0, double gamma) noexcept {
+    const double half_d = std::fabs(detail::HALF * x - detail::HALF * x0);
+    const double q = std::ldexp(gamma, kCauchyDensityScale - 1) / half_d;
+    return std::ldexp(detail::INV_PI * q, -kCauchyDensityScale);
+}
+
+// F(x), and S(x) = F(x₀ − (x − x₀)) by symmetry.
+[[nodiscard]] inline double cauchy_cdf(double x, double x0, double ig, double gamma) noexcept {
+    const double z = cauchy_standardize(x, x0, ig);
+    if (z == -std::numeric_limits<double>::infinity() && std::isfinite(x))
+        return cauchy_tail_past_overflow(x, x0, gamma);
+    return cauchy_cdf_standardized(z);
+}
+[[nodiscard]] inline double cauchy_survival(double x, double x0, double ig, double gamma) noexcept {
+    const double z = cauchy_standardize(x, x0, ig);
+    if (z == std::numeric_limits<double>::infinity() && std::isfinite(x))
+        return cauchy_tail_past_overflow(x, x0, gamma);
+    return cauchy_cdf_standardized(-z);
+}
+
 // The log density there: −log π + log γ − 2·log|d|, with log|d| from the halves where d itself
 // overflows. The dropped −log1p(1/z²) is below 1e-616.
 [[nodiscard]] double cauchy_log_pdf_past_overflow(double x, double x0, double log_gamma) noexcept {
@@ -296,14 +319,15 @@ double CauchyDistribution::getCumulativeProbability(double x) const {
     if (std::isnan(x))
         return std::numeric_limits<double>::quiet_NaN();
 
-    double x0, ig;
+    double x0, ig, g;
     withCacheSnapshot([&] {
         x0 = x0_;
         ig = inv_gamma_;
+        g = gamma_;
     });
     // Closed form — one atan, no delegation. Previously routed through
     // StudentT(1)'s regularized incomplete-beta path (#48).
-    return cauchy_cdf_standardized(cauchy_standardize(x, x0, ig));
+    return cauchy_cdf(x, x0, ig, g);
 }
 
 double CauchyDistribution::getSurvival(double x) const {
@@ -312,12 +336,13 @@ double CauchyDistribution::getSurvival(double x) const {
     if (std::isnan(x))
         return std::numeric_limits<double>::quiet_NaN();
 
-    double x0, ig;
+    double x0, ig, g;
     withCacheSnapshot([&] {
         x0 = x0_;
         ig = inv_gamma_;
+        g = gamma_;
     });
-    return cauchy_cdf_standardized(-cauchy_standardize(x, x0, ig));
+    return cauchy_survival(x, x0, ig, g);
 }
 
 double CauchyDistribution::getQuantile(double p) const {
@@ -514,10 +539,10 @@ void cauchyPdfBatch(const double* vals, double* res, std::size_t count, double x
 }
 
 // Standardized closed-form CDF over [vals, vals + count); the VECTORIZED kernel.
-void cauchyCdfBatch(const double* vals, double* res, std::size_t count, double x0,
-                    double ig) noexcept {
+void cauchyCdfBatch(const double* vals, double* res, std::size_t count, double x0, double ig,
+                    double gamma) noexcept {
     for (std::size_t i = 0; i < count; ++i)
-        res[i] = cauchy_cdf_standardized(cauchy_standardize(vals[i], x0, ig));
+        res[i] = cauchy_cdf(vals[i], x0, ig, gamma);
 }
 }  // namespace
 
@@ -623,12 +648,13 @@ void CauchyDistribution::getCumulativeProbability(std::span<const double> values
             return dist.getCumulativeProbability(value);
         },
         [](const CauchyDistribution& dist, const double* vals, double* res, std::size_t count) {
-            double x0, ig;
+            double x0, ig, gamma;
             dist.withCacheSnapshot([&] {
                 x0 = dist.x0_;
                 ig = dist.inv_gamma_;
+                gamma = dist.gamma_;
             });
-            cauchyCdfBatch(vals, res, count, x0, ig);
+            cauchyCdfBatch(vals, res, count, x0, ig, gamma);
         },
         [](const CauchyDistribution& dist, std::span<const double> vals, std::span<double> res) {
             if (vals.size() != res.size())
@@ -637,17 +663,18 @@ void CauchyDistribution::getCumulativeProbability(std::span<const double> values
             if (count == 0)
                 return;
 
-            double x0, ig;
+            double x0, ig, gamma;
             dist.withCacheSnapshot([&] {
                 x0 = dist.x0_;
                 ig = dist.inv_gamma_;
+                gamma = dist.gamma_;
             });
 
             ParallelUtils::parallelForSlices(
                 count, kBatchSlice,
                 detail::elementsPerHelper(kDistributionType, detail::OperationType::CDF),
                 [&](std::size_t start, std::size_t len) {
-                    cauchyCdfBatch(vals.data() + start, res.data() + start, len, x0, ig);
+                    cauchyCdfBatch(vals.data() + start, res.data() + start, len, x0, ig, gamma);
                 });
         });
 }
