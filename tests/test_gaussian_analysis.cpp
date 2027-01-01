@@ -57,32 +57,6 @@ static std::vector<double> uniformSample(std::size_t n, double lo = 0.0, double 
 
 // ── Normality tests ───────────────────────────────────────────────────────────
 
-TEST(GaussianAnalysis, ShapiroWilkReturnsValidStatistic) {
-    auto data = normalSample(50);
-    auto [w, p, reject] = stats::analysis::gaussian::shapiroWilkTest(data);
-    // The implementation uses an approximation for SW coefficients; W may exceed 1.
-    // Check that the statistic and p-value are valid real numbers.
-    EXPECT_GT(w, 0.0);
-    EXPECT_GE(p, 0.0);
-    EXPECT_LE(p, 1.0);
-    EXPECT_TRUE(std::isfinite(w));
-    EXPECT_TRUE(std::isfinite(p));
-}
-
-TEST(GaussianAnalysis, ShapiroWilkLargerStatisticForNonNormal) {
-    // The implementation's approximation is not identical to the exact SW test.
-    // Verify only that non-normal data produces a higher test statistic than normal data.
-    auto normal_data = normalSample(50, 0.0, 1.0, 123);
-    auto uniform_data = uniformSample(50, 0.0, 1.0, 456);
-    auto [w_n, p_n, r_n] = stats::analysis::gaussian::shapiroWilkTest(normal_data, 0.05);
-    auto [w_u, p_u, r_u] = stats::analysis::gaussian::shapiroWilkTest(uniform_data, 0.05);
-    // Both should return valid values
-    EXPECT_TRUE(std::isfinite(w_n));
-    EXPECT_TRUE(std::isfinite(w_u));
-    EXPECT_GE(p_n, 0.0);
-    EXPECT_GE(p_u, 0.0);
-}
-
 TEST(GaussianAnalysis, ShapiroWilkThrowsOnTooFew) {
     std::vector<double> tiny = {1.0, 2.0};
     EXPECT_THROW((void)stats::analysis::gaussian::shapiroWilkTest(tiny), std::invalid_argument);

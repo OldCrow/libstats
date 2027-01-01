@@ -92,6 +92,10 @@ void expectSameAs(const std::string& what, const Dist& got, const Dist& ref,
 template <typename MakeA, typename MakeB>
 void checkCopyMove(const char* name, MakeA makeA, MakeB makeB, const std::vector<double>& probes) {
     const auto ref = makeA();
+    using Dist = std::decay_t<decltype(ref)>;
+    // A move that may throw makes std::vector copy instead when it grows.
+    static_assert(std::is_nothrow_move_constructible_v<Dist>);
+    static_assert(std::is_nothrow_move_assignable_v<Dist>);
     const double x0 = probes.front();
     const std::string n(name);
 
@@ -125,7 +129,6 @@ void checkCopyMove(const char* name, MakeA makeA, MakeB makeB, const std::vector
     }
     {
         // reset() gives the default parameters, whatever the cache held.
-        using Dist = std::decay_t<decltype(ref)>;
         auto d = makeA();
         warm(d, x0);
         d.reset();

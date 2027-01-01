@@ -50,9 +50,14 @@ struct ChunkFailure : std::runtime_error {
 
 TEST(ParallelForExceptions, TestExercisesTheChunkedPath) {
     const std::size_t range = parallelRange();
-    ASSERT_GE(range, arch::get_min_elements_for_parallel())
-        << "range falls below the sequential-execution threshold, so the "
-           "chunked path these tests target would never run";
+    std::atomic<std::size_t> onThisThread{0};
+    const auto caller = std::this_thread::get_id();
+    ParallelUtils::parallelFor(std::size_t{0}, range, [&](std::size_t) {
+        if (std::this_thread::get_id() == caller)
+            onThisThread.fetch_add(1, std::memory_order_relaxed);
+    });
+    ASSERT_EQ(onThisThread.load(), 0u)
+        << "the loop ran on the caller's thread: the chunked path these tests target did not run";
 }
 
 TEST(ParallelForExceptions, PropagatesExceptionFromChunk) {

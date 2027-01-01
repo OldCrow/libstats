@@ -29,7 +29,7 @@ struct stats::tests::DistTraits<stats::BernoulliDistribution> : stats::tests::Di
     }
     static double batch_lo() { return 0.0; }
     static double batch_hi() { return 1.0; }
-    static constexpr bool is_discrete = true;  // disables QuantileRoundTrip
+    static constexpr bool is_discrete = true;
     static std::vector<std::function<bool()>> invalid_creators() {
         return {
             [] { return stats::BernoulliDistribution::create(-0.5).isError(); },

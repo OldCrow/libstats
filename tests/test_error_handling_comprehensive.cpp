@@ -7,18 +7,11 @@
 
 // Standard library includes
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cmath>
 #include <gtest/gtest.h>
-#include <iomanip>
 #include <iostream>
 #include <limits>
-#include <memory>
-#include <random>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <vector>
 
 using namespace stats;
@@ -505,155 +498,6 @@ void test_distributions() {
 }
 
 //==============================================================================
-// STRESS TESTS
-//==============================================================================
-
-void test_stress() {
-    cout << "\n=== Stress Testing Error Handling ===" << endl;
-    cout << "Running " << 1000 << " iterations with " << 4 << " threads" << endl;
-
-    atomic<int> successes(0);
-    atomic<int> failures(0);
-
-    // Concurrent parameter updates stress test
-    {
-        auto result = GaussianDistribution::create(0.0, 1.0);
-        if (result.isOk()) {
-            auto dist = make_shared<GaussianDistribution>(std::move(result).unwrap());
-
-            vector<thread> threads;
-            for (size_t t = 0; t < 4; ++t) {
-                threads.emplace_back([&, t]() {
-                    mt19937 rng(static_cast<uint32_t>(42 + t));  // C4267: explicit size_t→uint32_t
-                    uniform_real_distribution<> mean_dist(-100, 100);
-                    uniform_real_distribution<> std_dist(0.1, 10);
-
-                    for (size_t i = 0; i < 1000 / 4; ++i) {
-                        // Randomly choose between valid and invalid updates
-                        if (rng() % 2 == 0) {
-                            auto r = dist->trySetParameters(mean_dist(rng), std_dist(rng));
-                            if (r.isOk())
-                                successes++;
-                            else
-                                failures++;
-                        } else {
-                            // Try invalid update
-                            auto r = dist->trySetStandardDeviation(-1.0);
-                            if (r.isError())
-                                successes++;
-                            else
-                                failures++;
-                        }
-                    }
-                });
-            }
-
-            for (auto& t : threads) {
-                t.join();
-            }
-
-            cout << "  Concurrent updates: " << successes << " correct, " << failures
-                 << " incorrect" << endl;
-        }
-    }
-
-    // Factory creation stress test
-    {
-        mt19937 rng(42);
-        uniform_real_distribution<> param_dist(-1000, 1000);
-        int factory_successes = 0;
-        int factory_failures = 0;
-
-        for (size_t i = 0; i < 1000; ++i) {
-            double p1 = param_dist(rng);
-            double p2 = param_dist(rng);
-
-            // Try creating distributions with random parameters
-            auto gauss = GaussianDistribution::create(p1, abs(p2));
-            if (gauss.isOk())
-                factory_successes++;
-            else
-                factory_failures++;
-
-            auto uniform = UniformDistribution::create(min(p1, p2), max(p1, p2));
-            if (uniform.isOk() && p1 != p2)
-                factory_successes++;
-            else
-                factory_failures++;
-
-            auto exp = ExponentialDistribution::create(abs(p1) + 0.001);
-            if (exp.isOk())
-                factory_successes++;
-            else
-                factory_failures++;
-        }
-
-        cout << "  Factory creations: " << factory_successes << " successes, " << factory_failures
-             << " expected failures" << endl;
-    }
-}
-
-//==============================================================================
-// PERFORMANCE BENCHMARKS
-//==============================================================================
-
-void test_benchmarks() {
-    cout << "\n=== Performance Benchmarks ===" << endl;
-
-    const size_t iterations = 100000;
-
-    // Benchmark Result vs Exception overhead
-    {
-        auto result = GaussianDistribution::create(0.0, 1.0);
-        if (result.isOk()) {
-            auto dist = std::move(result).unwrap();
-
-            // Benchmark Result-based API
-            auto start = chrono::high_resolution_clock::now();
-            for (size_t i = 0; i < iterations; ++i) {
-                auto r = dist.trySetMean(i % 2 == 0 ? 1.0 : -1.0);
-                (void)r;
-            }
-            auto end = chrono::high_resolution_clock::now();
-            auto result_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-            // Benchmark exception-based API (only valid updates to avoid throw overhead)
-            start = chrono::high_resolution_clock::now();
-            for (size_t i = 0; i < iterations; ++i) {
-                dist.setMean(i % 2 == 0 ? 1.0 : -1.0);
-            }
-            end = chrono::high_resolution_clock::now();
-            auto exception_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-            cout << "  Parameter update performance (" << iterations << " iterations):" << endl;
-            cout << "    Result-based API: " << result_time.count() << " μs" << endl;
-            cout << "    Exception-based API: " << exception_time.count() << " μs" << endl;
-            cout << "    Overhead: " << fixed << setprecision(2)
-                 << static_cast<double>(result_time.count()) /
-                        static_cast<double>(exception_time.count())
-                 << "x" << endl;
-        }
-    }
-
-    // Benchmark validation overhead
-    {
-        auto start = chrono::high_resolution_clock::now();
-        for (size_t i = 0; i < iterations; ++i) {
-            auto r = GaussianDistribution::create(static_cast<double>(i) * 0.001,
-                                                  1.0 + static_cast<double>(i) * 0.0001);
-            (void)r;
-        }
-        auto end = chrono::high_resolution_clock::now();
-        auto create_time = chrono::duration_cast<chrono::microseconds>(end - start);
-
-        cout << "\n  Factory creation performance (" << iterations << " iterations):" << endl;
-        cout << "    Average time per creation: "
-             << static_cast<double>(create_time.count()) / static_cast<double>(iterations) << " μs"
-             << endl;
-    }
-}
-
-//==============================================================================
 // MAIN FUNCTION AND ARGUMENT PARSING
 //==============================================================================
 
@@ -668,10 +512,4 @@ TEST(ErrorHandling, ParameterValidation) {
 }
 TEST(ErrorHandling, DistributionSpecific) {
     test_distributions();
-}
-TEST(ErrorHandling, StressTests) {
-    test_stress();
-}
-TEST(ErrorHandling, Benchmarks) {
-    test_benchmarks();
 }

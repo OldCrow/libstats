@@ -157,7 +157,6 @@ TEST_F(SystemCapabilitiesIntegrationTest, PerformanceCharacteristicsRealistic) {
     EXPECT_GE(capabilities.physical_cores(), 1u);
     EXPECT_LE(capabilities.physical_cores(), capabilities.logical_cores());
     EXPECT_GT(capabilities.l1_cache_size(), 0u);
-    SUCCEED();
 }
 
 TEST_F(SystemCapabilitiesIntegrationTest, IntegrationWithDispatcher) {

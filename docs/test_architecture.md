@@ -1,6 +1,6 @@
 # Test Architecture
 
-This document describes the v2.x test organisation.
+This document describes the v3.x test organisation.
 
 ## Test categories
 
@@ -10,9 +10,17 @@ This document describes the v2.x test organisation.
 | Timing-sensitive | `timing` | Run serially on a quiet machine |
 | Benchmark | `benchmark` | Not part of normal correctness validation |
 
-At v2.5.1, `ctest -N` lists 148 tests: 132 correctness, 14 `timing` and 2
-`benchmark`. The `run_tests_correctness` target runs 122 of the 132: it also
-excludes tests whose names match `stress|comprehensive|dynamic|_fix`.
+`ctest -N` lists the tests; the number depends on the platform and the compiler.
+The `run_tests_correctness` target leaves out some correctness tests too: those
+whose names match `stress|comprehensive|dynamic`.
+
+Every correctness case has been seen to fail on a defect planted for it
+(`docs/TEST_CORRECTNESS_AUDIT.md`). A new case needs the same: name the defect,
+plant it in a scratch copy, see the case fail.
+
+**Cap the memory of a planted defect.** One that broke the thread count filled
+87 GB of committed memory and took the machine down. On Windows, run the tests in
+a job object with a limit; on Linux, under `ulimit -v`.
 
 ## Standard correctness command
 
@@ -121,7 +129,7 @@ Concurrent copy/move stress testing lives in `tools/copy_move_stress.cpp`,
 covering all 27 distributions under multi-threaded copy/move load. The
 `noexcept`-move static assertions
 (`std::is_nothrow_move_constructible_v<D>` / `_assignable_v<D>`) live in
-`tests/test_copy_move_fix.cpp`.
+`tests/test_copy_move_cache.cpp`.
 
 ## SIMD tests
 

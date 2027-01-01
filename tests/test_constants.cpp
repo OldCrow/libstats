@@ -1,28 +1,10 @@
 /**
  * @file test_constants.cpp
- * @brief Comprehensive test suite for all libstats constants headers
- *
- * Tests all constants headers with command-line options to selectively run tests:
- * --all/-a           Test all constants (default)
- * --essential/-e     Test essential constants only
- * --mathematical/-m  Test mathematical constants
- * --precision/-p     Test precision constants
- * --statistical/-s   Test statistical constants
- * --benchmark/-b     Test benchmark constants
- * --threshold/-t     Test threshold constants
- * --robust/-r        Test robust estimation constants
- * --goodness/-g      Test goodness-of-fit constants
- * --probability/-P   Test probability constants
- * --platform/-L      Test platform constants
- * --simd/-S          Test SIMD constants
- * --tests/-T         Test test infrastructure constants
- * --methods/-M       Test statistical methods constants
- * --help/-h          Show this help
+ * @brief The values and ordering of the constants in the libstats headers
  */
 
 // Constants headers — now consolidated into three semantic groups.
 // Each group header includes its doc comment explaining what belongs there.
-#include "include/constants.h"                  // Test constants
 #include "libstats/core/constants.h"            // Umbrella header (includes all three above)
 #include "libstats/core/essential_constants.h"  // Convenience header (math + statistical)
 #include "libstats/core/math_constants.h"       // Mathematical values, precision, numerical limits
@@ -459,92 +441,6 @@ void test_goodness_of_fit_constants() {
     std::cout << "   ✓ Goodness-of-fit constants tests passed" << std::endl;
 }
 
-void test_statistical_methods_constants() {
-    // Test statistical methods constants if they exist
-    // This header might contain Bayesian, bootstrap, or other method constants
-    // The exact constants depend on what's defined in statistical_methods_constants.h
-
-    // For now, just verify the header can be included without errors
-    std::cout << "   ✓ Statistical methods constants tests passed" << std::endl;
-}
-
-void test_test_infrastructure_constants() {
-    using namespace stats::tests::constants;
-
-    // Test precision tolerances
-    EXPECT_TRUE(DEFAULT_TOLERANCE > 0.0);
-    EXPECT_TRUE(HIGH_PRECISION_TOLERANCE > 0.0);
-    EXPECT_TRUE(ULTRA_HIGH_PRECISION_TOLERANCE > 0.0);
-    EXPECT_TRUE(RELAXED_TOLERANCE > 0.0);
-    EXPECT_TRUE(STRICT_TOLERANCE > 0.0);
-    EXPECT_TRUE(DEFAULT_TOLERANCE > HIGH_PRECISION_TOLERANCE);
-    EXPECT_TRUE(HIGH_PRECISION_TOLERANCE > ULTRA_HIGH_PRECISION_TOLERANCE);
-    EXPECT_TRUE(RELAXED_TOLERANCE > DEFAULT_TOLERANCE);
-    EXPECT_TRUE(DEFAULT_TOLERANCE > STRICT_TOLERANCE);
-
-    // Test SIMD and parallel comparison tolerances
-    EXPECT_TRUE(SIMD_COMPARISON_TOLERANCE > 0.0);
-    EXPECT_TRUE(PARALLEL_COMPARISON_TOLERANCE > 0.0);
-    EXPECT_TRUE(STATISTICAL_TOLERANCE > 0.0);
-    EXPECT_TRUE(GOF_TOLERANCE > 0.0);
-
-    // Test performance expectations
-    EXPECT_TRUE(SIMD_SPEEDUP_MIN_EXPECTED > 1.0);
-    EXPECT_TRUE(PARALLEL_SPEEDUP_MIN_EXPECTED > 1.0);
-    EXPECT_TRUE(SIMD_SPEEDUP_MIN_EXPECTED == 1.5);
-    EXPECT_TRUE(PARALLEL_SPEEDUP_MIN_EXPECTED == 2.0);
-
-    // Test benchmark parameters
-    EXPECT_TRUE(DEFAULT_BENCHMARK_ITERATIONS > 0);
-    EXPECT_TRUE(SMALL_BENCHMARK_ITERATIONS > 0);
-    EXPECT_TRUE(LARGE_BENCHMARK_ITERATIONS > DEFAULT_BENCHMARK_ITERATIONS);
-    EXPECT_TRUE(BENCHMARK_WARMUP_ITERATIONS > 0);
-    EXPECT_TRUE(MAX_BENCHMARK_VARIANCE > 0.0);
-    EXPECT_TRUE(MAX_BENCHMARK_VARIANCE <= 1.0);
-    EXPECT_TRUE(MIN_BENCHMARK_MEASUREMENTS > 0);
-
-    // Test dataset sizes
-    EXPECT_TRUE(SMALL_DATASET_SIZE > 0);
-    EXPECT_TRUE(MEDIUM_DATASET_SIZE > SMALL_DATASET_SIZE);
-    EXPECT_TRUE(LARGE_DATASET_SIZE > MEDIUM_DATASET_SIZE);
-    EXPECT_TRUE(EXTRA_LARGE_DATASET_SIZE > LARGE_DATASET_SIZE);
-
-    // Test batch sizes
-    EXPECT_TRUE(SMALL_BATCH_SIZE > 0);
-    EXPECT_TRUE(MEDIUM_BATCH_SIZE > SMALL_BATCH_SIZE);
-    EXPECT_TRUE(LARGE_BATCH_SIZE > MEDIUM_BATCH_SIZE);
-
-    // Test statistical test parameters
-    EXPECT_TRUE(DEFAULT_ALPHA > 0.0 && DEFAULT_ALPHA < 1.0);
-    EXPECT_TRUE(STRICT_ALPHA > 0.0 && STRICT_ALPHA < DEFAULT_ALPHA);
-    EXPECT_TRUE(RELAXED_ALPHA > DEFAULT_ALPHA && RELAXED_ALPHA < 1.0);
-    EXPECT_TRUE(DEFAULT_CONFIDENCE_LEVEL > 0.0 && DEFAULT_CONFIDENCE_LEVEL < 1.0);
-
-    // Test bootstrap parameters
-    EXPECT_TRUE(DEFAULT_BOOTSTRAP_SAMPLES > MIN_BOOTSTRAP_SAMPLES);
-    EXPECT_TRUE(MAX_BOOTSTRAP_SAMPLES > DEFAULT_BOOTSTRAP_SAMPLES);
-    EXPECT_TRUE(DEFAULT_CV_FOLDS > 0);
-    EXPECT_TRUE(MIN_DATA_POINTS_FOR_TESTS > 0);
-    EXPECT_TRUE(MAX_DATA_POINTS_FOR_EXACT > MIN_DATA_POINTS_FOR_TESTS);
-
-    // Test thread parameters
-    EXPECT_TRUE(THREAD_SAFETY_TEST_THREADS > 0);
-    EXPECT_TRUE(OPERATIONS_PER_THREAD > 0);
-    EXPECT_TRUE(PARALLEL_BATCH_COUNT > 0);
-    EXPECT_TRUE(CACHE_INVALIDATION_COUNT > 0);
-
-    std::cout << "   ✓ Test infrastructure constants tests passed" << std::endl;
-}
-
-void test_compile_time_validation() {
-    std::cout << "Testing compile-time validation..." << std::endl;
-
-    // The validation namespace contains static_assert statements
-    // If the code compiles, these tests have passed
-
-    std::cout << "   ✓ Compile-time validation tests passed" << std::endl;
-}
-
 //==============================================================================
 // COMMAND-LINE ARGUMENT PARSING
 //==============================================================================
@@ -593,13 +489,4 @@ TEST(Constants, RobustConstants) {
 }
 TEST(Constants, GoodnessOfFitConstants) {
     test_goodness_of_fit_constants();
-}
-TEST(Constants, StatisticalMethods) {
-    test_statistical_methods_constants();
-}
-TEST(Constants, TestInfrastructure) {
-    test_test_infrastructure_constants();
-}
-TEST(Constants, CompileTimeValidation) {
-    test_compile_time_validation();
 }

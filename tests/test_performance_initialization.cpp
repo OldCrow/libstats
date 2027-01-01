@@ -8,7 +8,7 @@
 #include "libstats/libstats.h"  // For stats library interface
 
 #include <chrono>    // For high_resolution_clock timing
-#include <cmath>     // For std::isfinite
+#include <cmath>     // For std::exp
 #include <cstddef>   // For size_t
 #include <iostream>  // For std::cout output
 #include <span>      // For std::span
@@ -97,16 +97,10 @@ TEST_F(PerformanceInitializationTest, BatchOperationsWorkAfterInitialization) {
     std::cout << "Batch operation duration: " << duration << " μs for " << test_size << " values"
               << std::endl;
 
-    // Verify results are reasonable
     for (size_t i = 0; i < test_size; ++i) {
-        EXPECT_GE(output_results[i], 0.0);              // PDF values should be non-negative
-        EXPECT_TRUE(std::isfinite(output_results[i]));  // Should be finite
+        const double x = input_values[i];
+        EXPECT_NEAR(output_results[i], 0.3989422804014327 * std::exp(-0.5 * x * x), 1e-14) << x;
     }
-
-    // Test that result at mean (0.0) is higher than at tails
-    size_t mean_index = 500;  // input_values[500] should be near 0.0
-    size_t tail_index = 900;  // input_values[900] should be far from 0.0
-    EXPECT_GT(output_results[mean_index], output_results[tail_index]);
 }
 
 /**
@@ -127,16 +121,8 @@ TEST(PerformanceInitializationTestStandalone, WorksWithoutExplicitInitialization
     // This call might experience cold-start delay, but should still work
     dist.getProbability(std::span<const double>(input_values), std::span<double>(output_results));
 
-    // Verify results are reasonable for exponential distribution
-    for (size_t i = 0; i < input_values.size(); ++i) {
-        EXPECT_GE(output_results[i], 0.0);              // PDF values should be non-negative
-        EXPECT_TRUE(std::isfinite(output_results[i]));  // Should be finite
-
-        // For exponential distribution, larger x values should have smaller PDF values
-        if (i > 0) {
-            EXPECT_LT(output_results[i], output_results[i - 1]);
-        }
-    }
+    for (size_t i = 0; i < input_values.size(); ++i)
+        EXPECT_NEAR(output_results[i], std::exp(-input_values[i]), 1e-14) << input_values[i];
 }
 
 /**

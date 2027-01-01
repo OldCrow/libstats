@@ -237,8 +237,14 @@ TEST_F(MathUtilsTest, VectorizedEdgeCases) {
         std::numeric_limits<double>::min(),       std::numeric_limits<double>::denorm_min()};
     std::vector<double> special_out(special_in.size());
 
-    // Should handle without crashing
     stats::detail::vector_erf(special_in, special_out);
+    EXPECT_TRUE(std::isnan(special_out[0]));
+    EXPECT_EQ(special_out[1], 1.0);
+    EXPECT_EQ(special_out[2], -1.0);
+    EXPECT_EQ(special_out[3], 1.0);
+    EXPECT_GT(special_out[4], special_in[4]);  // erf(x) = 1.128 x here
+    EXPECT_LT(special_out[4], 1.13 * special_in[4]);
+    EXPECT_EQ(special_out[5], special_in[5]);  // 1.128 of the smallest double rounds to it
 }
 
 //==============================================================================
