@@ -815,8 +815,7 @@ bool UniformDistribution::operator==(const UniformDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
 
-    return std::abs(a_ - other.a_) <= detail::DEFAULT_TOLERANCE &&
-           std::abs(b_ - other.b_) <= detail::DEFAULT_TOLERANCE;
+    return a_ == other.a_ && b_ == other.b_;
 }
 
 //==============================================================================

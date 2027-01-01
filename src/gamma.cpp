@@ -1032,9 +1032,7 @@ bool GammaDistribution::operator==(const GammaDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
 
-    // Compare parameters within tolerance
-    return (std::abs(alpha_ - other.alpha_) <= detail::DEFAULT_TOLERANCE) &&
-           (std::abs(beta_ - other.beta_) <= detail::DEFAULT_TOLERANCE);
+    return alpha_ == other.alpha_ && beta_ == other.beta_;
 }
 
 //==========================================================================

@@ -877,8 +877,7 @@ bool NegativeBinomialDistribution::operator==(const NegativeBinomialDistribution
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return (std::fabs(r_ - other.r_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE) &&
-           (std::fabs(p_ - other.p_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE);
+    return r_ == other.r_ && p_ == other.p_;
 }
 
 bool NegativeBinomialDistribution::operator!=(const NegativeBinomialDistribution& other) const {

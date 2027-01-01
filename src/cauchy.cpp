@@ -689,8 +689,7 @@ bool CauchyDistribution::operator==(const CauchyDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(x0_ - other.x0_) <= detail::DEFAULT_TOLERANCE &&
-           std::fabs(gamma_ - other.gamma_) <= detail::DEFAULT_TOLERANCE;
+    return x0_ == other.x0_ && gamma_ == other.gamma_;
 }
 
 bool CauchyDistribution::operator!=(const CauchyDistribution& other) const {

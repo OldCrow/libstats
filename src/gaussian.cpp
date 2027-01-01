@@ -719,8 +719,7 @@ bool GaussianDistribution::operator==(const GaussianDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
 
-    return std::abs(mean_ - other.mean_) <= detail::DEFAULT_TOLERANCE &&
-           std::abs(standardDeviation_ - other.standardDeviation_) <= detail::DEFAULT_TOLERANCE;
+    return mean_ == other.mean_ && standardDeviation_ == other.standardDeviation_;
 }
 
 //==============================================================================

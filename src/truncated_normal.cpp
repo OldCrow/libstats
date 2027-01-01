@@ -1447,14 +1447,6 @@ void TruncatedNormalDistribution::getCumulativeProbability(
 // 15. COMPARISON OPERATORS
 //==============================================================================
 
-namespace {
-// Tolerant equality that also treats matching infinities as equal
-// (|∞ − ∞| is NaN, which would compare unequal under the plain form).
-inline bool param_equal(double x, double y) noexcept {
-    return (x == y) || (std::fabs(x - y) < detail::ULTRA_HIGH_PRECISION_TOLERANCE);
-}
-}  // namespace
-
 bool TruncatedNormalDistribution::operator==(const TruncatedNormalDistribution& other) const {
     // d == d would lock the same shared_mutex twice from one thread (undefined).
     if (this == &other)
@@ -1462,10 +1454,8 @@ bool TruncatedNormalDistribution::operator==(const TruncatedNormalDistribution& 
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return param_equal(mean_, other.mean_) &&
-           param_equal(standardDeviation_, other.standardDeviation_) &&
-           param_equal(lowerBound_, other.lowerBound_) &&
-           param_equal(upperBound_, other.upperBound_);
+    return mean_ == other.mean_ && standardDeviation_ == other.standardDeviation_ &&
+           lowerBound_ == other.lowerBound_ && upperBound_ == other.upperBound_;
 }
 
 bool TruncatedNormalDistribution::operator!=(const TruncatedNormalDistribution& other) const {

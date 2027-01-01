@@ -7,16 +7,20 @@
 #include "libstats/core/safety.h"
 #include "libstats/core/statistical_constants.h"
 #include "libstats/stats/analysis/goodness_of_fit.h"
+#include "text_format.h"
 
-#include <algorithm>   // for std::sort, std::abs
+#include <algorithm>  // for std::sort, std::abs
+#include <array>
 #include <cmath>       // for std::log, std::exp, std::sqrt, std::isfinite
 #include <cstddef>     // for size_t
 #include <functional>  // for std::function
 #include <numeric>     // for numerical algorithms
-#include <sstream>     // for std::ostringstream
-#include <stdexcept>   // for std::invalid_argument
-#include <string>      // for std::string, std::to_string
-#include <vector>      // for std::vector
+#include <optional>
+#include <sstream>    // for std::ostringstream
+#include <stdexcept>  // for std::invalid_argument
+#include <string>     // for std::string, std::to_string
+#include <string_view>
+#include <vector>  // for std::vector
 
 namespace stats {
 
@@ -219,52 +223,90 @@ ValidationResult DistributionBase::validate(const std::vector<double>& data) con
 // DISTRIBUTION COMPARISON
 // =============================================================================
 
+namespace {
+
+struct Field {
+    std::string_view key;
+    double value;
+};
+
+// The fields of Name(key=value, ...), or nothing when `text` has another form.
+std::optional<std::vector<Field>> readFields(std::string_view text) {
+    const std::size_t open = text.find('(');
+    if (open == std::string_view::npos || text.back() != ')')
+        return std::nullopt;
+    std::vector<Field> fields;
+    for (std::string_view rest = text.substr(open + 1, text.size() - open - 2); !rest.empty();) {
+        const std::size_t comma = rest.find(',');
+        const std::string_view item = rest.substr(0, comma);
+        rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        const std::size_t equals = item.find('=');
+        if (equals == std::string_view::npos)
+            return std::nullopt;
+        const auto value = detail::wholeNumber(detail::trimBlanks(item.substr(equals + 1)));
+        if (!value)
+            return std::nullopt;
+        fields.push_back({detail::trimBlanks(item.substr(0, equals)), *value});
+    }
+    return fields;
+}
+
+// How far parameter i may move: `tolerance` times its size, or times the distribution's scale
+// for a location or a bound, whose size says nothing (a mean may be 0).
+double allowedDifference(std::string_view name, const std::vector<Field>& p, std::size_t i,
+                         double tolerance) {
+    constexpr std::array<std::string_view, 6> kLocationScale = {
+        "Gaussian", "Cauchy", "Gumbel", "Laplace", "Logistic", "LogNormal"};
+    if (i == 0 &&
+        std::find(kLocationScale.begin(), kLocationScale.end(), name) != kLocationScale.end())
+        return tolerance * p[1].value;
+    // Scaled before the subtraction: the width of the widest intervals overflows.
+    if (name == "Uniform")
+        return tolerance * p[1].value - tolerance * p[0].value;
+    if (name == "TruncatedNormal" && i != 1) {
+        const double sigma = tolerance * p[1].value;
+        const double width = tolerance * p[3].value - tolerance * p[2].value;
+        return width < sigma ? width
+                             : sigma;  // sigma when the width is infinite, or NaN at 0 * inf
+    }
+    if (name == "VonMises" && i == 0)
+        return tolerance * std::min(1.0, 1.0 / std::sqrt(p[1].value));
+    return tolerance * std::abs(p[i].value);
+}
+
+}  // namespace
+
 bool DistributionBase::isApproximatelyEqual(const DistributionInterface& other,
                                             double tolerance) const {
-    // Compare basic properties
-    if (getDistributionName() != other.getDistributionName()) {
+    const std::string_view name = getDistributionName();
+    if (name != other.getDistributionName())
         return false;
-    }
 
-    if (getNumParameters() != other.getNumParameters()) {
+    // toString() holds every parameter to the last bit, all from one parameter state.
+    const std::string mine = toString();
+    const std::string theirs = other.toString();
+    if (mine == theirs)
+        return true;
+    const auto a = readFields(mine);
+    const auto b = readFields(theirs);
+    if (!a || !b || a->size() != b->size())
         return false;
+    for (std::size_t i = 0; i < a->size(); ++i) {
+        const double x = (*a)[i].value;
+        const double y = (*b)[i].value;
+        if ((*a)[i].key != (*b)[i].key)
+            return false;
+        if (x == y)
+            continue;
+        double difference = std::abs(x - y);
+        if (name == "VonMises" && i == 0)
+            difference = std::abs(std::remainder(difference, detail::TWO_PI));
+        const double allowed = std::max(allowedDifference(name, *a, i, tolerance),
+                                        allowedDifference(name, *b, i, tolerance));
+        // An infinite difference is no match, however large the parameters.
+        if (!(std::isfinite(difference) && difference <= allowed))
+            return false;
     }
-
-    // Each side's four properties come from one parameter state (readConsistent); the two
-    // objects are read separately. A non-DistributionBase `other` is read call by call.
-    struct Props {
-        double mean, var, lo, hi;
-    };
-    const auto read = [](const DistributionInterface& d) {
-        return Props{d.getMean(), d.getVariance(), d.getSupportLowerBound(),
-                     d.getSupportUpperBound()};
-    };
-    const Props mine = readConsistent([&] { return read(*this); });
-    const auto* otherBase = dynamic_cast<const DistributionBase*>(&other);
-    const Props theirs =
-        otherBase ? otherBase->readConsistent([&] { return read(other); }) : read(other);
-
-    // LP-7: guard against NaN mean/variance — NaN comparisons always return false,
-    // which would cause NaN distributions to be treated as approximately equal.
-    if (std::isnan(mine.mean) || std::isnan(theirs.mean) ||
-        std::abs(mine.mean - theirs.mean) > tolerance) {
-        return false;
-    }
-
-    if (std::isnan(mine.var) || std::isnan(theirs.var) ||
-        std::abs(mine.var - theirs.var) > tolerance) {
-        return false;
-    }
-
-    // Compare support bounds
-    if (std::abs(mine.lo - theirs.lo) > tolerance) {
-        return false;
-    }
-
-    if (std::abs(mine.hi - theirs.hi) > tolerance) {
-        return false;
-    }
-
     return true;
 }
 

@@ -689,7 +689,7 @@ bool PoissonDistribution::operator==(const PoissonDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
 
-    return std::abs(lambda_ - other.lambda_) <= detail::DEFAULT_TOLERANCE;
+    return lambda_ == other.lambda_;
 }
 
 bool PoissonDistribution::operator!=(const PoissonDistribution& other) const {

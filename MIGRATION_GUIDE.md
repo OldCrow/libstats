@@ -588,6 +588,26 @@ It matched the sample's mean and variance before, so every fitted `d1` and `d2`
 changes. Data for which one of them has no finite estimate, common below 100
 values, gives 1e6 for it. Values all equal to 1 throw.
 
+### `operator==` is exact
+
+Two distributions are equal when their parameters are. `==` allowed an absolute
+difference of 1e-8 (1e-15 in some classes), which made every pair of small
+parameters equal. Copies and distributions built from the same values compare
+equal as before. Where parameters come from two computations, use
+`isApproximatelyEqual`, whose tolerance is relative (default 1e-10):
+
+```cpp
+// before
+if (fitted == expected) { ... }
+
+// after
+if (fitted.isApproximatelyEqual(expected, 1e-9)) { ... }
+```
+
+`isApproximatelyEqual` itself compared mean, variance and support within an
+absolute tolerance. It now compares the parameters, so check any tolerance you
+pass to it.
+
 ### Infinite moments are infinite
 
 `getMean`, `getVariance`, `getSkewness` and `getKurtosis` return `+inf` where

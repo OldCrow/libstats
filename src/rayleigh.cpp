@@ -472,7 +472,7 @@ bool RayleighDistribution::operator==(const RayleighDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(sigma_ - other.sigma_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE;
+    return sigma_ == other.sigma_;
 }
 
 bool RayleighDistribution::operator!=(const RayleighDistribution& other) const {

@@ -322,7 +322,7 @@ bool ErlangDistribution::operator==(const ErlangDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return k_ == other.k_ && std::abs(lambda_ - other.lambda_) <= detail::DEFAULT_TOLERANCE;
+    return k_ == other.k_ && lambda_ == other.lambda_;
 }
 
 bool ErlangDistribution::operator!=(const ErlangDistribution& other) const {

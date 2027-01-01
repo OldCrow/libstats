@@ -190,7 +190,7 @@ bool ChiSquaredDistribution::operator==(const ChiSquaredDistribution& other) con
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::abs(k_ - other.k_) <= detail::DEFAULT_TOLERANCE;
+    return k_ == other.k_;
 }
 
 bool ChiSquaredDistribution::operator!=(const ChiSquaredDistribution& other) const {

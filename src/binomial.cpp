@@ -655,7 +655,7 @@ bool BinomialDistribution::operator==(const BinomialDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return (n_ == other.n_) && (std::fabs(p_ - other.p_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE);
+    return n_ == other.n_ && p_ == other.p_;
 }
 
 bool BinomialDistribution::operator!=(const BinomialDistribution& other) const {

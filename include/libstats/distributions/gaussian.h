@@ -579,7 +579,7 @@ class GaussianDistribution : public DistributionBase {
     /**
      * @brief Equality comparison operator
      * @param other Other distribution to compare with
-     * @return true if parameters are equal within tolerance
+     * @return true if the parameters are equal, exactly
      */
     bool operator==(const GaussianDistribution& other) const;
 

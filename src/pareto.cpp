@@ -587,8 +587,7 @@ bool ParetoDistribution::operator==(const ParetoDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(scale_ - other.scale_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE &&
-           std::fabs(alpha_ - other.alpha_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE;
+    return scale_ == other.scale_ && alpha_ == other.alpha_;
 }
 
 bool ParetoDistribution::operator!=(const ParetoDistribution& other) const {

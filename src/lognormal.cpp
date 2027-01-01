@@ -577,8 +577,7 @@ bool LogNormalDistribution::operator==(const LogNormalDistribution& other) const
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(mu_ - other.mu_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE &&
-           std::fabs(sigma_ - other.sigma_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE;
+    return mu_ == other.mu_ && sigma_ == other.sigma_;
 }
 
 bool LogNormalDistribution::operator!=(const LogNormalDistribution& other) const {
