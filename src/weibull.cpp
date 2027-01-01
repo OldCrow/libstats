@@ -810,8 +810,7 @@ bool WeibullDistribution::operator==(const WeibullDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(shape_ - other.shape_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE &&
-           std::fabs(scale_ - other.scale_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE;
+    return shape_ == other.shape_ && scale_ == other.scale_;
 }
 
 bool WeibullDistribution::operator!=(const WeibullDistribution& other) const {

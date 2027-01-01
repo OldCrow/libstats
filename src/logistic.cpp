@@ -589,8 +589,7 @@ bool LogisticDistribution::operator==(const LogisticDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(mu_ - other.mu_) <= detail::DEFAULT_TOLERANCE &&
-           std::fabs(s_ - other.s_) <= detail::DEFAULT_TOLERANCE;
+    return mu_ == other.mu_ && s_ == other.s_;
 }
 
 bool LogisticDistribution::operator!=(const LogisticDistribution& other) const {

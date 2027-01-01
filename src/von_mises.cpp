@@ -1720,8 +1720,7 @@ bool VonMisesDistribution::operator==(const VonMisesDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(mu_ - other.mu_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE &&
-           std::fabs(kappa_ - other.kappa_) < detail::ULTRA_HIGH_PRECISION_TOLERANCE;
+    return mu_ == other.mu_ && kappa_ == other.kappa_;
 }
 
 bool VonMisesDistribution::operator!=(const VonMisesDistribution& other) const {

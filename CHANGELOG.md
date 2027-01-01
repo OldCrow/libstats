@@ -46,6 +46,15 @@ and only its special-function calls were re-pointed at corvus.
   where `r` depended on the sample size.
   Cauchy's fit no longer stops at `gamma` = 1e-12 and works at every scale of
   the data; its results change in their last digits. See `MIGRATION_GUIDE.md`.
+- `operator==` and `!=` of the distributions compare the parameters exactly. They
+  allowed an absolute difference of 1e-8 or 1e-15, depending on the class, so
+  `ExponentialDistribution(1e-9)` equalled `ExponentialDistribution(5e-9)`. Code
+  that compares parameters computed in two ways must allow for rounding itself;
+  see `MIGRATION_GUIDE.md`.
+- `isApproximatelyEqual` compares the parameters, with a relative tolerance;
+  locations and bounds are measured by the distribution's scale. It compared
+  mean, variance and support within an absolute tolerance, so a Cauchy differed
+  from itself and `StudentTDistribution(1.2)` equalled `StudentTDistribution(1.9)`.
 - `parallelBatchFit` tries every dataset before it throws, and its message gives
   the number that failed and the index of the first (#220). It left the rest of
   the failing chunk unfitted and named only the chunk.

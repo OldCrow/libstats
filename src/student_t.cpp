@@ -664,7 +664,7 @@ bool StudentTDistribution::operator==(const StudentTDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::abs(nu_ - other.nu_) <= detail::DEFAULT_TOLERANCE;
+    return nu_ == other.nu_;
 }
 
 bool StudentTDistribution::operator!=(const StudentTDistribution& other) const {

@@ -1202,8 +1202,7 @@ bool FDistribution::operator==(const FDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::abs(d1_ - other.d1_) <= detail::DEFAULT_TOLERANCE &&
-           std::abs(d2_ - other.d2_) <= detail::DEFAULT_TOLERANCE;
+    return d1_ == other.d1_ && d2_ == other.d2_;
 }
 
 bool FDistribution::operator!=(const FDistribution& other) const {

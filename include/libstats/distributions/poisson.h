@@ -678,7 +678,7 @@ class PoissonDistribution : public DistributionBase {
     /**
      * Equality comparison operator with thread-safe locking
      * @param other Other distribution to compare with
-     * @return true if parameters are equal within tolerance
+     * @return true if the parameters are equal, exactly
      */
     bool operator==(const PoissonDistribution& other) const;
 

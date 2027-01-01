@@ -212,7 +212,7 @@ bool GeometricDistribution::operator==(const GeometricDistribution& other) const
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::abs(p_ - other.p_) <= detail::DEFAULT_TOLERANCE;
+    return p_ == other.p_;
 }
 
 bool GeometricDistribution::operator!=(const GeometricDistribution& other) const {

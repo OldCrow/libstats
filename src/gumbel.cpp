@@ -544,8 +544,7 @@ bool GumbelDistribution::operator==(const GumbelDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(mu_ - other.mu_) <= detail::DEFAULT_TOLERANCE &&
-           std::fabs(beta_ - other.beta_) <= detail::DEFAULT_TOLERANCE;
+    return mu_ == other.mu_ && beta_ == other.beta_;
 }
 
 bool GumbelDistribution::operator!=(const GumbelDistribution& other) const {

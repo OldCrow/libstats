@@ -869,8 +869,7 @@ bool InverseGammaDistribution::operator==(const InverseGammaDistribution& other)
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::abs(alpha_ - other.alpha_) <= detail::DEFAULT_TOLERANCE &&
-           std::abs(beta_ - other.beta_) <= detail::DEFAULT_TOLERANCE;
+    return alpha_ == other.alpha_ && beta_ == other.beta_;
 }
 
 bool InverseGammaDistribution::operator!=(const InverseGammaDistribution& other) const {

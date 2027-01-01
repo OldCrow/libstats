@@ -504,8 +504,7 @@ bool LaplaceDistribution::operator==(const LaplaceDistribution& other) const {
     std::shared_lock<std::shared_mutex> lock1(cache_mutex_, std::defer_lock);
     std::shared_lock<std::shared_mutex> lock2(other.cache_mutex_, std::defer_lock);
     std::lock(lock1, lock2);
-    return std::fabs(mu_ - other.mu_) <= detail::DEFAULT_TOLERANCE &&
-           std::fabs(b_ - other.b_) <= detail::DEFAULT_TOLERANCE;
+    return mu_ == other.mu_ && b_ == other.b_;
 }
 
 bool LaplaceDistribution::operator!=(const LaplaceDistribution& other) const {

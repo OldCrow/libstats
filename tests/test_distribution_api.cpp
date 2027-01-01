@@ -3,7 +3,8 @@
  * @brief The interface all 27 distributions share, each held to the same checks.
  *
  * - Name, parameter count, discrete or continuous.
- * - == and != see every parameter.
+ * - == and != see every parameter, to the last bit.
+ * - isApproximatelyEqual sees every parameter, at any scale.
  * - Every setter, in its throwing and its trySet form, leaves what a new object with those
  *   parameters is, whatever the cache held; a refused value changes nothing.
  * - Mode, median, entropy and the first four moments against mpmath (30 digits or more; entropy and
@@ -17,6 +18,7 @@
 #include "libstats/libstats.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <gtest/gtest.h>
 #include <limits>
@@ -152,10 +154,13 @@ void check(const Api<D>& api) {
 
     EXPECT_TRUE(start == start);
     EXPECT_TRUE(start == D(start));
+    EXPECT_TRUE(start.isApproximatelyEqual(D(start)));
     for (const auto& c : api.changes) {
         EXPECT_FALSE(start == c.after) << c.what;
         EXPECT_TRUE(start != c.after) << c.what;
         EXPECT_FALSE(c.after == start) << c.what;
+        EXPECT_FALSE(start.isApproximatelyEqual(c.after)) << c.what;
+        EXPECT_FALSE(c.after.isApproximatelyEqual(start)) << c.what;
     }
 
     for (const auto& c : api.changes) {
@@ -693,6 +698,34 @@ void refuseNonFinite(double a, double b) {
     }
 }
 
+// Distributions are equal when their parameters are: the next double up makes them differ.
+template <typename D, std::size_t N, typename Make>
+void differInLastBit(const std::string& name, const std::array<double, N>& parameters, Make make) {
+    const D d = make(parameters);
+    EXPECT_TRUE(d == make(parameters)) << name;
+    for (std::size_t i = 0; i < N; ++i) {
+        if (std::isinf(parameters[i]))
+            continue;
+        std::array<double, N> next = parameters;
+        next[i] = std::nextafter(next[i], kInf);
+        const D other = make(next);
+        EXPECT_FALSE(d == other) << name << ", parameter " << i;
+        EXPECT_TRUE(d != other) << name << ", parameter " << i;
+        EXPECT_FALSE(other == d) << name << ", parameter " << i;
+        EXPECT_TRUE(d.isApproximatelyEqual(other)) << name << ", parameter " << i;
+    }
+}
+
+template <typename D>
+void differInLastBit(const std::string& name, double a) {
+    differInLastBit<D>(name, std::array{a}, [](const auto& p) { return D(p[0]); });
+}
+
+template <typename D>
+void differInLastBit(const std::string& name, double a, double b) {
+    differInLastBit<D>(name, std::array{a, b}, [](const auto& p) { return D(p[0], p[1]); });
+}
+
 }  // namespace
 
 TEST(DistributionApi, NonFiniteParametersAreRefused) {
@@ -853,4 +886,100 @@ TEST(DistributionApi, EntropyOfCountsAtEveryScale) {
     }
     EXPECT_EQ(BinomialDistribution(5000, 0.0).getEntropy(), 0.0);
     EXPECT_EQ(BinomialDistribution(5000, 1.0).getEntropy(), 0.0);
+}
+
+TEST(DistributionApi, EqualityIsExact) {
+    differInLastBit<GaussianDistribution>("Gaussian", 0.5, 2.0);
+    differInLastBit<ExponentialDistribution>("Exponential", 0.75);
+    differInLastBit<UniformDistribution>("Uniform", 0.25, 0.75);
+    differInLastBit<PoissonDistribution>("Poisson", 0.75);
+    differInLastBit<GammaDistribution>("Gamma", 0.5, 0.75);
+    differInLastBit<ChiSquaredDistribution>("ChiSquared", 0.75);
+    differInLastBit<StudentTDistribution>("StudentT", 0.75);
+    differInLastBit<BetaDistribution>("Beta", 0.5, 0.75);
+    differInLastBit<LogNormalDistribution>("LogNormal", 0.5, 0.75);
+    differInLastBit<ParetoDistribution>("Pareto", 0.5, 0.75);
+    differInLastBit<WeibullDistribution>("Weibull", 0.5, 0.75);
+    differInLastBit<RayleighDistribution>("Rayleigh", 0.75);
+    differInLastBit<VonMisesDistribution>("VonMises", 0.5, 0.75);
+    differInLastBit<NegativeBinomialDistribution>("NegativeBinomial", 0.75, 0.5);
+    differInLastBit<GeometricDistribution>("Geometric", 0.5);
+    differInLastBit<BernoulliDistribution>("Bernoulli", 0.5);
+    differInLastBit<LaplaceDistribution>("Laplace", 0.5, 0.75);
+    differInLastBit<CauchyDistribution>("Cauchy", 0.5, 0.75);
+    differInLastBit<LogisticDistribution>("Logistic", 0.5, 0.75);
+    differInLastBit<GumbelDistribution>("Gumbel", 0.5, 0.75);
+    differInLastBit<HalfNormalDistribution>("HalfNormal", 0.75);
+    differInLastBit<InverseGammaDistribution>("InverseGamma", 0.5, 0.75);
+    differInLastBit<FDistribution>("F", 0.5, 0.75);
+    // The first parameter is an integer; the cases above change it.
+    differInLastBit<BinomialDistribution>(
+        "Binomial", std::array{0.5}, [](const auto& p) { return BinomialDistribution(7, p[0]); });
+    differInLastBit<ErlangDistribution>("Erlang", std::array{0.75},
+                                        [](const auto& p) { return ErlangDistribution(3, p[0]); });
+    const auto truncated = [](const auto& p) {
+        return TruncatedNormalDistribution(p[0], p[1], p[2], p[3]);
+    };
+    differInLastBit<TruncatedNormalDistribution>("TruncatedNormal",
+                                                 std::array{0.5, 0.75, 0.25, 0.875}, truncated);
+    differInLastBit<TruncatedNormalDistribution>("TruncatedNormal, half-line",
+                                                 std::array{0.5, 0.75, 0.25, kInf}, truncated);
+
+    // An absolute tolerance of 1e-8 called these equal.
+    EXPECT_FALSE(ExponentialDistribution(1e-9) == ExponentialDistribution(5e-9));
+}
+
+TEST(DistributionApi, ApproximateEquality) {
+    const auto expect = [](bool equal, const auto& a, const auto& b, double tolerance = 1e-10) {
+        EXPECT_EQ(a.isApproximatelyEqual(b, tolerance), equal) << a << ' ' << b;
+        EXPECT_EQ(b.isApproximatelyEqual(a, tolerance), equal) << b << ' ' << a;
+    };
+    // Mean, variance and support within a fixed tolerance do not identify a distribution.
+    expect(true, CauchyDistribution(0.0, 1.0), CauchyDistribution(0.0, 1.0));
+    expect(false, StudentTDistribution(1.2), StudentTDistribution(1.9));
+
+    // The tolerance is relative, so the units do not matter.
+    for (double unit : {1e-200, 1e-9, 1.0, 1e9, 1e200}) {
+        SCOPED_TRACE(unit);
+        expect(true, WeibullDistribution(2.0, unit), WeibullDistribution(2.0, unit * (1 + 1e-12)));
+        expect(false, WeibullDistribution(2.0, unit), WeibullDistribution(2.0, unit * (1 + 1e-8)));
+        expect(true, WeibullDistribution(2.0, unit), WeibullDistribution(2.0, unit * 1.01), 0.02);
+        // A location near 0 is measured by the scale.
+        expect(true, LaplaceDistribution(0.0, unit), LaplaceDistribution(1e-12 * unit, unit));
+        expect(false, LaplaceDistribution(0.0, unit), LaplaceDistribution(1e-8 * unit, unit));
+        expect(true, UniformDistribution(0.0, unit), UniformDistribution(1e-12 * unit, unit));
+        expect(false, UniformDistribution(0.0, unit), UniformDistribution(1e-8 * unit, unit));
+    }
+    expect(true, GaussianDistribution(0.0, 1.0), GaussianDistribution(1e-12, 1.0));
+    expect(false, GaussianDistribution(0.0, 1.0), GaussianDistribution(1e-8, 1.0));
+    expect(true, CauchyDistribution(0.0, 1.0), CauchyDistribution(1e-12, 1.0));
+    expect(false, CauchyDistribution(0.0, 1.0), CauchyDistribution(1e-8, 1.0));
+    expect(true, GumbelDistribution(0.0, 1.0), GumbelDistribution(1e-12, 1.0));
+    expect(false, GumbelDistribution(0.0, 1.0), GumbelDistribution(1e-8, 1.0));
+    expect(true, LogisticDistribution(0.0, 1.0), LogisticDistribution(1e-12, 1.0));
+    expect(false, LogisticDistribution(0.0, 1.0), LogisticDistribution(1e-8, 1.0));
+    expect(true, LogNormalDistribution(0.0, 1.0), LogNormalDistribution(1e-12, 1.0));
+    expect(false, LogNormalDistribution(0.0, 1.0), LogNormalDistribution(1e-8, 1.0));
+    expect(true, TruncatedNormalDistribution(0.0, 1.0, 0.0, kInf),
+           TruncatedNormalDistribution(1e-12, 1.0, -1e-12, kInf));
+    expect(false, TruncatedNormalDistribution(0.0, 1.0, 0.0, kInf),
+           TruncatedNormalDistribution(0.0, 1.0, 0.0, 1e300));
+    // A narrow window is measured by its width, not by sigma.
+    expect(false, TruncatedNormalDistribution(0.0, 1.0, 0.0, 1e-9),
+           TruncatedNormalDistribution(0.0, 1.0, 1e-11, 1e-9));
+    expect(false, UniformDistribution(-1.7e308, 1.7e308), UniformDistribution(-1.0, 1.7e308));
+
+    // The mean direction is an angle: just below pi and just above -pi are neighbours.
+    expect(true, VonMisesDistribution(3.141592653589793, 2.0),
+           VonMisesDistribution(-3.141592653589, 2.0));
+    expect(false, VonMisesDistribution(3.0, 2.0), VonMisesDistribution(-3.0, 2.0));
+
+    // Integers, and other classes with the same numbers.
+    expect(false, DiscreteDistribution(0, 2000000000), DiscreteDistribution(0, 2000000001));
+    expect(false, ExponentialDistribution(1.0), PoissonDistribution(1.0));
+    expect(false, GammaDistribution(2.0, 1.0), InverseGammaDistribution(2.0, 1.0));
+    // No tolerance: only the same numbers.
+    expect(true, GammaDistribution(0.1, 0.3), GammaDistribution(0.1, 0.3), 0.0);
+    expect(false, GammaDistribution(0.1, 0.3), GammaDistribution(0.1, std::nextafter(0.3, 1.0)),
+           0.0);
 }

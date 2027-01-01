@@ -195,10 +195,17 @@ class DistributionBase : public DistributionInterface, public ThreadSafeCacheMan
     // =============================================================================
 
     /**
-     * @brief Check if two DistributionBase objects are approximately equal
+     * @brief True when `other` is the same distribution with nearly the same parameters.
+     *
+     * `tolerance` is relative to each parameter. Locations and bounds are measured by the
+     * distribution's scale instead (σ for a Gaussian mean, b − a for a uniform bound), and the von
+     * Mises direction around the circle. `operator==` compares exactly.
+     *
+     * The parameters are read from toString(). A class of your own whose toString() is not
+     * `Name(key=value, ...)` is equal only when the texts are.
+     *
      * @param other Distribution to compare
-     * @param tolerance Numerical tolerance for comparison
-     * @return true if distributions are approximately equal
+     * @param tolerance Largest relative difference; 0 accepts only equal parameters
      */
     virtual bool isApproximatelyEqual(const DistributionInterface& other,
                                       double tolerance = 1e-10) const;
