@@ -985,6 +985,17 @@ TEST_F(DiscreteEnhancedTest, ChiSquaredCountsEveryObservation) {
     EXPECT_EQ(uniformity(with(1.25)), uniformity(with(1.0)));
 }
 
+TEST_F(DiscreteEnhancedTest, AllOutcomes) {
+    EXPECT_EQ(DiscreteDistribution::create(-2, 2).unwrap().getAllOutcomes(),
+              (std::vector<int>{-2, -1, 0, 1, 2}));
+    // Refused above a million; the class itself refuses ranges that overflow int.
+    EXPECT_THROW((void)DiscreteDistribution::create(0, 1000000).unwrap().getAllOutcomes(),
+                 std::runtime_error);
+    EXPECT_THROW((void)DiscreteDistribution::create(0, 2147483646).unwrap().getAllOutcomes(),
+                 std::runtime_error);
+    EXPECT_TRUE(DiscreteDistribution::create(-2147483647, 2147483646).isError());
+}
+
 }  // namespace stats
 
 #ifdef _MSC_VER

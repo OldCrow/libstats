@@ -813,6 +813,50 @@ TEST(DistributionApi, Moments) {
 // everywhere: up to 0.94 off, and negative where the variance is small. The rows lie on both sides
 // of every change of method in src/count_entropy.h. mpmath, 34 digits: sums, with Euler-Maclaurin
 // tails where p is tiny, and the gamma limit for p = 1e-100.
+// Skewness and kurtosis were 0 wherever the variance was below 1e-30, and the F skewness where
+// d1² overflowed.
+TEST(DistributionApi, ShapeMomentsOfRareCounts) {
+    const auto expectRatio = [](double got, double want) { EXPECT_NEAR(got / want, 1.0, 1e-14); };
+    expectRatio(BinomialDistribution(4, 1e-40).getSkewness(), 5e19);
+    expectRatio(BinomialDistribution(4, 1e-40).getKurtosis(), 2.5e39);
+    expectRatio(BernoulliDistribution(1e-40).getSkewness(), 1e20);
+    expectRatio(BernoulliDistribution(1e-40).getKurtosis(), 1e40);
+    expectRatio(NegativeBinomialDistribution(1e-40, 0.5).getSkewness(), 1.5 / std::sqrt(5e-41));
+    expectRatio(NegativeBinomialDistribution(1e-40, 0.5).getKurtosis(), 6.5e40);
+    EXPECT_EQ(BinomialDistribution(4, 0.0).getSkewness(), 0.0);
+    EXPECT_EQ(BinomialDistribution(4, 1.0).getKurtosis(), 0.0);
+    // d1 → ∞: 2·√(8(d2 − 4))/(d2 − 6)
+    expectRatio(FDistribution(1e300, 30.0).getSkewness(), std::sqrt(208.0) / 12.0);
+}
+
+// std::gamma_distribution spreads too widely at a large shape: Beta(1e17, 1e17) samples had 2.6
+// times the right variance with Microsoft's library. Each sample here is close to normal.
+TEST(DistributionApi, SamplesAtLargeShapesHaveTheRightSpread) {
+    const auto check = [](const auto& d, double mean, double sd, const char* name) {
+        std::mt19937 rng(1);
+        constexpr int n = 20000;
+        const std::vector<double> many = d.sample(rng, n);
+        for (const bool batch : {true, false}) {
+            double sum = 0.0, squares = 0.0;
+            for (int i = 0; i < n; ++i) {
+                const double x = batch ? many[static_cast<std::size_t>(i)] : d.sample(rng);
+                const double z = (x - mean) / sd;
+                sum += z;
+                squares += z * z;
+            }
+            EXPECT_NEAR(sum / n, 0.0, 0.035) << name << " batch " << batch;
+            EXPECT_NEAR(squares / n, 1.0, 0.05) << name << " batch " << batch;
+        }
+    };
+    for (const double a : {2e9, 1e12, 1e17, 1e20}) {
+        check(BetaDistribution(a, a), 0.5, std::sqrt(0.125 / a), "Beta");
+        check(FDistribution(a, a), 1.0, std::sqrt(4.0 / a), "F");
+        check(GammaDistribution(a, 1.0), a, std::sqrt(a), "Gamma");
+        check(NegativeBinomialDistribution(a, 0.01), a * 0.99 / 0.01, std::sqrt(a * 0.99) / 0.01,
+              "NegativeBinomial");
+    }
+}
+
 TEST(DistributionApi, EntropyOfCountsAtEveryScale) {
     struct Binomial {
         int n;

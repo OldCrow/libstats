@@ -1,5 +1,6 @@
 #include "libstats/distributions/fisher_f.h"
 
+#include "gamma_variate.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
@@ -239,7 +240,7 @@ double FDistribution::getSkewness() const {
     if (d2 <= 6.0)
         return kInf;
     return (detail::TWO * d1 + d2 - detail::TWO) / (d2 - 6.0) *
-           std::sqrt(8.0 * ((d2 - 4.0) / (d1 + d2 - detail::TWO)) / d1);
+           (std::sqrt(8.0 * ((d2 - 4.0) / (d1 + d2 - detail::TWO))) / std::sqrt(d1));
 }
 
 double FDistribution::getKurtosis() const {
@@ -631,7 +632,7 @@ namespace {
 // where the draw itself exceeds DBL_MAX. The Beta-delegate transform (d2/d1)·Y/(1 − Y) this
 // replaced rounded Y to 1 — and the draw to +inf — for 98% of the draws at F(5, 0.001), where
 // 30% exceed DBL_MAX, and could never return a draw above (d2/d1)·2^53 at any d2. Two shapes
-// both ≥ 1 draw std::gamma_distribution directly: no underflow is possible there, and the
+// both ≥ 1 draw gamma_variate.h's variates directly: no underflow is possible there, and the
 // stream consumes the RNG exactly as the Beta delegate did.
 struct LogGammaRatioSampler {
     std::normal_distribution<double> normal{detail::ZERO_DOUBLE, detail::ONE};
@@ -678,11 +679,11 @@ struct LogGammaRatioSampler {
 };
 }  // namespace
 
-// One draw. gamma_a/gamma_b are the direct std::gamma_distribution pair when both shapes are
+// One draw. gamma_a/gamma_b are the direct gamma variates when both shapes are
 // ≥ 1, null otherwise.
 static double f_sample_one(std::mt19937& rng, double d1, double d2, double a, double b,
-                           std::gamma_distribution<double>* gamma_a,
-                           std::gamma_distribution<double>* gamma_b, LogGammaRatioSampler& g) {
+                           detail::GammaVariate* gamma_a, detail::GammaVariate* gamma_b,
+                           LogGammaRatioSampler& g) {
     const double log_scale = std::log(d2) - std::log(d1);
     if (gamma_a) {
         const double x = (*gamma_a)(rng);
@@ -708,8 +709,8 @@ double FDistribution::sample(std::mt19937& rng) const {
     });
     LogGammaRatioSampler g;
     if (a >= detail::ONE && b >= detail::ONE) {
-        std::gamma_distribution<double> gamma_a(a, detail::ONE);
-        std::gamma_distribution<double> gamma_b(b, detail::ONE);
+        detail::GammaVariate gamma_a(a, detail::ONE);
+        detail::GammaVariate gamma_b(b, detail::ONE);
         return f_sample_one(rng, d1, d2, a, b, &gamma_a, &gamma_b, g);
     }
     return f_sample_one(rng, d1, d2, a, b, nullptr, nullptr, g);
@@ -729,8 +730,8 @@ std::vector<double> FDistribution::sample(std::mt19937& rng, size_t n) const {
     out.reserve(n);
     LogGammaRatioSampler g;
     if (a >= detail::ONE && b >= detail::ONE) {
-        std::gamma_distribution<double> gamma_a(a, detail::ONE);
-        std::gamma_distribution<double> gamma_b(b, detail::ONE);
+        detail::GammaVariate gamma_a(a, detail::ONE);
+        detail::GammaVariate gamma_b(b, detail::ONE);
         for (size_t i = 0; i < n; ++i)
             out.push_back(f_sample_one(rng, d1, d2, a, b, &gamma_a, &gamma_b, g));
         return out;

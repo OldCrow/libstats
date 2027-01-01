@@ -152,10 +152,25 @@ void ChiSquaredDistribution::fit(const std::vector<double>& values) {
         }
     }
 
-    // MLE for chi-squared: k_hat = sample_mean  (E[X] = k)
-    const double sum = std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE);
-    const double k_hat = sum / static_cast<double>(values.size());
-    setK(k_hat);
+    // The likelihood is largest where ψ(k/2) = mean(log(x/2)). The sample mean, which this
+    // returned, is a moment estimate: at k = 0.3 its variance is 6.9 times the MLE's.
+    double sum_log = detail::ZERO_DOUBLE;
+    for (double v : values)
+        sum_log += std::log(v);
+    const double target = sum_log / static_cast<double>(values.size()) - detail::LN2;
+
+    // Newton for a = k/2 from ψ's limiting forms: −1/a − γ near 0, log(a − ½) above. ψ is
+    // increasing and concave, so the iterates rise to the root after at most one step above it.
+    double a = target >= -2.22 ? std::exp(target) + detail::HALF
+                               : -detail::ONE / (target + detail::EULER_MASCHERONI);
+    for (std::size_t i = 0; i < detail::MAX_NEWTON_ITERATIONS; ++i) {
+        const double next = a - (detail::digamma(a) - target) / detail::trigamma(a);
+        const double step = next > detail::ZERO_DOUBLE ? next - a : -detail::HALF * a;
+        a += step;
+        if (std::abs(step) <= 1e-14 * a)
+            break;
+    }
+    setK(detail::TWO * a);
 }
 
 void ChiSquaredDistribution::parallelBatchFit(const std::vector<std::vector<double>>& datasets,

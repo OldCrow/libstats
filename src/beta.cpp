@@ -2,6 +2,7 @@
 
 #include "batch_kernels.h"
 #include "batch_scratch.h"
+#include "gamma_variate.h"
 #include "libstats/common/cpu_detection_fwd.h"
 #include "libstats/common/distribution_impl_common.h"  // SIMD + parallel (AQ-7)
 #include "libstats/core/dispatch_utils.h"
@@ -521,8 +522,8 @@ namespace {
 // where a U-shaped Beta has almost no mass (#228). Both variates are therefore held as logs —
 // Marsaglia–Tsang on s (or s + 1), the boost added as log U / s, finite for every s ≥ ~1e-308 —
 // and the ratio is the logistic of log Y − log X, formed on whichever side keeps full relative
-// precision. Two shapes both ≥ 1 take std::gamma_distribution as before (no underflow is
-// possible there), so their sample streams are bit-identical to v2.4.1.
+// precision. Two shapes both ≥ 1 take gamma_variate.h's variates directly (no underflow is
+// possible there), so below its kLargeGammaShape their sample streams are bit-identical to v2.4.1.
 struct LogGammaSampler {
     std::normal_distribution<double> normal{detail::ZERO_DOUBLE, detail::ONE};
     std::uniform_real_distribution<double> uniform{detail::ZERO_DOUBLE, detail::ONE};
@@ -578,8 +579,8 @@ double BetaDistribution::sample(std::mt19937& rng) const {
     lock.unlock();
 
     if (a >= detail::ONE && b >= detail::ONE) {
-        std::gamma_distribution<double> gamma_a(a, detail::ONE);
-        std::gamma_distribution<double> gamma_b(b, detail::ONE);
+        detail::GammaVariate gamma_a(a, detail::ONE);
+        detail::GammaVariate gamma_b(b, detail::ONE);
         const double x = gamma_a(rng);
         const double y = gamma_b(rng);
         const double sum = x + y;
@@ -603,8 +604,8 @@ std::vector<double> BetaDistribution::sample(std::mt19937& rng, size_t n) const 
     samples.reserve(n);
     LogGammaSampler g;
     if (a >= detail::ONE && b >= detail::ONE) {
-        std::gamma_distribution<double> gamma_a(a, detail::ONE);
-        std::gamma_distribution<double> gamma_b(b, detail::ONE);
+        detail::GammaVariate gamma_a(a, detail::ONE);
+        detail::GammaVariate gamma_b(b, detail::ONE);
         for (size_t i = 0; i < n; ++i) {
             const double x = gamma_a(rng);
             const double y = gamma_b(rng);

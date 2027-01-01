@@ -13,8 +13,8 @@ namespace stats {
  *
  * @par Mathematical Definition:
  * - PDF:    f(x; k, λ) = (k/λ)·(x/λ)^(k−1)·exp(−(x/λ)^k)  for x ≥ 0
- * - LogPDF: log(k) − k·log(λ) + (k−1)·log(x) − (x/λ)^k
- *           = logNormConst_ + (k−1)·log(x) − exp(k·log(x/λ))
+ * - LogPDF: log(k/λ) + (k−1)·log(x/λ) − (x/λ)^k
+ *           = logNormConst_ + (k−1)·log(x/λ) − exp(k·log(x/λ))
  * - CDF:    1 − exp(−(x/λ)^k)  for x ≥ 0
  * - Quantile: λ·(−log(1−p))^(1/k)
  * - Parameters: k > 0 (shape), λ > 0 (scale)
@@ -33,18 +33,9 @@ namespace stats {
  * - k > 1: Increasing failure rate (wear-out)
  *
  * @par Batch SIMD:
- * LogPDF uses one aligned temp buffer. Eight-step pipeline:
- *   temp    = log(x)                        [vector_log]
- *   results = log(x/λ) = temp − log(λ)      [scalar_add(temp, −logScale_)]
- *   results = k·log(x/λ)                    [scalar_multiply(k_)]
- *   results = exp(k·log(x/λ)) = (x/λ)^k    [vector_exp]
- *   results = −(x/λ)^k                      [scalar_multiply(−1)]
- *   temp    = (k−1)·log(x/λ)               [scalar_multiply(temp, shapeMinus1_)]
- *   results += (k−1)·log(x/λ)              [vector_add]
- *   results += logNormConst_                 [scalar_add]
- * PDF: append vector_exp.
- * CDF uses eight steps (no temp buffer):
- *   log(x/λ) → ·k → exp → negate → exp → negate → +1.
+ * LogPDF takes log(x/λ) into a temp buffer, then exp(k·log(x/λ)), then the sum. PDF appends
+ * vector_exp. The CDF is −expm1(−exp(k·log(x/λ))), with no temp buffer. log(x/λ) is never formed
+ * as log x − log λ, which loses the digits that k multiplies. The steps are listed in weibull.cpp.
  * Expected speedup: LogPDF ~8–14×, CDF ~6–10×.
  *
  * @par MLE:
@@ -336,48 +327,25 @@ class WeibullDistribution : public DistributionBase {
     //==========================================================================
 
     /**
-     * @brief SIMD LogPDF pipeline.
+     * @brief SIMD LogPDF and PDF pipelines; the steps are listed in weibull.cpp.
      *
-     * Eight steps, one aligned temp buffer:
-     *   Step 1: temp    = log(x)                        [vector_log]
-     *   Step 2: results = log(x) − log(λ)  (= z)        [scalar_add(temp, −logScale_)]
-     *   Step 3: results = k·z                            [scalar_multiply(k_)]
-     *   Step 4: results = exp(k·z) = (x/λ)^k            [vector_exp]
-     *   Step 5: results = −(x/λ)^k                      [scalar_multiply(−1)]
-     *   Step 6: temp    = (k−1)·z                        [scalar_multiply(temp, shapeMinus1_)]
-     *   Step 7: results += (k−1)·z                      [vector_add(temp, results)]
-     *   Step 8: results += logNormConst_                 [scalar_add]
-     *
-     * PDF: append vector_exp.
-     * Scalar fixup: x < 0 → −∞ (LogPDF) or 0 (PDF); x = 0 dispatched to scalar.
+     * x < 0 gives −∞ (LogPDF) or 0 (PDF); x = 0 gives the limit by shape.
      */
     void getProbabilityBatchUnsafeImpl(const double* values, double* results, std::size_t count,
-                                       double cached_shape, double cached_log_scale,
+                                       double cached_shape, double cached_scale,
                                        double cached_shape_minus1,
                                        double cached_log_norm_const) const noexcept;
 
     void getLogProbabilityBatchUnsafeImpl(const double* values, double* results, std::size_t count,
-                                          double cached_shape, double cached_log_scale,
+                                          double cached_shape, double cached_scale,
                                           double cached_shape_minus1,
                                           double cached_log_norm_const) const noexcept;
 
     /**
-     * @brief CDF batch pipeline.
-     *
-     * Eight steps, no temp buffer:
-     *   Step 1: results = log(x)                   [vector_log]
-     *   Step 2: results = log(x/λ)                 [scalar_add(−logScale_)]
-     *   Step 3: results = k·log(x/λ)               [scalar_multiply(k_)]
-     *   Step 4: results = (x/λ)^k                  [vector_exp]
-     *   Step 5: results = −(x/λ)^k                 [scalar_multiply(−1)]
-     *   Step 6: results = exp(−(x/λ)^k)            [vector_exp]
-     *   Step 7: results = −exp(−(x/λ)^k)           [scalar_multiply(−1)]
-     *   Step 8: results = 1 − exp(−(x/λ)^k)        [scalar_add(1)]
-     *
-     * Scalar fixup: x < 0 → 0; x = 0 → 0.
+     * @brief SIMD CDF pipeline; the steps are listed in weibull.cpp. x ≤ 0 gives 0.
      */
     void getCumulativeProbabilityBatchUnsafeImpl(const double* values, double* results,
-                                                 std::size_t count, double cached_log_scale,
+                                                 std::size_t count, double cached_scale,
                                                  double cached_shape) const noexcept;
 
     //==========================================================================
@@ -419,13 +387,13 @@ class WeibullDistribution : public DistributionBase {
     /** @brief log(k) — component of logNormConst_ and entropy. */
     mutable double logShape_{detail::ZERO_DOUBLE};
 
-    /** @brief log(λ) — used in the LogPDF SIMD pipeline (step 2). */
+    /** @brief log(λ) — component of logNormConst_, entropy and the moments. */
     mutable double logScale_{detail::ZERO_DOUBLE};
 
     /** @brief k − 1 — used in the LogPDF SIMD pipeline (step 6). */
     mutable double shapeMinus1_{detail::ZERO_DOUBLE};
 
-    /** @brief log(k) − k·log(λ) — additive normalisation in LogPDF. */
+    /** @brief log(k/λ) — additive normalisation in LogPDF. */
     mutable double logNormConst_{detail::ZERO_DOUBLE};
 
     /** @brief Cached mean = λ·Γ(1 + 1/k). */

@@ -255,6 +255,48 @@ TEST_F(ParetoEnhancedTest, VectorizedSpeedup) {
     EXPECT_GT(speedup, 1.5) << "VECTORIZED should be at least 1.5x faster than SCALAR";
 }
 
+// The density subtracted (α + 1)·log x from α·log s: 6e-11 relative error at α = s = 1e5.
+// References: mpmath at 50 digits.
+TEST_F(ParetoEnhancedTest, LargeShapeDensityKeepsItsDigitsAtAnyScale) {
+    struct Case {
+        double scale, alpha, x, log_pdf;
+    };
+    const Case cases[] = {
+        {100000.0, 100000.0, 100000.4, -0.400003199988312547},
+        {100000.0, 100000.0, 100003.0, -2.99998500044998875},
+        {97.0, 1000.0, 97.0388, 1.93272435913054516},
+        {97.0, 1000.0, 97.29099999999998, -0.665460188299344098},
+        {1e-09, 3.0, 1.1333333333333333e-09, 21.3212255537984969},
+        {1e-09, 3.0, 2e-09, 19.0492894033747395},
+    };
+    for (const Case& c : cases) {
+        const auto d = ParetoDistribution::create(c.scale, c.alpha).unwrap();
+        const std::vector<double> x(33, c.x);
+        std::vector<double> log_pdf(x.size()), pdf(x.size());
+        d.getLogProbability(span<const double>(x), span<double>(log_pdf));
+        d.getProbability(span<const double>(x), span<double>(pdf));
+        const double tol = 5e-15 * (1.0 + std::abs(c.log_pdf));
+        const double want = std::exp(c.log_pdf);
+        EXPECT_NEAR(d.getLogProbability(c.x), c.log_pdf, tol) << c.alpha << " at " << c.x;
+        EXPECT_NEAR(log_pdf.front(), c.log_pdf, tol) << c.alpha << " at " << c.x;
+        EXPECT_NEAR(log_pdf.back(), c.log_pdf, tol) << c.alpha << " at " << c.x;
+        EXPECT_NEAR(d.getProbability(c.x), want, 1e-13 * want);
+        EXPECT_NEAR(pdf.front(), want, 1e-13 * want);
+        EXPECT_NEAR(pdf.back(), want, 1e-13 * want);
+    }
+}
+
+// Both were +∞: α·s, s² and (α − 1)²·(α − 2) left double's range before the result did.
+TEST_F(ParetoEnhancedTest, MomentsStayFiniteWhereTheyAre) {
+    EXPECT_NEAR(ParetoDistribution::create(1e300, 1e12).unwrap().getMean() / 1e300, 1.0, 1e-11);
+    EXPECT_NEAR(ParetoDistribution::create(1e160, 1e160).unwrap().getMean() / 1e160, 1.0, 1e-14);
+    EXPECT_NEAR(ParetoDistribution::create(1e160, 1e12).unwrap().getVariance() / 1e296, 1.0, 1e-11);
+    EXPECT_NEAR(ParetoDistribution::create(1e160, 1e100).unwrap().getVariance() / 1e120, 1.0,
+                1e-13);
+    EXPECT_NEAR(ParetoDistribution::create(2.0, 5.0).unwrap().getMean(), 2.5, 1e-15);
+    EXPECT_NEAR(ParetoDistribution::create(2.0, 5.0).unwrap().getVariance(), 5.0 / 12.0, 1e-15);
+}
+
 }  // namespace stats
 
 //==============================================================================

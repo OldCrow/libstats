@@ -190,7 +190,7 @@ double BinomialDistribution::getVariance() const {
 double BinomialDistribution::getSkewness() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     const double var = static_cast<double>(n_) * p_ * (detail::ONE - p_);
-    if (var <= detail::ZERO)
+    if (var == detail::ZERO_DOUBLE)  // a point mass
         return detail::ZERO_DOUBLE;
     return (detail::ONE - detail::TWO * p_) / std::sqrt(var);
 }
@@ -198,7 +198,7 @@ double BinomialDistribution::getSkewness() const {
 double BinomialDistribution::getKurtosis() const {
     std::shared_lock<std::shared_mutex> lock(cache_mutex_);
     const double var = static_cast<double>(n_) * p_ * (detail::ONE - p_);
-    if (var <= detail::ZERO)
+    if (var == detail::ZERO_DOUBLE)  // a point mass
         return detail::ZERO_DOUBLE;
     return (detail::ONE - detail::SIX * p_ * (detail::ONE - p_)) / var;
 }

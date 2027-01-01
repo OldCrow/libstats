@@ -4,6 +4,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -227,23 +228,24 @@ void ErlangDistribution::fit(const std::vector<double>& values) {
     if (values.empty()) {
         throw std::invalid_argument("Data vector cannot be empty");
     }
-    double sum = detail::ZERO_DOUBLE;
-    double sum2 = detail::ZERO_DOUBLE;
     for (double v : values) {
         if (!std::isfinite(v) || v <= detail::ZERO_DOUBLE) {
             throw std::invalid_argument("All values must be positive and finite for Erlang MLE");
         }
-        sum += v;
-        sum2 += v * v;
     }
+    if (detail::allEqual(values))
+        throw std::invalid_argument("Cannot fit Erlang: all values are equal");
 
-    const double nD = static_cast<double>(values.size());
-    const double mean_x = sum / nD;
-    const double var_x = sum2 / nD - mean_x * mean_x;
+    // The variance comes from the deviations: E[x²] − E[x]² kept no digit of it from a shape
+    // near 1e16.
+    const double unit = detail::powerOfTwoUnit(values);
+    std::vector<double> x(values.size());
+    std::transform(values.begin(), values.end(), x.begin(), [&](double v) { return v / unit; });
+    const detail::SampleMoments m = detail::sampleMoments(x);
+    const double var_x = m.sumSquares / static_cast<double>(x.size());
 
     // Method-of-moments shape estimate: k_hat = round(mean^2 / var), clamped
-    // to >= 1. Equal values have no estimate (it diverges) and throw; a spread
-    // too small for var_x to resolve gives the largest shape.
+    // to >= 1. Equal values have no estimate (it diverges) and throw.
     //
     // #125-class guard: the round() result is compared against INT_MAX *as a
     // double*, before any narrowing cast. An unguarded static_cast<int> of a
@@ -251,18 +253,11 @@ void ErlangDistribution::fit(const std::vector<double>& values) {
     // values beyond int range saturate to INT_MAX -- the mathematically
     // nearest representable answer -- instead of invoking UB.
     constexpr double kMaxKAsDouble = 2147483647.0;  // INT_MAX, exactly representable as double
-    if (std::all_of(values.begin(), values.end(), [&](double v) { return v == values.front(); }))
-        throw std::invalid_argument("Cannot fit Erlang: all values are equal");
-    int k_hat = 1;
-    if (std::isfinite(mean_x) && var_x <= detail::ZERO_DOUBLE) {
-        k_hat = std::numeric_limits<int>::max();
-    } else if (std::isfinite(mean_x) && std::isfinite(var_x)) {
-        const double raw = std::round((mean_x * mean_x) / var_x);
-        if (std::isfinite(raw) && raw > 1.0) {
-            k_hat = (raw > kMaxKAsDouble) ? std::numeric_limits<int>::max() : static_cast<int>(raw);
-        }
-    }
-    const double lambda_hat = static_cast<double>(k_hat) / mean_x;
+    const double raw = std::round((m.mean * m.mean) / var_x);
+    const int k_hat = raw >= kMaxKAsDouble ? std::numeric_limits<int>::max()
+                      : raw > 1.0          ? static_cast<int>(raw)
+                                           : 1;
+    const double lambda_hat = static_cast<double>(k_hat) / (m.mean * unit);
     setParameters(k_hat, lambda_hat);
 }
 

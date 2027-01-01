@@ -8,6 +8,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "sample_moments.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -304,12 +305,15 @@ void RayleighDistribution::fit(const std::vector<double>& values) {
             throw std::invalid_argument(
                 "Rayleigh distribution requires non-negative finite values");
         }
-        sum_sq += v * v;
     }
+    const double unit = detail::powerOfTwoUnit(values);
+    for (double v : values)
+        sum_sq += (v / unit) * (v / unit);
 
     // σ̂ = √(Σxᵢ²/(2n))
-    const double sigma_hat = std::sqrt(sum_sq / (detail::TWO * static_cast<double>(values.size())));
-    if (std::isfinite(sigma_hat) && sigma_hat > detail::ZERO) {
+    const double sigma_hat =
+        unit * std::sqrt(sum_sq / (detail::TWO * static_cast<double>(values.size())));
+    if (std::isfinite(sigma_hat) && sigma_hat > detail::ZERO_DOUBLE) {
         setSigma(sigma_hat);
     } else {
         throw std::invalid_argument("Cannot fit Rayleigh: the estimate of sigma is 0 or overflows");

@@ -196,6 +196,28 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- `UniformDistribution::uniformityTest` returns a p-value. It returned
+  2 min(T, 2 - T) of its statistic T, as large as 2, and did not reject any of 8,000
+  samples, uniform or not. It now needs 3 observations and returns NaN for data
+  with a NaN.
+- `ChiSquaredDistribution::fit` is the maximum-likelihood fit it was documented as.
+  It returned the sample mean, whose variance is 1.4 times larger at k = 3 and 6.9
+  times at k = 0.3. Every fitted k changes.
+- The Weibull density, CDF and survival function and the Pareto density keep their
+  digits at a large shape. They subtracted two logarithms: 2.5e-10 relative error for
+  Weibull at shape and scale 1e5, and 6e-11 for Pareto.
+- The fits of Logistic, Erlang and Gumbel no longer depend on the units of the data.
+  For values near 1e-180 or 1e180 the squares left double's range: Logistic and
+  Erlang returned wrong parameters, Gumbel threw. Rayleigh fits data below 1e-30,
+  which it refused. Erlang's shape comes from the deviations from the mean, which
+  keeps its digits at large shapes.
+- Beta, F and negative binomial samples have the right spread at every shape. At
+  shapes of 1e16 the variance was up to 18% too large with Microsoft's standard
+  library, and 2.6 times too large at 1e17. Streams change from shape 2^30,
+  the Gamma's too.
+- The skewness and kurtosis of Binomial, Bernoulli and NegativeBinomial are no longer
+  0 where the variance is below 1e-30, nor is F's skewness where d1 squared
+  overflows. Pareto's mean and variance are finite wherever they should be.
 - Student-t samples follow the CDF below nu = 1. The chi-squared variate
   underflowed, so at nu = 0.01 2.4% of the samples were infinite where 0.08% is
   right. Samples drawn below nu = 1 change; the others do not.

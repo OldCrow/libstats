@@ -370,20 +370,23 @@ void GumbelDistribution::fit(const std::vector<double>& values) {
     // Method of moments (see class documentation — this is NOT the MLE):
     //   Var = π²β²/6  →  β̂ = s·√6/π
     //   E[X] = μ + γβ →  μ̂ = x̄ − γ·β̂
-    const double mean =
-        std::accumulate(values.begin(), values.end(), detail::ZERO_DOUBLE) / static_cast<double>(n);
+    const double unit = detail::powerOfTwoUnit(values);
+    double sum = detail::ZERO_DOUBLE;
+    for (double v : values)
+        sum += v / unit;
+    const double mean = sum / static_cast<double>(n);
     double ss = detail::ZERO_DOUBLE;
     for (double v : values)
-        ss += (v - mean) * (v - mean);
+        ss += (v / unit - mean) * (v / unit - mean);
     const double sd = std::sqrt(ss / static_cast<double>(n - 1));
 
-    const double beta_hat = sd * std::sqrt(detail::SIX) / detail::PI;
+    const double beta_hat = sd * std::sqrt(detail::SIX) / detail::PI * unit;
     if (!std::isfinite(beta_hat) || beta_hat <= detail::ZERO_DOUBLE)
         throw std::invalid_argument(
             "Gumbel moment fit produced a degenerate scale estimate (beta <= 0); data may be "
             "constant");
 
-    const double mu_hat = mean - detail::EULER_MASCHERONI * beta_hat;
+    const double mu_hat = mean * unit - detail::EULER_MASCHERONI * beta_hat;
     if (!std::isfinite(mu_hat))
         throw std::invalid_argument("Gumbel moment fit produced a non-finite location estimate");
 
