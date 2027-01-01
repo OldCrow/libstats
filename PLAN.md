@@ -122,6 +122,13 @@ What follows from the probes' rows is decided in "What the probes decide", below
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
+     **Under way** [2026-12-31], branch `v3/test-audit-correctness`, report `docs/TEST_CORRECTNESS_AUDIT.md`:
+     inventory done; 7 of 14 planted defects passed the whole suite. Five PRs are proposed; PR 1 (gates that
+     let a defect through, and #345) is written and passes with clang-cl, cl.exe, GCC and Clang on Z.
+     Next: PR 2, missing reference values.
+     - [OPEN] The Cauchy CDF and survival function return 0 for a subnormal result where (x − x₀)/γ
+       overflows (`src/cauchy.cpp:306`, `:320`). Fix or accept: user.
+     - [OPEN] Remove `BetaQuantileAccuracy.BudgetUsage`, which cannot fail: user.
    - *Three older tools* [trial on Z, 2026-12-31]: four defects planted (a Gaussian field read outside its
      lock, a quantile 1e-4 off for p in 0.21 to 0.25, a wrong element past 8,192, a wrong element on a
      helper thread). The suite caught all four. `toctou_validator` missed the first in 17 million

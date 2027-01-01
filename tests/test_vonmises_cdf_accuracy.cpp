@@ -44,6 +44,7 @@
 #include <gtest/gtest.h>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -117,6 +118,12 @@ struct BucketResult {
     std::size_t n = 0;
 };
 
+// Every reference is finite, so a result that is not is infinitely wrong. Without this a NaN
+// passes: it compares false with the running maximum.
+double abserr(double got, double ref) {
+    return std::isfinite(got) ? std::fabs(got - ref) : std::numeric_limits<double>::infinity();
+}
+
 // Runs one kappa bucket (contiguous run of kVmCdfVectors sharing the same
 // kappa_bits, per the generator's emission order) through both the scalar
 // getCumulativeProbability(x) and the batch span overload (one batch call
@@ -152,17 +159,17 @@ BucketResult run_bucket(double kappa, double mu, const VmCdfVector* rows, std::s
     BucketResult r;
     r.n = n;
     for (std::size_t i = 0; i < n; ++i) {
-        const double se = std::fabs(scalar_out[i] - refs[i]);
+        const double se = abserr(scalar_out[i], refs[i]);
         if (se > r.scalar_max) {
             r.scalar_max = se;
             r.scalar_worst_x = xs[i];
         }
-        const double be = std::fabs(batch_out[i] - refs[i]);
+        const double be = abserr(batch_out[i], refs[i]);
         if (be > r.batch_max) {
             r.batch_max = be;
             r.batch_worst_x = xs[i];
         }
-        const double bs = std::fabs(batch_out[i] - scalar_out[i]);
+        const double bs = abserr(batch_out[i], scalar_out[i]);
         r.batch_vs_scalar_max = std::max(r.batch_vs_scalar_max, bs);
     }
 
@@ -298,8 +305,8 @@ TEST(VonMisesCdfGates, Specials) {
             EXPECT_TRUE(std::isnan(batch_out[i]))
                 << "batch: F(x=" << xs[i] << ") must be NaN, got " << batch_out[i];
         } else {
-            const double se = std::fabs(scalar_out[i] - refs[i]);
-            const double be = std::fabs(batch_out[i] - refs[i]);
+            const double se = abserr(scalar_out[i], refs[i]);
+            const double be = abserr(batch_out[i], refs[i]);
             scalar_max = std::max(scalar_max, se);
             batch_max = std::max(batch_max, be);
             EXPECT_EQ(scalar_out[i], refs[i]) << "scalar: F(x=" << xs[i] << ") must equal "

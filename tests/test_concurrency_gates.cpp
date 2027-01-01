@@ -39,18 +39,28 @@ using namespace stats;
 
 namespace {
 
-// Runs body on its own thread; a body still running after `seconds` is reported and the process
-// exits, since a deadlocked thread can be neither joined nor detached safely.
+// Runs body on its own thread. A body whose progress count stands still for `seconds` is reported
+// and the process exits, since a deadlocked thread can be neither joined nor detached safely. A
+// slow body is not a stall: a fixed limit on the whole run read starvation as a deadlock (#345).
 template <typename Body>
-void runWithWatchdog(const char* what, int seconds, Body body) {
+void runWithWatchdog(const char* what, int seconds, const std::atomic<long>& progress, Body body) {
     std::atomic<bool> done{false};
     std::thread t([&] {
         body();
         done.store(true);
     });
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    while (!done.load() && std::chrono::steady_clock::now() < deadline)
+    long last = progress.load();
+    auto lastMove = std::chrono::steady_clock::now();
+    bool stalled = false;
+    while (!done.load() && !stalled) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const auto now = std::chrono::steady_clock::now();
+        if (const long count = progress.load(); count != last) {
+            last = count;
+            lastMove = now;
+        }
+        stalled = now - lastMove > std::chrono::seconds(seconds);
+    }
     if (!done.load()) {
         std::fprintf(stderr, "[  FAILED  ] %s: no progress in %d s (deadlock)\n", what, seconds);
         std::fflush(stderr);
@@ -64,14 +74,22 @@ void runWithWatchdog(const char* what, int seconds, Body body) {
 TEST(ConcurrencyGates, PoissonMedianUnderSetLambda) {
     auto d = PoissonDistribution::create(3.0).unwrap();
     std::atomic<bool> stop{false};
+    std::atomic<long> reads{0};
+    // A writer that re-takes the lock the moment it releases it starves the reader where the lock
+    // favours writers (macOS, #345). So after every 64 sets the writer lets one read finish.
     std::thread writer([&] {
-        for (long i = 0; !stop.load(); ++i)
+        for (long i = 1; !stop.load(); ++i) {
             d.setLambda(i % 2 == 0 ? 4.0 : 3.0);
+            if (i % 64 == 0)
+                for (const long seen = reads.load(); reads.load() == seen && !stop.load();)
+                    std::this_thread::yield();
+        }
     });
-    runWithWatchdog("Poisson getMedian under setLambda", 60, [&] {
+    runWithWatchdog("Poisson getMedian under setLambda", 60, reads, [&] {
         for (int i = 0; i < 200000; ++i) {
             const double m = d.getMedian();
             ASSERT_TRUE(m == 3.0 || m == 4.0) << "median " << m;
+            reads.fetch_add(1);
         }
     });
     stop.store(true);

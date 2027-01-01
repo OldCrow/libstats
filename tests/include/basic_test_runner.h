@@ -91,6 +91,11 @@ struct BasicDistConfig {
 // Test 6: Auto-dispatch Batch Operations
 //==============================================================================
 
+/// True unless the batch value is the scalar value or within tolerance of it; NaN always differs.
+inline bool batchDiffers(double batch, double scalar, double tolerance) {
+    return batch != scalar && !(std::abs(batch - scalar) <= tolerance);
+}
+
 /**
  * @brief Run Test 6 (Auto-dispatch Batch Operations) for any distribution.
  *
@@ -125,9 +130,9 @@ void runBatchTests(const BasicDistConfig& cfg, const Dist& dist) {
 
     bool small_ok = true;
     for (std::size_t i = 0; i < n_small; ++i) {
-        if (std::abs(pdf_b[i] - dist.getProbability(xs[i])) > cfg.pdf_tolerance ||
-            std::abs(lpdf_b[i] - dist.getLogProbability(xs[i])) > cfg.pdf_tolerance ||
-            std::abs(cdf_b[i] - dist.getCumulativeProbability(xs[i])) > cfg.cdf_tolerance) {
+        if (batchDiffers(pdf_b[i], dist.getProbability(xs[i]), cfg.pdf_tolerance) ||
+            batchDiffers(lpdf_b[i], dist.getLogProbability(xs[i]), cfg.pdf_tolerance) ||
+            batchDiffers(cdf_b[i], dist.getCumulativeProbability(xs[i]), cfg.cdf_tolerance)) {
             small_ok = false;
             break;
         }
@@ -157,7 +162,7 @@ void runBatchTests(const BasicDistConfig& cfg, const Dist& dist) {
 
     bool large_ok = true;
     for (std::size_t i = 0; i < N; ++i) {
-        if (std::abs(large_out[i] - large_scl[i]) > cfg.pdf_tolerance) {
+        if (batchDiffers(large_out[i], large_scl[i], cfg.pdf_tolerance)) {
             large_ok = false;
             break;
         }
