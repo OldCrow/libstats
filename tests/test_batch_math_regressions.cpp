@@ -88,8 +88,10 @@ TEST(BatchMathRegressions, PoissonLargeLambdaQuantileFiniteAndOrdered) {
     EXPECT_TRUE(std::isfinite(q95));
     EXPECT_GT(q50, 0.0);
     EXPECT_GT(q95, q50);
-    EXPECT_GT(q50, 900'000.0);
-    EXPECT_LT(q50, 1'100'000.0);
+    // mpmath: F(999999) = 0.49987, F(1000000) = 0.50027; F(1001644) = 0.94993, F(1001645) =
+    // 0.95004.
+    EXPECT_EQ(q50, 1'000'000.0);
+    EXPECT_EQ(q95, 1'001'645.0);
 }
 
 // TEST-8: fit() with degenerate data — regression guards for FIT-1 (Gamma NaN),

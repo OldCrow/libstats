@@ -107,7 +107,11 @@ constexpr double kBudgetSpecials = 0.0;  // 0/-1/NaN/+inf: exact per contract
 // only the ABSOLUTE bound is flat.
 constexpr double kBudgetBatchVsScalarAbs = 1e-15;
 
+// Every reference is finite, so a result that is not is infinitely wrong. Without this a NaN
+// passes: it compares false with the running maximum.
 double relerr(double got, double ref) {
+    if (!std::isfinite(got))
+        return std::numeric_limits<double>::infinity();
     if (std::fabs(ref) >= kDblMin) {
         return std::fabs(got - ref) / std::fabs(ref);
     }

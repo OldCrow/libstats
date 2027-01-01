@@ -83,6 +83,8 @@ TEST(ParameterUpdates, Binomial) {
 
 namespace {
 // One writer alternates λ between 1 and `other`; three readers must see only those two values.
+// A getter that loses its lock fails here only under ThreadSanitizer (CI runs it): an aligned
+// double does not tear on the machines we test.
 template <class D>
 void checkReadsDuringUpdates(D& dist, double other) {
     std::atomic<bool> stop{false};

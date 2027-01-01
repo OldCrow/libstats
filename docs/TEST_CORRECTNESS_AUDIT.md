@@ -1,0 +1,291 @@
+# Test correctness audit (PLAN.md, step 6)
+
+In progress, 2026-12-31: inventory, proposal and PR 1. "Seen" means the defect was
+planted and the suite was run; "read" means the source was read and the claim is not yet planted.
+
+## Baseline at `3a4f74bd` (Zen 4, Release)
+
+| Build | CTest (`-LE "timing\|benchmark"`) | GTest cases run | Skipped |
+|---|---|---:|---:|
+| clang-cl 23.1.7 | 154 of 154 pass | 1,292 | 16 |
+| cl.exe 19.52 | 153 of 153 pass | 1,292 | 16 |
+
+The 16 skips: 9 NEON cases, 6 `QuantileRoundTrip` on discrete classes, and `DistributionIdentities.VonMises`
+(open issue 215). The NEON cases run on M; the six discrete skips run on no machine.
+
+## Pilot: 14 defects planted in a scratch copy (clang-cl)
+
+Seven were caught, seven survived. A control run without a defect passes.
+
+| Defect | Cases that fail |
+|---|---|
+| `logSumExpArray`, 8 or more elements: result + 0.1 | **none** |
+| `shapiroWilkTest`: W × 0.9 | **none** |
+| `calculate_ad_statistic`: × 1.05 | **none** |
+| `PoissonDistribution::reset()` keeps λ | **none** |
+| Student-t quantile × 10 for p < 1e-300 | **none** |
+| `vector_erf`: 1e-8 relative | **none** |
+| sample skewness × 1.05 | **none** |
+| `clamp_probability(≤ 0)` returns 0 | 1 |
+| Jarque-Bera kurtosis divisor 225 (the old defect) | 2 |
+| Jarque-Bera p-value halved | 1 |
+| Weibull `sample()` with shape × 1.1 | 1 |
+| Cauchy `operator>>` does nothing | 3 |
+| Gaussian CDF returns NaN on a short interval | 9 |
+| overflow check of `affine_checked` removed | 2 |
+
+The survivors also pass the concurrency and pool tests (stress rounds scaled to 0.1). Limit: the
+skewness defect was not confirmed with a separate driver (the other six were).
+
+## Findings so far, by severity
+
+**High: a defect passes the whole suite, or a test reports success on failure.**
+1. The seven survivors above (seen).
+2. `test_simd_comprehensive.cpp:807-811`: no verdict reaches the exit code. On the clean tree it prints
+   `Testing size 100: FAILED` and `PDF batch verification: FAILED` and exits 0 (seen).
+3. `test_distribution_identities.cpp:147-170`: the skip entries for 214, 113 and 126 match nothing on the
+   clean tree (seen); PLAN.md lists those issues as fixed on the branch. A new failure of any size in
+   those regions reports "skipped" (read).
+4. `test_distribution_identities.cpp:421-423`: below p = 1e-300 the budget is 1e-300 absolute, so F(Q(p))
+   is not checked there (seen: the Student-t defect).
+
+**Medium: the test cannot catch what it names; another test may.**
+5. `test_gaussian_cdf_accuracy.cpp:213-236`, `test_lognormal_cdf_accuracy.cpp:213-236`,
+   `test_vonmises_cdf_accuracy.cpp:154-167`, `include/basic_test_runner.h:131-160`: NaN compares false,
+   so it passes (seen for all three CDF gates). The pilot's Gaussian NaN did not show this: its interval
+   holds none of the gate's 159 rows.
+6. 27 `test_*_basic.cpp`: most values are printed, not checked. In six (Gaussian, exponential, gamma,
+   Poisson, uniform, discrete) sections 1 to 5 check nothing.
+7. Cases with no check: `SUCCEED()` in four `*_enhanced` files, `test_numerical_safety.cpp:516-672`,
+   `test_platform_optimizations.cpp:166-515` (three cases), `test_dynamic_linking.cpp`,
+   `test_benchmark_basic.cpp`, `test_cpu_detection.cpp`, `fixtures.h:477` (calls nothing).
+8. Analysis tests check ranges and decisions, not statistics (`test_gaussian_analysis.cpp`,
+   `test_poisson_analysis.cpp`, `test_discrete_analysis.cpp`, `test_goodness_of_fit.cpp`).
+9. `test_io_fit_fuzz.cpp:301`: a `fit()` that always throws passes. `test_parameter_updates.cpp:92-122`:
+   the two race cases pass if the getter loses its lock, except under ThreadSanitizer.
+10. `test_simd_dispatch_gates.cpp:149-211`: dropping the DQ or FMA requirement passes on every CPU that has
+    both. A real check needs the gate to take its CPU bits as arguments, which is a change in `src/`.
+11. Issue 345: the writer starves the reader in `test_concurrency_gates.cpp`.
+
+**Low:** stale tolerances (erf and LogNormal CDF 2e-7, NegativeBinomial log-pmf 1e-3 absolute),
+`BetaQuantileAccuracy.BudgetUsage` cannot fail, two unfilled vectors compared in
+`test_pareto_enhanced.cpp:148`, `include/benchmarks.h` unused.
+
+## PR 1: gates that let a defect through
+
+Findings 3, 4, 5, 9, 11 and the gate items under Low. The planted defects ran against the old and
+the new tests in the same scratch build (clang-cl); without a defect every case passes.
+
+| Defect planted | Case | Old test | New test |
+|---|---|---|---|
+| Student-t quantile × 10 for p < 1e-300 | `DistributionIdentities.StudentT` | passes | **fails** |
+| Beta quantile 1e-9 relative at a shape ratio ≥ 1e5 (was skipped for 113) | `.Beta` | passes | **fails** |
+| Binomial quantile + 1 at n ≥ 1e9 (was skipped for 126) | `.Binomial` | passes | **fails** |
+| Exponential rejects λ > 1e299 | `.Exponential` | passes | **fails** |
+| NegativeBinomial CDF 1e-8 relative at p ≤ 1e-4 | `.NegativeBinomial` | fails | fails |
+| von Mises: CDF + 0.05/κ at κ > 1000; quantile = μ for p < 1e-15; density 1e-6 relative | `.VonMises` | fails (all three) | fails |
+| NaN in the Gaussian, LogNormal or von Mises CDF | `*CdfGates.MainSweep*` | passes (all three) | **fails** |
+| Weibull `fit` always throws | `IoFitFuzz.Weibull` | passes | **fails** |
+| `affine_checked`, vector tier: constant off by 2^-50 | `BatchKernels.*` (two cases) | passes | **fails** |
+| NegativeBinomial log-pmf + 1e-6 past INT_MAX | `NegativeBinomialScalarBeyondIntMax` | passes; two other cases fail | **fails** |
+| Poisson quantile + 500 at λ = 1e6 | `PoissonLargeLambdaQuantile...` | passes | **fails** |
+| Poisson `getMedian` takes its lock twice (deadlock) | `PoissonMedianUnderSetLambda` | not run | fails after 60 s |
+| Poisson `getLambda` without its lock | `PoissonReadsDuringUpdates`, ThreadSanitizer only | fails | unchanged |
+
+What changed:
+- `test_distribution_identities.cpp`: the skip entries for 214, 113 and 126, the 1e-300 budget and the von
+  Mises allowances are gone; none was needed. Entry 215 covers only its symptom, F(Q(p)) = 1. A
+  factory may reject only the 14 instances in `kRejected`.
+- The three CDF gates and `basic_test_runner.h` treat NaN as a failure.
+- `test_io_fit_fuzz.cpp`: `fit` must accept an instance's own quantiles where they are finite, distinct and inside
+  the support, and every family must have such an instance. The unused known-defect list is gone.
+- `test_concurrency_gates.cpp` (345): after every 64 sets the writer waits for a read to finish, and the
+  watchdog reports only a count of reads that stands still for 60 s. The starvation itself was seen on
+  M and not reproduced here.
+- Reference values from mpmath: NegativeBinomial log-pmf to 1e-11 (was 1e-3), Poisson(1e6) quantiles exact.
+
+Open:
+- **Library finding (not fixed):** the Cauchy CDF and survival function return 0 where the exact value is
+  subnormal and (x − x₀)/γ overflows. `Cauchy(0, 1e-6)` at x = −3.1830988618379162e303: 0, exact 1e-310.
+  Cause: `src/cauchy.cpp:306` and `:320` use z without the overflow branch the density has (`:274`). The test
+  excuses only a 0 at such an x.
+  ```cpp
+  auto d = stats::CauchyDistribution::create(0.0, 1e-6).unwrap();
+  d.getCumulativeProbability(d.getQuantile(1e-310));  // 0
+  ```
+- `BetaQuantileAccuracy.BudgetUsage` cannot fail: the row tests already enforce the budget and this case
+  prints a figure. Proposed for removal; needs the user's approval.
+
+- Not run: macOS. The removed 126 allowance was measured with MSVC in CI and the von Mises one on libc++; the
+  cases pass with cl.exe here, and CI must show the macOS result.
+
+Correctness suites with PR 1 (Zen 4, Release), all without a compiler warning:
+
+| Build | CTest | Skipped cases |
+|---|---|---|
+| clang-cl 23.1.7 | 154 of 154 pass | as the baseline |
+| cl.exe 19.52 | 153 of 153 pass | as the baseline |
+| GCC 15.2 (WSL) | 150 of 150 pass | 17: the same 16 and `TextFormat.DoesNotDependOnTheLocale` |
+| Clang 23.1.7 (WSL) | 150 of 150 pass | 17: the same |
+## Proposed order and PRs (all into `dev/v3.0.0-corvus-adoption`)
+
+Library defects are most likely to turn up in 1 and 2, so they come first.
+
+1. **Gates that let a defect through.** Findings 3, 4, 5, 9, 11 and the gate items under Low.
+2. **Missing reference values.** Findings 1 and 8: statistics against SciPy/mpmath values, `logSumExpArray`,
+   moments, erf, `reset()` for all 27 classes.
+3. **Tests that cannot fail.** Findings 2 and 7: fix or remove.
+4. **Basic into enhanced.** Finding 6: move each check that is not already in `*_enhanced`, then remove the
+   27 basic programs. Gaussian and exponential keep a run against the shared library.
+5. **The rest.** Plant a defect for every case not yet seen to fail; fix or remove what survives; final
+   report, `docs/test_architecture.md`, `PLAN.md`; clang-cl, cl.exe, GCC and Clang.
+
+Each PR lists its planted defects and the cases that caught them. A removal is proposed only with the
+defects its checks covered shown to fail elsewhere; the user approves it (PLAN.md, step 6).
+
+Not included: the timing part, and retiring the three older tools (its own branch).
+
+## Inventory: 135 files (programs, benchmarks and helpers), 1,587 cases
+
+Cases count sections in programs without GTest and typed or macro-generated cases, so they exceed the
+GTest count. "Proposed" comes from reading and is provisional until the defect is planted. Per-case
+tables, each with its named defect: `A-basic.md` to `E-infrastructure.md` in the shared notes folder,
+`test-audit/`.
+
+| Test file | Cases | Proposed | Note |
+|---|---:|---|---|
+| `benchmark_simd_all.cpp` | 12 | KEEP | as a benchmark only (labelled `benchmark`, not a test); or drop its add_test |
+| `code_layout_guard.cpp (+ code_layout_probe.cpp, code_layout_pad.cpp)` | 1 | KEEP | (labelled timing) |
+| `test_audit_regressions.cpp` | 5 | KEEP |  |
+| `test_batch_agreement.cpp` | 6 | KEEP |  |
+| `test_batch_kernels.cpp` | 6 | KEEP | (FIX: add affine_checked) |
+| `test_batch_math_regressions.cpp` | 11 | FIX |  |
+| `test_batch_nan_gates.cpp` | 27 | KEEP |  |
+| `test_benchmark.cpp` | 9 | FIX | (keep BenchmarkInfrastructure, remove DistributionBenchmark) |
+| `test_benchmark_basic.cpp` | 6 | REMOVE | (test_benchmark.cpp is the GTest suite) |
+| `test_bernoulli_basic.cpp` | 8 | MERGE | into test_bernoulli_enhanced.cpp |
+| `test_bernoulli_enhanced.cpp` | 19 | KEEP |  |
+| `test_bessel.cpp` | 3 | KEEP |  |
+| `test_beta_basic.cpp` | 8 | MERGE | into test_beta_enhanced.cpp |
+| `test_beta_enhanced.cpp` | 16 | KEEP |  |
+| `test_beta_quantile_accuracy.cpp` | 10 | FIX | (BudgetUsage) |
+| `test_binomial_basic.cpp` | 8 | MERGE | into test_binomial_enhanced.cpp |
+| `test_binomial_enhanced.cpp` | 18 | KEEP |  |
+| `test_cauchy_basic.cpp` | 8 | MERGE | into test_cauchy_enhanced.cpp |
+| `test_cauchy_enhanced.cpp` | 21 | KEEP |  |
+| `test_chi_squared_basic.cpp` | 8 | MERGE | into test_chi_squared_enhanced.cpp |
+| `test_chi_squared_enhanced.cpp` | 13 | KEEP |  |
+| `test_concurrency_gates.cpp` | 7 | KEEP |  |
+| `test_concurrency_stress.cpp` | 109 | KEEP |  |
+| `test_constants.cpp` | 15 | FIX |  |
+| `test_contract_gates.cpp` | 82 | KEEP |  |
+| `test_copy_move_cache.cpp` | 27 | KEEP |  |
+| `test_copy_move_fix.cpp` | 5 | MERGE | static_asserts into test_copy_move_cache.cpp, REMOVE the rest |
+| `test_corvus_adoption_guards.cpp` | 11 | KEEP |  |
+| `test_cpu_detection.cpp` | 9 | REMOVE | (test_simd_dispatch_gates.cpp checks CPUID gates; test_platform_optimizations/test_system_capabilities exist) |
+| `test_discrete_analysis.cpp` | 11 | FIX |  |
+| `test_discrete_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted) |
+| `test_discrete_enhanced.cpp` | 17 | FIX |  |
+| `test_discrete_pmf_accuracy.cpp` | 4 | KEEP |  |
+| `test_discrete_quantile_bounds.cpp` | 12 | KEEP | (tighten stale tolerances) |
+| `test_dispatch_by_work.cpp` | 6 | KEEP |  |
+| `test_distribution_analysis.cpp` | 17 | KEEP | (add reference values) |
+| `test_distribution_identities.cpp` | 31 | FIX |  |
+| `test_dynamic_linking.cpp` | 1 | FIX | asserts nothing; check values against the shared library |
+| `test_erlang_basic.cpp` | 8 | MERGE | into test_erlang_enhanced.cpp |
+| `test_erlang_enhanced.cpp` | 18 | KEEP |  |
+| `test_error_handling_comprehensive.cpp` | 6 | FIX |  |
+| `test_exponential_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted); CMake also builds it against the shared library (tests/CMakeLists.txt:869-870), so keep test_dynamic_linking or repoint |
+| `test_exponential_enhanced.cpp` | 16 | FIX |  |
+| `test_fisher_f_basic.cpp` | 8 | MERGE | into test_fisher_f_enhanced.cpp |
+| `test_fisher_f_enhanced.cpp` | 25 | KEEP |  |
+| `test_fisher_f_fit.cpp` | 5 | KEEP |  |
+| `test_fit_reproducible.cpp` | 5 | KEEP |  |
+| `test_fit_rules.cpp` | 7 | KEEP |  |
+| `test_gamma_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted) |
+| `test_gamma_density_accuracy.cpp` | 2 | KEEP |  |
+| `test_gamma_enhanced.cpp` | 20 | FIX |  |
+| `test_gamma_quantile_accuracy.cpp` | 8 | KEEP | (move the wall-clock assert) |
+| `test_gaussian_analysis.cpp` | 42 | FIX | (add reference values; fix ShapiroWilk cases) |
+| `test_gaussian_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted); CMake also builds it against the shared library (tests/CMakeLists.txt:869-870), so keep test_dynamic_linking or repoint |
+| `test_gaussian_cdf_accuracy.cpp` | 4 | FIX | (NaN passes the main sweep) |
+| `test_gaussian_enhanced.cpp` | 22 | FIX |  |
+| `test_geometric_basic.cpp` | 8 | MERGE | into test_geometric_enhanced.cpp |
+| `test_geometric_enhanced.cpp` | 17 | KEEP |  |
+| `test_goodness_of_fit.cpp` | 15 | KEEP | (add reference values) |
+| `test_grain_sizes.cpp` | 1 | MERGE | into test_constants.cpp |
+| `test_gumbel_basic.cpp` | 8 | MERGE | into test_gumbel_enhanced.cpp |
+| `test_gumbel_enhanced.cpp` | 20 | KEEP |  |
+| `test_half_normal_basic.cpp` | 8 | MERGE | into test_half_normal_enhanced.cpp |
+| `test_half_normal_enhanced.cpp` | 17 | KEEP |  |
+| `test_header_facts.cpp` | 2 | KEEP |  |
+| `test_incomplete_gamma_beta_accuracy.cpp` | 13 | KEEP |  |
+| `test_integration_workflow.cpp` | 12 | FIX | (tighten; much repeats other files) |
+| `test_inverse_gamma_basic.cpp` | 8 | MERGE | into test_inverse_gamma_enhanced.cpp |
+| `test_inverse_gamma_enhanced.cpp` | 21 | KEEP |  |
+| `test_io_fit_fuzz.cpp` | 27 | FIX |  |
+| `test_laplace_basic.cpp` | 8 | MERGE | into test_laplace_enhanced.cpp |
+| `test_laplace_enhanced.cpp` | 19 | KEEP |  |
+| `test_log1p_density_batches.cpp` | 3 | KEEP |  |
+| `test_log_beta_and_pvalues.cpp` | 4 | KEEP |  |
+| `test_log_special_gates.cpp` | 8 | KEEP | (LogNormal case MERGE into test_batch_nan_gates) |
+| `test_logistic_basic.cpp` | 8 | MERGE | into test_logistic_enhanced.cpp |
+| `test_logistic_enhanced.cpp` | 19 | KEEP |  |
+| `test_lognormal_basic.cpp` | 8 | MERGE | into test_lognormal_enhanced.cpp |
+| `test_lognormal_cdf_accuracy.cpp` | 3 | FIX | (NaN passes the main sweep) |
+| `test_lognormal_enhanced.cpp` | 20 | FIX |  |
+| `test_math_comprehensive.cpp` | 14 | FIX |  |
+| `test_negative_binomial_basic.cpp` | 8 | MERGE | into test_negative_binomial_enhanced.cpp |
+| `test_negative_binomial_enhanced.cpp` | 18 | FIX |  |
+| `test_numerical_safety.cpp` | 7 | FIX |  |
+| `test_parallel_batch_gates.cpp` | 1 | KEEP |  |
+| `test_parallel_exception_propagation.cpp` | 7 | KEEP |  |
+| `test_parameter_updates.cpp` | 7 | FIX | (two race cases cannot fail) |
+| `test_pareto_basic.cpp` | 8 | MERGE | into test_pareto_enhanced.cpp |
+| `test_pareto_enhanced.cpp` | 21 | FIX |  |
+| `test_performance_dispatcher.cpp` | 5 | MERGE | into test_dispatch_by_work.cpp |
+| `test_performance_initialization.cpp` | 5 | FIX |  |
+| `test_platform_optimizations.cpp` | 15 | FIX | (delete the 4-5 print-only cases; keep CpuDetectionAPI) |
+| `test_poisson_analysis.cpp` | 13 | KEEP | (add reference values) |
+| `test_poisson_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted) |
+| `test_poisson_enhanced.cpp` | 16 | FIX |  |
+| `test_pool_idle_wake_guards.cpp` | 2 | KEEP |  |
+| `test_pool_nested_concurrent.cpp` | 6 | KEEP |  |
+| `test_pool_slow_worker_guard.cpp` | 1 | KEEP |  |
+| `test_pool_submit_batch_rollback.cpp` | 1 | KEEP |  |
+| `test_pool_unload_windows.cpp (+ pool_unload_plugin.cpp)` | 4 | KEEP |  |
+| `test_portable_fma.cpp` | 3 | KEEP | (PortableIsStdFma adds little) |
+| `test_probit_accuracy.cpp` | 3 | KEEP |  |
+| `test_rayleigh_basic.cpp` | 8 | MERGE | into test_rayleigh_enhanced.cpp |
+| `test_rayleigh_enhanced.cpp` | 18 | KEEP |  |
+| `test_simd_comprehensive.cpp` | 7 | REMOVE | (move the erf sweep into a GTest with EXPECT if test_batch_kernels does not cover it) |
+| `test_simd_dispatch_gates.cpp` | 3 | FIX | (name promises more than hardware lets it see) |
+| `test_simd_neon_cos_accuracy.cpp` | 4 | MERGE | into test_trig_ulp_gates (keep symmetry) |
+| `test_simd_neon_exp_accuracy.cpp` | 2 | KEEP | (NEON only) |
+| `test_simd_neon_log_accuracy.cpp` | 3 | KEEP | (NEON only) |
+| `test_simd_policy.cpp` | 7 | FIX | (fold into 3) |
+| `test_snapshot_consistency.cpp` | 8 | KEEP |  |
+| `test_statistical_utilities.cpp` | 18 | KEEP | (strengthen moments) |
+| `test_student_t_basic.cpp` | 8 | MERGE | into test_student_t_enhanced.cpp |
+| `test_student_t_enhanced.cpp` | 16 | KEEP |  |
+| `test_student_t_tails.cpp` | 6 | KEEP |  |
+| `test_submit_failure.cpp` | 3 | KEEP |  |
+| `test_support_boundary_gates.cpp` | 8 | KEEP |  |
+| `test_survival_tails.cpp` | 12 | KEEP |  |
+| `test_system_capabilities.cpp` | 9 | MERGE | (ReasonableSystemValues + PlatformSpecificFeatures kept; drop the rest) |
+| `test_tail_and_tie_accuracy.cpp` | 10 | KEEP |  |
+| `test_text_format.cpp` | 3 | KEEP |  |
+| `test_thread_pool.cpp` | 23 | FIX | (drop the first half's smoke cases; keep the rest) |
+| `test_trig_ulp_gates.cpp` | 20 | KEEP |  |
+| `test_truncated_normal_basic.cpp` | 8 | MERGE | into test_truncated_normal_enhanced.cpp |
+| `test_truncated_normal_enhanced.cpp` | 27 | KEEP |  |
+| `test_uniform_basic.cpp` | 8 | REMOVE | (enhanced covers S6/S8; first move a reset() check if wanted) |
+| `test_uniform_enhanced.cpp` | 16 | FIX |  |
+| `test_vector_expm1.cpp` | 4 | KEEP |  |
+| `test_vector_log1p.cpp` | 4 | KEEP |  |
+| `test_von_mises_basic.cpp` | 8 | MERGE | into test_von_mises_enhanced.cpp |
+| `test_von_mises_enhanced.cpp` | 17 | FIX |  |
+| `test_von_mises_tails.cpp` | 4 | KEEP |  |
+| `test_vonmises_cdf_accuracy.cpp` | 4 | FIX |  |
+| `test_weibull_basic.cpp` | 8 | MERGE | into test_weibull_enhanced.cpp |
+| `test_weibull_enhanced.cpp` | 18 | KEEP |  |

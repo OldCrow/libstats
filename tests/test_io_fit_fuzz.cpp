@@ -101,16 +101,12 @@ std::vector<double> fingerprint(const D& d, const std::vector<double>& probes) {
 
 struct Failures {
     std::map<std::string, std::vector<std::string>> byCheck;  // "check | instance"
-    std::map<std::string, int> known;
     void add(const std::string& check, const std::string& inst, const std::string& detail) {
         auto& v = byCheck[check + " | " + inst];
         if (v.size() < 3)
             v.push_back(detail);
         else if (v.size() == 3)
             v.push_back("...");
-    }
-    void addKnown(const std::string& tag, const std::string& check, const std::string& inst) {
-        known["#" + tag + " " + check + " | " + inst]++;
     }
     void finish() {
         for (const auto& [k, v] : byCheck) {
@@ -119,13 +115,6 @@ struct Failures {
                 s += "\n    " + l;
             ADD_FAILURE() << s;
         }
-        std::string list;
-        for (const auto& [k, n] : known) {
-            std::printf("[ known    ] %s (%d)\n", k.c_str(), n);
-            list += "\n  " + k + " (" + std::to_string(n) + ")";
-        }
-        if (!known.empty() && !::testing::Test::HasFailure())
-            GTEST_SKIP() << "only known open defects failed:" << list;
     }
 };
 
@@ -240,11 +229,27 @@ void streamChecks(const D& d, const std::vector<double>& probes, const std::stri
     }
 }
 
+// The instance's own quantiles are data its fit must accept, unless the parameters push them onto
+// one value, an end of the support or an infinity (Gamma at shape 3e-7: all 0; Beta(1/3, 0.1): some
+// 1).
+template <typename D>
+bool isFittable(const D& d, const std::vector<double>& sample) {
+    const double lo = d.getSupportLowerBound(), hi = d.getSupportUpperBound();
+    bool distinct = false;
+    for (double x : sample) {
+        if (!std::isfinite(x) || (!d.isDiscrete() && !(x > lo && x < hi)))
+            return false;
+        distinct = distinct || x != sample[0];
+    }
+    return distinct;
+}
+
 template <typename D>
 void fitChecks(const D& d, const std::vector<double>& sample, const std::string& family,
                const std::string& inst, Failures& fl) {
     const double lo = d.getSupportLowerBound(), hi = d.getSupportUpperBound();
     std::vector<std::pair<std::string, std::vector<double>>> sets = {
+        {"own-quantiles", sample},
         {"empty", {}},
         {"one", {sample[17]}},
         {"two-equal", {sample[21], sample[21]}},
@@ -298,6 +303,8 @@ void fitChecks(const D& d, const std::vector<double>& sample, const std::string&
             os << e;
             fl.add("fit accepted non-finite data", inst, name + " -> " + os.str());
         }
+        if (threw && name == "own-quantiles" && isFittable(d, sample))
+            fl.add("fit rejected valid data", inst, name);
         if (threw)
             continue;
         std::ostringstream os;
@@ -328,6 +335,7 @@ void fitChecks(const D& d, const std::vector<double>& sample, const std::string&
 template <typename D, typename Make>
 void runFamily(const std::string& family, Make make, const std::vector<P>& instances) {
     Failures fl;
+    int fittable = 0;
     std::mt19937_64 g(0x10f17ULL + family.size());
     for (const auto& par : instances) {
         std::ostringstream tag;
@@ -348,7 +356,9 @@ void runFamily(const std::string& family, Make make, const std::vector<P>& insta
             sample.push_back(d->getQuantile((i + 0.5) / 50.0));
         streamChecks(*d, sample, family, tag.str(), fl, g);
         fitChecks(*d, sample, family, tag.str(), fl);
+        fittable += isFittable(*d, sample);
     }
+    EXPECT_GT(fittable, 0) << family << ": no instance has data that fit() must accept";
     fl.finish();
 }
 

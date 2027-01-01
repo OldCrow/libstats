@@ -207,9 +207,9 @@ TEST(DiscreteCountNarrowing, NegativeBinomialScalarBeyondIntMax) {
 
     // mpmath, 50 digits: loggamma(k+r) - loggamma(k+1) - loggamma(r)
     //                    + r log p + k log(1-p).
-    EXPECT_NEAR(nb.getLogProbability(1e10), -12.778437588467374, 1e-3);
-    EXPECT_NEAR(nb.getLogProbability(1.00003e10), -15.028426338776742, 1e-3);
-    EXPECT_NEAR(nb.getProbability(1e10), std::exp(-12.778437588467374), 1e-8);
+    EXPECT_NEAR(nb.getLogProbability(1e10), -12.778437588467374, 1e-11);
+    EXPECT_NEAR(nb.getLogProbability(1.00003e10), -15.028426338776742, 1e-11);
+    EXPECT_NEAR(nb.getProbability(1e10) / 2.8209479177035195858e-6, 1.0, 1e-11);
 
     for (double q : {0.5, 0.99}) {
         const double k = nb.getQuantile(q);

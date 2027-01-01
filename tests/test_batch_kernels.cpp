@@ -124,6 +124,9 @@ TEST(BatchKernels, SupportEdges) {
         expectScalarBits("affine", x, y,
                          [&](const BatchKernels& k, const double* a, const double* b, double* r,
                              std::size_t n) { k.affine(a, b, r, n, -1.7, 0.3, s); });
+        expectScalarBits("affine_checked", x, y,
+                         [&](const BatchKernels& k, const double* a, const double* b, double* r,
+                             std::size_t n) { k.affine_checked(a, b, r, n, -1.7, 0.3); });
         expectScalarBits("shift_scale", x, y,
                          [&](const BatchKernels& k, const double* a, const double* b, double* r,
                              std::size_t n) { k.shift_scale(a, b, r, n, 0.7, 1.3, s); });
@@ -226,6 +229,11 @@ TEST(BatchKernels, ReportsElementsOutOfRange) {
                 const bool b3 =
                     batchKernels().cauchy_density(x.data(), got.data(), n, 100.0, 0.3, 0.1);
                 expectSame("cauchy_density", a3, b3, clean || culprit == 0.001);
+                const bool a4 = kBatchKernelsFallback.affine_checked(u.data(), x.data(),
+                                                                     want.data(), n, -1.7, 0.3);
+                const bool b4 =
+                    batchKernels().affine_checked(u.data(), x.data(), got.data(), n, -1.7, 0.3);
+                expectSame("affine_checked", a4, b4, clean || culprit == 0.001);
             }
         }
     }

@@ -70,14 +70,6 @@ constexpr double kCdfRelUlps = 1024.0;
 constexpr double kQuantileUlps = 256.0;
 // Relative pdf against dF/dx floor (the Richardson estimate carries its own error terms on top).
 constexpr double kDerivRel = 1e-7;
-// von Mises: the pdf uses the Tier-2 Bessel normaliser (4.7e-7 relative on libc++, documented in
-// ACCURACY_CHARACTERIZATION) and the CDF a half-ulp one, so pdf and dF/dx differ by up to ~5e-7.
-constexpr double kDerivRelVonMises = 2e-6;
-// von Mises kappa > 1000: the CDF is the documented wrapped-normal approximation, "~0.04/kappa"
-// absolute (von_mises.h); measured 0.0435/kappa at p = 0.1, so the budget is 0.1/kappa. Round trips
-// are scored in F-space against that; qf and deriv are skipped.
-constexpr double kVonMisesApproxKappa = 1000.0;
-constexpr double kVonMisesApproxAbs = 0.1;
 // Scalar against vectorised batch: the SIMD kernels are documented few-ulp; 1e-11 relative leaves
 // a wide margin and still catches a wrong branch. Below kBatchAbsFloor = DBL_MIN values are
 // compared absolutely (a kernel may flush a subnormal result earlier than libm). It was 1e-290
@@ -138,36 +130,16 @@ struct Where {
     std::string family;
     P par;
     std::string check;
-    double v;  // p for fq/qmono, x otherwise
+    double v;          // p for fq/qmono, x otherwise
+    double Fq = kNaN;  // F(Q(p)) for fq
 };
 
 std::string knownIssue(const Where& w) {
     const auto& f = w.family;
-    const bool roundTrip = w.check == "fq" || w.check == "qmono" || w.check == "qf";
-    // #214: Student-t quantile at p = denorm_min is 28 orders off (defect hunt D3); the Gamma
-    // family's share of #214 is fixed and checked.
-    if (f == "student_t" && (w.check == "fq" || w.check == "qmono") && w.v < 1e-300)
-        return "214";
     // #215: von Mises mu != 0: Q(p) for p <~ 1e-16 is mu + pi (wrapped), where the CDF wraps x - mu
-    // onto +pi and returns 1.
-    if (f == "von_mises" && w.par[0] != 0.0 && (w.check == "fq" || w.check == "qmono") &&
-        w.v < 1e-15)
+    // onto +pi and returns 1. Only that value is the issue's; any other F(Q(p)) fails.
+    if (f == "von_mises" && w.par[0] != 0.0 && w.check == "fq" && w.v < 1e-15 && w.Fq == 1.0)
         return "215";
-    // #113: beta_i at a shape ratio >= 1e5 is ~1e-11 relative (FisherF and Beta).
-    if (f == "fisher_f" || f == "beta") {
-        const double a = w.par[0], b = w.par[1];
-        if (std::max(a, b) / std::min(a, b) >= 1e5 && (roundTrip || w.check == "deriv"))
-            return "113";
-    }
-    // #126: Binomial at n >= 1e9 takes beta_i at b ~ n, which loses ~1e-6 absolute there: pmf vs
-    // F(k) - F(k-1) at the median differs by 3.6e-7 relative under MSVC (CI, 2026-10-08).
-    if (f == "binomial" && w.par[0] >= 1e9 && (roundTrip || w.check == "deriv"))
-        return "126";
-    // #126: NegativeBinomial with tiny p (beta_i at x = p, b ~ 1/p) is ~1e-10 relative at r = 3.
-    // r = 1 (Geometric) takes the closed form (#202) and is checked.
-    if (f == "negative_binomial" && w.par[0] != 1.0 && w.par[1] <= 1e-4 &&
-        (roundTrip || w.check == "deriv"))
-        return "126";
     return {};
 }
 
@@ -232,8 +204,6 @@ struct Inst {
     bool discrete = false;
     bool survivalUpper = false;  // discrete quantile decides p > 1/2 on getSurvival(k) <= 1 - p
     bool circular = false;       // von Mises: CDF at wrap(x - mu); grid on (mu - pi, mu + pi)
-    double approxAbsF = 0.0;     // documented absolute CDF approximation (von Mises kappa > 1000)
-    double derivRel = kDerivRel;
 };
 
 template <typename D>
@@ -244,7 +214,7 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
     const auto Q = [&](double p) { return d.getQuantile(p); };
     const auto S = [&](double x) { return d.getSurvival(x); };
     const auto W = [&](const std::string& check, double v) {
-        return Where{in.family, in.par, check, v};
+        return Where{in.family, in.par, check, v, kNaN};
     };
     const double lo = d.getSupportLowerBound(), hi = d.getSupportUpperBound();
     const double mu = in.par[0];
@@ -323,8 +293,6 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
                       "k=" + fmt(x) + " F(k)=" + fmt(Fx) + " Q(F(k))=" + fmt(q));
             continue;
         }
-        if (in.approxAbsF > 0.0)
-            continue;  // scored in F-space by fq
         const double err =
             in.circular ? std::fabs(std::remainder(q - x, 2 * kPi)) : std::fabs(q - x);
         // dx = dF / f with dF the CDF's error, plus Q's own error in ulps of x.
@@ -418,12 +386,16 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
             // +-pi, so the spread comes from the (bounded, positive) density instead.
             spread = 4 * kQuantileUlps * ulp(kPi) * f(q);
         }
-        double budget = kCdfRelUlps * kEps * p + spread + in.approxAbsF;
-        if (p < 1e-300)
-            budget = std::max(budget, 1e-300);  // F near the underflow threshold
+        double budget = kCdfRelUlps * kEps * p + spread;
+        budget += 2 * std::numeric_limits<double>::denorm_min();  // a subnormal F
         const double err = std::fabs(Fq - p);
+        // Cauchy: (x - x0) / gamma overflows for a finite x, and F reads 0 where the exact value is
+        // a subnormal (Cauchy(0, 1e-6) at -3.18e303: 1e-310). Reported in the test audit; only a 0
+        // at such an x is excused.
+        if (in.family == "cauchy" && Fq == 0.0 && std::isinf((q - in.par[0]) / in.par[1]))
+            continue;
         if (!(err <= budget))
-            r.add(W("fq", p), in.name, err / budget,
+            r.add(Where{in.family, in.par, "fq", p, Fq}, in.name, err / budget,
                   "p=" + fmt(p) + " Q(p)=" + fmt(q) + " F(Q)=" + fmt(Fq) + " err=" + fmt(err) +
                       " budget=" + fmt(budget));
     }
@@ -463,8 +435,7 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
             }
             continue;
         }
-        if (in.approxAbsF > 0.0 || !(fx > 1e-280 && std::isfinite(fx)) ||
-            !(Fx > 1e-6 && Fx < 1 - 1e-6))
+        if (!(fx > 1e-280 && std::isfinite(fx)) || !(Fx > 1e-6 && Fx < 1 - 1e-6))
             continue;
         // Step: a thousandth of the distance over which F changes by its own size. Where 1024 ulps
         // of x exceed a hundredth of that distance the arguments are too coarse to resolve the
@@ -483,7 +454,7 @@ void checkInstance(const D& d, const Inst& in, Report& r, Rng& rng) {
         const double d1 = (F2 - F1) / (x2 - x1), d2 = (F4 - F3) / (x4 - x3);
         const double est = (4 * d2 - d1) / 3;
         const double round = 4 * kCdfRelUlps * kEps * F2 / (x4 - x3);
-        const double tol = in.derivRel * fx + 2 * std::fabs(d2 - d1) + round;
+        const double tol = kDerivRel * fx + 2 * std::fabs(d2 - d1) + round;
         if (!(std::fabs(fx - est) <= tol))
             r.add(W("deriv", x), in.name, std::fabs(fx - est) / tol,
                   "x=" + fmt(x) + " pdf=" + fmt(fx) + " dF/dx=" + fmt(est) + " tol=" + fmt(tol));
@@ -570,8 +541,21 @@ void checkQuantileNaN(const D& d, const Inst& in, Report& r) {
         what = std::string(" (threw: ") + e.what() + ")";
     }
     if (!what.empty() || !std::isnan(q))
-        r.add(Where{in.family, in.par, "edge", kNaN}, in.name, 1.0, "Q(NaN) = " + fmt(q) + what);
+        r.add(Where{in.family, in.par, "edge", kNaN, kNaN}, in.name, 1.0,
+              "Q(NaN) = " + fmt(q) + what);
 }
+
+// Instances the factories reject by design: sigma above MAX_STANDARD_DEVIATION, sigma^2 not a
+// normal double, a range wider than int, lambda above the Poisson limit, a window deep in the tail.
+const std::vector<std::string> kRejected = {
+    "gaussian(0,1e+100)",    "discrete(-2147483647,2147483647)",
+    "half_normal(1e-300,0)", "half_normal(1e+300,0)",
+    "half_normal(1e-155,0)", "half_normal(1e+155,0)",
+    "rayleigh(1e-300,0)",    "rayleigh(1e+300,0)",
+    "rayleigh(1e-155,0)",    "rayleigh(1e+155,0)",
+    "poisson(10000000,0)",   "poisson(1000000000,0)",
+    "poisson(1e+15,0)",      "truncated_normal(0,1,-40,-38)",
+};
 
 template <typename D, typename Make, typename Random>
 void runFamily(const std::string& family, Make make, std::vector<P> instances, Random random,
@@ -593,19 +577,15 @@ void runFamily(const std::string& family, Make make, std::vector<P> instances, R
             tag << "," << par[2] << "," << par[3];
         tag << ")";
         in.name = tag.str();
-        if (family == "von_mises") {
-            in.circular = true;
-            in.derivRel = kDerivRelVonMises;
-            if (par[1] > kVonMisesApproxKappa)
-                in.approxAbsF = kVonMisesApproxAbs / par[1];
-        }
-        // An instance outside the computable range may be rejected; one the factory accepts must
-        // satisfy every check (the D6 / D9 contract).
+        in.circular = family == "von_mises";
+        // An instance the factory accepts must satisfy every check (the D6 / D9 contract). Only the
+        // instances in kRejected, outside the documented computable range, may be rejected.
         std::optional<D> d;
         try {
             d.emplace(make(par));
         } catch (const std::exception& e) {
-            std::printf("[ rejected ] %s: %s\n", in.name.c_str(), e.what());
+            if (std::find(kRejected.begin(), kRejected.end(), in.name) == kRejected.end())
+                ADD_FAILURE() << in.name << " rejected: " << e.what();
             continue;
         }
         checkInstance(*d, in, r, rng);
