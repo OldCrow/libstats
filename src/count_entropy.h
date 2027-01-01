@@ -1,7 +1,7 @@
 #pragma once
 
-// Entropy, in nats, of the binomial and the negative binomial: -sum P(k) log P(k). Three methods,
-// by what a sum would cost and where the others hold:
+// Entropy, in nats, of the binomial, the Poisson and the negative binomial: -sum P(k) log P(k).
+// Three methods, by what a sum would cost and where the others hold:
 //   - entropyByTerms: the sum itself, outward from the mode;
 //   - entropySeries: the normal entropy with its corrections, for a large variance and a large n or
 //   r;
@@ -49,10 +49,10 @@ template <typename LogPmf>
 }
 
 // log(2 pi e variance) / 2 and the next four orders, in v = 1 / variance and w = 1 / n for the
-// binomial, -1 / r for the negative binomial, which is the binomial with n = -r. The coefficients
-// are exact: Stirling's series for the factorials, expanded about the mean, with the central
-// moments from the cumulants. The fifth order has coefficients up to 30 where w is not small
-// against v.
+// binomial, -1 / r for the negative binomial, which is the binomial with n = -r, 0 for the Poisson.
+// The coefficients are exact: Stirling's series for the factorials, expanded about the mean, with
+// the central moments from the cumulants. The fifth order has coefficients up to 30 where w is not
+// small against v.
 [[nodiscard]] inline double entropySeries(double log_variance, double v, double w) noexcept {
     const double a1 = -v / 12.0 + w / 3.0;
     const double a2 = (-v / 24.0 + w / 6.0) * v - w * w / 12.0;

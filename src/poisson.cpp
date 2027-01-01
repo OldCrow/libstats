@@ -13,6 +13,7 @@
 #include "libstats/core/safety.h"
 
 // Platform headers - use forward declarations where available
+#include "count_entropy.h"
 #include "libstats/common/cpu_detection_fwd.h"  // Lightweight CPU detection
 #include "libstats/common/simd_policy_fwd.h"    // Lightweight SIMD policy
 #include "text_format.h"
@@ -169,39 +170,16 @@ double PoissonDistribution::getMode() const {
 }
 
 double PoissonDistribution::getEntropy() const {
-    // Read lambda_ under a shared lock — no derived cache needed.
     double lambda;
     {
         std::shared_lock<std::shared_mutex> lock(cache_mutex_);
         lambda = lambda_;
     }
-
-    // Stirling-based asymptotic: H ≈ ½ log(2πeλ) − 1/(12λ)
-    // Used for λ > 20: the approximation error is < 0.001 nats at λ=20, and the
-    // exact-summation loop below fires its early-exit guard at k=0 for λ ≳ 34.5
-    // (because P(0) = e^{-λ} < 1e-15 there), returning 0 incorrectly.
-    if (lambda > 20.0) {
-        return detail::HALF_LN_2PI + detail::HALF * std::log(lambda) + detail::HALF -
-               detail::ONE / (12.0 * lambda);
-    }
-
-    // Exact: H = −Σ P(k) · log P(k),  where log P(k) = k·log(λ) − λ − log(k!)
-    // Safe for λ ≤ 20: P(0) = e^{-20} ≈ 2e-9 > 1e-15, so the loop runs correctly.
-    const double log_lambda = std::log(lambda);
-    double H = 0.0;
-    double log_k_fact = 0.0;  // log(0!) = 0
-    const int K_max = static_cast<int>(lambda + 10.0 * std::sqrt(lambda) + 20.0);
-
-    for (int k = 0; k <= K_max; ++k) {
-        const double log_p = static_cast<double>(k) * log_lambda - lambda - log_k_fact;
-        const double p = std::exp(log_p);
-        if (p < 1e-15)
-            break;
-        H -= p * log_p;
-        // Advance: log((k+1)!) = log(k!) + log(k+1)
-        log_k_fact += std::log(static_cast<double>(k + 1));
-    }
-    return H;
+    // The Poisson is the binomial of variance lambda with 1 / n = 0.
+    if (lambda >= detail::kEntropySeriesMin)
+        return detail::entropySeries(std::log(lambda), detail::ONE / lambda, detail::ZERO_DOUBLE);
+    return detail::entropyByTerms(std::floor(lambda), std::numeric_limits<double>::infinity(),
+                                  [&](double k) { return detail::poisson_log_pmf(k, lambda); });
 }
 
 //==============================================================================

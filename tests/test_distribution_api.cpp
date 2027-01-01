@@ -776,10 +776,10 @@ TEST(DistributionApi, Moments) {
                  0.81909355237380473811);
 }
 
-// Both used the normal approximation where a sum is long, and the negative binomial everywhere: up
-// to 0.94 off, and negative where the variance is small. The rows lie on both sides of every change
-// of method in src/count_entropy.h. mpmath, 34 digits: sums, with Euler-Maclaurin tails where p is
-// tiny, and the gamma limit for p = 1e-100.
+// The first two used the normal approximation where a sum is long, the negative binomial
+// everywhere: up to 0.94 off, and negative where the variance is small. The rows lie on both sides
+// of every change of method in src/count_entropy.h. mpmath, 34 digits: sums, with Euler-Maclaurin
+// tails where p is tiny, and the gamma limit for p = 1e-100.
 TEST(DistributionApi, EntropyOfCountsAtEveryScale) {
     struct Binomial {
         int n;
@@ -830,6 +830,26 @@ TEST(DistributionApi, EntropyOfCountsAtEveryScale) {
     for (double p : {1e-300, 1e-17, 1e-9, 0.01, 0.3, 0.9, 1.0}) {
         const double want = GeometricDistribution(p).getEntropy();
         EXPECT_NEAR(NegativeBinomialDistribution(1.0, p).getEntropy(), want, 1e-12 * want) << p;
+    }
+    // The Poisson kept one correction term from lambda = 20: 1e-4 off there.
+    struct Poisson {
+        double lambda, entropy;
+    };
+    for (const Poisson& r : std::vector<Poisson>{{1e-300, 6.9177552789821372249e-298},
+                                                 {1e-09, 2.1723265837292986037e-8},
+                                                 {0.1, 0.33367699650123263254},
+                                                 {1, 1.3048422422562514843},
+                                                 {7.5, 2.4143359803719209568},
+                                                 {20, 2.9125264001823180585},
+                                                 {20.5, 2.924979905693865572},
+                                                 {50, 3.3732662611702073252},
+                                                 {200, 4.0676795014767309802},
+                                                 {999, 4.8722324639756911924},
+                                                 {1001, 4.8732326311428426304},
+                                                 {100000.0, 7.175400432352286899},
+                                                 {1e6, 8.3266937288534347938}}) {
+        const PoissonDistribution d(r.lambda);
+        EXPECT_NEAR(d.getEntropy(), r.entropy, 1e-12 * r.entropy) << d.toString();
     }
     EXPECT_EQ(BinomialDistribution(5000, 0.0).getEntropy(), 0.0);
     EXPECT_EQ(BinomialDistribution(5000, 1.0).getEntropy(), 0.0);

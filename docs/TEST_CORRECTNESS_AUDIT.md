@@ -303,7 +303,7 @@ Removed, with what covers them now:
   said "for large r". Fixed on `v3/count-entropy`: a sum, a series or an integral, by size (`src/count_entropy.h`). Over
   370 random parameter sets the worst relative error against mpmath is 8e-13. `EntropyOfCountsAtEveryScale` failed first.
   It also showed that the geometric's entropy took `log(1 - p)` of a rounded 1 - p: 3e-8 off at p = 1e-9, 1 nat below 1e-16.
-  Fixed there too.
+  Fixed there too, as is the Poisson's above lambda = 20, which kept one correction term and was 1e-4 off at 20.
 
   | Distribution | `getEntropy()` | By summation |
   |---|---:|---:|

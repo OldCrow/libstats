@@ -614,9 +614,8 @@ class PoissonDistribution : public DistributionBase {
     /**
      * @brief Shannon entropy of the distribution in nats.
      *
-     * For small λ (≤ 100): computed exactly via PMF summation truncated
-     * when P(k) < 1e-15. For large λ: asymptotic Stirling-based formula
-     * H ≈ ½ log(2πeλ) − 1/(12λ).
+     * The sum over the pmf where λ < 1000; from there ½ log(2πeλ) with four orders of
+     * corrections. Both are good to about 1e-13 relative.
      *
      * @return Entropy in nats
      */

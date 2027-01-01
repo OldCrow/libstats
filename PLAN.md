@@ -126,7 +126,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      defects passed the whole suite. Five PRs are proposed. PR 1 (gates that let a defect through, and
      #345), PR 2 (reference values for `stats::analysis`, moments, erf, `reset()`) and the library fixes
      and PR 3 (tests that cannot fail) are merged (#397, #398, #399, #400), and so is the NaN library
-     PR (#401). PR 4 is written on `v3/test-audit-basic`: one test of the shared interface,
+     PR (#401). PR 4 (#402) is merged: one test of the shared interface,
      `test_distribution_api.cpp`, replaces the 27 basic programs [removal approved, user, 2027-01-01].
      Then PR 5 (the rest and the final report).
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -134,8 +134,11 @@ What follows from the probes' rows is decided in "What the probes decide", below
      - `getEntropy()` of the negative binomial, and of the binomial above n = 1000, was the normal
        approximation, and negative for small variance: fixed in its own PR [DECIDED, user, 2027-01-01],
        on `v3/count-entropy`. The geometric's `log(1 - p)` at small p is fixed with it.
-     - [OPEN, user] The Poisson entropy above lambda = 20 keeps one correction term: 1e-4 off at 20, 2e-5
-       at 50. `entropySeries` in `src/count_entropy.h` serves it with 1/n = 0.
+     - The Poisson entropy above lambda = 20 was up to 1e-4 off: fixed in the same PR (#403) [DECIDED,
+       user, 2027-01-01].
+     - For PR 5 [DERIVED, 2027-01-01]: on Windows an incremental build can run the shared-library tests against
+       an old `stats.dll`. The copy beside them is a step of `test_dynamic_linking`, which cl.exe does not relink
+       when the DLL's exports are unchanged. Seen on Z; a clean build is not affected.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
