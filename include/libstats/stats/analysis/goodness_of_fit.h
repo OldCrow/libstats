@@ -28,6 +28,29 @@
 #include <tuple>
 #include <vector>
 
+namespace stats::detail {
+
+/// P(D_n >= statistic) for the two-sided Kolmogorov-Smirnov statistic. A NaN gives a NaN.
+[[nodiscard]] double kolmogorovPValue(double statistic, double n) noexcept;
+
+/// P(A^2 >= statistic) for the limiting law of the Anderson-Darling statistic. A NaN gives a NaN.
+[[nodiscard]] double andersonDarlingPValue(double statistic) noexcept;
+
+struct ChiSquaredCells {
+    double statistic;  ///< infinite if an observation is impossible, NaN if one is NaN
+    int cells;
+};
+
+/// Pearson's statistic over cells that cover the whole support, each with an expected count of 5 or
+/// more. Observations are rounded to integers.
+[[nodiscard]] ChiSquaredCells chiSquaredCells(const std::vector<double>& data,
+                                              const DistributionBase& dist);
+
+/// Upper tail of the chi-squared law.
+[[nodiscard]] double chiSquaredPValue(double statistic, int degreesOfFreedom) noexcept;
+
+}  // namespace stats::detail
+
 namespace stats::analysis {
 
 // ---------------------------------------------------------------------------
@@ -44,7 +67,8 @@ namespace stats::analysis {
  * @param alpha Significance level (default 0.05).
  * @return {ks_statistic, p_value, reject_null}
  *
- * p-value uses the asymptotic Kolmogorov approximation: 2·exp(−2·n·D²).
+ * p-values up to about 0.11 are twice the exact one-sided tail. Larger ones are the limiting
+ * Kolmogorov law at (√n + 0.12 + 0.11/√n)·D (Stephens 1970), within 0.02 of the exact value.
  */
 template <concepts::ContinuousDistribution D>
 [[nodiscard]] std::tuple<double, double, bool> kolmogorovSmirnovTest(
@@ -57,10 +81,7 @@ template <concepts::ContinuousDistribution D>
     // D inherits DistributionBase; implicit upcast to const DistributionBase&
     const double ks_stat = detail::calculate_ks_statistic(data, dist);
 
-    const double n = static_cast<double>(data.size());
-    // Asymptotic Kolmogorov approximation (distribution-agnostic)
-    // (std::clamp keeps a NaN; std::max(0.0, NaN) is 0)
-    const double p_value = std::clamp(2.0 * std::exp(-2.0 * n * ks_stat * ks_stat), 0.0, 1.0);
+    const double p_value = detail::kolmogorovPValue(ks_stat, static_cast<double>(data.size()));
 
     return {ks_stat, p_value, p_value < alpha};
 }
@@ -79,14 +100,9 @@ template <concepts::ContinuousDistribution D>
  * @param alpha Significance level (default 0.05).
  * @return {ad_statistic, p_value, reject_null}
  *
- * p-value: single-segment exponential approximation calibrated to the 5% critical
- * value of the distribution-agnostic AD asymptotic distribution (Stephens 1974).
- * For distribution-specific critical values (e.g. Gaussian AD with Lilliefors
- * correction) use the per-distribution analysis header instead.
- *
- * **Continuity guarantee (MC-6)**: a single formula is used for all A < 13,
- * eliminating the jump discontinuity that existed between the two-segment
- * approximation in earlier versions.
+ * The p-value is that of the limiting law (Anderson and Darling 1952), for a distribution given
+ * in advance. At n = 1 the test rejects 6 % at the 5 % level, from n = 5 on 5 %.
+ * With parameters estimated from the same data the p-values are too large.
  */
 template <concepts::ContinuousDistribution D>
 [[nodiscard]] std::tuple<double, double, bool> andersonDarlingTest(const std::vector<double>& data,
@@ -99,13 +115,7 @@ template <concepts::ContinuousDistribution D>
 
     const double ad_stat = detail::calculate_ad_statistic(data, dist);
 
-    // Single-formula asymptotic approximation: p ≈ 4.48·exp(−1.8·A).
-    // Calibrated to the 5% critical value (A ≈ 2.49 → p ≈ 0.05) of the
-    // distribution-agnostic AD test (Stephens 1974, Table 4.2). The constant
-    // 1.5 shifts the intercept so that the formula naturally saturates at 1.0
-    // (via the min-clamp) for small A. A single segment is used throughout
-    // [0, 13) to guarantee strict monotone decrease (MC-6).
-    const double p_value = std::clamp(std::exp(-1.8 * ad_stat + 1.5), 0.0, 1.0);
+    const double p_value = detail::andersonDarlingPValue(ad_stat);
 
     return {ad_stat, p_value, p_value < alpha};
 }
@@ -189,10 +199,10 @@ template <concepts::AnyDistribution D>
  *                         the test too liberal (df is over-counted).
  * @return {chi2_statistic, p_value, reject_null}
  *
- * Bins observed counts over [min(data), max(data)], computes expected
- * frequencies from the distribution PMF, and merges cells with expected
- * count < 1 before computing the Pearson statistic with
- * df = merged_bins - 1 - estimated_params.
+ * The cells cover the whole support, grouped so that each expects 5 or more, and
+ * depend on the distribution and the sample size alone: a value that never occurs
+ * counts against the fit. df = cells - 1 - estimated_params. An observation outside
+ * the support gives an infinite statistic and p = 0, a NaN gives NaN.
  *
  * Added in v2.0.0 (5E). Migration:
  *   DiscreteDistribution::chiSquaredGoodnessOfFitTest(data, dist, alpha)
@@ -207,54 +217,13 @@ template <concepts::DiscreteDistribution D>
     if (alpha <= 0.0 || alpha >= 1.0)
         throw std::invalid_argument("Alpha must be in (0, 1)");
 
-    const std::size_t n = data.size();
-    const auto [it_min, it_max] = std::minmax_element(data.begin(), data.end());
-    const int lo = static_cast<int>(std::round(*it_min));
-    const int hi = static_cast<int>(std::round(*it_max));
-    const int nbins = hi - lo + 1;
-
-    std::vector<double> observed(static_cast<std::size_t>(nbins), 0.0);
-    for (double v : data) {
-        const int k = static_cast<int>(std::round(v));
-        if (k >= lo && k <= hi)
-            observed[static_cast<std::size_t>(k - lo)] += 1.0;
-    }
-
-    std::vector<double> expected(static_cast<std::size_t>(nbins));
-    for (int k = lo; k <= hi; ++k) {
-        const double p_k = dist.getProbability(static_cast<double>(k));
-        expected[static_cast<std::size_t>(k - lo)] = static_cast<double>(n) * std::max(0.0, p_k);
-    }
-
-    // ANA-3: merge cells with expected count < 5 (Cochran 1954 guideline), not < 1.
-    // Using < 1 retained too many bins, inflated df, and produced over-liberal p-values.
-    // The Poisson-specific chiSquareGoodnessOfFit in poisson_analysis.cpp correctly uses 5.
-    std::vector<double> obs_m, exp_m;
-    double oa = 0.0, ea = 0.0;
-    for (std::size_t i = 0; i < static_cast<std::size_t>(nbins); ++i) {
-        oa += observed[i];
-        ea += expected[i];
-        if (ea >= 5.0 || i == static_cast<std::size_t>(nbins) - 1) {
-            obs_m.push_back(oa);
-            exp_m.push_back(ea);
-            oa = ea = 0.0;
-        }
-    }
-
-    double chi2 = 0.0;
-    for (std::size_t i = 0; i < exp_m.size(); ++i) {
-        if (exp_m[i] > 0.0) {
-            const double d = obs_m[i] - exp_m[i];
-            chi2 += d * d / exp_m[i];
-        }
-    }
-
-    const int df = static_cast<int>(exp_m.size()) - 1 - estimated_params;
+    const auto [chi2, cells] = detail::chiSquaredCells(data, dist);
+    const int df = cells - 1 - estimated_params;
     if (df <= 0)
         throw std::invalid_argument(
-            "Insufficient distinct values after cell merging; collect more data");
+            "Too few cells with an expected count of 5 or more; collect more data");
 
-    const double p_value = detail::gamma_q(0.5 * df, 0.5 * chi2);  // not 1 - F, as above
+    const double p_value = detail::chiSquaredPValue(chi2, df);
     return {chi2, p_value, p_value < alpha};
 }
 

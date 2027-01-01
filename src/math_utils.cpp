@@ -10,6 +10,7 @@
 #include "libstats/platform/simd.h"
 #include "libstats/stats/analysis/statistical_utilities.h"
 #include "portable_fma.h"
+#include "sample_moments.h"
 
 #include <algorithm>
 #include <array>
@@ -1148,49 +1149,37 @@ std::array<double, 4> sample_moments(std::span<const double> data) {
         throw std::invalid_argument("Cannot calculate moments from empty data");
     }
 
-    const std::size_t n = data.size();
-
-    // Calculate mean
-    double sum = detail::ZERO_DOUBLE;
+    const double n = static_cast<double>(data.size());
     for (double x : data) {
         if (!std::isfinite(x)) {
             throw std::invalid_argument("Data contains non-finite values");
         }
-        sum += x;
-    }
-    double mean = sum / static_cast<double>(n);
-
-    // Calculate central moments
-    double m2 = detail::ZERO_DOUBLE, m3 = detail::ZERO_DOUBLE, m4 = detail::ZERO_DOUBLE;
-    for (double x : data) {
-        double diff = x - mean;
-        double diff2 = diff * diff;
-        double diff3 = diff2 * diff;
-        double diff4 = diff3 * diff;
-
-        m2 += diff2;
-        m3 += diff3;
-        m4 += diff4;
     }
 
-    m2 /= static_cast<double>(n);
-    m3 /= static_cast<double>(n);
-    m4 /= static_cast<double>(n);
+    const auto [mean, sumSquares] = detail::sampleMoments(data);
+    const double variance = (n > 1.0) ? sumSquares / (n - 1.0) : sumSquares;  // Bessel's correction
 
-    // Calculate variance (sample variance with Bessel's correction)
-    double variance = (n > 1) ? (m2 * static_cast<double>(n)) / static_cast<double>(n - 1) : m2;
-
-    // Calculate skewness and kurtosis
     double skewness = std::numeric_limits<double>::quiet_NaN();
     double kurtosis = std::numeric_limits<double>::quiet_NaN();
 
-    if (m2 > detail::ZERO) {
-        double sigma = std::sqrt(m2);
-        double sigma3 = sigma * sigma * sigma;
-        double sigma4 = sigma3 * sigma;
-
-        skewness = m3 / sigma3;
-        kurtosis = (m4 / sigma4) - detail::EXCESS_KURTOSIS_OFFSET;  // Excess kurtosis
+    if (!detail::allEqual(data)) {
+        // In units of the largest deviation: the fourth power of a small one underflows.
+        double largest = detail::ZERO_DOUBLE;
+        for (double x : data) {
+            largest = std::max(largest, std::abs(x - mean));
+        }
+        double m2 = detail::ZERO_DOUBLE, m3 = detail::ZERO_DOUBLE, m4 = detail::ZERO_DOUBLE;
+        for (double x : data) {
+            const double d = (x - mean) / largest;
+            m2 += d * d;
+            m3 += d * d * d;
+            m4 += (d * d) * (d * d);
+        }
+        m2 /= n;
+        m3 /= n;
+        m4 /= n;
+        skewness = m3 / (m2 * std::sqrt(m2));
+        kurtosis = m4 / (m2 * m2) - detail::EXCESS_KURTOSIS_OFFSET;
     }
 
     return {mean, variance, skewness, kurtosis};

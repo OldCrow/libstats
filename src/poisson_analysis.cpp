@@ -4,10 +4,11 @@
 #include "libstats/core/math_utils.h"
 #include "libstats/core/statistical_constants.h"
 #include "libstats/distributions/poisson.h"
+#include "libstats/stats/analysis/goodness_of_fit.h"
+#include "sample_moments.h"
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <numeric>
 #include <stdexcept>
 
@@ -94,16 +95,19 @@ std::tuple<double, double, bool> excessZerosTest(const std::vector<double>& data
     const double lambda_hat =
         std::accumulate(data.begin(), data.end(), 0.0) / static_cast<double>(n);
 
-    const double exp_neg_lambda = std::exp(-lambda_hat);
-    const double expected_zeros = static_cast<double>(n) * exp_neg_lambda;
-    const double variance_zeros = static_cast<double>(n) * exp_neg_lambda * (1.0 - exp_neg_lambda);
+    // Score test against zero inflation (van den Broek 1995). The estimated rate takes up part of
+    // the variance: without the term in lambda^2 the test almost never rejects at small rates.
+    const double zero = std::exp(-lambda_hat);
+    const double variance_zeros =
+        static_cast<double>(n) * zero * detail::gamma_p(2.0, lambda_hat);  // 1 - p0 - lambda p0
 
     if (variance_zeros <= 0.0)
         throw std::runtime_error("Variance of zero count is non-positive");
 
-    const double z =
-        (static_cast<double>(observed_zeros) - expected_zeros) / std::sqrt(variance_zeros);
-    const double p_value = 2.0 * detail::normal_cdf(-std::abs(z));
+    const double excess =
+        -static_cast<double>(n - observed_zeros) - static_cast<double>(n) * std::expm1(-lambda_hat);
+    const double z = excess / std::sqrt(variance_zeros);
+    const double p_value = detail::normal_cdf(-z);
 
     return {z, p_value, p_value < significance_level};
 }
@@ -121,28 +125,21 @@ std::tuple<double, double, bool> rateStabilityTest(const std::vector<double>& da
     const std::size_t n = data.size();
     const double nd = static_cast<double>(n);
 
-    double sum_x = 0.0, sum_y = 0.0, sum_xx = 0.0, sum_xy = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const double x = static_cast<double>(i + 1);
-        sum_x += x;
-        sum_y += data[i];
-        sum_xx += x * x;
-        sum_xy += x * data[i];
-    }
+    if (detail::allEqual(data))
+        return {0.0, 1.0, true};  // no trend and no residual: 0 / 0 below
 
-    const double mean_x = sum_x / nd;
-    const double mean_y = sum_y / nd;
-    const double denom = sum_xx - nd * mean_x * mean_x;
+    const double mean_x = 0.5 * (nd + 1.0);
+    const double mean_y = detail::sampleMoments(data).mean;
+    const double denom = nd * (nd - 1.0) * (nd + 1.0) / 12.0;
 
-    if (std::abs(denom) < detail::DEFAULT_TOLERANCE)
-        throw std::runtime_error("Cannot perform regression: denominator too small");
-
-    const double slope = (sum_xy - nd * mean_x * mean_y) / denom;
-    const double intercept = mean_y - slope * mean_x;
+    double sum_xy = 0.0;
+    for (std::size_t i = 0; i < n; ++i)
+        sum_xy += (static_cast<double>(i + 1) - mean_x) * (data[i] - mean_y);
+    const double slope = sum_xy / denom;
 
     double rss = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
-        const double res = data[i] - (intercept + slope * static_cast<double>(i + 1));
+        const double res = (data[i] - mean_y) - slope * (static_cast<double>(i + 1) - mean_x);
         rss += res * res;
     }
 
@@ -160,7 +157,7 @@ std::tuple<double, double, bool> rateStabilityTest(const std::vector<double>& da
 
 std::tuple<double, double, bool> chiSquareGoodnessOfFit(
     const std::vector<double>& data, const stats::PoissonDistribution& distribution,
-    double significance_level) {
+    double significance_level, int estimated_params) {
     if (data.size() < 5)
         throw std::invalid_argument("At least 5 data points required for chi-square test");
     if (significance_level <= 0.0 || significance_level >= 1.0)
@@ -169,51 +166,15 @@ std::tuple<double, double, bool> chiSquareGoodnessOfFit(
         if (x < 0.0 || !std::isfinite(x))
             throw std::invalid_argument("Poisson data must be non-negative and finite");
 
-    const std::size_t n = data.size();
+    if (estimated_params < 0)
+        throw std::invalid_argument("Number of estimated parameters must not be negative");
 
-    // Frequency table
-    std::map<int, int> obs_freq;
-    int max_val = 0;
-    for (double x : data) {
-        const int k = static_cast<int>(std::round(x));
-        obs_freq[k]++;
-        max_val = std::max(max_val, k);
-    }
-
-    // Group to keep expected frequency ≥ 5
-    std::vector<int> grouped_obs;
-    std::vector<double> expected_freq;
-    int group_obs = 0, group_start = 0;
-
-    for (int k = 0; k <= max_val + 5; ++k) {
-        group_obs += obs_freq[k];
-        const double exp_k = static_cast<double>(n) * distribution.getProbabilityExact(k);
-
-        if (exp_k >= 5.0 || (group_obs > 0 && k >= max_val)) {
-            grouped_obs.push_back(group_obs);
-            double grp_exp = 0.0;
-            for (int j = group_start; j <= k; ++j)
-                grp_exp += static_cast<double>(n) * distribution.getProbabilityExact(j);
-            expected_freq.push_back(grp_exp);
-
-            group_start = k + 1;
-            group_obs = 0;
-
-            if (k >= max_val && grp_exp < 1e-10)
-                break;
-        }
-    }
-
-    double chi2 = 0.0;
-    for (std::size_t i = 0; i < grouped_obs.size(); ++i)
-        if (expected_freq[i] > 0.0)
-            chi2 += std::pow(grouped_obs[i] - expected_freq[i], 2.0) / expected_freq[i];
-
-    const int df = static_cast<int>(grouped_obs.size()) - 1 - 1;  // -1 for estimated λ
+    const auto [chi2, cells] = detail::chiSquaredCells(data, distribution);
+    const int df = cells - 1 - estimated_params;
     if (df <= 0)
         throw std::runtime_error("Insufficient degrees of freedom for chi-square test");
 
-    const double p_value = detail::gamma_q(detail::HALF * df, detail::HALF * chi2);
+    const double p_value = detail::chiSquaredPValue(chi2, df);
     return {chi2, p_value, p_value < significance_level};
 }
 

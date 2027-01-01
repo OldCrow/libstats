@@ -84,6 +84,40 @@ const std::vector<double> kRawMoments = {
     5.45, 32.389583333333334, 206.2393125, 1390.8813177083334,
     9854.383295781252, 72846.22987032554,
 };
+const std::vector<double> kKsN = {
+    1.0, 2.0, 5.0, 10.0,
+    50.0, 200.0, 200.0, 1000.0,
+};
+const std::vector<double> kKsD = {
+    0.75, 0.5, 0.875, 0.5,
+    0.25, 0.125, 0.0859375, 0.0625,
+};
+const std::vector<double> kKsTail = {
+    0.5, 0.5, 6.103515625e-05, 0.00777741,
+    0.0030657620231140485, 0.003498478057425756, 0.09828172825765016, 0.0007723116896209285,
+};
+const std::vector<double> kKsBodyN = {
+    5.0, 20.0, 50.0, 200.0,
+    1000.0,
+};
+const std::vector<double> kKsBodyD = {
+    0.25, 0.125, 0.125, 0.0625,
+    0.03125,
+};
+const std::vector<double> kKsBodyP = {
+    0.8446, 0.8758617995908946, 0.3835991569252283, 0.39903127259182747,
+    0.2770723805583818,
+};
+const std::vector<double> kAdA = {
+    0.0625, 0.25, 0.5, 1.0,
+    2.0, 2.5, 3.875, 6.0,
+    10.0, 20.0,
+};
+const std::vector<double> kAdP = {
+    0.999999978433814, 0.9703933274783747, 0.7468143735303445, 0.35726667321401906,
+    0.09183677494125211, 0.049541134376124514, 0.010035302604589668, 0.0009674519415209229,
+    1.3815035410685864e-05, 4.465071538311922e-10,
+};
 const std::vector<double> kLooSorted = {
     -4.765963110046396, -3.3612943658070797, -3.0184128530547194, -2.326115264006592,
     -2.1259243867292326, -1.7421205326942943, -1.5580660429557343, -1.3569196086478985,
@@ -167,10 +201,20 @@ constexpr double kSkewness = 0.09691232621360524;
 constexpr double kExcessKurtosis = -0.16659291826338937;
 constexpr double kPopulationSd = 1.6392325440075102;
 constexpr double kLMomentSigma = 1.7576834021479701;
-constexpr double kShapiroW12 = 0.9731905179876662;
+constexpr double kShapiroW3 = 0.93937875751503;
+constexpr double kShapiroP3 = 0.52488074199462;
+constexpr double kShapiroW5 = 0.9289477634465064;
+constexpr double kShapiroP5 = 0.5892126852601134;
+constexpr double kShapiroW9 = 0.9468024517937147;
+constexpr double kShapiroP9 = 0.6550212869788543;
+constexpr double kShapiroW12 = 0.9802792982487045;
+constexpr double kShapiroP12 = 0.9847353283289875;
+constexpr double kShapiroW15 = 0.8586025621109258;
+constexpr double kShapiroP15 = 0.023039802570731;
+constexpr double kShapiroW40 = 0.8989450353962294;
+constexpr double kShapiroP40 = 0.0017815305745486544;
 constexpr double kJarqueBera12 = 0.032660598152020645;
 constexpr double kJarqueBeraP12 = 0.9838023173877894;
-constexpr double kShapiroW40 = 0.915717168108752;
 constexpr double kJarqueBera40 = 3.712116863134708;
 constexpr double kJarqueBeraP40 = 0.1562874355460582;
 constexpr double kMeanCiTLo = 4.36216922885233;
@@ -217,15 +261,19 @@ constexpr double kDiceChi2 = 3.3333333333333335;
 constexpr double kDiceP = 0.6487423586675933;
 constexpr double kLoadedChi2 = 490.0;
 constexpr double kLoadedP = 1.1497967644154374e-103;
-constexpr double kPoissonChi2InRange = 0.8649216486896524;
-constexpr double kPoissonChi2InRangeP = 0.8338836892911563;
-constexpr double kPoissonChi2FittedP = 0.648910274121646;
+constexpr double kPoissonChi2 = 0.2904382133715999;
+constexpr double kPoissonChi2GivenP = 0.8648327817053209;
+constexpr double kPoissonChi2FittedP = 0.5899398496396202;
+constexpr double kTwoFacesMissingChi2 = 15.2;
+constexpr double kTwoFacesMissingP = 0.009541093715731704;
+constexpr double kAdGaussP = 0.9806199776471087;
+constexpr double kAdExpP = 0.9965124859736274;
 constexpr double kPoissonCiLo = 1.7601553584207488;
 constexpr double kPoissonCiHi = 2.8735401052009846;
 constexpr double kDispersion = 1.3367139959432048;
 constexpr double kDispersionP = 0.1062526997742454;
-constexpr double kZeros = 0.5332517804202546;
-constexpr double kZerosP = 0.5938593018412991;
+constexpr double kZeros = 0.6207856447439885;
+constexpr double kZerosP = 0.2673703348240369;
 constexpr double kTrend = 0.47823745858179983;
 constexpr double kTrendP = 0.6361941694562115;
 constexpr double kExpCiLo = 0.2617831659739106;

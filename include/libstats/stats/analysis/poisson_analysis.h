@@ -63,12 +63,13 @@ namespace stats::analysis::poisson {
 /**
  * @brief Test for excess zeros relative to a Poisson model.
  *
- * Tests whether observed zero count exceeds what a Poisson(λ̂) would predict,
- * using a z-test on the count of zeros.
+ * Score test against zero inflation (van den Broek 1995), one-sided: with p₀ = exp(−λ̂),
+ *   z = (n₀ − n·p₀) / √(n·p₀·(1 − p₀ − λ̂·p₀)),
+ * which allows for the estimate of λ. Too few zeros give a negative z and a p-value above 0.5.
  *
  * @param data               Non-negative count observations.
  * @param significance_level Significance level (default 0.05).
- * @return {z_statistic, p_value, has_excess_zeros}
+ * @return {z_statistic, one_sided_p_value, has_excess_zeros}
  */
 [[nodiscard]] std::tuple<double, double, bool> excessZerosTest(const std::vector<double>& data,
                                                                double significance_level = 0.05);
@@ -93,17 +94,16 @@ namespace stats::analysis::poisson {
 /**
  * @brief Chi-square goodness-of-fit test for a Poisson distribution.
  *
- * Groups rare events to maintain expected cell frequencies ≥ 5, then
- * computes the chi-square statistic with one degree of freedom subtracted
- * for the estimated λ.
+ * The cells cover every count from 0 up, grouped so that each expects 5 or more.
  *
  * @param data               Non-negative count observations.
  * @param distribution       Hypothesised Poisson distribution.
  * @param significance_level Significance level (default 0.05).
+ * @param estimated_params   1 if λ was estimated from the same data (default), 0 if it was given.
  * @return {chi_square_statistic, p_value, reject_null}
  */
 [[nodiscard]] std::tuple<double, double, bool> chiSquareGoodnessOfFit(
     const std::vector<double>& data, const stats::PoissonDistribution& distribution,
-    double significance_level = 0.05);
+    double significance_level = 0.05, int estimated_params = 1);
 
 }  // namespace stats::analysis::poisson

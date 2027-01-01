@@ -17,6 +17,11 @@ This document lists algorithmic references used by libstats.
 
 - Hosking, J. R. M. (1990). "L-moments: Analysis and estimation of distributions using linear combinations of order statistics." *Journal of the Royal Statistical Society: Series B*, 52(1), 105–124.
 - Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality." *Statistics and Computing*, 2, 117–119.
+- Royston, P. (1995). "Remark AS R94: A remark on Algorithm AS 181: The W-test for normality." *Applied Statistics*, 44(4), 547–551.
+- Anderson, T. W., & Darling, D. A. (1952). "Asymptotic theory of certain 'goodness of fit' criteria based on stochastic processes." *Annals of Mathematical Statistics*, 23(2), 193–212.
+- Birnbaum, Z. W., & Tingey, F. H. (1951). "One-sided confidence contours for probability distribution functions." *Annals of Mathematical Statistics*, 22(4), 592–596.
+- Stephens, M. A. (1970). "Use of the Kolmogorov-Smirnov, Cramér-von Mises and related statistics without extensive tables." *Journal of the Royal Statistical Society B*, 32(1), 115–122.
+- van den Broek, J. (1995). "A score test for zero inflation in a Poisson distribution." *Biometrics*, 51(2), 738–743.
 - Jarque, C. M. and Bera, A. K. (1980). "Efficient tests for normality, homoscedasticity and serial independence of regression residuals." *Economics Letters*, 6(3), 255–259.
 - Garwood, F. (1936). "Fiducial limits for the Poisson distribution." *Biometrika*, 28(3/4), 437–442.
 - Clopper, C. J. and Pearson, E. S. (1934). "The use of confidence or fiducial limits illustrated in the case of the binomial." *Biometrika*, 26(4), 404–413.

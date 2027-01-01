@@ -31,9 +31,8 @@ namespace stats::analysis::gaussian {
 /**
  * @brief Shapiro-Wilk normality test (3 – 5000 data points).
  *
- * Uses Blom (1958) approximate coefficients via expected order statistics.
- * The p-value uses n·(1−W) ∼ χ²(1) approximation, which is adequate for
- * large samples and exploratory analysis but over-rejects for n < 50.
+ * Royston (1995), algorithm AS R94, as in R and SciPy. The result is NaN for
+ * constant data and for data with a NaN or an infinity.
  *
  * @param data  Sample data (3 ≤ n ≤ 5000).
  * @param alpha Significance level (default 0.05).
@@ -147,7 +146,9 @@ namespace stats::analysis::gaussian {
  * @param tuning_constant Robustness tuning constant (default 1.345, calibrated for
  *                        95% Gaussian efficiency with Huber). Hampel's three
  *                        corners are c, 2c and 3c.
- * @return {robust_location, robust_scale}
+ * @return {robust_location, robust_scale}; the scale is 0 only for constant data or
+ *         an iteration that leaves one value, and both are NaN for data with a NaN
+ *         or an infinity.
  *
  * @note The returned scale is a raw weighted-RMS estimate. It does not include
  *       a Fisher consistency correction, so it converges to a biased (low) estimate

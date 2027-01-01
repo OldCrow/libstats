@@ -458,6 +458,7 @@ set(LIBSTATS_DISTRIBUTIONS_SOURCES
     src/inverse_gamma.cpp # Inverse Gamma distribution (reciprocal-transform wrapper over
     # Gamma(alpha, RATE beta); upper-incomplete-gamma CDF)
     src/truncated_normal.cpp # Truncated Normal distribution (regime-split erf/erfc normalization)
+    src/goodness_of_fit.cpp # p-values and chi-squared cells
     src/gaussian_analysis.cpp # Gaussian-specific analysis
     src/poisson_analysis.cpp # Poisson-specific analysis
     src/exponential_analysis.cpp # Exponential-specific analysis

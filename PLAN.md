@@ -123,7 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397 to #404.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #405.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -134,13 +134,20 @@ What follows from the probes' rows is decided in "What the probes decide", below
      - The Poisson entropy above lambda = 20 was up to 1e-4 off: fixed in the same PR (#403) [DECIDED,
        user, 2027-01-01].
      - Subtractions of nearly equal values, in the moments, entropies, fits and Anderson-Darling, are
-       fixed before the runbook [DECIDED, user, 2027-01-01], on `v3/cancellation`. It covers what was left
+       fixed before the runbook [DECIDED, user, 2027-01-01], in #405. It covers what was left
        of #245 and #246. The rule is in `AGENTS.md`, the test is `test_cancellation_accuracy`. K, I and M
        run it at the joint visit. The Weibull fit still throws from shape 1e6, its documented limit.
      - Three library defects the audit found are fixed in #399 [DECIDED,
        user, 2026-12-31]: p-values of `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` below 1e-16
        read 0; the Hampel weight jumped at 2c; the Cauchy CDF and survival read 0 past the overflow
        of z.
+     - The analysis functions are fixed before the runbook [DECIDED, user, 2027-01-01], on
+       `v3/analysis-fixes`: rejection rates and p-values of the hypothesis tests, chi-squared cells over
+       the whole support, results that changed with the units of the data, NaN. Tests:
+       `test_analysis_reference`, `test_analysis_properties`. K, I and M run it at the joint visit.
+     - `operator==` compares parameters within an absolute 1e-8 or 1e-15, so `Exponential(1e-9)` equals
+       `Exponential(5e-9)`. Keep, compare exactly, or compare relatively? [OPEN]
+     - Student-t samples at nu below about 0.03 are infinite too often (2.5% against 0.08% at 0.01) [OPEN].
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.

@@ -209,6 +209,32 @@ subtracting nearly equal values; the code around them did not. Errors are relati
 Left as they are: the Gumbel fit, 1e-3 from the maximum likelihood estimate because it is a moment fit by design; the
 Weibull fit, which throws from shape 1e6, its limit; the Beta fit at shapes near 1e11, 5e-5 off from the rounding of the
 data's logarithms. Mode and median, read only: no such subtraction. Not compared: sampling at extreme parameters.
+||||||| base
+
+## Analysis functions
+
+The tests above compared `stats::analysis` with values computed from the library's own documented formulas. A wider
+check asked other questions: does a test at 5% reject 5% of true hypotheses, does a change of units change the
+result, does a NaN show? Errors found, on `17e59432`:
+
+| Function | Before | Now | Test |
+|---|---|---|---|
+| `shapiroWilkTest` | rejects at most 0.05% of normal samples at 5%; 10% of exponential samples, n = 20 | 4.6% to 5.2%; 84%. W and p agree with SciPy to 1e-12 | `AnalysisRejectionRate.Normality`, `AnalysisReference.Normality` |
+| `chiSquaredGoodnessOfFit`, `frequencyTest`, `poisson::chiSquareGoodnessOfFit` | no cell for values beyond the data's range: p = 0.158 for a die that never shows two faces | 0.0095 | `AnalysisReference.ChiSquared`, `AnalysisChiSquaredCells` |
+| the same | 11.8% rejected at n = 20, Poisson(1), from a small last cell | 4.3% | `AnalysisRejectionRate.ChiSquared` |
+| `excessZerosTest` | 0.25% at rate 1; too few zeros count as excess | 4.2% to 5.8%; one-sided | `AnalysisRejectionRate.ExcessZeros` |
+| `andersonDarlingTest`, `validate` | p = 0.0043 at A = 3.857, 9.1e-5 at A = 6 | 0.0102, 9.7e-4, the limiting law to 1e-11 | `AnalysisReference.AndersonDarlingPValue` |
+| `kolmogorovSmirnovTest`, `validate` | rejects 3.5% to 4.7%; 0.94 for 0.82 at n = 50 | 4.7% to 5.1%; exact below p = 0.11, within 0.02 above | `AnalysisReference.KolmogorovSmirnovPValue` |
+| `robustEstimation` | 2% to 4% off at scale 1e-6, from an absolute stop rule; NaN where half the values are equal | relative stop rule | `AnalysisUnits.Scale`, `AnalysisDegenerate` |
+| `confidenceIntervalMean` (variance known), `bayesianEstimation`, `normalApproximationTest` | mean of squares less square of mean: several times too wide at offset 1e9 | squared deviations | `AnalysisUnits.Shift` |
+| `jarqueBeraTest`, Welch's test, `sample_moments` | fourth powers underflow or overflow | in units of the largest deviation | `AnalysisUnits.Scale` |
+| `twoProportionZTest` | `int` overflow in `n1 + n2` | `double`, and an exact difference | `AnalysisUnits.LargeCounts` |
+| `rateStabilityTest` | constant counts are unstable, with p = NaN | stable, p = 1 | `AnalysisDegenerate.ConstantData` |
+| Shapiro-Wilk, runs, robust, chi-squared | a NaN gives a normal-looking result | NaN | `AnalysisDegenerate.NaN`, `AnalysisChiSquaredCells` |
+
+With the old formulas back in a scratch copy, all 13 cases of `test_analysis_properties` and the six changed cases of
+`test_analysis_reference` fail. Left as they are: `confidenceIntervalMean` uses the normal quantile from n = 30, as
+documented, and Kolmogorov-Smirnov and Anderson-Darling assume a distribution given in advance.
 
 ## PR 3: tests that cannot fail
 

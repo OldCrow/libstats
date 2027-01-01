@@ -271,6 +271,9 @@ create_libstats_gtest(test_statistical_utilities test_statistical_utilities.cpp)
 create_libstats_gtest(test_discrete_analysis test_discrete_analysis.cpp)
 create_libstats_gtest(test_analysis_reference test_analysis_reference.cpp)
 
+# stats::analysis under rescaling, shifts, NaN and constant data; rejection rates under H0
+create_libstats_gtest(test_analysis_properties test_analysis_properties.cpp)
+
 # =======================================================================
 # LEVEL 2: Statistical Infrastructure
 # =======================================================================

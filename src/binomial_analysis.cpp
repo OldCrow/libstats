@@ -5,6 +5,7 @@
 #include "libstats/core/statistical_constants.h"
 
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace stats::analysis::binomial {
@@ -59,15 +60,19 @@ std::tuple<double, double, bool> twoProportionZTest(int k1, int n1, int k2, int 
     if (alpha <= 0.0 || alpha >= 1.0)
         throw std::invalid_argument("alpha must be in (0, 1)");
 
-    const double p1 = static_cast<double>(k1) / static_cast<double>(n1);
-    const double p2 = static_cast<double>(k2) / static_cast<double>(n2);
-    const double p = static_cast<double>(k1 + k2) / static_cast<double>(n1 + n2);
-    const double se = std::sqrt(p * (1.0 - p) * (1.0 / n1 + 1.0 / n2));
+    // In double: the sum of two counts can exceed int.
+    const double n = static_cast<double>(n1) + n2;
+    const double successes = static_cast<double>(k1) + k2;
+    const double p = successes / n;
+    const double se = std::sqrt(p * ((n - successes) / n) * (1.0 / n1 + 1.0 / n2));
 
     if (se <= 0.0)
         throw std::runtime_error("Standard error is zero (perfect separation or degenerate data)");
 
-    const double z = (p1 - p2) / se;
+    // k1 / n1 - k2 / n2 over the common denominator: the 64-bit difference is exact.
+    const std::int64_t difference =
+        static_cast<std::int64_t>(k1) * n2 - static_cast<std::int64_t>(k2) * n1;
+    const double z = static_cast<double>(difference) / (static_cast<double>(n1) * n2) / se;
     const double p_val = 2.0 * detail::normal_cdf(-std::abs(z));
 
     return {z, p_val, p_val < alpha};
