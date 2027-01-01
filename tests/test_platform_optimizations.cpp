@@ -117,6 +117,8 @@ void test_advanced_vectorization_decisions() {
 }
 
 void test_simd_threshold_alignment() {
+    // The width is the register's, from the instruction set in use: not a tuning constant.
+    EXPECT_EQ(VectorOps::double_vector_width(), SIMDPolicy::getOptimalBlockSize());
     // VectorOps and SIMDPolicy must switch to the vector path at the same size.
     for (size_t size = 0; size <= 300; ++size)
         EXPECT_EQ(SIMDPolicy::shouldUseSIMD(size), size >= VectorOps::min_simd_size()) << size;

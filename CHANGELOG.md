@@ -194,6 +194,11 @@ and only its special-function calls were re-pointed at corvus.
 - `LogSpaceOps::safeLog` and `precomputeLogMatrix` return NaN for a NaN
   probability; they returned log-zero. Zero and negative values still give
   log-zero.
+- `VectorOps::double_vector_width` returns the doubles in a SIMD register. It
+  returned a tuning constant: 48 on Apple Silicon (NEON holds 2) and 4 on
+  AVX-512 CPUs (8). `VectorOps::min_simd_size` and
+  `detail::vectorized_math_threshold` return the size from which the library
+  uses SIMD; on Apple Silicon they returned 48, not 4. No result changes.
 - `likelihoodRatioTest` and `chiSquaredGoodnessOfFit` compute the p-value from
   the upper tail. They returned 1 - F, which is 0 for any p below about 1e-16
   and had lost digits above it.

@@ -233,6 +233,11 @@ Removed, with what covers them now:
   `precomputeLogMatrix` turned a NaN probability into log-zero; they return NaN now, and still log-zero for zero and
   negative values (`NumericalSafety.LogMatrixSpecialValues`, seen to fail first).
 
+- **Library finding (Low, fixed here, decided by the user on 2026-12-31):** `VectorOps::double_vector_width()` returned a
+  tuning constant, 48 on Apple Silicon and 4 on AVX-512, and `min_simd_size()` took it as a floor, so on macOS it said 48
+  where the library uses SIMD from 4. CI's macOS jobs failed on the new `PlatformOptimizations.SimdThresholdAlignment`. The
+  floor came with `95e4d566`, added to satisfy a test. The width check failed on Zen 4 first (4, not 8).
+
 Correctness suites with PR 3 (Zen 4, Release), no compiler warning: clang-cl 154 of 154, cl.exe 153 of 153,
 GCC 15.2 150 of 150, Clang 23.1.7 150 of 150. `test_vector_ops`, `test_numerical_safety` and
 `test_platform_optimizations` also pass in builds capped at SSE2 and at AVX. NEON: not run yet.
