@@ -220,6 +220,9 @@ def main():
     if a.margin > 1.0 and gaps == [0.0]:
         print("warning: back-to-back capture (no Gap_us); the margin is meant for --spaced bundles", file=sys.stderr)
     runs = [load(p) for p in files]
+    for path, run in zip(files, runs):
+        if not any("PARALLEL" in cell for sizes in run.values() for cell in sizes.values()):
+            sys.exit("%s: no PARALLEL cells, so no crossover (capture with --strategies VECTORIZED,PARALLEL)" % path)
     rows, grid = analyze(runs, a.margin)
     print("margin %g; capture gap %s us" % (a.margin, "/".join("%g" % g for g in gaps)))
     print(render(rows, grid, len(runs)))

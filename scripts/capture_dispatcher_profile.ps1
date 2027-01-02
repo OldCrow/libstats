@@ -41,6 +41,10 @@ param(
     [ValidateRange(1, 20)]
     [int]   $Runs = 3,
     [switch]$Large,
+    # What to time. The costs and the speedup table read no PARALLEL cell; analyze_crossovers.py
+    # needs VECTORIZED,PARALLEL.
+    [ValidatePattern('^(SCALAR|VECTORIZED|PARALLEL)(,(SCALAR|VECTORIZED|PARALLEL))*$')]
+    [string]$Strategies = 'SCALAR,VECTORIZED',
     [ValidateRange(0, 10000000)]
     [int]   $GapUs = 2000,           # serial work after each call, microseconds; 0 = back to back
     [string]$BuildDir = 'build',     # relative to the project root, or absolute
@@ -170,7 +174,7 @@ function ClockCheck($label) {
     Log "clock[$label] ms/pass=$($vals -join '/')"
 }
 function ProfileArgs($csv) {
-    $a = @('--output-csv', "`"$csv`"", '--gap-us', "$GapUs")
+    $a = @('--output-csv', "`"$csv`"", '--gap-us', "$GapUs", '--strategies', $Strategies)
     if ($Large) { $a += '--large' }
     if ($Only) { $a += @('--only', $Only) }
     return $a
@@ -183,7 +187,7 @@ $null = Hold-Awake
 $exitCode = 0
 $runStarts = @()
 try {
-    Log "==== capture $RunId runs=$Runs gap_us=$GapUs large=$($Large.IsPresent) dirty=$Dirty cap=$TierCap smoke=$($Smoke.IsPresent)"
+    Log "==== capture $RunId runs=$Runs gap_us=$GapUs large=$($Large.IsPresent) strategies=$Strategies dirty=$Dirty cap=$TierCap smoke=$($Smoke.IsPresent)"
     Log "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()) os=$((Get-CimInstance Win32_OperatingSystem).Version) power=$((powercfg /getactivescheme) -replace '^.*GUID: ', '')"
     & $SystemInspector --performance *> (Join-Path $LogDir 'system_inspector.txt')
 
@@ -275,6 +279,7 @@ $meta = [ordered]@{
     core_placement   = [string]$Placement
     gap_us           = $GapUs
     include_large    = $Large.IsPresent
+    strategies       = $Strategies
     warmup_s         = $WarmupSec
     quiet_gate       = "total CPU < $QuietPct% over two 5 s samples"
     os               = "windows ($($os.Caption) $($os.Version))"
@@ -303,7 +308,7 @@ $runFiles
 
 Capture notes:
 - Written by scripts/capture_dispatcher_profile.ps1: $Runs runs of
-  ``strategy_profile --gap-us $GapUs$(if ($Large) { ' --large' })``, each behind the quiet gate in metadata.json
+  ``strategy_profile --gap-us $GapUs --strategies $Strategies$(if ($Large) { ' --large' })``, each behind the quiet gate in metadata.json
   and a ${WarmupSec} s discarded warm-up, opted out of power throttling, display held on.
 - [Add: machine, compiler, dependencies, quiet record, run-to-run spread.]
 "@ | Set-Content -Path (Join-Path $Bundle 'manifest.txt') -Encoding utf8NoBOM
