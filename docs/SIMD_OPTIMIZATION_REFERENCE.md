@@ -251,7 +251,7 @@ Deferred. The v2.x macOS x86 baseline effectively has SSE4.1, but Linux x86 CI s
 ./build/tools/simd_verification
 ```
 
-`simd_verification` reports correctness and per-operation geometric mean speedups. Do not compare raw timing numbers across architectures.
+`simd_verification` reports correctness; its speedups are rough and do not repeat. Do not compare raw timing numbers across architectures.
 
 ## References
 

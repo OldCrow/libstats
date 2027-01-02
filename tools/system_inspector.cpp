@@ -401,6 +401,7 @@ class SystemInspector {
         using namespace stats::detail;
 
         stats::detail::detail::subsectionHeader("Performance Baselines");
+        std::cout << "A demonstration in whole microseconds, not a measurement to cite.\n";
 
         // Simple arithmetic throughput test
         const size_t test_size = BASELINE_TEST_SIZE;

@@ -29,8 +29,13 @@ These are part of the normal development workflow and are expected to be used re
   of power throttling and holds the display on, macOS runs under caffeinate.
   Re-run after any change to the SIMD tier or distribution batch path that might
   change a cost per element.
-- `derive_row_costs.py` — turns a tier's three-run bundle into its cost table in
-  `dispatch_thresholds.h`, which AUTO and the pool read.
+- `derive_row_costs.py` — turns a tier's three-run bundle and its `params` probe into the two
+  cost tables of `dispatch_thresholds.h`, which AUTO and the pool read; `--write` enters them.
+- `dispatch_gap_run.py` — the work-figure run: times PARALLEL against VECTORIZED after long
+  gaps at six figures around the tier's present one (`tools/bench/dispatch_gap_bench.cpp`), and
+  has `dispatch_figure_judge.py` name the best; `--smoke` checks the plumbing.
+- `vector_speedup_table.py` — the vector speedup table of `docs/SIMD_BENCHMARK_RESULTS.md`,
+  from a bundle.
 - `dispatch_model_run.py` — times AUTO against forced VECTORIZED and PARALLEL over every
   distribution behind the quiet gate (`tools/bench/dispatch_model_bench.cpp`), and has
   `dispatch_model_judge.py` list the cells where AUTO is more than 1.25× slower than the

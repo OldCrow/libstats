@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""PROTOTYPE (proto/dispatch-by-work): the quiet run of dispatch_gap_bench, about an hour.
+"""The work-figure run: three passes of dispatch_gap_bench, about 100 minutes on any tier.
 
-Each pass waits for the machine's quiet gate; then scripts/dispatch_gap_judge.py scores them. Run it
-from a clean checkout of the branch, with --out outside it:
-  python scripts/dispatch_gap_run.py --machine Z --out ../dispatch-gap-Z [--smoke]
-With --figures it compares 40, 45 and 50 us after true gaps (about 70 minutes) and
-scripts/dispatch_figure_judge.py scores that.
+Enter the tier's costs in dispatch_thresholds.h first: the bench sizes its cells by them. Each pass
+waits for the machine's quiet gate; then scripts/dispatch_figure_judge.py picks the figure from six
+around the tier's present one. Run it from a clean checkout, with --out outside it:
+  python scripts/dispatch_gap_run.py --machine Z --out ../dispatch-gap-Z [--centre US] [--smoke]
 Everything worth keeping is in <out>/results. Exit code: 0 complete, 1 setup error, 2 incomplete.
 """
 import argparse
@@ -30,7 +29,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--wait-min", type=float, default=60)
     parser.add_argument("--smoke", action="store_true", help="one short pass, no gate, no record")
-    parser.add_argument("--figures", action="store_true", help="compare 40, 45 and 50 us")
+    parser.add_argument("--centre", type=float, metavar="US",
+                        help="centre the figures here, not on the tier's present one")
     args = parser.parse_args()
     if args.smoke:
         args.passes = 1
@@ -65,8 +65,9 @@ def main():
             log(f"  pass {number + 1}: the gate did not settle: skipped")
             complete = False
             continue
-        command = [str(exe), "--round", str(number)] + (["--cycles", "1"] if args.smoke else [])
-        command += ["--figures"] if args.figures else []
+        command = [str(exe), "--round", str(number)] + (
+            ["--cycles", "1", "--only", "Gaussian", "--only", "Gamma"] if args.smoke else [])
+        command += ["--centre", str(args.centre)] if args.centre else []
         path = results / f"run_{number + 1}.csv"
         start = time.monotonic()
         code = dm.run(command, env, path, logs / f"{number + 1}.txt", log)
@@ -81,12 +82,14 @@ def main():
     facts["finished"] = f"{datetime.now():%Y-%m-%d %H:%M}"
     facts["complete"] = complete
     (results / "machine.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
-    script = "dispatch_figure_judge.py" if args.figures else "dispatch_gap_judge.py"
-    judge = subprocess.run([sys.executable, str(pr.REPO / "scripts" / script), *csvs],
+    judge = subprocess.run([sys.executable, str(pr.REPO / "scripts/dispatch_figure_judge.py"), *csvs],
                            capture_output=True, text=True, encoding="utf-8", check=False)
     (results / "judge.txt").write_text(judge.stdout, encoding="utf-8", newline="\n")
-    if judge.returncode != 0:
-        log(f"the judge failed: {judge.stderr.strip()}")
+    for line in judge.stdout.splitlines():
+        if line.startswith(("VERDICT", "REVISIT")):
+            log(line)
+    if judge.returncode not in (0, 3):  # 3: the verdict asks for another centre
+        log(f"the judge failed: {judge.stderr.strip() or 'AUTO chose otherwise, see judge.txt'}")
         complete = False
     log(f"RESULT: {'complete' if complete else 'incomplete'}{' (smoke: no record)' if args.smoke else ''}")
     return 0 if complete else 2

@@ -154,7 +154,7 @@ Since v3.0.0 a PARALLEL batch is one job on the global `ThreadPool`
   (`detail::elementsPerHelperOf`, the cost tables in
   `core/dispatch_thresholds.h`). With no helper the caller runs the batch
   alone. A direct `parallelForSlices` call without the argument has no floor.
-  `scripts/derive_row_costs.py` derives a cost table from a dispatcher bundle.
+  `scripts/derive_row_costs.py` derives both cost tables of a tier and enters them.
 - **One wake.** The helpers are woken with one `ThreadPool::submitBatch`.
 - **The caller takes part.** When it wakes every helper (threads − 1) it
   first yields until one has entered the job, for at most 50 µs, because on
@@ -291,7 +291,7 @@ Use:
 ./build/tools/simd_verification
 ```
 
-This validates SIMD correctness and reports per-operation geometric mean speedups. It is the right tool to verify that SIMD paths are active and correct on a given machine.
+This checks that the SIMD paths are active and correct on a machine. The speedups it prints are rough and do not repeat; `docs/SIMD_BENCHMARK_RESULTS.md` has measured ones.
 
 ## Timing tests
 

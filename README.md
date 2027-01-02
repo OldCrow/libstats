@@ -297,7 +297,7 @@ make run_tests_timing                    # or: ctest -j1 -L timing
 # Everything, including the dynamic linking tests
 make run_all_tests
 
-# SIMD correctness and speedup measurement
+# SIMD correctness, with rough speedups
 ./build/tools/simd_verification
 
 # Run a specific test

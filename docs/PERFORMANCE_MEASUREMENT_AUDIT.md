@@ -304,10 +304,10 @@ Before the recapture ("Way ahead", steps 3 and 4):
 
 Before the release documents:
 
-- [ ] M4: replace the published speedup table; reword `README.md:287`
-- [ ] M8: bring a bench up to standard before citing it
-- [ ] M11: an underflow row in the release figures
-- [ ] M12: rewrite `PROFILING_METHOD.md`
+- [x] M4: the published speedup table comes from the capture (`scripts/vector_speedup_table.py`); `simd_verification` calls its ratios rough
+- [x] M8: `distributions_bench` and `elementary_bench`, the two the release cites, print the reference clock and three decimals; `system_inspector --performance` calls itself a demonstration. The others are not cited
+- [x] M11: `distributions_bench` has the row `gauss_under`
+- [x] M12: `PROFILING_METHOD.md` rewritten
 
 Elsewhere:
 
