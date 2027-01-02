@@ -27,6 +27,7 @@
 //                  the same spacing slow in each pass? On the system's own page size.
 //   align     4.4  What does an output 8 or 16 bytes off a 32-byte boundary cost, and does a short
 //                  first call, after which the output is aligned, win it back (F9)?
+//   alignshort  4.4  As align, from 256 to 2,048 elements: is the library's own limit right?
 //   slowcells 4.4  How long does a slow spell last on K? One bare loop, timed without a break
 //                  and in cells of 0.12, 0.25 and 0.4 s, on one pair of buffers and on fresh ones.
 //   self-test      Checks the probe itself: every variant of a loop returns the same bits, and
@@ -497,7 +498,7 @@ std::size_t alignedHead(const double* p) {
     return (32 - reinterpret_cast<std::uintptr_t>(p) % 32) % 32 / sizeof(double);
 }
 
-void runAlign(Probe& p) {
+void alignCells(Probe& p, std::initializer_list<std::size_t> sizes) {
     const auto budget = shortBudget(0.4);
     const std::vector<std::pair<Case, std::string>> cases = {
         {gaussian(), "PDF"},
@@ -514,7 +515,7 @@ void runAlign(Probe& p) {
         {makeCase("StudentT", "5", stats::StudentTDistribution::create(5.0)), "LogPDF"},
     };
     for (const auto& [c, op] : cases)
-        for (const std::size_t n : {std::size_t{4096}, std::size_t{16384}, std::size_t{102400}}) {
+        for (const std::size_t n : sizes) {
             const auto f = c.op(op);
             std::vector<Probe::Arm> arms;
             for (const long off : {0L, 8L, 16L}) {
@@ -540,6 +541,15 @@ void runAlign(Probe& p) {
             }
             p.compare(c.name, c.params, op, n, std::move(arms));
         }
+}
+
+void runAlign(Probe& p) {
+    alignCells(p, {4096, 16384, 102400});
+}
+
+/// Around kAlignedHeadMin (1,024), below which the AVX kernels take no head.
+void runAlignShort(Probe& p) {
+    alignCells(p, {256, 512, 1024, 2048});
 }
 
 /// The row "trace-all": x blocks of about 1 ms, their median, and in min_ns the calls per block.
@@ -973,10 +983,10 @@ int selfTest() {
 
 int main(int argc, char** argv) {
     const std::vector<std::pair<std::string, void (*)(Probe&)>> modes = {
-        {"alias", runAlias},         {"pages", runPages},        {"blocking", runBlocking},
-        {"fixup", runFixup},         {"scratch", runScratch},    {"pool", runPool},
-        {"ownership", runOwnership}, {"params", runParams},      {"spacings", runSpacings},
-        {"align", runAlign},         {"slowcells", runSlowCells}};
+        {"alias", runAlias},         {"pages", runPages},           {"blocking", runBlocking},
+        {"fixup", runFixup},         {"scratch", runScratch},       {"pool", runPool},
+        {"ownership", runOwnership}, {"params", runParams},         {"spacings", runSpacings},
+        {"align", runAlign},         {"alignshort", runAlignShort}, {"slowcells", runSlowCells}};
     const std::string mode = argc > 1 ? argv[1] : "";
     const int round = argc > 3 && std::string(argv[2]) == "--round" ? std::atoi(argv[3]) : 0;
     std::fprintf(stderr, "placement_probe %s round %d, tier %s\n", mode.c_str(), round,
@@ -991,6 +1001,6 @@ int main(int argc, char** argv) {
         }
     std::fprintf(stderr,
                  "usage: placement_probe alias|pages|blocking|fixup|scratch|pool|ownership|"
-                 "params|spacings|align|slowcells|self-test [--round N]\n");
+                 "params|spacings|align|alignshort|slowcells|self-test [--round N]\n");
     return 1;
 }

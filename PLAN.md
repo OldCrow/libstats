@@ -33,8 +33,8 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. K, I and M make one joint visit, just before the freeze ("One visit
-before the freeze", below).
+AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. **Next: every machine makes one visit, just before the freeze ("Joint visit
+runbook", below).**
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -45,7 +45,7 @@ before the freeze", below).
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
-| One visit before the freeze (below) | – | after 4.6 and the test audit | after 4.6 and the test audit | after 4.6 and the test audit | optional |
+| One visit before the freeze ("Joint visit runbook", below) | **next** | **next** | **next** | **next** | optional |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -172,7 +172,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
        #411: the rules in `src/simd_gates.h` take the feature record. The AVX-512
        tier now needs AVX2 and FMA too: cl.exe uses both in its kernels.
      - The accuracy bugs set aside for the patch milestone are fixed before the freeze [DECIDED, user,
-       2027-01-01], on `v3/final-check`: #215, #269, #277, #318, #334, and Pareto's quantile, which had
+       2027-01-01], in #412: #215, #269, #277, #318, #334, and Pareto's quantile, which had
        #334's fault. #182, #249 and #253 no longer reproduce; #250 is down to 2 ulp and #263 to 3 ulp,
        and both stay. No batch kernel changed.
      - *Final check on Z* [DERIVED, 2027-01-01], off-grid seeds 213, 777 and 2027, about 34,000 rows: 0
@@ -338,7 +338,7 @@ the way: `v3/4.6-f-fit` #390 (F by maximum likelihood) and `v3/4.6-retire-tools`
 correctness suites of clang-cl, cl.exe, GCC 15 and Clang 23 pass on Z without a warning, and CI is green.
 Each new guard fails on the old code, except the double CPU detection fix, which has no test. Closed:
 #181, #220, #319, #343, #344. The correctness part of the test audit is done (step 6 of "Way ahead"). **Next: the
-runbook for the joint visit.**
+joint visit, by its runbook below.**
 - *Not run here*: macOS and NEON, and the installed package. CI covers both.
 - *Beyond the decisions above* [DECIDED, user, 2026-12-31]: `fit` on equal values also throws in Beta,
   Erlang, Gamma and Gumbel; one unusable dataset makes `parallelBatchFit` throw; `safe-wrappers` drops all
@@ -368,23 +368,234 @@ Gaussian: 1,000 values 4.2 to 0.35 us, 1,000,000 values 388 to 323 us, 2 values 
 
 ### One visit before the freeze [DECIDED, user, 2026-12-30]
 
-K, I and M (C optional) check 4.4, 4.5 and 4.6 in one visit, after 4.6 and the correctness part
-of the test audit. Z's sitting comes first, so a fault found on K after the freeze would void it.
-The runbook is to be written once 4.6 is in dev. It holds:
-- *K, I and M*: `scripts/sweep_ab.sh --old 02acb4ab --new HEAD` at the machine's own tier, which
-  runs the suite too. M has not compared bits since #377 and the one-load loops. Whatever 4.6
-  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check. The script ends in
-  `RESULT: FAIL`, because results changed on purpose. On Z (GCC, AVX-512, `bdf99679`) the batch hashes
-  that differ are these and no others [DERIVED, 2027-01-01]:
-  - Cauchy CDF and survival at `cauchy(0,1e-300)` (#399);
-  - Weibull density, log-density, CDF and survival, and Pareto density and log-density (#409);
-  - one `fit` or `moments` hash each in other families (#383, #389, #390, #392, #405, #409).
+Every machine checks steps 4.4, 4.5, 4.6 and the library fixes of the test audit once, by the runbook
+below, each in a fresh session that knows only this branch [user, 2027-01-01]. The capture sittings come after it,
+because a fault found after the freeze would void them.
 
-  `v3/final-check` adds quantile hashes of Weibull, Pareto and InverseGamma, and TruncatedNormal
-  densities in the two accuracy sweeps. A difference anywhere else is a fault.
-- *I*: its 4.4 check again, with the seven rows ("Item 4" of the deferred fixes), and a short run at
-  256 to 1,024 elements: `kAlignedHeadMin` was set on Z.
-- *K and C*: read the configure output for the layout warning. C should show it, K should not.
+**`src/` freezes when Z, K, I and M have passed and the user has read I's head check** [PROPOSED]. A wrong
+result in ordinary use is fixed first, and the machines then repeat the visit. A smaller find becomes an
+issue and does not hold the freeze. C is optional and holds nothing up.
+
+### Joint visit runbook [OPEN; Z, K, I, M and optionally C, in any order]
+
+**For a session that starts here with no other context.** You run one machine's checks, record what they
+say and push that. You need this section, "Your machine" below, and `AGENTS.md`; nothing else in this
+file. To keep the runs independent, do not read the other machines' rows or evidence folders before yours
+is written. Stop and ask the user where this section says *stop*. Change nothing under `src/`, `include/`
+or `tests/`, and never edit `data/accuracy/expected_moves_v300.txt`, to get past a check.
+
+The user starts you with, in the machine's libstats checkout:
+
+> You are on machine K. Run `git fetch origin`, `git switch dev/v3.0.0-corvus-adoption` and
+> `git pull --rebase`, one at a time. Then carry out "Joint visit runbook" in PLAN.md for this machine.
+
+**What is checked.** The library's results changed on purpose in about 20 pull requests since `02acb4ab`.
+The list `data/accuracy/expected_moves_v300.txt` names every method allowed to differ. The run shows that this
+machine's compiler, maths library and SIMD tier pass the test suite, change nothing else, and
+compute the changed results accurately; and that the tools of the later capture sitting work here.
+
+#### Order
+
+**None is needed: the machines are independent, and may run at the same time.** Each compares this branch with
+its own build of `02acb4ab`, made by its own compiler at its own SIMD tier. Nothing is compared between tiers
+or machines, and no step reads another machine's results. Within one machine the steps do run in order.
+
+What couples them loosely:
+- *A tool fix* made on one machine and pushed serves the rest, so K first among the Macs, and alone, saves finding the
+  same macOS fault twice. A machine that has passed need not repeat, unless the fix changes what a check
+  accepts.
+- *I early*, because its head check is the longest and the one most likely to ask for a change in `src/`.
+- *Pushes* can meet in this file; step 6 says how to resolve that.
+- *C* needs nothing from K, nor K from C; its notes refer to K's only to save words.
+
+**An order applies in two cases.** If the library must change (`src/`, `include/`, its CMake files or the sweep tools), everything done so far is void: the fix is
+merged, then Z remakes `expected_moves_v300.txt` and updates `LIST_MADE_AT` in `scripts/freeze_visit.py`, and only then
+do all machines repeat, again in any order. Until that is done the script refuses to run. And no capture sitting
+("Step 7 runbook") starts on any machine before the freeze, which waits for Z, K, I and M. The sittings then
+go in the order Z, K, I, M; that order is theirs, not this visit's.
+
+#### Steps, the same on every machine
+
+`K` stands for your machine's letter in every command, and `DATE` for today's date as in 2027-01-31. Write
+both out: a shell variable does not survive from one command to the next. On Z write `python` for `python3`.
+
+1. **Update**, unless you just did (the user must touch the security key). Run each git command alone. If
+   `git switch` says another worktree has the branch, work in that worktree. Then read this section again: the
+   pull may have changed it.
+
+   ```bash
+   git fetch origin
+   git switch dev/v3.0.0-corvus-adoption
+   git pull --rebase
+   ```
+
+2. **Check that the machine is ready.** Seconds; changes nothing.
+
+   ```bash
+   python3 scripts/freeze_visit.py --machine K --out ~/libstats-visit --check
+   ```
+
+   It prints `K is ready`, or each thing that is missing. "Your machine" says how to install
+   mpmath. Ask the user before installing anything. *The library differs* means *stop*.
+3. **Run the checks.** No quiet machine is needed, but the network is, and the machine must stay on. It builds the
+   library and the tools and runs the suite: 26 minutes on Z while another build ran there, so allow an hour or
+   two on the older machines [estimate]. Start it in the background and wait for it to end: it outlasts a
+   ten-minute command limit.
+
+   ```bash
+   python3 scripts/freeze_visit.py --machine K --out ~/libstats-visit
+   ```
+
+   Six checks run one after another; a failed one does not stop the rest. The last line is `RESULT: PASS`
+   or `RESULT: FAIL`. After an interruption run the same line again: it reuses the two large builds and keeps the
+   earlier attempt under `record/earlier-1`, which is recorded too. A check that failed once and then passed is a finding, not a pass.
+4. **Read `~/libstats-visit/record/report.md`**, a table of the six checks.
+
+   | Check | Passes when | If it fails |
+   |---|---|---|
+   | `results` | no compiler warning, no failed test, and every result that changed is on the list | *stop*. See "If `results` fails" |
+   | `score` | against mpmath, no changed result is further off than rounding explains (32 tail-law fractions for a CDF or survival, else 4,096 eps) and worse than the old build there; on the fixed grid more got clearly better than clearly worse; every row was scored, but for a few off-grid | *stop*; `record/too-far-off.txt` names the values |
+   | `layout` | configure applied the options this machine should have | *stop*: its timings would depend on link placement |
+   | `gap`, `auto`, `capture` | the sitting's three tools build and finish. Their numbers mean nothing, a `VERDICT` or `REVISIT` line included | a tool fault: see below |
+
+   In `bits.txt`, "listed, but did not move here" is a note, not a fault.
+   - *If `results` fails*, `record/bits.txt` says why. `FAIL fixed.csv` or `FAIL offgrid.csv`: sweep rows moved
+     that are not listed, or hold another NaN (a fault even where the method is listed). "not listed": batch hashes that
+     may not move. A failed test: run it alone three times in `~/libstats-visit/bits/new/build-release`
+     (`ctest -R '^NAME$' --output-on-failure`) and keep the output.
+   - *Report every failure as a failure*, with its lines. Whether it is harmless is the user's decision, not
+     yours. What they may want to know: the list was made on Z, and macOS has another maths library, so
+     a fit or a moment can differ there in its last bits; a density, CDF or survival should not.
+   - *A tool fault* in `scripts/` or `tools/bench/` is setup, not a finding: most of this has not run on macOS
+     since 2026-12-29, and the script itself never. Its logs are in `record/failed`. Make the smallest
+     fix, show it to the user, commit it by itself once they agree, and run step 3 again; it then builds
+     the new side again at your commit.
+5. **Only I: the head check**, under "Your machine".
+6. **Record**, a failure too (the key again, for the commit and for each push).
+
+   ```bash
+   mkdir -p docs/bench-evidence/DATE-K-visit
+   cp -r ~/libstats-visit/record/. docs/bench-evidence/DATE-K-visit/
+   ```
+
+   Write `docs/bench-evidence/DATE-K-visit/README.md`: machine, compiler, the commit that `report.md` names, each
+   check's result, anything odd, and what the user decided. Only then pull, which may bring in other machines'
+   results: `git pull --rebase`. Fill in your row of the table below, and your cell of the row "One visit before the
+   freeze" under "Where each machine stands" near the top of this file: `done DATE` or `failed DATE`.
+
+   ```bash
+   git add docs/bench-evidence/DATE-K-visit PLAN.md
+   git commit -m "bench-evidence: the visit before the freeze on K"
+   git show --stat HEAD
+   git push
+   ```
+
+   `git show` must list `report.md` and `README.md`. If the push is refused because another machine pushed
+   first, run `git pull --rebase` and push again. On a conflict in this file: in the results table keep every row; the
+   row near the top is one line for all machines, so keep one line with everyone's cells. Then
+   `git add PLAN.md`, `git rebase --continue` and push.
+7. **Clean up**, once the push is confirmed and, after a failure, once the user has decided. Run `rm` only if both
+   removals succeeded. All three are this run's own:
+
+   ```bash
+   git worktree remove --force ~/libstats-visit/bits/old
+   git worktree remove --force ~/libstats-visit/bits/new
+   rm -rf ~/libstats-visit
+   ```
+
+   Then tell the user the result in a few lines. The freeze is not yours to declare.
+
+#### Your machine
+
+| | Z | K | I | M | C (optional) |
+|---|---|---|---|---|---|
+| Processor | AMD Zen 4 | i7-7820HQ | i7-3820QM | Apple M1 | i9-9880H |
+| System, compiler | Windows 11, clang-cl | macOS 13, AppleClang 15 | Linux, GCC 13 | macOS, AppleClang 21 | macOS, AppleClang 21 |
+| SIMD tier | AVX-512 | AVX2 | AVX | NEON | AVX2 |
+| Steps | 1–4, 6, 7 | 1–4, 6, 7 | 1–7 | 1–4, 6, 7 | 1–4, 6, 7 |
+| Tests, about | 127 | 121 | 123 | 121 | 121 |
+
+**All**: `cmake` 3.25 or later, `ninja`, Python 3.11 or later with mpmath (Xcode's `python3` is 3.9; look
+for `python3.11` to `python3.14` and use that name). If mpmath is missing and the
+user agrees: `python3 -m venv ~/libstats-venv` (on Linux it may need the package `python3-venv`), then `~/libstats-venv/bin/pip install mpmath`, and use
+`~/libstats-venv/bin/python` for `python3` in steps 2 and 3. (Z has mpmath.)
+
+- **Z.** The checkout is `C:\Users\gdwol\Development\libstats-avx-head`. Git commands go in
+  PowerShell, because the key does not work from Git Bash; the rest in Git Bash. The script finds Visual Studio, sets up
+  clang-cl and uses Git's own bash, so start it from any shell with clang-cl and `pwsh` on `PATH`. Z made the
+  list of expected changes, so a pass here says less about the list than the other machines' do; it does test the suite,
+  the accuracy and the tools from a clean start.
+- **K.** In Claude Code, run the script and every fetch, pull and push outside the sandbox: inside it macOS
+  hides the cache sizes, so the script refuses, and the SSH agent cannot be reached. The configure log has below-floor CMake warnings; they are expected.
+- **C.** As K, with these differences:
+  - It is optional. If there is no checkout: `git clone git@github.com:OldCrow/libstats.git`, then step 1.
+  - AppleClang 21 accepts the option against the JCC erratum and ignores it, so configure must *warn*; the
+    `layout` check passes on C only with that warning. C therefore gives no timing record, here or later.
+  - It has not run the accuracy oracle before, so mpmath is probably missing.
+- **M.** The sandbox as on K. No layout options apply on ARM; the check expects that.
+- **I.** Steps 1 to 4 as they stand, then the head check:
+
+**I's head check.** Since 2026-12-30 the AVX kernels compute up to three elements singly so that the
+rest of the output is aligned (the "head"), from 1,024 elements a pass (`kAlignedHeadMin`). Two things
+are open: seven rows that stayed over 1.10× when the output is 8 bytes off a boundary, and whether the 1,024, set
+on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the machine to itself.
+
+1. Smoke it. It must end in `RESULT: complete (smoke: no record)`:
+
+   ```bash
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/libstats-visit/head-smoke --smoke
+   ```
+
+2. Read the governor: `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`. If it is not `schedutil`, the user runs
+   `sudo cpupower frequency-set -g schedutil`, and sets the old one back afterwards.
+3. **Hand over to the user**, because the Claude app must be closed during the run. Give them this
+   command for a terminal in the checkout, on mains power with nothing else running, and ask them to come back when it prints
+   `RESULT: complete`, by resuming this session or with "continue the Joint visit runbook at I's head
+   check, item 4". After an interruption, or `RESULT: incomplete`, start again with a new `--out`
+   and use that folder in item 4 too.
+
+   ```bash
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/libstats-visit/head
+   ```
+
+4. Read it:
+
+   ```bash
+   mkdir -p ~/libstats-visit/record/head
+   python3 scripts/step44_heads.py ~/libstats-visit/head/results | tee ~/libstats-visit/record/head/heads.txt
+   cp ~/libstats-visit/head/results/{*.csv,machine.json,report.md} ~/libstats-visit/record/head/
+   ```
+
+   The limits were set before the run. Ignore the F9 verdict in `report.md`: it judges a second head on top of the library's.
+   - *No cell over 1.03× of the old build* ("new over old, the worst eight"). If one is, *stop*: the
+     user decides, before the freeze. Over it only at 1,024 or 2,048 would mean that 1,024 is too low for I.
+   - *The seven rows*: Exponential and HalfNormal LogPDF at 4,096, 16,384 and 102,400, and Uniform PDF at
+     4,096, all 8 bytes off. Record old and new. They are accepted as they are, so one still over 1.10× holds nothing up.
+   - *256 and 512 elements*: the library makes no head there. `new` is the cost of a misaligned output, `new+head` what
+     is left of it with a head made by a second call. If `new+head` is clearly lower, a lower limit
+     is a possible gain for a later release; record it.
+   - `heads.txt` must not be empty: `tee` hides a failure of the script before it.
+   - *Steady*: the last section of `report.md` counts cells that differ by over 10% between passes. More than a tenth of a
+     mode: repeat with a new `--out`.
+
+#### Results (fill in your own row)
+
+| Machine | Date | Commit | results | score | layout | gap, auto, capture | Head check |
+|---|---|---|---|---|---|---|---|
+| Z | | | | | | | – |
+| K | | | | | | | – |
+| I | | | | | | | |
+| M | | | | | | | – |
+| C | | | | | | | – |
+
+#### How the list was made [DERIVED, Z, 2027-01-01]
+
+Not needed for a run. 129 lines: GCC under WSL2 at AVX-512, AVX2 and AVX moves the same 124; clang-cl on
+Windows moves those and the truncated normal's median on a symmetric window, now exactly `mu`
+(five lines). `x` after a method marks sweep rows whose input moved because it is a quantile: the
+batch hashes, whose inputs are fixed, check those methods. Each change planted in a method not listed
+fails the comparison. A wrong result *within* a listed method does not: `score` and the suite are there for that.
+`score` compares with the old build at the same inputs; where that was just as wrong, only the suite judges.
 
 **Gaps found in the recap of 2026-12-30**, each with its place [DERIVED]:
 
@@ -395,10 +606,10 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
 | CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
 | Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; looked again 2027-01-01: `main` has nothing that dev lacks |
-| M4, M8, M11, M12 of the measurement audit | done 2027-01-01, on `v3/sitting-tools` |
+| M4, M8, M11, M12 of the measurement audit | done 2027-01-01, in dev (#413) |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
 | Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
-| #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
+| #307, #323 and #333 are built here but not labelled `fixed-on-branch` | labelled 2027-01-01 |
 
 **Decisions owed:** none. The work-figure rule is decided [user, 2027-01-01]: "Step 7 runbook", 7.
 
@@ -827,7 +1038,7 @@ pass, 0 warnings.
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
 | 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: **accepted** [user, 2026-12-30]; in dev with the one-load fix (#378) |
 | 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
-| 6 | One visit: bits on Z, K, I and M, and I's repeated 4.4 check | all | just before the freeze [DECIDED, user, 2026-12-30]; Z has compared its bits, on `82fb33bd` |
+| 6 | One visit: bits on Z, K, I and M, and I's repeated 4.4 check | all | just before the freeze [DECIDED, user, 2026-12-30], by the "Joint visit runbook"; Z has compared its bits, last on `e1b18f06` |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
@@ -963,7 +1174,7 @@ needed for steps 1 and 5 only.
    ```
 
 *Not answered by this run:* whether the minimum of 1,024 elements, set on Z, is right for I. The probe
-starts at 4,096.
+started at 4,096. Its mode `alignshort` (256 to 2,048) asks that in the "Joint visit runbook", "I's head check".
 
 ### 4.4 check runbook [all five machines have run, 2026-12-29; I repeats it once F9 is built]
 
@@ -1645,7 +1856,8 @@ pulled in on 2026-12-24 are under "Way ahead to v3.0.0". Issues stay open
 until this branch reaches `main`; `fixed-on-branch` marks the ones that are
 fixed and guarded here, each with a status comment.
 
-- **Labelled `fixed-on-branch` (29):** #47, #103, #104, #107, #108,
+- **Labelled `fixed-on-branch`** (GitHub's label is the list; on 2027-01-01 it gained
+  #182, #215, #249, #269, #277, #307, #318, #323, #333, #334 and #353): #47, #103, #104, #107, #108,
   #110, #113, #126, #136, #138, #141, #156, #179, #213, #214, #221, #247, #248,
   #251, #252, #258, #262, #267, #270, #271, #287, #290, #311, #320. #107
   was labelled by M on 2026-11-24 (one trig table, `7879e9a`). #103, #104
@@ -1675,7 +1887,7 @@ fixed and guarded here, each with a status comment.
   window is −1.4e-16, not 0, on Zen 4).
 - **Pool design, merged with #346 (2):** #323 (slice arithmetic) and #333
   (no wake-up on submit; a timer tick on Windows).
-- #52, #291, #323 and #333 close with the release.
+- #52, #291, #323, #333 and #353 close with the release. Only #52 and #291 still need work.
 - **#345**: `ConcurrencyGates.PoissonMedianUnderSetLambda` could trip its
   60 s watchdog when a loaded machine starved the reader. Not a deadlock;
   fixed in the test and closed 2026-12-31 (#397).
@@ -1910,12 +2122,12 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   of the v3.0.0 issues" above.
 - **#8 Accuracy, contracts & kernel hygiene patch** (22 open, 14 closed),
   a v3.0.x:
-  - Accuracy: #250, #263; #215, #277, #318 and #334 are fixed on `v3/final-check`, #249 no
+  - Accuracy: #250, #263; #215, #277, #318 and #334 are fixed in #412, #249 no
     longer reproduces; #273 and #369 are fixed in #408. (#316 closed 2026-11-24, #243 to #246
     2027-01-01.)
   - Oracle and test tooling: #259, #260, #261.
   - Concurrency: #217. (#182 is fixed: `sample` takes one snapshot.)
-  - Contracts, API and docs: #253 is documented, #269 fixed on `v3/final-check`. (#268 closed 2026-11-24.)
+  - Contracts, API and docs: #253 is documented, #269 fixed in #412. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219, #349.
 - **#11 v3.1.0 — Call paths** (3 open; created 2026-12-24): #338 (a batch
   quantile for the corvus-backed inverses), #359 (the per-call lock),
@@ -2085,8 +2297,8 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 0. **Before any sitting:**
    - "Way ahead" steps 2, 3 and 4 are done, every machine's 4.4 check is
      read, `src/` is frozen and its CI is green.
-   - **The sitting tools** [decided, user, 2026-12-27; written 2027-01-01 on
-     `v3/sitting-tools`, smoked on Z and under WSL2]: Gaussian(0.7, 1.9) in the
+   - **The sitting tools** [decided, user, 2026-12-27; written 2027-01-01, in dev
+     (#413), smoked on Z and under WSL2]: Gaussian(0.7, 1.9) in the
      capture, the AUTO check and the work-figure run (proposal 3); the
      work-figure run for any tier, with the output read (proposal 2); a script
      that enters both cost tables. That script gives every cost now in the header

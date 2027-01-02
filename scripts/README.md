@@ -53,7 +53,12 @@ These are part of the normal development workflow and are expected to be used re
   worktrees outside the checkout, runs the correctness suite on the new one, and
   compares their fixed and off-grid accuracy sweeps bit for bit with
   `compare_sweeps.py`. A NaN passed on from the input may change its sign: that is noted, not
-  failed. Linux and macOS; needs no quiet machine.
+  failed. For commits that differ on purpose, `--expect` takes a list of what may move
+  (`data/accuracy/expected_moves_v300.txt`), and only a move it does not name fails. `--cap` builds both
+  at a lower SIMD tier. Linux and macOS; needs no quiet machine.
+- `freeze_visit.py` — one machine's checks before `src/` freezes, in one command: suite, results,
+  accuracy of what changed, layout options, and the sitting tools as smokes. All platforms. `PLAN.md`,
+  "Joint visit runbook".
 - `probe_run.py` — builds and runs the placement probes
   (`tools/bench/probes/`) on one machine behind its quiet gate; Linux, macOS
   and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".
@@ -64,6 +69,8 @@ These are part of the normal development workflow and are expected to be used re
   macOS and Windows; `--smoke` checks the plumbing. `PLAN.md`, "4.4 check runbook".
 - `step44_analyze.py` — turns that run into a report held to the plan's limits;
   `step44_run.py` calls it.
+- `step44_heads.py` — from the same run, what the short first block does for outputs off a
+  boundary, per size, old build against new. `PLAN.md`, "Joint visit runbook".
 - `PROFILING_METHOD.md` — the binding threshold-measurement method doc.
 - `gen_neon_erf_table.py` — regenerates `src/neon_erf_data.inc`, the
   1537-entry precomputed erf table used by `vector_erf_neon`. Re-run if the
