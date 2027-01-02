@@ -450,21 +450,13 @@ TEST_F(GammaEnhancedTest, SIMDAndParallelBatchImplementations) {
                 << batch_size;
         }
 
-        // Performance expectations (adjusted for batch size)
-        EXPECT_GT(simd_speedup, 0.5)
-            << "SIMD should provide reasonable performance for batch size " << batch_size;
-
+        using stats::tests::validators::getParallelValidationThreshold;
+        using stats::tests::validators::getSIMDValidationThreshold;
+        EXPECT_GT(simd_speedup, getSIMDValidationThreshold(batch_size, true))
+            << "batch size " << batch_size;
         if (std::thread::hardware_concurrency() > 1) {
-            if (batch_size >= 10000) {
-                // For large batches, parallel should be competitive
-                EXPECT_GT(parallel_speedup, 0.5)
-                    << "Parallel should be competitive for large batches";
-            } else {
-                // For smaller batches, parallel may have overhead but should still be reasonable
-                EXPECT_GT(parallel_speedup, 0.2)
-                    << "Parallel should provide reasonable performance for batch size "
-                    << batch_size;
-            }
+            EXPECT_GT(parallel_speedup, getParallelValidationThreshold(batch_size, true))
+                << "batch size " << batch_size;
         }
     }
 }
@@ -579,9 +571,9 @@ TEST_F(GammaEnhancedTest, AutoDispatchAssessment) {
                     << "Auto-dispatch should be reasonable for small batches (batch size "
                     << batch_size << ")";
             } else {
-                EXPECT_LT(performance_ratio, 2.0) << "Auto-dispatch should not be significantly "
-                                                     "slower than traditional for batch size "
-                                                  << batch_size;
+                // A bar of 1 or more passes an AUTO that picks SCALAR, whose ratio is 1.
+                EXPECT_LT(performance_ratio, 0.7)
+                    << "AUTO should beat a loop of scalar calls at batch size " << batch_size;
             }
         }
     }

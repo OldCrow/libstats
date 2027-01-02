@@ -400,65 +400,22 @@ TEST_F(DiscreteEnhancedTest, CachedMomentsConsistentAndInvalidated) {
     EXPECT_EQ(discrete_dist.getMean(), 5.0);  // Mean of uniform(2,8) is (2+8)/2 = 5
 }
 
-TEST_F(DiscreteEnhancedTest, CachingSpeedupVerification) {
-    std::cout << "\n=== Caching Speedup Verification ===\n";
-
+// The moments are cached: repeated reads agree, and a parameter change is seen. Was
+// CachingSpeedupVerification, whose clock bounds (100 us for four getters) could not fail for a
+// reason in the library and kept these checks out of CI's run.
+TEST_F(DiscreteEnhancedTest, CachedMomentsFollowTheParameters) {
     auto discrete_dist = stats::DiscreteDistribution::create(1, 6).unwrap();
+    const double mean = discrete_dist.getMean();
+    const double variance = discrete_dist.getVariance();
+    EXPECT_EQ(mean, 3.5);
+    EXPECT_EQ(discrete_dist.getMean(), mean);
+    EXPECT_EQ(discrete_dist.getVariance(), variance);
+    EXPECT_EQ(discrete_dist.getSkewness(), discrete_dist.getSkewness());
+    EXPECT_EQ(discrete_dist.getKurtosis(), discrete_dist.getKurtosis());
 
-    // First call - cache miss
-    auto start = std::chrono::high_resolution_clock::now();
-    double mean_first = discrete_dist.getMean();
-    double var_first = discrete_dist.getVariance();
-    double skew_first = discrete_dist.getSkewness();
-    double kurt_first = discrete_dist.getKurtosis();
-    auto end = std::chrono::high_resolution_clock::now();
-    auto first_time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-
-    // Second call - cache hit
-    start = std::chrono::high_resolution_clock::now();
-    double mean_second = discrete_dist.getMean();
-    double var_second = discrete_dist.getVariance();
-    double skew_second = discrete_dist.getSkewness();
-    double kurt_second = discrete_dist.getKurtosis();
-    end = std::chrono::high_resolution_clock::now();
-    auto second_time = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-
-    double cache_speedup = static_cast<double>(first_time) / static_cast<double>(second_time);
-
-    std::cout << "  First getter calls (cache miss): " << first_time << "ns\n";
-    std::cout << "  Second getter calls (cache hit): " << second_time << "ns\n";
-    std::cout << "  Cache speedup: " << cache_speedup << "x\n";
-
-    // Verify correctness
-    EXPECT_EQ(mean_first, mean_second);
-    EXPECT_EQ(var_first, var_second);
-    EXPECT_EQ(skew_first, skew_second);
-    EXPECT_EQ(kurt_first, kurt_second);
-
-    // Cache behavior depends on build mode:
-    // - In debug builds: cache typically provides speedup due to expensive calculations
-    // - In release builds: cache may be slower due to optimization making calculations trivial
-    // We just verify that both calls produce the same correct results and complete in reasonable
-    // time
-    // No ratio assertion (#168): both intervals sit below the clock's resolution on
-    // Windows, so the ratio reads 0, inf or NaN. The absolute bounds below stay.
-    EXPECT_LT(first_time, 100000) << "First access should complete in under 100μs";
-    EXPECT_LT(second_time, 100000) << "Second access should complete in under 100μs";
-
-    // Test cache invalidation by modifying the distribution's parameters
-    discrete_dist.setBounds(2, 8);  // This should invalidate the cache
-
-    start = std::chrono::high_resolution_clock::now();
-    double mean_after_change = discrete_dist.getMean();
-    end = std::chrono::high_resolution_clock::now();
-    auto after_change_time =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-
-    EXPECT_EQ(mean_after_change, 5.0);  // Mean of uniform(2,8) is (2+8)/2 = 5
-    std::cout << "  After parameter change: " << after_change_time << "ns\n";
-
-    // Test cache functionality: verify that cache invalidation worked correctly
-    // (the new parameter value is returned, proving cache was invalidated)
+    discrete_dist.setBounds(2, 8);
+    EXPECT_EQ(discrete_dist.getMean(), 5.0);
+    EXPECT_EQ(discrete_dist.getVariance(), 4.0);  // (7^2 - 1) / 12
 }
 
 //==============================================================================

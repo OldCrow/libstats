@@ -687,6 +687,9 @@ create_libstats_gtest(test_snapshot_consistency test_snapshot_consistency.cpp)
 # lock per element or ran serially. Timing assertions: in the "timing" label block below.
 create_libstats_gtest(test_parallel_batch_gates test_parallel_batch_gates.cpp)
 
+# The dispatched kernels run at a SIMD tier's speed (docs/TEST_TIMING_AUDIT.md)
+create_libstats_gtest(test_simd_speed_gates test_simd_speed_gates.cpp)
+
 # Gates from the 2026-10-06 lock and parallel-path audit: Poisson getMedian's recursive shared
 # lock, Uniform's unlocked copy-assignment, the Uniform/Discrete bound setters' TOCTOU, the
 # delegating setters' order, parallelTransform's repeated chunks, PARALLEL below the fork threshold,
@@ -869,6 +872,7 @@ endif()
 if(GTEST_FOUND)
     set_tests_properties(
         test_parallel_batch_gates # #175/#176: PARALLEL beats VECTORIZED at 1M
+        test_simd_speed_gates # the dispatched kernels beat the standard library's scalar ones
         # test_chi_squared_enhanced, test_student_t_enhanced, test_beta_enhanced and
         # test_performance_dispatcher left this list (AR T1, 2026-10-07): none has a clock, duration
         # or speedup assertion, so the label only kept their gates (#103 among them) out of CI's
@@ -927,7 +931,6 @@ if(GTEST_FOUND)
     libstats_split_timing_cases(
         test_discrete_enhanced
         DiscreteEnhancedTest.SIMDAndParallelBatchImplementations
-        DiscreteEnhancedTest.CachingSpeedupVerification
     )
     libstats_split_timing_cases(
         test_exponential_enhanced

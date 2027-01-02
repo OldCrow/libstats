@@ -274,8 +274,7 @@ TEST_F(MathUtilsTest, ErfPerformance) {
 
     double speedup = scalar_time / vector_time;
 
-    // We expect at least no significant slowdown
-    EXPECT_GT(speedup, 0.5) << "Vectorized should not be significantly slower than scalar";
+    EXPECT_GT(speedup, 1.0) << "the span call is slower than a loop of scalar calls";
 
     std::cout << "Erf speedup: " << std::fixed << std::setprecision(2) << speedup << "x"
               << std::endl;
@@ -305,8 +304,7 @@ TEST_F(MathUtilsTest, GammaPerformance) {
 
     double speedup = scalar_time / vector_time;
 
-    // We expect at least no significant slowdown
-    EXPECT_GT(speedup, 0.5) << "Vectorized should not be significantly slower than scalar";
+    EXPECT_GT(speedup, 1.0) << "the span call is slower than a loop of scalar calls";
 
     std::cout << "Gamma_p speedup: " << std::fixed << std::setprecision(2) << speedup << "x"
               << std::endl;

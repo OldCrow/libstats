@@ -39,6 +39,11 @@ a whole binary `timing` would keep its correctness cases out of CI's
 correctness run. `<name>_timing_split_names` checks that every named case
 still exists.
 
+A speedup measured against a loop of public scalar calls does not show that SIMD
+runs, because each call takes a lock. `test_simd_speed_gates` and
+`BatchKernels.TheActiveTierIsNotTheFallback` show that. For a record, run
+`scripts/timing_tests_run.py`, not ctest. Evidence: `docs/TEST_TIMING_AUDIT.md`.
+
 ## Gate and accuracy tests
 
 - `test_*_gates.cpp`: contract and regression gates (`test_contract_gates`,

@@ -39,44 +39,19 @@ namespace validators {
  * @return Expected minimum speedup factor based on detected CPU capabilities
  */
 inline double getAdaptiveSIMDExpectation() noexcept {
-    // Base expectation for SIMD speedup
-    double base_expectation = 1.2;  // Conservative baseline
+    // x86. The compiler macros (__AVX2__, ...) say what this test was built for, which is the
+    // baseline by default, not the tier the library runs: they must not choose a bar here.
+    constexpr double base_expectation = 1.2;
 
-    // Adjust based on detected architecture
     if (stats::arch::cpu::is_apple_silicon()) {
         // Apple Silicon NEON - realistic expectation based on observed performance
         return 1.3;
-    } else if (stats::arch::cpu::is_intel_cpu()) {
-// Intel processors typically have good SIMD performance
-#if defined(__AVX512F__)
-        return 2.5;  // AVX-512 can provide excellent speedups
-#elif defined(__AVX2__)
-        return 2.0;  // AVX2 with FMA provides good speedups
-#elif defined(__AVX__)
-        return 1.6;  // AVX without AVX2 more limited
-#elif defined(__SSE4_1__)
-        return 1.4;  // SSE4.1 provides moderate speedups
-#else
-        return base_expectation;
-#endif
-    } else if (stats::arch::cpu::is_amd_cpu()) {
-// AMD Zen architecture — Zen4+ decodes AVX-512 but double-pumps through
-// 256-bit execution units, yielding ~1.1-1.3x over native AVX2.
-#if defined(__AVX512F__)
-        return 2.0;  // Zen4+ AVX-512 (double-pumped 256-bit)
-#elif defined(__AVX2__)
-        return 1.8;  // Zen2+ with good AVX2 performance
-#elif defined(__AVX__)
-        return 1.5;  // Zen/Zen+ with moderate AVX performance
-#else
-        return base_expectation;
-#endif
     } else if (stats::arch::cpu::is_arm_cpu()) {
         // Generic ARM with NEON
         return 1.5;  // NEON provides good but variable speedups
     }
 
-    return base_expectation;  // Conservative fallback
+    return base_expectation;
 }
 
 /**
@@ -154,6 +129,11 @@ std::array<double, sizeof...(Operations)> interleavedMinElapsedMicros(int repeti
 
 /**
  * @brief Get architecture-aware SIMD speedup threshold for batch operations
+ *
+ * The baseline is one public call per element, each taking the distribution's lock. So this bar
+ * shows that a batch beats a loop of calls, not that SIMD runs: with every kernel replaced by its
+ * scalar fallback, Gaussian still reads 2.9x and Uniform 28x on Zen 4. SimdSpeedGates and
+ * BatchKernels.TheActiveTierIsNotTheFallback cover the kernels (docs/TEST_TIMING_AUDIT.md).
  * @param batch_size Number of elements being processed
  * @param is_complex_distribution True for computationally intensive distributions (Poisson, Gamma)
  * @return Minimum expected speedup for test validation
@@ -162,50 +142,22 @@ inline double getSIMDValidationThreshold(std::size_t batch_size,
                                          bool is_complex_distribution = false) noexcept {
     double base = getAdaptiveSIMDExpectation();
 
-#if !defined(__AVX512F__)
-    // A complex distribution's batch speedup below AVX-512 comes from amortising the per-call
-    // overhead around kernels that stay scalar (lgamma, the Stirling terms), so it neither grows
-    // with the batch nor exceeds what a simple kernel gains. The base expectation is the whole
-    // bar: no size factor, and no factor for complexity. On the native AVX tier (Ivy Bridge)
-    // Poisson reads 1.54-1.61x at both 5,000 and 50,000 elements, which the former
-    // base * 1.2 * 1.15 = 1.656x at 50,000 could never clear (#312).
+    // A complex distribution's batch speedup comes from amortising the per-call overhead around
+    // kernels that stay scalar (lgamma, the Stirling terms), so it neither grows with the batch nor
+    // exceeds what a simple kernel gains. The base expectation is the whole bar. On the native AVX
+    // tier (Ivy Bridge) Poisson reads 1.54-1.61x at both 5,000 and 50,000 elements (#312).
     if (is_complex_distribution)
         return base;
-#endif
 
     // SIMD efficiency increases with batch size due to setup cost amortization.
-    // On AVX-512 the amortization curve flattens earlier because 8-wide
-    // processing already amortises setup at moderate sizes.
     if (batch_size >= 50000) {
-#if defined(__AVX512F__)
-        base *= 1.05;  // AVX-512 amortisation already near-optimal at smaller sizes
-#else
-        base *= 1.2;  // Narrower SIMD still benefits from large-batch amortisation
-#endif
+        base *= 1.2;
     } else if (batch_size >= 10000) {
         base *= 1.1;
     } else if (batch_size < 1000) {
         base *= 0.8;
     }
-
-    // Complex distributions contain scalar bottlenecks (lgamma, erfc) that
-    // limit SIMD benefit.  On wide SIMD (AVX-512) the effect is more pronounced
-    // because the scalar portion occupies a larger fraction of the wider pipeline.
-    // (Narrower builds returned above.)
-    if (is_complex_distribution) {
-#if defined(__AVX512F__)
-        // AMD Zen4+ double-pumps AVX-512 through 256-bit execution units:
-        // the wider pipeline yields less benefit for lgamma/factorial-heavy
-        // distributions than Intel true-512 hardware.
-        if (stats::arch::cpu::is_amd_cpu()) {
-            base *= 0.62;  // Zen4 double-pumped: calibrated from observed Poisson speedup
-        } else {
-            base *= 0.70;  // Intel true-512: scalar bottleneck is better amortised
-        }
-#endif
-    } else {
-        base *= 0.9;
-    }
+    base *= 0.9;
 
     return base;
 }
@@ -220,19 +172,6 @@ inline double getParallelValidationThreshold(std::size_t batch_size,
                                              bool is_complex_distribution = false) noexcept {
     double base = getAdaptiveParallelExpectation();
 
-#if defined(__AVX512F__)
-    // AVX-512: profiling shows vectorized-to-parallel crossovers at 50K-100K,
-    // vs 8-64 on narrower architectures.  Forced PARALLEL below the crossover
-    // incurs threading overhead against an already-fast vectorized baseline.
-    if (batch_size >= 100000) {
-        base *= 0.35;
-    } else {
-        // Below crossover: parallel may be slower than sequential.
-        // Accept any non-catastrophic result (catches deadlocks / silent
-        // fallback-to-single-thread, but not expected-slower-than-vectorized).
-        base = 0.1;
-    }
-#else
     // Parallel efficiency is highly dependent on batch size due to thread overhead
     if (batch_size >= 100000) {
         // Large batches achieve close to full parallel potential
@@ -251,7 +190,6 @@ inline double getParallelValidationThreshold(std::size_t batch_size,
         // Very small batches: threading overhead dominates computation
         base = std::max(0.1, base * 0.04);
     }
-#endif
 
     // Complex distributions benefit more from parallelization
     if (is_complex_distribution) {

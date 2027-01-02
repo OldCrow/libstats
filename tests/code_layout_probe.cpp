@@ -1,7 +1,7 @@
 // Code-layout probe for the guard test_code_layout (see code_layout_guard.cpp).
 //
 // Times a set of cheap VECTORIZED kernels and prints, per kernel, the median cost per element in
-// reference units: each call's time divided by the time of one step of a dependent 64-bit LCG
+// reference units: each sample's time divided by the time of one step of a dependent 64-bit LCG
 // timed just before and after it. The ratio cancels the core clock, which on a laptop moves by 10%
 // or more within a minute (docs/bench-evidence/2026-12-17-kabylake-avx-sse-state/).
 //
@@ -31,8 +31,12 @@ using Hint = stats::detail::PerformanceHint;
 
 constexpr std::size_t kCount = 8192;
 constexpr int kWarmCalls = 31;
-constexpr int kCalls = 301;
-constexpr int kRefSteps = 20000;
+// A sample times kRepeat calls together. Windows' steady_clock ticks every 100 ns, and one call of
+// a cheap kernel takes about 1000 on Zen 4: timed singly, one tick was 10% of the reading, and the
+// guard's 8% bar failed 4 of 8 quiet runs (docs/TEST_TIMING_AUDIT.md).
+constexpr int kRepeat = 16;
+constexpr int kSamples = 51;
+constexpr int kRefSteps = 160000;
 
 volatile std::uint64_t g_sink = 0;
 
@@ -65,17 +69,19 @@ void measure(const char* name, Call call) {
         call();
     }
     std::vector<double> units;
-    units.reserve(kCalls);
-    for (int i = 0; i < kCalls; ++i) {
+    units.reserve(kSamples);
+    for (int i = 0; i < kSamples; ++i) {
         const double ref0 = refStepNs();
         const auto t0 = Clock::now();
-        call();
+        for (int j = 0; j < kRepeat; ++j) {
+            call();
+        }
         const double ns = nsSince(t0);
         const double ref = 0.5 * (ref0 + refStepNs());
-        units.push_back(ns / ref / static_cast<double>(kCount));
+        units.push_back(ns / ref / (kRepeat * static_cast<double>(kCount)));
     }
-    std::nth_element(units.begin(), units.begin() + kCalls / 2, units.end());
-    std::printf("%s %.6f\n", name, units[kCalls / 2]);
+    std::nth_element(units.begin(), units.begin() + kSamples / 2, units.end());
+    std::printf("%s %.6f\n", name, units[kSamples / 2]);
 }
 
 }  // namespace
