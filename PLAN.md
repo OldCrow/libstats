@@ -372,9 +372,10 @@ Every machine checks steps 4.4, 4.5, 4.6 and the library fixes of the test audit
 below, each in a fresh session that knows only this branch [user, 2027-01-01]. The capture sittings come after it,
 because a fault found after the freeze would void them.
 
-**`src/` freezes when Z, K, I and M have passed and the user has read I's head check** [PROPOSED]. A wrong
-result in ordinary use is fixed first, and the machines then repeat the visit. A smaller find becomes an
-issue and does not hold the freeze. C is optional and holds nothing up.
+**`src/` freezes when Z, K, I and M have passed and the user has read I's head check** [DECIDED, user,
+2027-01-02]. A wrong result in ordinary use is fixed first, and the machines then repeat the visit. A smaller
+find becomes an issue and does not hold the freeze. C is optional and holds nothing up. **The user may override
+this rule, and decides what counts as a smaller find**; a machine's session may recommend, with its reasons.
 
 ### Joint visit runbook [OPEN; Z, K, I, M and optionally C, in any order]
 
@@ -463,8 +464,8 @@ both out: a shell variable does not survive from one command to the next. On Z w
      that are not listed, or hold another NaN (a fault even where the method is listed). "not listed": batch hashes that
      may not move. A failed test: run it alone three times in `~/libstats-visit/bits/new/build-release`
      (`ctest -R '^NAME$' --output-on-failure`) and keep the output.
-   - *Report every failure as a failure*, with its lines. Whether it is harmless is the user's decision, not
-     yours. What they may want to know: the list was made on Z, and macOS has another maths library, so
+   - *Report every failure as a failure*, with its lines. Whether it is harmless, or small enough not to hold the
+     freeze, is the user's decision. You may recommend, with your reasons; record both in `README.md`. What they may want to know: the list was made on Z, and macOS has another maths library, so
      a fit or a moment can differ there in its last bits; a density, CDF or survival should not.
    - *A tool fault* in `scripts/` or `tools/bench/` is setup, not a finding: most of this has not run on macOS
      since 2026-12-29, and the script itself never. Its logs are in `record/failed`. Make the smallest
@@ -479,7 +480,7 @@ both out: a shell variable does not survive from one command to the next. On Z w
    ```
 
    Write `docs/bench-evidence/DATE-K-visit/README.md`: machine, compiler, the commit that `report.md` names, each
-   check's result, anything odd, and what the user decided. Only then pull, which may bring in other machines'
+   check's result, anything odd, what you recommended and what the user decided. Only then pull, which may bring in other machines'
    results: `git pull --rebase`. Fill in your row of the table below, and your cell of the row "One visit before the
    freeze" under "Where each machine stands" near the top of this file: `done DATE` or `failed DATE`.
 
