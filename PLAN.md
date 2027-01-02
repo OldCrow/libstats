@@ -35,11 +35,15 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
 AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. The visit before the freeze is done: all
 five machines pass. **`src/` and `include/` are frozen at `8532ae17`** [DECIDED, user, 2027-01-02]. **Next:**
-"Accuracy runbook" on Z, K, I and M, in any order, now. The tools PR is merged (#417); the timing part of the test audit is PR #418. Once that
-is merged and Z's accuracy is done: "Sitting runbook" on Z, then on K, I and M at the same time.
+"Accuracy runbook" on K, I and M, at the same time. When all four machines' accuracy has passed: "Sitting runbook" on Z, then on K, I and M
+at the same time.
 
-**Accuracy first, then timing, as two separate runs; never at once** [DECIDED, user, 2027-01-02]. A wrong result means a fix in
-`src/`, which voids every timing; a sitting changes which strategy runs, not its results.
+**Every run starts from one launch commit, `9dbb4605`** [DECIDED, user, 2027-01-02]. After it only results are pushed: evidence,
+accuracy tables, this file, and each sitting's own costs and work figure. Both runbooks check that first. If the library, a test or a tool must change,
+all runs stop, and the user names a new launch commit and what is repeated.
+
+**Accuracy on all four machines first, then timing; never at once** [DECIDED, user, 2027-01-02]. A wrong result means a fix in
+`src/`, which voids every timing; a sitting changes which strategy runs, not its results. Z sits first, because the whole sitting has never been run.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -51,8 +55,8 @@ is merged and Z's accuracy is done: "Sitting runbook" on Z, then on K, I and M a
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 |
-| L2, L2b ("Accuracy runbook"), from the freeze, any order | fixed grid and gate pass 2027-01-02; off-grid running | to do | to do | to do | – |
-| 5. Sitting ("Sitting runbook") | after PR #418 and its L2, L2b | after Z | after Z | after Z | – |
+| L2, L2b ("Accuracy runbook"), from the freeze, any order | done 2027-01-02 | to do | to do | to do | optional |
+| 5. Sitting ("Sitting runbook") | after all accuracy | after Z | after Z | after Z | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
 
@@ -123,9 +127,9 @@ What follows from the probes' rows is decided in "What the probes decide", below
    showed it, `test_parallel_backend_selection` (#373, fixed in #374), had two faults: it relied on
    a second thread starting within the 34 ms its work took, and repeated in one process it
    passed 1 time in 50, because a per-thread flag was never reset.
-   - *Timing.* **Done on Z** [2027-01-02], report `docs/TEST_TIMING_AUDIT.md`, in PR #418. With every SIMD kernel disabled no speedup test failed;
+   - *Timing.* **Done on Z** [2027-01-02], report `docs/TEST_TIMING_AUDIT.md`, in #418. With every SIMD kernel disabled no speedup test failed;
      two new tests now do. `test_code_layout` failed half its quiet runs on Windows, from the clock's tick; fixed. K shows at its sitting that the guard
-     still fails without the layout options. [OPEN, user]: whether to remove the five PARALLEL speedup bars that cannot detect a serial PARALLEL.
+     still fails without the layout options. The five PARALLEL speedup bars that could not detect a serial PARALLEL are removed [DECIDED, user, 2027-01-02], in #419.
    - *Correctness.* For each test, name the defect that should make it fail, then plant that defect
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
@@ -429,7 +433,7 @@ its final costs. One Python, NumPy and SciPy for both. Record the ratios on #52 
 `docs/SIMD_BENCHMARK_RESULTS.md`. A CDF still slower than SciPy does not hold the release: #156's cost is accepted, and the
 documents state it. *Not checked*: whether pylibstats builds against this branch; if not, its v3.0.0 port comes first.
 
-### Accuracy runbook [OPEN; Z, K, I and M, in any order, now]
+### Accuracy runbook [OPEN; Z, K, I and M, in any order; C optional]
 
 **For a session that starts here with no other context.** You measure how accurate the frozen library is on one machine (steps
 "L2" and "L2b"), record it and push. You need this section and `AGENTS.md`; nothing else in this file. Stop and ask
@@ -446,15 +450,20 @@ nothing here is repeated after it. This run needs no quiet machine, and loads it
 
 `K` stands for your machine's letter, `ISA` for its tier and `DATE` for today's date, as in 2027-01-31: write them out.
 
-| | Z | K | I | M |
-|---|---|---|---|---|
-| `ISA` | `AVX-512` | `AVX2` | `AVX` | `NEON` |
-| Python | `python` | `python3.11` or later, with mpmath | the same | the same |
+| | Z | K | I | M | C (optional) |
+|---|---|---|---|---|---|
+| `ISA` | `AVX-512` | `AVX2` | `AVX` | `NEON` | `AVX2` |
+| Python | `python` | `python3.11` or later, with mpmath | the same | the same | the same |
 
 - **Python:** `PY` in steps 4 and 5 stands for the Python that has mpmath: `python` on Z, else `python3` or, after the visit, perhaps
   `build-venv/bin/python`. `PY -c "import mpmath"` must succeed. If it is missing and the
   user agrees: `python3 -m venv build-venv`, then `build-venv/bin/pip install mpmath`.
-- **K and M:** in Claude Code run everything outside the sandbox, which hides the cache sizes and the SSH agent.
+- **C:** as K, with three differences. Nothing waits for C, but a result that does not pass is a finding as on any machine.
+  - The AVX2 tables in `docs/ACCURACY_CHARACTERIZATION.md` are K's. Add `--no-doc` to the first command of step 4, and in step 7 expect no change to
+    that file: C records only its evidence folder and its row.
+  - Configure warns that the layout option is ignored (AppleClang 21). That is expected and does not affect results.
+  - If there is no checkout: `git clone git@github.com:OldCrow/libstats.git`, then start as the user's message says.
+- **K, M and C:** in Claude Code run everything outside the sandbox, which hides the cache sizes and the SSH agent.
 - **Z:** the checkout is `C:\Users\gdwol\Development\libstats-avx-head`. Git commands that reach GitHub or commit go in PowerShell, the rest in
   Git Bash. In step 2 put this before each `cmake`, and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl` to the two that configure:
   `python -c "import sys,subprocess; sys.path.insert(0,'scripts'); import probe_run as p; sys.exit(subprocess.call(sys.argv[1:], env=p.visual_studio_environment()))"`.
@@ -462,10 +471,11 @@ nothing here is repeated after it. This run needs no quiet machine, and loads it
 
 #### Steps
 
-1. **Check.** `git status --short` lists no changed file, and this prints nothing but, later, `dispatch_thresholds.h`. Anything else: *stop*.
+1. **Check.** `git status --short` lists no changed file, and this names no file, or only `dispatch_thresholds.h`. Anything else: *stop*.
+   `9dbb4605` is the launch commit, from which every machine runs.
 
    ```bash
-   git diff --stat 8532ae17 HEAD -- src include CMakeLists.txt
+   git diff --stat 9dbb4605 HEAD -- src include tests tools scripts cmake CMakeLists.txt CMakePresets.json
    ```
 
 2. **Build two sweep programs**: the release v2.5.1, and this branch. About five minutes; no compiler warning is expected.
@@ -546,11 +556,15 @@ nothing here is repeated after it. This run needs no quiet machine, and loads it
    |---|---|---|
    | `fixed.txt`, `offgrid.txt`: `total contract violations` | 0 in `fixed.txt`; 0 in `offgrid.txt` | *stop* |
    | `worse.txt` | no line `OVER THE LIMIT`, but for the exception below; fewer worse than better in total | *stop* |
-   | `offgrid.txt`: skipped rows | only NegativeBinomial survival, over the time limit (about 120 in November) | show the others to the user |
+   | `offgrid.txt`: skipped rows | only NegativeBinomial `survival` (over the time limit or 10 million terms; about 120) and Fisher F `quantile` ("1 - p inexact", 21 on Z) | show the others to the user |
    | `offgrid_rows.csv`: the 20 highest scores | densities at large shape or in a steep tail, in the hundreds | show the user any CDF, survival or quantile over the limits above |
 
    *The exception:* `logpdf` where the log density itself is almost 0. A relative score means nothing there; look the row up in `replay.csv` and
    pass it if the value is below 1e-9 in size. Two Laplace rows on Z (spread 1e-6, x = ±1.3122e-05) are of this kind: the result is 2e-15.
+
+   *Known off-grid on Z, no finding:* about 50 rows more have no score because the right answer is infinite; the scorer checks those as contracts.
+   Fisher F(21490, 9667.3) `cdf` at x = 0.98247 scores 59 (one ulp of x is 45), and LogNormal and Fisher F `quantile` score up to 105 eps at results
+   such as 1e-35 or 1e+247. The last line counts values over the budget of 4 as `FAILING`; without a baseline that is normal.
 
    *Z, for comparison* [2027-01-02]: 284 values worse, 1,435 better. Of the worse, 260 `pdf` (at most 1,002 eps) and 17 `logpdf`; no `cdf`, one `survival`
    (10), six `quantile` (at most 56 eps). Dense small moves in densities are rounding: at shape 10,000 one
@@ -580,10 +594,11 @@ nothing here is repeated after it. This run needs no quiet machine, and loads it
 
 | Machine | Date | Commit | Contract violations, fixed / off-grid | Rows worse than v2.5.1 | Off-grid rows skipped | Decided |
 |---|---|---|---|---|---|---|
-| Z | | | | | | |
+| Z | 2027-01-02 | `9dbb4605` | 0 / 0 | 284 worse, 1,435 better | 60 | passed; evidence `docs/bench-evidence/2027-01-02-Z-accuracy/` |
 | K | | | | | | |
 | I | | | | | | |
 | M | | | | | | |
+| C (optional) | | | | | | |
 
 ### Sitting runbook [OPEN; Z first, then K, I and M at the same time]
 
@@ -597,12 +612,15 @@ The user starts you with, in the machine's libstats checkout:
 > You are on machine K. Run `git fetch origin`, `git switch dev/v3.0.0-corvus-adoption` and
 > `git pull --rebase`, one at a time. Then read "Sitting runbook" in PLAN.md for your machine and execute it.
 
+**C takes no sitting.** Its compiler ignores the option against the JCC erratum, so its timings depend on where the linker puts the code, and
+the AVX2 costs are K's. If you were started on C, tell the user this and *stop*.
+
 **Before you start, check these; *stop* if one is open.**
-- "Where each machine stands", near the top: your machine's row "L2, L2b" says done. Accuracy comes first, as a run of
+- "Where each machine stands", near the top: the row "L2, L2b" says done for Z, K, I and M. Accuracy comes first, on all four, as a run of
   its own: a wrong result means a fix in `src/`, and that voids every timing. Never overlap the two.
 - K, I and M: Z's cell of the row "5. Sitting" says done.
-- `scripts/timing_tests_run.py` and `scripts/cost_check_run.py` exist ([PR 418](https://github.com/OldCrow/libstats/pull/418)).
-- `git diff --stat 8532ae17 HEAD -- src include CMakeLists.txt` names nothing but `dispatch_thresholds.h`.
+- `git diff --stat 9dbb4605 HEAD -- src include tests tools scripts cmake CMakeLists.txt CMakePresets.json` names nothing but
+  `dispatch_thresholds.h`, which holds the other machines' new costs. `9dbb4605` is the launch commit, from which every machine runs.
 
 **How it runs.** Three quiet stages, A, B and C. Each needs the machine to itself, for hours, with the Claude app closed. So
 you prepare a stage, *hand it to the user*, and they come back when it ends. Between stages you read the results and
@@ -665,8 +683,8 @@ Show the user this list and let them do or approve each item; undo it after stag
    python3 scripts/cost_check_run.py --machine K --out ~/Development/runs/libstats/sitting/smoke-cost --smoke
    ```
 
-   A script that stops with an error is a tool fault: make the smallest fix, show it to the user, and land it by a pull request
-   before the stages.
+   A script that stops with an error is a tool fault: *stop*, and show the user the smallest fix. It lands by a pull request, and then
+   the user names a new launch commit.
 2. **Stage A, the capture: hand over.** Give the user both commands for a terminal in the checkout. The first times SCALAR and
    VECTORIZED three times, the second the large-parameter paths. Length: two to four hours [estimate; K's last one
    took 3 h 48 min with more in it].

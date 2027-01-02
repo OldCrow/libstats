@@ -1,0 +1,7 @@
+OVER THE LIMIT laplace,logpdf,0x0000000000000000,0x3eb0c6f7a0b5ed8d,0xbeeb8503e3c16591 now 4131990000000000.0 was 64049500000000.0
+OVER THE LIMIT laplace,logpdf,0x0000000000000000,0x3eb0c6f7a0b5ed8d,0x3eeb8503e3c12343 now 52681200000.0 was 2063410000.0
+pdf: 260 worse, 441 better
+logpdf: 17 worse, 159 better
+cdf: 0 worse, 408 better
+quantile: 6 worse, 188 better
+survival: 1 worse, 239 better
