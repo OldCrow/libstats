@@ -1,0 +1,7 @@
+spaced gap: 2000 us; vector warm-up 100 us; fresh inputs at every size; clock step 43.0 ns
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+multi-threaded cells (start): 0 cells, 0 retakes, 0 irregular after the last try (same test)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): off; 115 single-threaded cells, 52 retakes, 16 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+multi-threaded cells (end): 65 cells, 69 retakes, 26 irregular after the last try (same test)

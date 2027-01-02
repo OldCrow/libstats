@@ -1,0 +1,81 @@
+SAME fixed.csv: 26884 rows as expected: 2050 moved, all of them listed, sha256 da8f6db20ded
+  expected: fisher_f cdf x, 48 rows
+  expected: fisher_f logpdf x, 48 rows
+  expected: fisher_f pdf x, 48 rows
+  expected: fisher_f quantile, 15 rows
+  expected: fisher_f survival x, 48 rows
+  expected: inverse_gamma cdf x, 234 rows
+  expected: inverse_gamma logpdf x, 234 rows
+  expected: inverse_gamma pdf x, 234 rows
+  expected: inverse_gamma quantile, 149 rows
+  expected: inverse_gamma survival x, 234 rows
+  expected: pareto cdf x, 27 rows
+  expected: pareto logpdf, 30 rows
+  expected: pareto logpdf x, 27 rows
+  expected: pareto pdf, 30 rows
+  expected: pareto pdf x, 27 rows
+  expected: pareto quantile, 13 rows
+  expected: pareto survival x, 52 rows
+  expected: student_t cdf x, 37 rows
+  expected: student_t logpdf x, 37 rows
+  expected: student_t pdf x, 37 rows
+  expected: student_t quantile, 9 rows
+  expected: student_t survival x, 37 rows
+  expected: weibull cdf, 34 rows
+  expected: weibull cdf x, 52 rows
+  expected: weibull logpdf, 38 rows
+  expected: weibull logpdf x, 52 rows
+  expected: weibull pdf, 38 rows
+  expected: weibull pdf x, 52 rows
+  expected: weibull quantile, 21 rows
+  expected: weibull survival, 22 rows
+  expected: weibull survival x, 86 rows
+  # commit=02acb4ab  isa=AVX2  date=2027-01-02
+  # commit=7bd6c334  isa=AVX2  date=2027-01-02
+SAME offgrid.csv: 11398 rows as expected: 1149 moved, all of them listed, sha256 57abfbf8fc16
+  expected: fisher_f cdf x, 10 rows
+  expected: fisher_f logpdf x, 10 rows
+  expected: fisher_f pdf x, 10 rows
+  expected: fisher_f quantile, 9 rows
+  expected: fisher_f survival x, 10 rows
+  expected: inverse_gamma cdf x, 67 rows
+  expected: inverse_gamma logpdf x, 67 rows
+  expected: inverse_gamma pdf x, 67 rows
+  expected: inverse_gamma quantile, 67 rows
+  expected: inverse_gamma survival x, 67 rows
+  expected: pareto cdf x, 32 rows
+  expected: pareto logpdf, 13 rows
+  expected: pareto logpdf x, 32 rows
+  expected: pareto pdf, 13 rows
+  expected: pareto pdf x, 32 rows
+  expected: pareto quantile, 19 rows
+  expected: pareto survival x, 110 rows
+  expected: student_t cdf x, 13 rows
+  expected: student_t logpdf x, 13 rows
+  expected: student_t pdf x, 13 rows
+  expected: student_t quantile, 20 rows
+  expected: student_t survival x, 13 rows
+  expected: truncated_normal logpdf, 41 rows
+  expected: truncated_normal pdf, 41 rows
+  expected: von_mises cdf x, 1 rows
+  expected: von_mises logpdf x, 1 rows
+  expected: von_mises pdf x, 1 rows
+  expected: von_mises quantile, 1 rows
+  expected: von_mises survival x, 1 rows
+  expected: weibull cdf, 14 rows
+  expected: weibull cdf x, 34 rows
+  expected: weibull logpdf, 30 rows
+  expected: weibull logpdf x, 34 rows
+  expected: weibull pdf, 27 rows
+  expected: weibull pdf x, 34 rows
+  expected: weibull quantile, 42 rows
+  expected: weibull survival, 26 rows
+  expected: weibull survival x, 114 rows
+  # commit=02acb4ab  isa=AVX2  date=2027-01-02  mode=offgrid  seed=213  instances=5
+  # commit=7bd6c334  isa=AVX2  date=2027-01-02  mode=offgrid  seed=213  instances=5
+SAME bits.txt: 17169 hashes as expected: 1686 moved, all of them listed
+  note: listed, but did not move here: sweep truncated_normal cdf x
+  note: listed, but did not move here: sweep truncated_normal logpdf x
+  note: listed, but did not move here: sweep truncated_normal pdf x
+  note: listed, but did not move here: sweep truncated_normal quantile
+  note: listed, but did not move here: sweep truncated_normal survival x

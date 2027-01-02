@@ -1,0 +1,70 @@
+  [progress] 500/2050 rows
+  [progress] 1000/2050 rows
+  [progress] 1500/2050 rows
+  [progress] 2000/2050 rows
+Running oracle self-checks (mp.dps=50)...
+  200 self-checks passed.
+
+Input banner: commit=7bd6c334  isa=AVX2  date=2027-01-02  grid=replayed
+Parsed 2050 rows from /Users/wolfman/Development/runs/libstats/visit-K/old-fixed.csv
+
+dist               method    src        n      max_abs      max_rel      p99_rel   law_frac        worst_x
+fisher_f           cdf       scalar    48    7.668e-17    9.239e-16    9.239e-16    0.01004    5.94799e-20
+fisher_f           cdf       batch     48    7.668e-17    9.239e-16    9.239e-16    0.01004    5.94799e-20
+                             b_vs_s    48            0            0
+fisher_f           logpdf    scalar    48    1.449e-13          1.0          1.0          -         1e-300
+fisher_f           logpdf    batch     48    1.449e-13          1.0          1.0          -         1e-300
+                             b_vs_s    48            0            0
+fisher_f           pdf       scalar    48   9.522e+122    1.449e-13    1.449e-13          -    5.94799e-32
+fisher_f           pdf       batch     48   9.522e+122    1.449e-13    1.449e-13          -    5.94799e-32
+                             b_vs_s    48            0            0
+fisher_f           quantile  scalar    15   4.088e+135    9.002e-14    9.002e-14          -         1e-300
+fisher_f           survival  scalar    48    7.664e-17    1.179e-16    1.179e-16   0.003489    1.03768e-31
+inverse_gamma      cdf       scalar   234    9.163e-17    1.833e-16    1.637e-16     0.1179    1.00003e-07
+inverse_gamma      cdf       batch    234    9.163e-17    1.833e-16    1.637e-16     0.1179    1.00003e-07
+                             b_vs_s   234            0            0
+inverse_gamma      logpdf    scalar   234    4.118e-13    1.977e-14     9.09e-15          -       0.375776
+inverse_gamma      logpdf    batch    234    4.118e-13    1.977e-14     9.09e-15          -       0.375776
+                             b_vs_s   234    5.684e-14    6.307e-15
+inverse_gamma      pdf       scalar   234     3.867e+9    4.118e-13    1.715e-13          -    7.05514e-05
+inverse_gamma      pdf       batch    234     3.867e+9    4.118e-13    1.715e-13          -    7.05514e-05
+                             b_vs_s   234     2.483e+9    5.699e-14
+inverse_gamma      quantile  scalar   149   1.138e+185    6.441e-14     3.66e-14          -           0.99
+inverse_gamma      survival  scalar   234    1.067e-16    1.783e-16    1.475e-16    0.05765        10.4968
+pareto             cdf       scalar    27    6.836e-17    1.609e-16    1.609e-16    0.02527    5.11287e+12
+pareto             cdf       batch     27    8.597e-17    3.524e-16    3.524e-16    0.08616          1e-06
+                             b_vs_s    27     1.11e-16    3.309e-16
+pareto             logpdf    scalar    57    2.325e-13    2.351e-14    2.351e-14          -    1.00223e+06
+pareto             logpdf    batch     57    1.563e-13    1.566e-14    1.566e-14          -          1e+06
+                             b_vs_s    57    2.274e-13    2.469e-14
+pareto             pdf       scalar    57    1.523e-11    2.325e-13    2.325e-13          -    1.00921e+06
+pareto             pdf       batch     57    1.926e-11    1.562e-13    1.562e-13          -    1.09648e+06
+                             b_vs_s    57    1.819e-11    2.275e-13
+pareto             quantile  scalar    13   6.371e+180    6.371e-14    6.371e-14          -           0.99
+pareto             survival  scalar    52    5.617e-17    8.969e-14    8.969e-14     0.7145    8.52497e+08
+student_t          cdf       scalar    37    1.287e-26    7.599e-14    7.599e-14     0.6362   -3.96062e+15
+student_t          cdf       batch     37    1.287e-26    7.599e-14    7.599e-14     0.6362   -3.96062e+15
+                             b_vs_s    37            0            0
+student_t          logpdf    scalar    37    2.786e-13    2.366e-16    2.366e-16          -   -2.77646e+59
+student_t          logpdf    batch     37    2.786e-13    2.164e-16    2.164e-16          -  -1.67383e+279
+                             b_vs_s    37    1.137e-13    2.067e-16
+student_t          pdf       scalar    37    1.397e-34    6.985e-14    6.985e-14          -   -1.56839e+44
+student_t          pdf       batch     37    1.397e-34    4.518e-14    4.518e-14          -   -1.56839e+48
+                             b_vs_s    37    2.05e-133    1.138e-13
+student_t          quantile  scalar     9   1.245e+286    7.789e-14    7.789e-14          -         1e-300
+student_t          survival  scalar    37    8.274e-18     6.84e-15     6.84e-15     0.8919    3.08172e+14
+weibull            cdf       scalar    86     6.31e-14    1.654e-13    1.654e-13      60.66        3981.07
+weibull            cdf       batch     86     6.31e-14    2.037e-13    2.037e-13      60.66             10
+                             b_vs_s    86    5.446e-14    1.775e-13
+weibull            logpdf    scalar    90    2.319e-12     1.03e-13     1.03e-13          -        10195.1
+weibull            logpdf    batch     90    2.333e-12    1.056e-13    1.056e-13          -        10195.1
+                             b_vs_s    90    2.345e-13    1.453e-14
+weibull            pdf       scalar    90   5.581e+284    2.319e-12    2.319e-12          -        10360.6
+weibull            pdf       batch     90   5.581e+284    2.333e-12    2.333e-12          -        10360.6
+                             b_vs_s    90   3.431e+185    2.346e-13
+weibull            quantile  scalar    21   1.114e+136    2.549e-14    2.549e-14          -         1e-300
+weibull            survival  scalar   108     6.31e-14    7.889e-11    6.046e-11      736.5        10652.1
+
+total contract violations: 0
+oracle fallbacks: 0
+Wrote 2050 rows to /Users/wolfman/Development/runs/libstats/visit-K/old-fixed.rows

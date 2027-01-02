@@ -1,0 +1,7 @@
+2027-01-02 00:40:26 machine K at 7bd6c334 SMOKE
+2027-01-02 00:43:01 built dispatch_gap_bench in 155 s
+2027-01-02 00:44:16   pass 1: exit 0, 168 rows, 75 s
+2027-01-02 00:44:16 VERDICT: 98 us
+2027-01-02 00:44:16 REVISIT: the mean hides slow cells? 17.1% of cells are over 1.25x after busy60 (limit 5%)
+2027-01-02 00:44:16 REVISIT: some rows are slow throughout? Gamma(100;1) PDF 14.4% on average (limit 10%)
+2027-01-02 00:44:16 RESULT: complete (smoke: no record)

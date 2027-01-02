@@ -1,0 +1,40 @@
+{
+  "captured_at_utc": "2027-01-02T05-49-58Z",
+  "run_id": "2027-01-02T05-49-58Z_darwin-x86_64__sha-7bd6c334",
+  "runs": 1,
+  "run_starts_utc": "05:50Z",
+  "git_branch": "",
+  "git_sha": "7bd6c334",
+  "tree_dirty": 0,
+  "project_root": "/Users/wolfman/Development/runs/libstats/visit-K/bits/new",
+  "build_dir": "/Users/wolfman/Development/runs/libstats/visit-K/bits/new/build-release",
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "timing_method": "spaced-v3",
+  "core_placement": "none (no core topology or no hard affinity)",
+  "gap_us": 2000,
+  "include_large": false,
+  "warmup_s": 3,
+  "quiet_gate": "cpu:101, two consecutive 10 s windows",
+  "governor": "n/a",
+  "os": "darwin (macOS 13.7.8)",
+  "arch": "x86_64",
+  "simd_tier_capped": "",
+  "cpu_brand": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+  "physical_cores": 4,
+  "logical_cores": 8
+}
+
+2027-01-02 00:49:58 ==== capture 2027-01-02T05-49-58Z_darwin-x86_64__sha-7bd6c334 runs=1 gap_us=2000 large=false gate=cpu:101 dirty=0 cap= smoke=true
+2027-01-02 00:49:58 kernel=Darwin 22.6.0 x86_64 governor=n/a caffeinated=1
+2027-01-02 00:50:20 run 1 gate cpu=2.1,4.3 quiet
+2027-01-02 00:50:23 run 1 warm-up 3s discarded
+2027-01-02 00:50:23 run 1 start load=2.12
+2027-01-02 00:53:03 run 1 end exit=0 csv_lines=253 160s load=4.67
+2027-01-02 00:53:03 ==== capture end exit=0
+2027-01-02 00:53:03 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs
+
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): 3 spinners, level 1.44043 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.38647 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): 3 spinners, level 1.44043 ns/step (tol 1.5%), 168 pinned cells, 40 retakes, 1 off the level after 3 tries; throughput level 0.38647 ns/step; 15 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 8 waits for the level, 38.5 s in all, 0 timed out (60 s)

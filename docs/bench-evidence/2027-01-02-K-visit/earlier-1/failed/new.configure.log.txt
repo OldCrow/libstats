@@ -1,0 +1,99 @@
+-- macOS deployment target: compiler default (supported: 15.0+)
+-- The CXX compiler identification is AppleClang 15.0.0.15000100
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMake Warning at CMakeLists.txt:94 (message):
+  This macOS host (Darwin 22.6.0) is below the supported floor (macOS 15.0):
+  it builds, but is unsupported
+
+
+CMake Warning at CMakeLists.txt:122 (message):
+  AppleClang 15.0.0.15000100 is below the supported floor (16.0, Xcode 16):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  CMakeLists.txt:130 (libstats_check_compiler_floor)
+
+
+-- macOS: system AppleClang with libc++
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+CMake Warning at build-release/_deps/corvus-src/cmake/CompilerFloor.cmake:45 (message):
+  AppleClang 15.0.0.15000100 is below the supported floor (16.0, Xcode 16):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  build-release/_deps/corvus-src/cmake/CompilerFloor.cmake:58 (corvus_check_compiler_floor)
+  build-release/_deps/corvus-src/CMakeLists.txt:27 (corvus_check_compiler_floors)
+
+
+CMake Warning at build-release/_deps/corvus-src/cmake/CompilerFloor.cmake:102 (message):
+  This macOS host (Darwin 22.6.0) is below the supported floor (macOS 15.0):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  build-release/_deps/corvus-src/CMakeLists.txt:28 (corvus_check_macos_floor)
+
+
+-- corvus: using system Highway 1.4.0
+-- libstats: fetched corvus v1.3.0 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='AppleClang' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Performing Test COMPILER_SUPPORTS_SSE2
+-- Performing Test COMPILER_SUPPORTS_SSE2 - Success
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Performing Test COMPILER_SUPPORTS_AVX
+-- Performing Test COMPILER_SUPPORTS_AVX - Success
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Performing Test COMPILER_SUPPORTS_AVX2
+-- Performing Test COMPILER_SUPPORTS_AVX2 - Success
+-- Performing Test COMPILER_SUPPORTS_FMA
+-- Performing Test COMPILER_SUPPORTS_FMA - Success
+-- Runtime avx2 test: PASSED
+-- SIMD: AVX2 enabled (compiler + runtime)
+-- SIMDDetection: Checking AVX-512 support...
+-- Performing Test COMPILER_SUPPORTS_AVX512DQ
+-- Performing Test COMPILER_SUPPORTS_AVX512DQ - Success
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: TRUE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_avx2.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- Performing Test LIBSTATS_CXX_ACCEPTS_mbranches_within_32B_boundaries
+-- Performing Test LIBSTATS_CXX_ACCEPTS_mbranches_within_32B_boundaries - Success
+-- Performing Test LIBSTATS_CXX_ACCEPTS_falign_loops_64
+-- Performing Test LIBSTATS_CXX_ACCEPTS_falign_loops_64 - Success
+-- Code layout: -mbranches-within-32B-boundaries;-falign-loops=64
+-- Release build (AppleClang): Optimized for performance
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1;LIBSTATS_HAS_AVX2=1
+-- GTest found via find_package
+-- Performing Test LIBSTATS_COMPILER_TARGETS_BASELINE
+-- Performing Test LIBSTATS_COMPILER_TARGETS_BASELINE - Success
+-- Test infrastructure enabled
+-- SIMD dev tools disabled (LIBSTATS_BUILD_SIMD_DEV_TOOLS=OFF)
+-- Tools enabled:
+--   - system_inspector: Consolidated system analysis tool with multiple modes (--constants, --performance, --quick, --full)
+--   - cpp20_features_inspector: Comprehensive C++20 compiler and standard library feature detection with detailed functionality tests
+--   - parallel_batch_fitting_benchmark: Comprehensive parallel batch fitting performance analysis across all distributions with scalability testing
+--   - strategy_profile: Canonical forced-strategy profiler for dispatcher threshold tuning across distributions, operations, and batch sizes
+--   - simd_verification: Architecture-agnostic SIMD operations correctness verification across all distributions and edge cases
+--   - copy_move_stress: Concurrent copy/move throughput stress test across all 27 distributions (replaces test_copy_move_stress)
+--   - accuracy_sweep: Issue #46 deterministic bit-exact scalar/batch pdf/logpdf/cdf/quantile sweep across all 27 distributions for the mpmath oracle comparison
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Enabled
+--   GTest: Available
+-- Configuring done (17.8s)
+-- Generating done (0.3s)
+-- Build files have been written to: /Users/wolfman/Development/runs/libstats/visit-K/bits/new/build-release

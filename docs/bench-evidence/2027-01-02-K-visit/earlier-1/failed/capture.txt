@@ -1,0 +1,9 @@
+2027-01-02 00:49:58 ==== capture 2027-01-02T05-49-58Z_darwin-x86_64__sha-7bd6c334 runs=1 gap_us=2000 large=false gate=cpu:101 dirty=0 cap= smoke=true
+2027-01-02 00:49:58 kernel=Darwin 22.6.0 x86_64 governor=n/a caffeinated=1
+2027-01-02 00:50:20 run 1 gate cpu=2.1,4.3 quiet
+2027-01-02 00:50:23 run 1 warm-up 3s discarded
+2027-01-02 00:50:23 run 1 start load=2.12
+2027-01-02 00:53:03 run 1 end exit=0 csv_lines=253 160s load=4.67
+2027-01-02 00:53:03 ==== capture end exit=0
+2027-01-02 00:53:03 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs
+Smoke run: bundle at /Users/wolfman/Development/runs/libstats/visit-K/bits/new/build-release/profiles/dispatcher/2027-01-02T05-49-58Z_darwin-x86_64__sha-7bd6c334, not copied to data/.

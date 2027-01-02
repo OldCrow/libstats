@@ -1,0 +1,173 @@
+-- macOS deployment target: compiler default (supported: 15.0+)
+-- The CXX compiler identification is AppleClang 15.0.0.15000100
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMake Warning at CMakeLists.txt:94 (message):
+  This macOS host (Darwin 22.6.0) is below the supported floor (macOS 15.0):
+  it builds, but is unsupported
+
+
+CMake Warning at CMakeLists.txt:122 (message):
+  AppleClang 15.0.0.15000100 is below the supported floor (16.0, Xcode 16):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  CMakeLists.txt:130 (libstats_check_compiler_floor)
+
+
+-- macOS: system AppleClang with libc++
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+CMake Warning at /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build/_deps/corvus-src/cmake/CompilerFloor.cmake:45 (message):
+  AppleClang 15.0.0.15000100 is below the supported floor (16.0, Xcode 16):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build/_deps/corvus-src/cmake/CompilerFloor.cmake:58 (corvus_check_compiler_floor)
+  /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build/_deps/corvus-src/CMakeLists.txt:27 (corvus_check_compiler_floors)
+
+
+CMake Warning at /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build/_deps/corvus-src/cmake/CompilerFloor.cmake:102 (message):
+  This macOS host (Darwin 22.6.0) is below the supported floor (macOS 15.0):
+  it builds, but is unsupported
+Call Stack (most recent call first):
+  /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build/_deps/corvus-src/CMakeLists.txt:28 (corvus_check_macos_floor)
+
+
+-- corvus: using system Highway 1.4.0
+-- libstats: fetched corvus v1.3.0 via FetchContent; 'install' target disabled
+-- Detecting SIMD features...
+-- SIMDDetection: CMAKE_CXX_COMPILER_ID='AppleClang' CMAKE_CXX_COMPILER='/usr/bin/c++' MSVC='' WIN32=''
+-- Performing Test COMPILER_SUPPORTS_SSE2
+-- Performing Test COMPILER_SUPPORTS_SSE2 - Success
+-- Runtime sse2 test: PASSED
+-- SIMD: SSE2 enabled (compiler + runtime)
+-- Performing Test COMPILER_SUPPORTS_AVX
+-- Performing Test COMPILER_SUPPORTS_AVX - Success
+-- Runtime avx test: PASSED
+-- SIMD: AVX enabled (compiler + runtime)
+-- Performing Test COMPILER_SUPPORTS_AVX2
+-- Performing Test COMPILER_SUPPORTS_AVX2 - Success
+-- Performing Test COMPILER_SUPPORTS_FMA
+-- Performing Test COMPILER_SUPPORTS_FMA - Success
+-- Runtime avx2 test: PASSED
+-- SIMD: AVX2 enabled (compiler + runtime)
+-- SIMDDetection: Checking AVX-512 support...
+-- Performing Test COMPILER_SUPPORTS_AVX512DQ
+-- Performing Test COMPILER_SUPPORTS_AVX512DQ - Success
+-- Runtime avx512 test: FAILED (exit code: Illegal instruction)
+-- SIMD: AVX-512 disabled (runtime check failed)
+-- SIMD: NEON disabled (not ARM architecture)
+-- SIMD detection complete:
+--   SSE2: TRUE
+--   AVX:  TRUE
+--   AVX2: TRUE
+--   AVX-512: FALSE
+--   NEON: FALSE
+--   Sources: src/simd_sse2.cpp;src/simd_avx.cpp;src/simd_avx2.cpp;src/simd_fallback.cpp;src/simd_dispatch.cpp
+-- Performing Test LIBSTATS_CXX_ACCEPTS_mbranches_within_32B_boundaries
+-- Performing Test LIBSTATS_CXX_ACCEPTS_mbranches_within_32B_boundaries - Success
+-- Performing Test LIBSTATS_CXX_ACCEPTS_falign_loops_64
+-- Performing Test LIBSTATS_CXX_ACCEPTS_falign_loops_64 - Success
+-- Code layout: -mbranches-within-32B-boundaries;-falign-loops=64
+-- Release build (AppleClang): Optimized for performance
+-- SIMD interface target created with definitions: LIBSTATS_HAS_SSE2=1;LIBSTATS_HAS_AVX=1;LIBSTATS_HAS_AVX2=1
+-- Test infrastructure disabled
+-- SIMD dev tools disabled (LIBSTATS_BUILD_SIMD_DEV_TOOLS=OFF)
+-- Tools enabled:
+--   - system_inspector: Consolidated system analysis tool with multiple modes (--constants, --performance, --quick, --full)
+--   - cpp20_features_inspector: Comprehensive C++20 compiler and standard library feature detection with detailed functionality tests
+--   - parallel_batch_fitting_benchmark: Comprehensive parallel batch fitting performance analysis across all distributions with scalability testing
+--   - strategy_profile: Canonical forced-strategy profiler for dispatcher threshold tuning across distributions, operations, and batch sizes
+--   - simd_verification: Architecture-agnostic SIMD operations correctness verification across all distributions and edge cases
+--   - copy_move_stress: Concurrent copy/move throughput stress test across all 27 distributions (replaces test_copy_move_stress)
+--   - accuracy_sweep: Issue #46 deterministic bit-exact scalar/batch pdf/logpdf/cdf/quantile sweep across all 27 distributions for the mpmath oracle comparison
+-- libstats: 'install' target disabled — corvus was fetched, not found as a package
+-- libstats Configuration Summary:
+--   Version: 2.5.1
+--   C++ Standard: 20
+--   Build Type: Release
+--   Testing: Disabled
+-- Configuring done (16.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: /Users/wolfman/Development/runs/libstats/visit-K/gap-smoke-1/build
+[1/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/erf_data.cpp.o
+[2/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/erf.cpp.o
+[3/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/bessel.cpp.o
+[4/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/digamma.cpp.o
+[5/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/exp_dd_data.cpp.o
+[6/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/erfc.cpp.o
+[7/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/exp.cpp.o
+[8/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/erfinv.cpp.o
+[9/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/log.cpp.o
+[10/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/lgamma.cpp.o
+[11/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/log_dd_data.cpp.o
+[12/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/target.cpp.o
+[13/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/trig_ph_data.cpp.o
+[14/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/trig.cpp.o
+[15/78] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/cpu_detection.cpp.o
+[16/78] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/cpu_vendor_detection.cpp.o
+[17/78] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/cpu_tier.cpp.o
+[18/78] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/simd_policy.cpp.o
+[19/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/trigamma.cpp.o
+[20/78] Building CXX object CMakeFiles/libstats_foundation_obj.dir/src/platform_constants_impl.cpp.o
+[21/78] Building CXX object CMakeFiles/libstats_core_utilities_obj.dir/src/safety.cpp.o
+[22/78] Building CXX object CMakeFiles/libstats_core_utilities_obj.dir/src/log_space_ops.cpp.o
+[23/78] Building CXX object CMakeFiles/libstats_core_utilities_obj.dir/src/math_utils.cpp.o
+[24/78] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/distribution_cache.cpp.o
+[25/78] Building CXX object CMakeFiles/libstats_platform_obj.dir/src/thread_pool.cpp.o
+[26/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/gamma.cpp.o
+[27/78] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/performance_dispatcher.cpp.o
+[28/78] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/system_capabilities.cpp.o
+[29/78] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/libstats_init.cpp.o
+[30/78] Building CXX object CMakeFiles/libstats_infrastructure_obj.dir/src/benchmark.cpp.o
+[31/78] Building CXX object CMakeFiles/libstats_framework_obj.dir/src/distribution_base.cpp.o
+[32/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian.cpp.o
+[33/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential.cpp.o
+[34/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/uniform.cpp.o
+[35/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson.cpp.o
+[36/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete.cpp.o
+[37/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/portable_fma.cpp.o
+[38/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma.cpp.o
+[39/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/chi_squared.cpp.o
+[40/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/student_t.cpp.o
+[41/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/beta.cpp.o
+[42/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/lognormal.cpp.o
+[43/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/pareto.cpp.o
+[44/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/weibull.cpp.o
+[45/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/gammainv.cpp.o
+[46/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/rayleigh.cpp.o
+[47/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/von_mises.cpp.o
+[48/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial.cpp.o
+[49/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/geometric.cpp.o
+[50/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/laplace.cpp.o
+[51/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/cauchy.cpp.o
+[52/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/logistic.cpp.o
+[53/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gumbel.cpp.o
+[54/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/negative_binomial.cpp.o
+[55/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/bernoulli.cpp.o
+[56/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/erlang.cpp.o
+[57/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/fisher_f.cpp.o
+[58/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/half_normal.cpp.o
+[59/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/goodness_of_fit.cpp.o
+[60/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/inverse_gamma.cpp.o
+[61/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gaussian_analysis.cpp.o
+[62/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/truncated_normal.cpp.o
+[63/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/poisson_analysis.cpp.o
+[64/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/exponential_analysis.cpp.o
+[65/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/gamma_analysis.cpp.o
+[66/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/binomial_analysis.cpp.o
+[67/78] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_sse2.cpp.o
+[68/78] Building CXX object CMakeFiles/libstats_distributions_obj.dir/src/discrete_analysis.cpp.o
+[69/78] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_avx.cpp.o
+[70/78] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_avx2.cpp.o
+[71/78] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_fallback.cpp.o
+[72/78] Building CXX object CMakeFiles/libstats_simd_obj.dir/src/simd_dispatch.cpp.o
+[73/78] Building CXX object tools/CMakeFiles/dispatch_gap_bench.dir/bench/dispatch_gap_bench.cpp.o
+[74/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/betainv.cpp.o
+[75/78] Building CXX object _deps/corvus-build/CMakeFiles/corvus.dir/src/beta.cpp.o
+[76/78] Linking CXX static library _deps/corvus-build/libcorvus.a
+[77/78] Linking CXX static library libstats.a
+[78/78] Linking CXX executable tools/dispatch_gap_bench

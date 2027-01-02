@@ -1,0 +1,43 @@
+  [slow-row] line 226 inverse_gamma/quantile p1=1468.1635588249897 p2=0.001698401205846806 x=1.038587656996245e-32 took 1.1s
+  [slow-row] line 227 inverse_gamma/quantile p1=1468.1635588249897 p2=0.001698401205846806 x=2.7662663466327733e-130 took 3.1s
+  [slow-row] line 229 inverse_gamma/quantile p1=1468.1635588249897 p2=0.001698401205846806 x=3.963769135799981e-43 took 1.2s
+  [slow-row] line 242 inverse_gamma/quantile p1=0.17855769726875312 p2=0.0019694798158338862 x=2.259087620873344e-59 took 1.2s
+Running oracle self-checks (mp.dps=50)...
+  200 self-checks passed.
+
+Input banner: commit=02acb4ab  isa=AVX2  date=2027-01-02  mode=offgrid  seed=213  instances=5
+Parsed 363 rows from /Users/wolfman/Development/runs/libstats/visit-K/old-offgrid.csv
+
+dist               method    src        n      max_abs      max_rel      p99_rel   law_frac        worst_x
+fisher_f           quantile  scalar     9   3.551e+233    8.535e-14    8.535e-14          -              1
+inverse_gamma      quantile  scalar    67   4.146e+194    0.0009405    0.0009405          -   4.94066e-324
+pareto             logpdf    scalar    13    7.394e-15    6.801e-16    6.801e-16          -        393.047
+pareto             logpdf    batch     13    8.802e-15    1.606e-15    1.606e-15          -        396.102
+                             b_vs_s    13    1.421e-14    1.798e-15
+pareto             pdf       scalar    13    1.143e-14     7.35e-15     7.35e-15          -        4673.93
+pareto             pdf       batch     13    1.143e-14    8.782e-15    8.782e-15          -        1271.71
+                             b_vs_s    13    1.388e-16    1.424e-14
+pareto             quantile  scalar    19    8.683e+69    7.548e-15    7.548e-15          -              1
+student_t          quantile  scalar    20   4.128e+232    1.527e-13    1.527e-13          -   8.14869e-118
+truncated_normal   logpdf    scalar    41    3.551e-13    7.402e-14    7.402e-14          -       -38.0102
+truncated_normal   logpdf    batch     41    3.551e-13    7.402e-14    7.402e-14          -       -38.0102
+                             b_vs_s    41            0            0
+truncated_normal   pdf       scalar    41    4.325e-11    3.551e-13    3.551e-13          -       -38.0102
+truncated_normal   pdf       batch     41    4.325e-11    3.551e-13    3.551e-13          -       -38.0102
+                             b_vs_s    41    1.137e-13    1.607e-16
+von_mises          quantile  scalar     1    1.225e-16    1.786e-16    1.786e-16          -   1.01358e-300
+weibull            cdf       scalar    14     2.84e-15    4.594e-15    4.594e-15     0.7426        123.892
+weibull            cdf       batch     14     2.84e-15    4.382e-15    4.382e-15     0.7426        123.892
+                             b_vs_s    14    9.992e-16    1.267e-15
+weibull            logpdf    scalar    30    7.174e-13     3.83e-15     3.83e-15          -        149.941
+weibull            logpdf    batch     30    7.174e-13    3.963e-15    3.963e-15          -         141.54
+                             b_vs_s    30     3.02e-14    5.667e-15
+weibull            pdf       scalar    27   2.876e+264     1.18e-13     1.18e-13          -        149.941
+weibull            pdf       batch     27   2.876e+264     1.18e-13     1.18e-13          -        149.941
+                             b_vs_s    27    3.886e-16    3.006e-14
+weibull            quantile  scalar    42      0.07389    2.555e-14    2.555e-14          -    6.77674e-26
+weibull            survival  scalar    26    2.896e-15    4.704e-12    4.704e-12      38.05         173.15
+
+total contract violations: 0
+oracle fallbacks: 0
+Wrote 363 rows to /Users/wolfman/Development/runs/libstats/visit-K/old-offgrid.rows

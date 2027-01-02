@@ -1,0 +1,15 @@
+2027-01-02 00:24:33 machine K at 7bd6c334
+2027-01-02 00:24:33 results: running
+2027-01-02 00:39:09 results: FAIL, 14.6 min: 1 compiler warnings
+2027-01-02 00:39:09 score: running
+2027-01-02 00:40:25 score: pass, 1.3 min: fixed: 2050 rows, 0 skipped, 423 values clearly better, 18 clearly worse; offgrid: 1149 rows, 0 skipped, 345 values clearly better, 5 clearly worse
+2027-01-02 00:40:25 layout: running
+2027-01-02 00:40:25 layout: pass, 0.0 min: options as expected, warning that one is ignored: no
+2027-01-02 00:40:25 gap: running
+2027-01-02 00:44:16 gap: pass, 3.8 min: RESULT: complete (smoke: no record)
+2027-01-02 00:44:16 auto: running
+2027-01-02 00:49:57 auto: pass, 5.7 min: RESULT: complete (smoke: no record)
+2027-01-02 00:49:57 capture: running
+2027-01-02 00:53:03 capture: pass, 3.1 min: timing method spaced-v3; 4 pin lines in capture.txt
+2027-01-02 00:53:03 report: /Users/wolfman/Development/runs/libstats/visit-K/record/report.md
+2027-01-02 00:53:03 RESULT: FAIL
