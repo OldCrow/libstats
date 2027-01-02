@@ -1,0 +1,15 @@
+2027-01-02 00:18:25 machine Z at 7bd6c334
+2027-01-02 00:18:25 results: running
+2027-01-02 00:30:57 results: pass, 12.5 min: 128 tests, 0 warnings; 2040 + 1149 + 1690 changes, all listed
+2027-01-02 00:30:57 score: running
+2027-01-02 00:31:46 score: pass, 0.8 min: fixed: 2040 rows, 0 skipped, 426 values clearly better, 17 clearly worse; offgrid: 1149 rows, 0 skipped, 345 values clearly better, 5 clearly worse
+2027-01-02 00:31:46 layout: running
+2027-01-02 00:31:46 layout: pass, 0.0 min: options as expected, warning that one is ignored: no
+2027-01-02 00:31:46 gap: running
+2027-01-02 00:34:23 gap: pass, 2.6 min: RESULT: complete (smoke: no record)
+2027-01-02 00:34:23 auto: running
+2027-01-02 00:37:44 auto: pass, 3.3 min: RESULT: complete (smoke: no record)
+2027-01-02 00:37:44 capture: running
+2027-01-02 00:40:11 capture: pass, 2.5 min: timing method spaced-v3; 4 pin lines in capture.txt
+2027-01-02 00:40:11 report: C:\Users\gdwol\libstats-visit\record\report.md
+2027-01-02 00:40:11 RESULT: PASS

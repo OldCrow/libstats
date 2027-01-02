@@ -45,7 +45,7 @@ runbook", below).**
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
-| One visit before the freeze ("Joint visit runbook", below) | **next** | **next** | **next** | **next** | optional |
+| One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | **next** | **next** | **next** | optional |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -583,7 +583,7 @@ on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the
 
 | Machine | Date | Commit | results | score | layout | gap, auto, capture | Head check |
 |---|---|---|---|---|---|---|---|
-| Z | | | | | | | – |
+| Z | 2027-01-02 | `7bd6c334` | pass | pass | pass | pass | – |
 | K | | | | | | | – |
 | I | | | | | | | |
 | M | | | | | | | – |

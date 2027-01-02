@@ -1,0 +1,39 @@
+{
+  "captured_at_utc": "2027-01-02T05-37-45Z",
+  "run_id": "2027-01-02T05-37-45Z_windows-x86_64_detached_sha-7bd6c334",
+  "runs": 1,
+  "run_starts_utc": "05:38Z",
+  "git_branch": "detached",
+  "git_sha": "7bd6c334",
+  "tree_dirty": 0,
+  "project_root": "C:/Users/gdwol/libstats-visit/bits/new",
+  "build_dir": "C:/Users/gdwol/libstats-visit/bits/new/build-release",
+  "build_type": "Release",
+  "cxx_compiler": "C:/Program Files/LLVM/bin/clang-cl.exe",
+  "timing_method": "spaced-v3",
+  "core_placement": "measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank",
+  "gap_us": 2000,
+  "include_large": false,
+  "warmup_s": 3,
+  "quiet_gate": "total CPU < 101% over two 5 s samples",
+  "os": "windows (Microsoft Windows 11 Pro 10.0.26300)",
+  "arch": "x86_64",
+  "simd_tier_capped": "",
+  "cpu_brand": "AMD Ryzen 7 7445HS w/ Radeon 740M Graphics",
+  "physical_cores": 6,
+  "logical_cores": 12
+}
+
+2027-01-02 00:37:45 ==== capture 2027-01-02T05-37-45Z_windows-x86_64_detached_sha-7bd6c334 runs=1 gap_us=2000 large=False dirty=0 cap= smoke=True
+2027-01-02 00:37:47 cpu=AMD Ryzen 7 7445HS w/ Radeon 740M Graphics os=10.0.26300 power=6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)
+2027-01-02 00:37:58 run 1 gate cpu=6.5%,5.7% quiet
+2027-01-02 00:38:03 run 1 warm-up 3s discarded
+2027-01-02 00:38:03 run 1 start (set=True ok=True control=1 state=0)
+2027-01-02 00:40:04 run 1 end exit=0 csv_lines=253 121s
+2027-01-02 00:40:09 ==== capture end exit=0 cpu=4.2%
+2027-01-02 00:40:09 clock check exit=0 -> logs\clock_check.txt: OK: one clock across the runs
+
+pin placement (start): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (start): 5 spinners, level 1.05911 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.32287 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+pin placement (end): measuring thread on CPU 8 (rank 256), 5 spinners on 5 other physical cores, 4 of them of a lower rank
+clock pin (end): 5 spinners, level 1.05911 ns/step (tol 1.5%), 168 pinned cells, 22 retakes, 0 off the level after 3 tries; throughput level 0.32287 ns/step; 4 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
