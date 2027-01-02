@@ -1,0 +1,40 @@
+{
+  "captured_at_utc": "2027-01-02T15-43-15Z",
+  "run_id": "2027-01-02T15-43-15Z_darwin-arm64__sha-cbd3cbc7",
+  "runs": 1,
+  "run_starts_utc": "15:43Z",
+  "git_branch": "",
+  "git_sha": "cbd3cbc7",
+  "tree_dirty": 0,
+  "project_root": "/Users/wolfman/Development/runs/libstats/visit/bits/new",
+  "build_dir": "/Users/wolfman/Development/runs/libstats/visit/bits/new/build-release",
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "timing_method": "spaced-v3",
+  "core_placement": "none (no core topology or no hard affinity)",
+  "gap_us": 2000,
+  "include_large": false,
+  "warmup_s": 3,
+  "quiet_gate": "cpu:101, two consecutive 10 s windows",
+  "governor": "n/a",
+  "os": "darwin (macOS 27.3.1)",
+  "arch": "arm64",
+  "simd_tier_capped": "",
+  "cpu_brand": "Apple M1",
+  "physical_cores": 8,
+  "logical_cores": 8
+}
+
+2027-01-02 10:43:15 ==== capture 2027-01-02T15-43-15Z_darwin-arm64__sha-cbd3cbc7 runs=1 gap_us=2000 large=false gate=cpu:101 dirty=0 cap= smoke=true
+2027-01-02 10:43:15 kernel=Darwin 27.3.0 arm64 governor=n/a caffeinated=1
+2027-01-02 10:43:36 run 1 gate cpu=8.8,8.4 quiet
+2027-01-02 10:43:39 run 1 warm-up 3s discarded
+2027-01-02 10:43:39 run 1 start load=3.12
+2027-01-02 10:45:22 run 1 end exit=0 csv_lines=253 103s load=2.74
+2027-01-02 10:45:22 ==== capture end exit=0
+2027-01-02 10:45:23 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs
+
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): off; 168 single-threaded cells, 3 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
