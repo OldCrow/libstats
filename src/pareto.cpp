@@ -7,6 +7,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "power_law_quantile.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -346,14 +347,17 @@ double ParetoDistribution::getQuantile(double p) const {
         return std::numeric_limits<double>::infinity();
 
     // Acquire lock before reading any member (including the p==0 edge case).
-    double scale, inv_alpha;
+    double scale, alpha;
     withCacheSnapshot([&] {
         scale = scale_;
-        inv_alpha = invAlpha_;
+        alpha = alpha_;
     });
     if (p == detail::ZERO_DOUBLE)
         return scale;
-    return scale * std::exp(-inv_alpha * std::log1p(-p));  // (1 - p)^(-1/α), p kept exactly
+    // scale · (1 − p)^(−1/α), with 1 − p held exactly as q + q_lo.
+    const double q = detail::ONE - p;
+    const double q_lo = (detail::ONE - q) - p;
+    return detail::scaled_root(scale, q, alpha, -detail::ONE, q_lo);
 }
 
 double ParetoDistribution::sample(std::mt19937& rng) const {

@@ -171,6 +171,15 @@ What follows from the probes' rows is decided in "What the probes decide", below
      - The SIMD tier gates are tested for each CPU feature they require [DECIDED, user, 2027-01-01], in
        #411: the rules in `src/simd_gates.h` take the feature record. The AVX-512
        tier now needs AVX2 and FMA too: cl.exe uses both in its kernels.
+     - The accuracy bugs set aside for the patch milestone are fixed before the freeze [DECIDED, user,
+       2027-01-01], on `v3/final-check`: #215, #269, #277, #318, #334, and Pareto's quantile, which had
+       #334's fault. #182, #249 and #253 no longer reproduce; #250 is down to 2 ulp and #263 to 3 ulp,
+       and both stay. No batch kernel changed.
+     - *Final check on Z* [DERIVED, 2027-01-01], off-grid seeds 213, 777 and 2027, about 34,000 rows: 0
+       contract violations. Every CDF, survival and quantile error over 8 eps, and every density
+       error over 30, is within twice what rounding the inputs explains, but for two. One Beta survival reference
+       of the oracle is wrong. Rayleigh densities lose up to 300 eps where x and sigma are both
+       below about 1e-65 (left).
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.
@@ -364,8 +373,15 @@ of the test audit. Z's sitting comes first, so a fault found on K after the free
 The runbook is to be written once 4.6 is in dev. It holds:
 - *K, I and M*: `scripts/sweep_ab.sh --old 02acb4ab --new HEAD` at the machine's own tier, which
   runs the suite too. M has not compared bits since #377 and the one-load loops. Whatever 4.6
-  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check. Expect one
-  difference from the test audit: the Cauchy CDF and survival past the overflow of z (#399).
+  changes on purpose (Gaussian `fit`) is not in that sweep and needs its own check. The script ends in
+  `RESULT: FAIL`, because results changed on purpose. On Z (GCC, AVX-512, `bdf99679`) the batch hashes
+  that differ are these and no others [DERIVED, 2027-01-01]:
+  - Cauchy CDF and survival at `cauchy(0,1e-300)` (#399);
+  - Weibull density, log-density, CDF and survival, and Pareto density and log-density (#409);
+  - one `fit` or `moments` hash each in other families (#383, #389, #390, #392, #405, #409).
+
+  `v3/final-check` adds quantile hashes of Weibull, Pareto and InverseGamma, and TruncatedNormal
+  densities in the two accuracy sweeps. A difference anywhere else is a fault.
 - *I*: its 4.4 check again, with the seven rows ("Item 4" of the deferred fixes), and a short run at
   256 to 1,024 elements: `kAlignedHeadMin` was set on Z.
 - *K and C*: read the configure output for the layout warning. C should show it, K should not.
@@ -378,7 +394,7 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | #52 asks for a scipy comparison before and after the adoption | after the sittings, before release |
 | #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
 | CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
-| Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; look again before the freeze |
+| Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; looked again 2027-01-01: `main` has nothing that dev lacks |
 | M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
 | Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
@@ -1894,12 +1910,12 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   of the v3.0.0 issues" above.
 - **#8 Accuracy, contracts & kernel hygiene patch** (22 open, 14 closed),
   a v3.0.x:
-  - Accuracy: #215, #249, #250, #263, #277, #318, #334; #273 and #369 are
-    fixed in #408. (#316 closed 2026-11-24, #243 to #246
+  - Accuracy: #250, #263; #215, #277, #318 and #334 are fixed on `v3/final-check`, #249 no
+    longer reproduces; #273 and #369 are fixed in #408. (#316 closed 2026-11-24, #243 to #246
     2027-01-01.)
   - Oracle and test tooling: #259, #260, #261.
-  - Concurrency: #182, #217.
-  - Contracts, API and docs: #253, #269. (#268 closed 2026-11-24.)
+  - Concurrency: #217. (#182 is fixed: `sample` takes one snapshot.)
+  - Contracts, API and docs: #253 is documented, #269 fixed on `v3/final-check`. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219, #349.
 - **#11 v3.1.0 — Call paths** (3 open; created 2026-12-24): #338 (a batch
   quantile for the corvus-backed inverses), #359 (the per-call lock),

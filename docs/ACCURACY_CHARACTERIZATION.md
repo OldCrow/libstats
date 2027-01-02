@@ -195,7 +195,7 @@ that row, not a defect:
   window (−2, 2) returning −1.41e-16 for the exact-zero median; the AVX2,
   NEON and AVX blocks do not show it. Such a row belongs to the
   near-zero-crossing class: read `max_abs` against the window width.
-  Inside the contract; tracked in #277.
+  Inside the contract. Since #277 was fixed (v3.0.0) that median is exactly 0.
 - **References beyond double range score a matching-sign `±inf` as
   correct (comparator rule since 2026-09-03).** A reference with
   `|ref| ≥ 2^1024 − 2^970` (the binary64 rounds-to-inf midpoint) has

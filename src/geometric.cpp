@@ -55,6 +55,7 @@ GeometricDistribution::GeometricDistribution(GeometricDistribution&& other) noex
     p_ = other.p_;
     negbinom_ = std::move(other.negbinom_);
     other.p_ = detail::HALF;
+    other.negbinom_ = NegativeBinomialDistribution(detail::ONE, detail::HALF);
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
 }
@@ -69,6 +70,7 @@ GeometricDistribution& GeometricDistribution::operator=(GeometricDistribution&& 
         p_ = other.p_;
         negbinom_ = std::move(other.negbinom_);
         other.p_ = detail::HALF;
+        other.negbinom_ = NegativeBinomialDistribution(detail::ONE, detail::HALF);
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);

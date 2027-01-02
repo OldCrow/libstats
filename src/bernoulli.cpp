@@ -55,6 +55,7 @@ BernoulliDistribution::BernoulliDistribution(BernoulliDistribution&& other) noex
     p_ = other.p_;
     binomial_ = std::move(other.binomial_);
     other.p_ = detail::HALF;
+    other.binomial_ = BinomialDistribution(1, detail::HALF);
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
 }
@@ -69,6 +70,7 @@ BernoulliDistribution& BernoulliDistribution::operator=(BernoulliDistribution&& 
         p_ = other.p_;
         binomial_ = std::move(other.binomial_);
         other.p_ = detail::HALF;
+        other.binomial_ = BinomialDistribution(1, detail::HALF);
         cache_valid_ = false;
         other.cache_valid_ = false;
         cacheValidAtomic_.store(false, std::memory_order_release);

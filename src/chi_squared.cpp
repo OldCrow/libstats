@@ -62,6 +62,7 @@ ChiSquaredDistribution::ChiSquaredDistribution(ChiSquaredDistribution&& other) n
     k_ = other.k_;
     gamma_ = std::move(other.gamma_);
     other.k_ = detail::ONE;
+    other.gamma_ = GammaDistribution(detail::HALF, detail::HALF);
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
 }
@@ -76,6 +77,7 @@ ChiSquaredDistribution& ChiSquaredDistribution::operator=(ChiSquaredDistribution
         k_ = other.k_;
         gamma_ = std::move(other.gamma_);
         other.k_ = detail::ONE;
+        other.gamma_ = GammaDistribution(detail::HALF, detail::HALF);
 
         cache_valid_ = false;
         other.cache_valid_ = false;

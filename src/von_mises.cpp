@@ -1297,7 +1297,17 @@ double VonMisesDistribution::getQuantile(double p) const {
         // for a quantile within an ulp of -pi (p = 1e-300 used to return +pi).
         t = std::nextafter(-detail::PI, detail::ZERO_DOUBLE);
     }
-    return wrapAngle(t + mu);
+    // t + mu rounds, and near ±pi its distance from mu can then wrap to the other end, where the
+    // CDF reads 1 for a p near 0 (#215). Step t inward until it does not. The steps are in t, not
+    // in the result: near 0 the result's ulp is far below the rounding of its distance from mu.
+    double x = wrapAngle(t + mu);
+    if (std::fabs(t) > 3.0) {
+        for (int i = 0; i < 4 && std::signbit(wrapAngle(x - mu)) != std::signbit(t); ++i) {
+            t = std::nextafter(t, detail::ZERO_DOUBLE);
+            x = wrapAngle(t + mu);
+        }
+    }
+    return x;
 }
 
 namespace {

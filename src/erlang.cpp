@@ -69,6 +69,7 @@ ErlangDistribution::ErlangDistribution(ErlangDistribution&& other) noexcept
     gamma_ = std::move(other.gamma_);
     other.k_ = 1;
     other.lambda_ = detail::ONE;
+    other.gamma_ = GammaDistribution(detail::ONE, detail::ONE);
     other.cache_valid_ = false;
     other.cacheValidAtomic_.store(false, std::memory_order_release);
 }
@@ -85,6 +86,7 @@ ErlangDistribution& ErlangDistribution::operator=(ErlangDistribution&& other) no
         gamma_ = std::move(other.gamma_);
         other.k_ = 1;
         other.lambda_ = detail::ONE;
+        other.gamma_ = GammaDistribution(detail::ONE, detail::ONE);
 
         cache_valid_ = false;
         other.cache_valid_ = false;

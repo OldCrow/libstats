@@ -8,6 +8,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "power_law_quantile.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -522,7 +523,7 @@ double WeibullDistribution::getQuantile(double p) const {
         k = shape_;
     });
     // Q(p) = λ · (−log(1−p))^(1/k)
-    return sc * std::pow(-std::log1p(-p), detail::ONE / k);
+    return detail::scaled_root(sc, -std::log1p(-p), k);
 }
 
 double WeibullDistribution::sample(std::mt19937& rng) const {
@@ -722,7 +723,7 @@ double WeibullDistribution::getMedian() const {
         k = shape_;
     });
     // λ·(ln 2)^(1/k)
-    return sc * std::pow(detail::LN2, detail::ONE / k);
+    return detail::scaled_root(sc, detail::LN2, k);
 }
 
 double WeibullDistribution::getEntropy() const {

@@ -140,20 +140,22 @@ constexpr double kGaussLegendre20[10][2] = {
 // to ~1e-26 of the segment's own scale (the integrand is entire; its bound on the Bernstein
 // ellipse ρ = 10 is e^{33} against ρ^{−40}). The weights are scaled by e^{r²/2}, r the point
 // of highest density in the window, so nothing overflows for an accepted window.
-inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
+//
+// w is the window's width (b − a)/σ. β − α carries the rounding of both bounds, |α|/w ulps of the
+// width, so Z was 1,600 ε off for a window of width 0.0013 at α = −5.9 (#318).
+inline TruncMoments truncnorm_moments_quad(double al, double be, double w_full) noexcept {
     const bool mirror = be <= detail::ZERO_DOUBLE;
     const double lo = mirror ? -be : al;
-    double hi = mirror ? -al : be;
+    double width = w_full;
     if (lo > detail::ONE)
-        hi = std::min(hi, lo + 50.0 / lo);
-    else if (!std::isfinite(hi))
-        hi = lo + 50.0;
+        width = std::min(width, 50.0 / lo);
+    else if (!std::isfinite(width))
+        width = 50.0;
     // Node positions are held as offsets y = ξ − lo: a narrow window far from 0 has its
     // width below the ulp of ξ (at (3, 3.0000001) the nodes rounded to 4e-9 of the width),
     // while offsets carry the width to relative ε. The exponent −(ξ² − r²)/2, r the point of
     // highest density in the window, is −y·(y + 2·lo)/2 with r = lo for a window past 0 and
     // −(y + lo)²/2 for one holding it: no cancellation in either.
-    const double width = hi - lo;
     // The sums hold offsets and weights in this unit, or their products underflow (#273). It is a
     // power of two, so scaling rounds nothing.
     const double unit = std::ldexp(detail::ONE, std::ilogb(width));
@@ -231,7 +233,14 @@ inline TruncMoments truncnorm_moments_quad(double al, double be) noexcept {
 constexpr double kMomentClosedRatio = 0.05;
 constexpr double kHigherMomentClosedRatio = 0.35;
 
-inline TruncMoments truncnorm_moments(double al, double be, double z,
+// (b − a)/σ; halves where b − a overflows. ±∞ bounds give +∞.
+inline double truncnorm_width(double a, double b, double sigma) noexcept {
+    const double d = b - a;
+    return std::isfinite(d) ? d / sigma
+                            : (detail::HALF * b - detail::HALF * a) / (detail::HALF * sigma);
+}
+
+inline TruncMoments truncnorm_moments(double al, double be, double z, double w,
                                       double closed_ratio = kMomentClosedRatio) noexcept {
     const TruncMoments cm = truncnorm_moments_closed(al, be, z);
     // The quadrature needs the bound the mass sits against to be finite; a window with its
@@ -240,7 +249,7 @@ inline TruncMoments truncnorm_moments(double al, double be, double z,
     const bool quad_possible = std::isfinite(be <= detail::ZERO_DOUBLE ? be : al);
     if (!quad_possible || cm.c2 >= closed_ratio * std::max(detail::ONE, cm.m * cm.m))
         return cm;
-    return truncnorm_moments_quad(al, be);
+    return truncnorm_moments_quad(al, be, w);
 }
 
 // Clamp to [0,1] with explicit branches so NaN passes through unchanged
@@ -510,6 +519,9 @@ inline double truncnorm_quantile_core(double p, double mu, double sigma, double 
     // Floors from the band inversions at their edges, for a target within 2^-40 of an edge
     // (see truncnorm_near_lower_band_or_sliver).
     double x_floor = a, x_ceil = b;
+    // The median of a symmetric window is its mean exactly (#277).
+    if (p == detail::HALF && alpha == -beta)
+        return mu;
     const double w = (b - a) / sigma;
     if (std::isfinite(alpha)) {
         const double scale = truncnorm_lower_band_scale(alpha, beta, w, inv_z);
@@ -802,24 +814,26 @@ double TruncatedNormalDistribution::getVariance() const {
 }
 
 double TruncatedNormalDistribution::getSkewness() const {
-    double al, be, z;
+    double al, be, z, w;
     withCacheSnapshot([&] {
         al = alpha_;
         be = beta_;
         z = z_;
+        w = truncnorm_width(lowerBound_, upperBound_, standardDeviation_);
     });
-    const TruncMoments mo = truncnorm_moments(al, be, z, kHigherMomentClosedRatio);
+    const TruncMoments mo = truncnorm_moments(al, be, z, w, kHigherMomentClosedRatio);
     return mo.c3 / (mo.c2 * std::sqrt(mo.c2));
 }
 
 double TruncatedNormalDistribution::getKurtosis() const {
-    double al, be, z;
+    double al, be, z, w;
     withCacheSnapshot([&] {
         al = alpha_;
         be = beta_;
         z = z_;
+        w = truncnorm_width(lowerBound_, upperBound_, standardDeviation_);
     });
-    const TruncMoments mo = truncnorm_moments(al, be, z, kHigherMomentClosedRatio);
+    const TruncMoments mo = truncnorm_moments(al, be, z, w, kHigherMomentClosedRatio);
     return mo.c4 / (mo.c2 * mo.c2) - detail::THREE;  // excess kurtosis
 }
 
@@ -1154,7 +1168,7 @@ void TruncatedNormalDistribution::fit(const std::vector<double>& values) {
             const auto nc = computeNormalization(st.mu, st.sig, a_s, b_s);
             if (!nc.valid)
                 return false;
-            st.mo = truncnorm_moments(nc.alpha, nc.beta, nc.z);
+            st.mo = truncnorm_moments(nc.alpha, nc.beta, nc.z, truncnorm_width(a, b, s * st.sig));
             // ℓ per observation without its constants: Σ(y − μ)²/n = 1 + μ² for standardised y.
             st.ll =
                 -std::log(st.sig) - detail::HALF * (detail::ONE + st.mu * st.mu) / var - nc.log_z;
@@ -1282,7 +1296,7 @@ double TruncatedNormalDistribution::getMedian() const {
 }
 
 double TruncatedNormalDistribution::getEntropy() const {
-    double ls, lz, eta, al, be, z;
+    double ls, lz, eta, al, be, z, w;
     withCacheSnapshot([&] {
         ls = logSigma_;
         lz = logZ_;
@@ -1290,10 +1304,11 @@ double TruncatedNormalDistribution::getEntropy() const {
         al = alpha_;
         be = beta_;
         z = z_;
+        w = truncnorm_width(lowerBound_, upperBound_, standardDeviation_);
     });
     // Where the moments are integrated, so is the entropy (DH3): log Z + η/2 cancels to the
     // log of the window width there, and the erfc difference's log Z carried 1e-9.
-    const TruncMoments mo = truncnorm_moments(al, be, z);
+    const TruncMoments mo = truncnorm_moments(al, be, z, w);
     if (mo.quad)
         return ls + mo.h;
     // H = ½log(2πe) + log σ + log Z + η/2,  η = (αφ(α)−βφ(β))/Z
@@ -1660,7 +1675,8 @@ void TruncatedNormalDistribution::updateCacheUnsafe() const noexcept {
     // they cancel (M3). Where the quadrature ran, its log Z replaces the erfc difference's
     // for the density (DH3); z_ and the CDF keep the erfc pieces, whose errors cancel at b
     // (or the band series, for a same-tail window inside the band — computeNormalization).
-    const TruncMoments mo = truncnorm_moments(alpha_, beta_, z_);
+    const TruncMoments mo = truncnorm_moments(
+        alpha_, beta_, z_, truncnorm_width(lowerBound_, upperBound_, standardDeviation_));
     logZ_ = mo.quad ? mo.log_z : nc.log_z;
 
     logSigma_ = std::log(standardDeviation_);
