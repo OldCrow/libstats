@@ -34,8 +34,9 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
 AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. The visit before the freeze is done: all
-five machines pass. **Next: the user declares the freeze and settles the points of "After the visit",
-below; then the sittings.**
+five machines pass. **`src/` and `include/` are frozen at `8532ae17`** [DECIDED, user, 2027-01-02]. **Next:** the tools PR
+(`v3/capture-tools`) and the timing part of the test audit, and L2 and L2b on every machine; then Z's sitting ("After the
+visit", below).
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -47,7 +48,8 @@ below; then the sittings.**
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 |
-| 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
+| L2, L2b ("The steps"), from the freeze, any order | to do | to do | to do | to do | – |
+| 5. Sitting ("Step 7 runbook") | after the tools PR and the timing audit | after Z | after Z | after Z | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
 
@@ -107,9 +109,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
    6. Gaussian `fit` (S8, #283), the S10 items and #181, the public
       parallel helpers (#284, #319), the breaking parts of #220, include
       cleanup (#343, #344). Decisions: "Step 4.6", below.
-5. **Freeze `src/`, then one sitting per machine: Z, K, I, M.** L1, L2,
-   L2b, costs, the work figure, the AUTO check, and the #156 regression check. I
-   smokes the spinner placement (`c06938a`) first; it has not run there. K
+5. **Freeze `src/` [done, 2027-01-02], then one sitting per machine: Z first, then K, I and M at once.** L2,
+   L2b, costs, the work figure, the AUTO check, and the #156 regression check. K
    varies the environment size between runs (corvus #120). K's slow-cell test
    ("4.4 check runbook") must have been read first, and the correctness part of the
    test audit (step 6) must be done.
@@ -222,7 +223,8 @@ What follows from the probes' rows is decided in "What the probes decide", below
      remove. The user approves removals.
    - *When* [DECIDED, user, 2026-12-29]: the correctness part before the freeze (step 5), after the
      deferred `src/` fixes, because it may find library defects and a fix in `src/` after the freeze
-     voids the sittings. The timing part after the freeze, with no sitting running.
+     voids the sittings. The timing part after the freeze and **before the sittings** [DECIDED, user, 2027-01-02],
+     because each sitting runs the timing tests.
 
 Decisions behind it:
 - **S4, batch agreement.** Every batch call gives an element the same bits
@@ -274,9 +276,9 @@ Windows only: the other platforms never had a global flag. Portable against nati
   Student-t: `math_utils.cpp` built with `/arch:AVX` alone, no FMA, regains the speed, so it is the older
   instruction encoding and not `fma_portable`'s call. **Accepted**
   [DECIDED, user, 2026-12-30]; #368 and #370 may win some of it back.
-- **Z's build trees keep the old value in their cache.** Before the trial capture and the sitting,
-  configure `build-clangcl` and `build-clangcl-avx2` with `-DLIBSTATS_PORTABLE=ON` and rebuild, or the capture measures a build
-  that nobody gets by default. The costs of the rows above change with it.
+- **Z's build trees keep the old value in their cache.** Before the sitting, configure `build-clangcl` with
+  `-DLIBSTATS_PORTABLE=ON` and rebuild, or the capture measures a build
+  that nobody gets by default. (The one in `libstats-avx-head` is ON; the one in `libstats-v3.0.0` is OFF.) The costs of the rows above change with it.
 - *Kernel files emit no shared inline function* since #394; `test_portable_kernels` guards it.
 
 ### Step 4.6: public contracts and helpers [DECIDED, user, 2026-12-30]
@@ -389,26 +391,37 @@ Checked against the raw files: the suites (Z 128, K, I and C 123, M 121, none fa
 violations, and I's head figures, recomputed from its CSVs. *Not explained in the evidence*: I has 25 fixed-grid
 values clearly worse, the others 17 or 18. All are inside the limit; its rows were not kept.
 
-**To decide, before Z's sitting** [OPEN, user]; each line is a proposal:
+**Decided** [user, 2027-01-02]:
 
-1. *Declare the freeze* at `8532ae17`.
-2. *Drop Z's capture capped at AVX2.* It was `confirm=` for the script that derived the crossover rows,
-   removed with the table. `derive_row_costs.py` takes a tier's costs from its own machine only. Saves three
-   runs of about 57 min [estimate].
-3. *Drop the capture's PARALLEL cells* (the [OPEN] point under "The crossover table is removed"). Neither the costs nor
-   the speedup table reads them. What does: `analyze_crossovers.py`, and the old VECTORIZED/PARALLEL tables of
-   `docs/SIMD_BENCHMARK_RESULTS.md`, which the AUTO check can supply. Saves about 20 min a run [estimate]. The capture
-   scripts must pass `--strategies` on; they do not today.
-4. *K's environment size* ("Way ahead", 5) is in no script and no step of the "Step 7 runbook". Either the capture
-   script varies it from run to run, or the requirement goes. Proposed: the script, in one tools PR with 3.
-5. *The timing-labelled tests and `simd_verification`* have no step: L4 had them, and the "Step 7 runbook" that
-   replaced it does not. Proposed: a step after the AUTO check, on the final header. The timing part of the test
-   audit then comes before the sittings, or the machines run tests that are about to change.
-6. *Order.* L2 and L2b need no quiet machine and no other machine's result: run them on all four at once,
-   from the freeze. The timed steps: Z first, to prove the procedure, then K, I and M at the same time,
-   since each writes its own tier and the visit has smoked the tools on each.
-7. *L1 is the visit*: a fresh Release build, no warning, the same suite, the same library. Left for Z: cl.exe,
-   which the visit did not build.
+1. *`src/` and `include/` are frozen at `8532ae17`.* A sitting changes only its tier's costs and work figure in
+   `dispatch_thresholds.h`. Any other change there voids the sittings.
+2. *No capture of Z capped at AVX2.* Its one reader, the script that derived the crossover rows, is gone.
+3. *The capture times SCALAR and VECTORIZED only.* The costs and the speedup table read nothing else.
+   `--strategies` brings PARALLEL back. VECTORIZED/PARALLEL ratios for the documents come from the AUTO check, whose largest
+   batch is 400,000 elements, not the 2,000,000 of the older tables.
+4. *The capture script varies the environment size from run to run* (K, corvus #120). With 3, in one tools PR,
+   `v3/capture-tools`.
+5. *Each sitting runs the timing-labelled tests and `simd_verification`* after the AUTO check; the
+   timing part of the test audit comes before the sittings.
+6. *Order.* L2 and L2b on all machines at once, from the freeze. The timed steps: Z first, to prove the
+   procedure, then K, I and M at the same time. Their edits meet in `kParallelWorkNs`: on a conflict keep every tier's figure.
+7. *The visit counts as L1.* Left: cl.exe on Z.
+
+**What #52, #291 and #353 still need** [DERIVED, 2027-01-02; read against the code and the issues]. None
+can close now; all three close with the release.
+
+| Issue | Done | Still to measure | Where |
+|---|---|---|---|
+| #52 | The CDF and the densities no longer have the two causes the issue names; CDF within 1.1e-16 relative on all four tiers; bits checked at the visit | Binomial's costs on each tier; the SciPy comparison before and after | sitting, step 6; "SciPy comparison", below |
+| #291 | `kAvx` is native; the forced-strategy column and the validation-target row are in the documents, from the polling pool | I's costs, work figure and AUTO check; the vector speedup column; the forced-strategy column again, at 400,000 elements | I's sitting, steps 5 to 7 and 11 |
+| #353 | Dispatch by work; Bernoulli and Geometric have costs of their own; seven rows have a large-parameter cost (`test_dispatch_by_work`) | The costs are provisional: each tier's from its capture and `params` run, confirmed by its AUTO check | sitting, steps 6 and 7 |
+
+**SciPy comparison (#52)** [OPEN; after the sittings, before the release]. On Z and K, the issue's two machines, quiet:
+`benchmarks/scipy_comparison.py --sizes 1000,10000,100000,1000000` of pylibstats, Binomial's PDF and CDF read, three
+runs each way in turn. *Before*: pylibstats with libstats v2.5.1. *After*: the same pylibstats with this branch and
+its final costs. One Python, NumPy and SciPy for both. Record the ratios on #52 and in
+`docs/SIMD_BENCHMARK_RESULTS.md`. A CDF still slower than SciPy does not hold the release: #156's cost is accepted, and the
+documents state it. *Not checked*: whether pylibstats builds against this branch; if not, its v3.0.0 port comes first.
 
 ### Joint visit runbook [done on all five machines, 2027-01-02]
 
@@ -446,7 +459,7 @@ What couples them loosely:
 merged, then Z remakes `expected_moves_v300.txt` and updates `LIST_MADE_AT` in `scripts/freeze_visit.py`, and only then
 do all machines repeat, again in any order. Until that is done the script refuses to run. And no capture sitting
 ("Step 7 runbook") starts on any machine before the freeze, which waits for Z, K, I and M. The sittings then
-go in the order Z, K, I, M; that order is theirs, not this visit's.
+have an order of their own ("After the visit", 6).
 
 #### Steps, the same on every machine
 
@@ -646,7 +659,7 @@ fails the comparison. A wrong result *within* a listed method does not: `score` 
 | Gap | Place |
 |---|---|
 | #345, a test that starves its reader on a loaded M: no stage | correctness part of the test audit |
-| #52 asks for a scipy comparison before and after the adoption | after the sittings, before release |
+| #52 asks for a scipy comparison before and after the adoption | "SciPy comparison (#52)", under "After the visit" |
 | #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
 | CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
 | Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; looked again 2027-01-01: `main` has nothing that dev lacks |
@@ -668,8 +681,7 @@ kNeon's Uniform was. K's, I's and M's figures are provisional, so their AUTO che
 choice there. The last tables and all their scripts are at `dda3a0bc`; the shipped tables are
 in tag v2.5.1.
 `analyze_crossovers.py` stays, as a reading of a capture.
-- [OPEN] The capture's PARALLEL cells now serve only that reading. Dropping most would save about 20 min
-  a run [estimate]; check first which documents quote VECTORIZED/PARALLEL ratios from it.
+- The capture no longer times PARALLEL [DECIDED, user, 2027-01-02]: "After the visit", 3.
 
 ### What the probes decide [DERIVED, 2026-12-26; proposals OPEN, user]
 
@@ -1559,9 +1571,9 @@ T3: the distribution object's placement does not matter.
 ## Fleet legs for v3.0.0 [OPEN; user, 2026-11-21]
 
 The first round of legs (L1–L7) ran on all four machines in November
-2026. What is still to run is one sitting per machine, in the order Z, K,
-I, M ("Way ahead", step 5), by the "Step 7 runbook" under "Pool design —
-decided", with L1, L2 and L2b as below and the #156 regression check. Each
+2026. What is still to run is L2 and L2b as below, then one sitting per
+machine, Z first and then K, I and M at once ("Way ahead", step 5), by the "Step 7 runbook" under "Pool design —
+decided", with the #156 regression check. The visit counts as L1. Each
 machine writes only its own tier.
 
 "Changed 2026-11-22", cited by bundle manifests: from `8c55bfc` the
@@ -2334,13 +2346,13 @@ the sitting is done and both are recorded.
 ### Step 7 runbook: the capture sitting [OPEN; one per machine]
 
 This is step 7 of the pool design, now step 5 of "Way ahead to v3.0.0":
-after `src/` is frozen, in the order Z, K, I, M. The rules and gotchas
-are under "Fleet legs for v3.0.0". Tiers: Z `kAvx512` (clang-cl, plus an
-AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
+after `src/` is frozen, Z first, then K, I and M at once. The rules and gotchas
+are under "Fleet legs for v3.0.0". Tiers: Z `kAvx512` (clang-cl), K `kAvx2`, I `kAvx`, M `kNeon`.
 
 0. **Before any sitting:**
    - "Way ahead" steps 2, 3 and 4 are done, every machine's 4.4 check is
-     read, `src/` is frozen and its CI is green.
+     read, `src/` is frozen and its CI is green. **Done** [2027-01-02]. Open: `v3/capture-tools` merged, and the timing part of
+     the test audit done.
    - **The sitting tools** [decided, user, 2026-12-27; written 2027-01-01, in dev
      (#413), smoked on Z and under WSL2]: Gaussian(0.7, 1.9) in the
      capture, the AUTO check and the work-figure run (proposal 3); the
@@ -2395,8 +2407,7 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    `/clang:-mbranches-within-32B-boundaries;/clang:-falign-loops=64`, I
    `-Wa,-mbranches-within-32B-boundaries;-falign-loops=64`, M none
    applied. An x86-64 build with none, or a compiler warning rejecting
-   one, is a finding. Z's capped tree adds
-   `-DLIBSTATS_MAX_SIMD_TIER=AVX2` (tests and examples off).
+   one, is a finding. Build the tests too: step 8 runs them.
 2. **Smoke**, before anything is measured; it copies nothing:
    - I, K, M: `scripts/capture_dispatcher_profile.sh --build-dir <dir>
      --runs 1 --warmup 3 --gate cpu:100 --only Uniform`
@@ -2409,7 +2420,8 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    `spaced-v3`), and the pin lines. I has smoked the spinner placement of
    `c06938a` [2027-01-02, in the visit]: 3 spinners on 3 other cores, 0 cells off
    the level, throughput level 0.592 ns/step, where the bad run had 0.837.
-3. **L1, then L2 and L2b** ("The steps").
+3. **L2 and L2b** ("The steps"), if not done since the freeze; they need no quiet machine. L1 is the
+   visit; Z also builds with cl.exe and runs the suite there.
 4. **Layout check: passed on all four** (K 6 of 6 with the options and 0
    of 6 without; Z 7 of 7; I within 1.004–1.006×; M within 1.008×).
    Repeat it only if the layout options change: `ctest -R
@@ -2418,14 +2430,14 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 5. **Spaced capture**, three runs:
    - Z: `.\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl`
      (optional `-ClockProbe <exe>`, built from
-     `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/clock_probe.cpp`),
-     then the capped build the same way.
+     `docs/bench-evidence/2026-10-05-zen4-msvc-vs-clangcl/clock_probe.cpp`)
    - K: `scripts/capture_dispatcher_profile.sh --build-dir <dir> --gate
      load:2.0`
    - I: the same with `--gate load:0.30 --expect-governor schedutil`
    - M: the same with `--gate cpu:15`
 
-   `--large` only if a run reports the 500,000 ceiling. Read the clock
+   It times SCALAR and VECTORIZED. On K, `logs/run.txt` must show another
+   environment pad for each run. Read the clock
    check (below), fill in the bundle's `manifest.txt` notes, commit.
 6. **Costs.** `python3 scripts/probe_run.py --machine <letter> --only params
    --out <dir>` times the large-parameter paths. Then
@@ -2469,15 +2481,19 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    - *AUTO check:* `scripts/dispatch_model_run.py --machine <letter> --out <dir>`
      times AUTO against both forced strategies over all rows, and its judge lists each
      cell where AUTO is more than 1.25× slower than the better one: those go to the user.
-8. **Floor spot-check, no sitting needed**: read the helpers at LogNormal
+8. **Timing tests and `simd_verification`**, on the final header, rebuilt: `ctest --test-dir <build> -j1 -L timing`
+   and `<build>/tools/simd_verification`, quiet. On Z start each test program by hand, opted out of throttling,
+   not through ctest ("Rules on every machine"). Record both counts for `docs/VALIDATION_HISTORY.md`. A
+   failure is a finding: stop.
+9. **Floor spot-check, no sitting needed**: read the helpers at LogNormal
    PDF 4,096 from the new cost. E4's results stand while K wakes 1 (cost
    at least 6.10 ns) and I wakes 2 (at least 12.21). If a count changes,
    say so; the release documents state the result.
-9. **The #156 regression check** ("#156 — decided").
+10. **The #156 regression check** ("#156 — decided").
    `distributions_bench` has a row `gauss_under` (results that underflow) and
    prints the reference clock: compare rows only where the steps agree.
-10. **Record**: on I, the speedup table of `docs/SIMD_BENCHMARK_RESULTS.md` from
-    `scripts/vector_speedup_table.py <bundle>` (#291); your status line ("Leg status") and your column in "Where
+11. **Record**: on I, the speedup table of `docs/SIMD_BENCHMARK_RESULTS.md` from
+    `scripts/vector_speedup_table.py <bundle>` and the forced-strategy column from the AUTO check at 400,000 elements (#291); your status line ("Leg status") and your column in "Where
     each machine stands"; commit the evidence and push. The next machine
     pulls first.
 
