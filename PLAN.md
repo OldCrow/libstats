@@ -33,8 +33,9 @@ F1–F17 and S1–S17: `docs/PLACEMENT_SENSITIVITY_AUDIT.md` and
 proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
-AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. **Next: every machine makes one visit, just before the freeze ("Joint visit
-runbook", below).**
+AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. The visit before the freeze is done: all
+five machines pass. **Next: the user declares the freeze and settles the points of "After the visit",
+below; then the sittings.**
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -194,7 +195,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      helper thread). The suite caught all four. `toctou_validator` missed the first in 17 million
      reads. `parallel_correctness_verification` missed the last two: it never calls the library's batch
      or pool code. `quantile_accuracy` caught the second, as `test_distribution_identities` did.
-     Retire all three, on a branch of their own [DECIDED, user, 2026-12-31].
+     All three are retired (#391) [DECIDED, user, 2026-12-31].
    - *Timing.* Look for: a race against a fixed amount of work or a short sleep; assumed core, cache
      or thread counts; timing assertions without the `timing` label. Start from the 45 files in
      `tests/` that use a clock, a sleep or the core count. Wait for the event with a generous
@@ -377,7 +378,39 @@ because a fault found after the freeze would void them.
 find becomes an issue and does not hold the freeze. C is optional and holds nothing up. **The user may override
 this rule, and decides what counts as a smaller find**; a machine's session may recommend, with its reasons.
 
-### Joint visit runbook [OPEN; Z, K, I, M and optionally C, in any order]
+### After the visit: what it leaves [DERIVED, Z, 2027-01-02]
+
+**The condition for the freeze is met**: Z, K, I and M pass, and the user has read I's head check. All five
+tested the same library: `src/`, `include/`, the root `CMakeLists.txt` and the list of expected changes are
+identical at their four commits and at `8532ae17`. Since the tree CI passed (`6b440ebb`, in #416)
+only a comment in `scripts/sweep_ab.sh`, this file and evidence have changed. No find asks for a library change.
+
+Checked against the raw files: the suites (Z 128, K, I and C 123, M 121, none failed), 0 contract
+violations, and I's head figures, recomputed from its CSVs. *Not explained in the evidence*: I has 25 fixed-grid
+values clearly worse, the others 17 or 18. All are inside the limit; its rows were not kept.
+
+**To decide, before Z's sitting** [OPEN, user]; each line is a proposal:
+
+1. *Declare the freeze* at `8532ae17`.
+2. *Drop Z's capture capped at AVX2.* It was `confirm=` for the script that derived the crossover rows,
+   removed with the table. `derive_row_costs.py` takes a tier's costs from its own machine only. Saves three
+   runs of about 57 min [estimate].
+3. *Drop the capture's PARALLEL cells* (the [OPEN] point under "The crossover table is removed"). Neither the costs nor
+   the speedup table reads them. What does: `analyze_crossovers.py`, and the old VECTORIZED/PARALLEL tables of
+   `docs/SIMD_BENCHMARK_RESULTS.md`, which the AUTO check can supply. Saves about 20 min a run [estimate]. The capture
+   scripts must pass `--strategies` on; they do not today.
+4. *K's environment size* ("Way ahead", 5) is in no script and no step of the "Step 7 runbook". Either the capture
+   script varies it from run to run, or the requirement goes. Proposed: the script, in one tools PR with 3.
+5. *The timing-labelled tests and `simd_verification`* have no step: L4 had them, and the "Step 7 runbook" that
+   replaced it does not. Proposed: a step after the AUTO check, on the final header. The timing part of the test
+   audit then comes before the sittings, or the machines run tests that are about to change.
+6. *Order.* L2 and L2b need no quiet machine and no other machine's result: run them on all four at once,
+   from the freeze. The timed steps: Z first, to prove the procedure, then K, I and M at the same time,
+   since each writes its own tier and the visit has smoked the tools on each.
+7. *L1 is the visit*: a fresh Release build, no warning, the same suite, the same library. Left for Z: cl.exe,
+   which the visit did not build.
+
+### Joint visit runbook [done on all five machines, 2027-01-02]
 
 **For a session that starts here with no other context.** You run one machine's checks, record what they
 say and push that. You need this section, "Your machine" below, and `AGENTS.md`; nothing else in this
@@ -1049,7 +1082,7 @@ pass, 0 warnings.
 | 3 | `cmake/CodeLayout.cmake` checks the option's effect | Z | in dev (#376) |
 | 4 | The short first block (F9), AVX tier only | built on Z, judged on I | I has run: **accepted** [user, 2026-12-30]; in dev with the one-load fix (#378) |
 | 5 | The six Gumbel NaN signs | – | leave [DECIDED, user, 2026-12-30] |
-| 6 | One visit: bits on Z, K, I and M, and I's repeated 4.4 check | all | just before the freeze [DECIDED, user, 2026-12-30], by the "Joint visit runbook"; Z has compared its bits, last on `e1b18f06` |
+| 6 | One visit: bits on Z, K, I and M, and I's repeated 4.4 check | all | done 2027-01-02, all pass ("After the visit") |
 
 - *Item 3 can be tested on Z.* Clang 23 with `--target=x86_64-apple-macosx13.0` ignores the option
   as on K and C: the object is byte for byte the same. Z's own build obeys it: 897 of
@@ -1093,7 +1126,7 @@ pass, 0 warnings.
     - *Time on Z*, a desk run and so indicative: HalfNormal LogPDF 0.87–0.94× from 256 elements at AVX and
       0.93–0.95× at AVX2 (little at 102,400 there when misaligned); the other four, and AVX-512, stay within noise. A call pays
       about 1 ns for the test. clang-cl shows no gain for Exponential LogPDF, where I's desk test with GCC gained.
-    - *Owed* [OPEN]: I times the seven rows again, in item 6's repeat of its check.
+    - *I timed the seven rows again* [2027-01-02]: 1.06–1.13×, from 1.15–1.30×; five stay over 1.10×, accepted beforehand.
   - *Merged with dev on Z, 2026-12-30*: the new kernel of #375 and the new loop of #377 get the head too.
     I timed the head without #375 to #377; item 6 compares bits and repeats I's check on the whole.
 - *Item 5: the signs stay* [DECIDED, user, 2026-12-30]. The input and the result are both NaN, and
@@ -2118,7 +2151,7 @@ Standing:
   - `reviewdog/action-actionlint` stays at v1.83.0 or newer (#292).
 
 ## GitHub Synchronization [DERIVED]
-Last reconciled against live GitHub state: 2026-12-24 (milestones and
+Last reconciled against live GitHub state: 2027-01-02 (milestones and
 counts).
 - GitHub is the collaborator-facing source for issues and milestones;
   this file is the agent-facing state. When creating, closing, retitling
@@ -2129,9 +2162,9 @@ counts).
 Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
 (released 2026-10-16). Milestone numbers do not sort in version order.
 
-- **#6 v3.0.0 — corvus adoption** (36 open, 16 closed): itemized in "State
+- **#6 v3.0.0 — corvus adoption** (36 open, 16 closed; on 2027-01-02 all but #52 and #291 are `fixed-on-branch`): itemized in "State
   of the v3.0.0 issues" above.
-- **#8 Accuracy, contracts & kernel hygiene patch** (22 open, 14 closed),
+- **#8 Accuracy, contracts & kernel hygiene patch** (20 open, 16 closed),
   a v3.0.x:
   - Accuracy: #250, #263; #215, #277, #318 and #334 are fixed in #412, #249 no
     longer reproduces; #273 and #369 are fixed in #408. (#316 closed 2026-11-24, #243 to #246
@@ -2140,7 +2173,7 @@ Closed: #1 v2.2.0, #5 v2.3.0, #7 v2.3.1, #2 v2.4.0, #9 v2.4.1, #10 v2.5.0
   - Concurrency: #217. (#182 is fixed: `sample` takes one snapshot.)
   - Contracts, API and docs: #253 is documented, #269 fixed in #412. (#268 closed 2026-11-24.)
   - Cleanup and CI: #114, #152, #218, #219, #349.
-- **#11 v3.1.0 — Call paths** (3 open; created 2026-12-24): #338 (a batch
+- **#11 v3.1.0 — Call paths** (4 open; created 2026-12-24): #368 (SIMD kernels for the count densities), #338 (a batch
   quantile for the corvus-backed inverses), #359 (the per-call lock),
   #360 (the caller's floating-point state in pool helpers).
 - **#3 v3.2.0 — New Distributions (Extended)** (7 open): #58 GEV, #59
@@ -2373,8 +2406,9 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    Read under `<build>/profiles/dispatcher/`: `logs/run.txt` (gate,
    warm-up, `exit=0`, the governor on I, `caffeinated=1` on macOS),
    `logs/noise_run1.txt`, `metadata.json` (`timing_method` must say
-   `spaced-v3`), and the pin lines. **I smokes
-   the spinner placement of `c06938a` first.**
+   `spaced-v3`), and the pin lines. I has smoked the spinner placement of
+   `c06938a` [2027-01-02, in the visit]: 3 spinners on 3 other cores, 0 cells off
+   the level, throughput level 0.592 ns/step, where the bad run had 0.837.
 3. **L1, then L2 and L2b** ("The steps").
 4. **Layout check: passed on all four** (K 6 of 6 with the options and 0
    of 6 without; Z 7 of 7; I within 1.004–1.006×; M within 1.008×).
