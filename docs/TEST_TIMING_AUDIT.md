@@ -42,9 +42,9 @@ gate: they are no record. K, I and M have not run the changed tests yet; they do
   bar is now 1×; Zen 4 reads 9.5× and 4.5×. They stay green without SIMD in libstats, because these kernels are corvus's.
 - [x] **T8. `simd_verification` exits 0 when a check fails** (`tools/simd_verification.cpp:950`). A script that reads the
   exit code would miss it. `scripts/timing_tests_run.py` reads its summary instead; the tool is unchanged.
-- [ ] **T9. Five of six PARALLEL speedup bars pass when PARALLEL runs serially** (`LIBSTATS_THREAD_COUNT=1`): all but
-  Poisson's. They compare with the scalar loop. Covered by `test_parallel_batch_gates`, `ParallelBatchFittingSpeedup` and,
-  without a clock, `test_dispatch_by_work`. Removal: see below.
+- [x] **T9. Five of six PARALLEL speedup bars passed when PARALLEL ran serially** (`LIBSTATS_THREAD_COUNT=1`): all but
+  Poisson's. They compared with the scalar loop. Removed [user, 2027-01-02]; the checks of the results stay. Covered by
+  `test_parallel_batch_gates`, `ParallelBatchFittingSpeedup`, Poisson's bar and, without a clock, `test_dispatch_by_work`.
 
 ## Which planted defect each gate now catches
 
@@ -77,14 +77,9 @@ To repeat T2, print one reading of the old probe on Windows: `uniform_pdf call 1
   that the sittings replace. The closest, Gamma CDF at 1,408 elements, has 3.7× (AVX-512) to 11.5× (AVX) the work it
   needs, so a new capture should not move it.
 
-## Open: removals, for the user to decide
+## Removals [DECIDED, user, 2027-01-02]
 
-These cases can fail only if a batch becomes slower than a loop of locking calls. T1's gates and
-`test_parallel_batch_gates` cover the rest.
-
-- The PARALLEL bar (not the value checks) in `SIMDAndParallelBatchImplementations` of Gaussian, Gamma, Discrete,
-  Exponential and Uniform.
-- `VectorizedSpeedup` of Cauchy, Laplace, LogNormal, Pareto, Rayleigh and Weibull.
-
-Recommendation: remove the five PARALLEL bars, keep the six `VectorizedSpeedup` cases. They are cheap, have not failed
-falsely, and would show a batch path that fell back to one call per element.
+- Removed: the PARALLEL bar in `SIMDAndParallelBatchImplementations` of Gaussian, Gamma, Discrete, Exponential and Uniform.
+- Kept: `VectorizedSpeedup` of Cauchy, Laplace, LogNormal, Pareto, Rayleigh and Weibull. They fail only if a batch becomes
+  slower than a loop of locking calls, but they are cheap, have not failed falsely, and would show a batch path that fell back to one
+  call per element.

@@ -368,15 +368,6 @@ TEST_F(UniformEnhancedTest, SIMDAndParallelBatchImplementations) {
         EXPECT_GT(simd_speedup, simd_threshold)
             << "SIMD speedup " << simd_speedup << "x should exceed adaptive threshold "
             << simd_threshold << "x for batch size " << batch_size;
-
-        if (std::thread::hardware_concurrency() > 1) {
-            // Use adaptive parallel threshold for Uniform (simple complexity)
-            double parallel_threshold =
-                stats::tests::validators::getParallelValidationThreshold(batch_size, false);
-            EXPECT_GT(parallel_speedup, parallel_threshold)
-                << "Parallel speedup " << parallel_speedup << "x should exceed adaptive threshold "
-                << parallel_threshold << "x for batch size " << batch_size;
-        }
     }
 }
 
