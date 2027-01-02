@@ -1,0 +1,40 @@
+{
+  "captured_at_utc": "2027-01-02T05-59-12Z",
+  "run_id": "2027-01-02T05-59-12Z_linux-x86_64__sha-7bd6c334",
+  "runs": 1,
+  "run_starts_utc": "05:59Z",
+  "git_branch": "",
+  "git_sha": "7bd6c334",
+  "tree_dirty": 0,
+  "project_root": "/home/wolfman/Development/runs/libstats/visit/bits/new",
+  "build_dir": "/home/wolfman/Development/runs/libstats/visit/bits/new/build-release",
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "timing_method": "spaced-v3",
+  "core_placement": "measuring thread on CPU 3 (rank 3700000), 3 spinners on 3 other physical cores, 0 of them of a lower rank",
+  "gap_us": 2000,
+  "include_large": false,
+  "warmup_s": 3,
+  "quiet_gate": "cpu:101, two consecutive 10 s windows",
+  "governor": "schedutil",
+  "os": "linux (Linux 7.0.0-56-generic)",
+  "arch": "x86_64",
+  "simd_tier_capped": "",
+  "cpu_brand": "Intel(R) Core(TM) i7-3820QM CPU @ 2.70GHz",
+  "physical_cores": 4,
+  "logical_cores": 8
+}
+
+2027-01-02 00:59:12 ==== capture 2027-01-02T05-59-12Z_linux-x86_64__sha-7bd6c334 runs=1 gap_us=2000 large=false gate=cpu:101 dirty=0 cap= smoke=true
+2027-01-02 00:59:12 kernel=Linux 7.0.0-56-generic x86_64 governor=schedutil caffeinated=no
+2027-01-02 00:59:32 run 1 gate cpu=2.6,2.7 quiet
+2027-01-02 00:59:35 run 1 warm-up 3s discarded
+2027-01-02 00:59:35 run 1 start load=1.80
+2027-01-02 01:01:32 run 1 end exit=0 csv_lines=253 117s load=2.64
+2027-01-02 01:01:32 ==== capture end exit=0
+2027-01-02 01:01:32 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs
+
+pin placement (start): measuring thread on CPU 3 (rank 3700000), 3 spinners on 3 other physical cores, 0 of them of a lower rank
+clock pin (start): 3 spinners, level 1.43628 ns/step (tol 1.5%), 0 pinned cells, 0 retakes, 0 off the level after 3 tries; throughput level 0.59204 ns/step; 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)
+pin placement (end): measuring thread on CPU 3 (rank 3700000), 3 spinners on 3 other physical cores, 0 of them of a lower rank
+clock pin (end): 3 spinners, level 1.43628 ns/step (tol 1.5%), 168 pinned cells, 33 retakes, 0 off the level after 3 tries; throughput level 0.59204 ns/step; 11 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns); 0 waits for the level, 0.0 s in all, 0 timed out (60 s)

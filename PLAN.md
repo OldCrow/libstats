@@ -45,7 +45,7 @@ runbook", below).**
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
-| One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | **next** | **next** | **next** | optional |
+| One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | **next** | done 2027-01-02 | **next** | optional |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -419,6 +419,7 @@ go in the order Z, K, I, M; that order is theirs, not this visit's.
 
 `K` stands for your machine's letter in every command, and `DATE` for today's date as in 2027-01-31. Write
 both out: a shell variable does not survive from one command to the next. On Z write `python` for `python3`.
+The work folder is outside the checkout because the scripts refuse one inside it.
 
 1. **Update**, unless you just did (the user must touch the security key). Run each git command alone. If
    `git switch` says another worktree has the branch, work in that worktree. Then read this section again: the
@@ -433,7 +434,7 @@ both out: a shell variable does not survive from one command to the next. On Z w
 2. **Check that the machine is ready.** Seconds; changes nothing.
 
    ```bash
-   python3 scripts/freeze_visit.py --machine K --out ~/libstats-visit --check
+   python3 scripts/freeze_visit.py --machine K --out ~/Development/runs/libstats/visit --check
    ```
 
    It prints `K is ready`, or each thing that is missing. "Your machine" says how to install
@@ -444,13 +445,13 @@ both out: a shell variable does not survive from one command to the next. On Z w
    ten-minute command limit.
 
    ```bash
-   python3 scripts/freeze_visit.py --machine K --out ~/libstats-visit
+   python3 scripts/freeze_visit.py --machine K --out ~/Development/runs/libstats/visit
    ```
 
    Six checks run one after another; a failed one does not stop the rest. The last line is `RESULT: PASS`
    or `RESULT: FAIL`. After an interruption run the same line again: it reuses the two large builds and keeps the
    earlier attempt under `record/earlier-1`, which is recorded too. A check that failed once and then passed is a finding, not a pass.
-4. **Read `~/libstats-visit/record/report.md`**, a table of the six checks.
+4. **Read `~/Development/runs/libstats/visit/record/report.md`**, a table of the six checks.
 
    | Check | Passes when | If it fails |
    |---|---|---|
@@ -462,7 +463,7 @@ both out: a shell variable does not survive from one command to the next. On Z w
    In `bits.txt`, "listed, but did not move here" is a note, not a fault.
    - *If `results` fails*, `record/bits.txt` says why. `FAIL fixed.csv` or `FAIL offgrid.csv`: sweep rows moved
      that are not listed, or hold another NaN (a fault even where the method is listed). "not listed": batch hashes that
-     may not move. A failed test: run it alone three times in `~/libstats-visit/bits/new/build-release`
+     may not move. A failed test: run it alone three times in `~/Development/runs/libstats/visit/bits/new/build-release`
      (`ctest -R '^NAME$' --output-on-failure`) and keep the output.
    - *Report every failure as a failure*, with its lines. Whether it is harmless, or small enough not to hold the
      freeze, is the user's decision. You may recommend, with your reasons; record both in `README.md`. What they may want to know: the list was made on Z, and macOS has another maths library, so
@@ -476,7 +477,7 @@ both out: a shell variable does not survive from one command to the next. On Z w
 
    ```bash
    mkdir -p docs/bench-evidence/DATE-K-visit
-   cp -r ~/libstats-visit/record/. docs/bench-evidence/DATE-K-visit/
+   cp -r ~/Development/runs/libstats/visit/record/. docs/bench-evidence/DATE-K-visit/
    ```
 
    Write `docs/bench-evidence/DATE-K-visit/README.md`: machine, compiler, the commit that `report.md` names, each
@@ -499,9 +500,9 @@ both out: a shell variable does not survive from one command to the next. On Z w
    removals succeeded. All three are this run's own:
 
    ```bash
-   git worktree remove --force ~/libstats-visit/bits/old
-   git worktree remove --force ~/libstats-visit/bits/new
-   rm -rf ~/libstats-visit
+   git worktree remove --force ~/Development/runs/libstats/visit/bits/old
+   git worktree remove --force ~/Development/runs/libstats/visit/bits/new
+   rm -rf ~/Development/runs/libstats/visit
    ```
 
    Then tell the user the result in a few lines. The freeze is not yours to declare.
@@ -544,7 +545,7 @@ on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the
 1. Smoke it. It must end in `RESULT: complete (smoke: no record)`:
 
    ```bash
-   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/libstats-visit/head-smoke --smoke
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/Development/runs/libstats/visit/head-smoke --smoke
    ```
 
 2. Read the governor: `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`. If it is not `schedutil`, the user runs
@@ -556,15 +557,15 @@ on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the
    and use that folder in item 4 too.
 
    ```bash
-   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/libstats-visit/head
+   python3 scripts/step44_run.py --machine I --old 02acb4ab --only align,alignshort --out ~/Development/runs/libstats/visit/head
    ```
 
 4. Read it:
 
    ```bash
-   mkdir -p ~/libstats-visit/record/head
-   python3 scripts/step44_heads.py ~/libstats-visit/head/results | tee ~/libstats-visit/record/head/heads.txt
-   cp ~/libstats-visit/head/results/{*.csv,machine.json,report.md} ~/libstats-visit/record/head/
+   mkdir -p ~/Development/runs/libstats/visit/record/head
+   python3 scripts/step44_heads.py ~/Development/runs/libstats/visit/head/results | tee ~/Development/runs/libstats/visit/record/head/heads.txt
+   cp ~/Development/runs/libstats/visit/head/results/{*.csv,machine.json,report.md} ~/Development/runs/libstats/visit/record/head/
    ```
 
    The limits were set before the run. Ignore the F9 verdict in `report.md`: it judges a second head on top of the library's.
@@ -585,9 +586,13 @@ on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the
 |---|---|---|---|---|---|---|---|
 | Z | 2027-01-02 | `7bd6c334` | pass | pass | pass | pass | – |
 | K | | | | | | | – |
-| I | | | | | | | |
+| I | 2027-01-02 | `7bd6c334` | pass | pass | pass | pass | within its limit, 1.019×; read and accepted by the user |
 | M | | | | | | | – |
 | C | | | | | | | – |
+
+*I's head check* [DERIVED, 2027-01-02]: `kAlignedHeadMin` stays at 1,024 for v3.0.0. A lower one is a possible gain
+for a later release: on misaligned output a head saves about 6% at 256 elements and 3 to 4% at 512 (medians
+of 12 rows; `docs/bench-evidence/2027-01-02-I-visit/`).
 
 #### How the list was made [DERIVED, Z, 2027-01-01]
 
