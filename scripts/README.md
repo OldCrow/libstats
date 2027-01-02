@@ -62,6 +62,10 @@ These are part of the normal development workflow and are expected to be used re
 - `timing_tests_run.py` — builds the suite Release and runs every `timing` test, three passes
   behind the quiet gate, then `simd_verification`; on Windows it opts each program out of power
   throttling, which `ctest` cannot. All platforms; `--smoke` checks the plumbing.
+- `cost_check_run.py` — the #156 regression check: times `tools/bench/distributions_bench.cpp` and
+  `elementary_bench.cpp` against the library of `main` and of this checkout, three passes, and
+  fails a cell whose ratio is over 1.25× the one recorded in November 2026. All platforms;
+  `--smoke` checks the plumbing.
 - `probe_run.py` — builds and runs the placement probes
   (`tools/bench/probes/`) on one machine behind its quiet gate; Linux, macOS
   and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".
