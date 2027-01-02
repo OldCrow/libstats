@@ -34,9 +34,12 @@ proposals 2 to 6 of "What the probes decide" are decided. Steps 4.1 to
 4.3 and items 1 to 3 of step 4.4 are in dev; the 4.4 check is done on
 all five machines. The deferred `src/` fixes are in dev, with the short first block (F9) for the
 AVX tier. Steps 4.5 and 4.6 are in dev; the correctness part of the test audit is done on Z. The visit before the freeze is done: all
-five machines pass. **`src/` and `include/` are frozen at `8532ae17`** [DECIDED, user, 2027-01-02]. **Next:** the tools PR
-(`v3/capture-tools`) and the timing part of the test audit, and L2 and L2b on every machine; then Z's sitting ("After the
-visit", below).
+five machines pass. **`src/` and `include/` are frozen at `8532ae17`** [DECIDED, user, 2027-01-02]. **Next:**
+"Accuracy runbook" on Z, K, I and M, in any order, now. The tools PR is merged (#417); the timing part of the test audit is PR #418. Once that
+is merged and Z's accuracy is done: "Sitting runbook" on Z, then on K, I and M at the same time.
+
+**Accuracy first, then timing, as two separate runs; never at once** [DECIDED, user, 2027-01-02]. A wrong result means a fix in
+`src/`, which voids every timing; a sitting changes which strategy runs, not its results.
 
 **Where each machine stands** (update your own column when you push; steps
 3, 4 and 6 are not per machine):
@@ -48,8 +51,8 @@ visit", below).
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
 | One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 |
-| L2, L2b ("The steps"), from the freeze, any order | to do | to do | to do | to do | – |
-| 5. Sitting ("Step 7 runbook") | after the tools PR and the timing audit | after Z | after Z | after Z | – |
+| L2, L2b ("Accuracy runbook"), from the freeze, any order | fixed grid and gate pass 2027-01-02; off-grid running | to do | to do | to do | – |
+| 5. Sitting ("Sitting runbook") | after PR #418 and its L2, L2b | after Z | after Z | after Z | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
 
@@ -120,6 +123,9 @@ What follows from the probes' rows is decided in "What the probes decide", below
    showed it, `test_parallel_backend_selection` (#373, fixed in #374), had two faults: it relied on
    a second thread starting within the 34 ms its work took, and repeated in one process it
    passed 1 time in 50, because a per-thread flag was never reset.
+   - *Timing.* **Done on Z** [2027-01-02], report `docs/TEST_TIMING_AUDIT.md`, in PR #418. With every SIMD kernel disabled no speedup test failed;
+     two new tests now do. `test_code_layout` failed half its quiet runs on Windows, from the clock's tick; fixed. K shows at its sitting that the guard
+     still fails without the layout options. [OPEN, user]: whether to remove the five PARALLEL speedup bars that cannot detect a serial PARALLEL.
    - *Correctness.* For each test, name the defect that should make it fail, then plant that defect
      in a scratch copy and see it fail. Look for: no assertion, or one that cannot fail; expected
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
@@ -422,6 +428,361 @@ runs each way in turn. *Before*: pylibstats with libstats v2.5.1. *After*: the s
 its final costs. One Python, NumPy and SciPy for both. Record the ratios on #52 and in
 `docs/SIMD_BENCHMARK_RESULTS.md`. A CDF still slower than SciPy does not hold the release: #156's cost is accepted, and the
 documents state it. *Not checked*: whether pylibstats builds against this branch; if not, its v3.0.0 port comes first.
+
+### Accuracy runbook [OPEN; Z, K, I and M, in any order, now]
+
+**For a session that starts here with no other context.** You measure how accurate the frozen library is on one machine (steps
+"L2" and "L2b"), record it and push. You need this section and `AGENTS.md`; nothing else in this file. Stop and ask
+the user where it says *stop*. Change nothing under `src/`, `include/`, `tests/` or `tools/`.
+
+The user starts you with, in the machine's libstats checkout:
+
+> You are on machine K. Run `git fetch origin`, `git switch dev/v3.0.0-corvus-adoption` and
+> `git pull --rebase`, one at a time. Then read "Accuracy runbook" in PLAN.md for your machine and execute it.
+
+**Keep it apart from the timing.** This run comes first and alone; the "Sitting runbook" comes later, on a quiet machine. A
+wrong result here means a fix in `src/`, which voids every timing. A sitting changes only which strategy runs, not its results, so
+nothing here is repeated after it. This run needs no quiet machine, and loads it for an hour or more.
+
+`K` stands for your machine's letter, `ISA` for its tier and `DATE` for today's date, as in 2027-01-31: write them out.
+
+| | Z | K | I | M |
+|---|---|---|---|---|
+| `ISA` | `AVX-512` | `AVX2` | `AVX` | `NEON` |
+| Python | `python` | `python3.11` or later, with mpmath | the same | the same |
+
+- **Python:** `PY` in steps 4 and 5 stands for the Python that has mpmath: `python` on Z, else `python3` or, after the visit, perhaps
+  `build-venv/bin/python`. `PY -c "import mpmath"` must succeed. If it is missing and the
+  user agrees: `python3 -m venv build-venv`, then `build-venv/bin/pip install mpmath`.
+- **K and M:** in Claude Code run everything outside the sandbox, which hides the cache sizes and the SSH agent.
+- **Z:** the checkout is `C:\Users\gdwol\Development\libstats-avx-head`. Git commands that reach GitHub or commit go in PowerShell, the rest in
+  Git Bash. In step 2 put this before each `cmake`, and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl` to the two that configure:
+  `python -c "import sys,subprocess; sys.path.insert(0,'scripts'); import probe_run as p; sys.exit(subprocess.call(sys.argv[1:], env=p.visual_studio_environment()))"`.
+  Python on Windows cannot stop a slow reference, so step 4's third command takes hours there, not one.
+
+#### Steps
+
+1. **Check.** `git status --short` lists no changed file, and this prints nothing but, later, `dispatch_thresholds.h`. Anything else: *stop*.
+
+   ```bash
+   git diff --stat 8532ae17 HEAD -- src include CMakeLists.txt
+   ```
+
+2. **Build two sweep programs**: the release v2.5.1, and this branch. About five minutes; no compiler warning is expected.
+
+   ```bash
+   mkdir -p ~/Development/runs/libstats/accuracy
+   git worktree add --detach ~/Development/runs/libstats/accuracy/old v2.5.1
+   cmake -S ~/Development/runs/libstats/accuracy/old -B ~/Development/runs/libstats/accuracy/old/build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+   cmake --build ~/Development/runs/libstats/accuracy/old/build-release --target accuracy_sweep --parallel 4
+   cmake -S . -B ~/Development/runs/libstats/accuracy/new-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON
+   cmake --build ~/Development/runs/libstats/accuracy/new-build --target accuracy_sweep --parallel 4
+   ```
+
+3. **Sweep.** Seconds. `replay.csv` is this branch on the release's inputs: two builds otherwise choose neighbouring ones.
+
+   ```bash
+   cd ~/Development/runs/libstats/accuracy/old && build-release/tools/accuracy_sweep ../old.csv
+   ```
+
+   Back in the checkout:
+
+   ```bash
+   ~/Development/runs/libstats/accuracy/new-build/tools/accuracy_sweep ~/Development/runs/libstats/accuracy/fixed.csv
+   ~/Development/runs/libstats/accuracy/new-build/tools/accuracy_sweep ~/Development/runs/libstats/accuracy/replay.csv --grid-from ~/Development/runs/libstats/accuracy/old.csv
+   ~/Development/runs/libstats/accuracy/new-build/tools/accuracy_sweep ~/Development/runs/libstats/accuracy/offgrid.csv --offgrid
+   ```
+
+   The first three files have 26,885 lines, `offgrid.csv` 11,399 on Z. The second line of `fixed.csv` must name your `ISA` and the
+   commit `git rev-parse --short HEAD` prints; if not, *stop*.
+4. **Score against mpmath.** Start all three at once, in the background: each uses one core. The first two took 14 minutes side by side on
+   Z, the third about an hour where the time limit works. The first also rewrites your tier's tables in `docs/ACCURACY_CHARACTERIZATION.md`.
+
+   ```bash
+   PY tools/accuracy_vs_mpmath.py ~/Development/runs/libstats/accuracy/fixed.csv --rows-out ~/Development/runs/libstats/accuracy/fixed_rows.csv > ~/Development/runs/libstats/accuracy/fixed.txt 2>&1
+   PY tools/accuracy_vs_mpmath.py ~/Development/runs/libstats/accuracy/old.csv --no-doc --refs-out ~/Development/runs/libstats/accuracy/refs.txt --rows-out ~/Development/runs/libstats/accuracy/old_rows.csv > ~/Development/runs/libstats/accuracy/old.txt 2>&1
+   PY tools/accuracy_vs_mpmath.py ~/Development/runs/libstats/accuracy/offgrid.csv --no-doc --row-timeout 20 --budget 4 --refs-out ~/Development/runs/libstats/accuracy/offgrid_refs.txt --rows-out ~/Development/runs/libstats/accuracy/offgrid_rows.csv > ~/Development/runs/libstats/accuracy/offgrid.txt 2>&1
+   ```
+
+5. **The gate**, once `old_rows.csv` exists; a minute. It compares each result with the same one of the release:
+
+   ```bash
+   PY tools/accuracy_vs_mpmath.py ~/Development/runs/libstats/accuracy/replay.csv --no-doc --refs ~/Development/runs/libstats/accuracy/refs.txt --baseline ~/Development/runs/libstats/accuracy/old_rows.csv --rows-out ~/Development/runs/libstats/accuracy/replay_rows.csv > ~/Development/runs/libstats/accuracy/gate.txt 2>&1
+   ```
+
+   It exits with 2 when any value got worse, which is normal. Count them by method, with the limits of the visit before the freeze:
+
+   ```bash
+   PY - ~/Development/runs/libstats/accuracy <<'EOF' | tee ~/Development/runs/libstats/accuracy/worse.txt
+   import collections, sys
+   def load(name):
+       rows = {}
+       for line in open(f"{sys.argv[1]}/{name}"):
+           f = line.strip().split(",")
+           if line[0] != "#":
+               rows[",".join(f[:5])] = [float(v) if v not in ("", "-") else None for v in f[5:7]]
+       return rows
+   old, new = load("old_rows.csv"), load("replay_rows.csv")
+   worse, better = collections.Counter(), collections.Counter()
+   for key, scores in new.items():
+       method = key.split(",")[1]
+       for now, was in zip(scores, old[key]):
+           if now is None or was is None:
+               continue
+           better[method] += was > 4 and was > 2 * now + 2
+           if now > 4 and now > 2 * was + 2:
+               worse[method] += 1
+               if now > (32 if method in ("cdf", "survival") else 4096):
+                   print("OVER THE LIMIT", key, "now", now, "was", was)
+   for method in better:
+       print(f"{method}: {worse[method]} worse, {better[method]} better")
+   EOF
+   ```
+
+   (On Z save the part between the `EOF` lines as a file and run it with the folder as its argument, if the shell refuses this form.)
+6. **Read the results.**
+
+   | Where | Passes when | Otherwise |
+   |---|---|---|
+   | `fixed.txt`, `offgrid.txt`: `total contract violations` | 0 in `fixed.txt`; 0 in `offgrid.txt` | *stop* |
+   | `worse.txt` | no line `OVER THE LIMIT`, but for the exception below; fewer worse than better in total | *stop* |
+   | `offgrid.txt`: skipped rows | only NegativeBinomial survival, over the time limit (about 120 in November) | show the others to the user |
+   | `offgrid_rows.csv`: the 20 highest scores | densities at large shape or in a steep tail, in the hundreds | show the user any CDF, survival or quantile over the limits above |
+
+   *The exception:* `logpdf` where the log density itself is almost 0. A relative score means nothing there; look the row up in `replay.csv` and
+   pass it if the value is below 1e-9 in size. Two Laplace rows on Z (spread 1e-6, x = ±1.3122e-05) are of this kind: the result is 2e-15.
+
+   *Z, for comparison* [2027-01-02]: 284 values worse, 1,435 better. Of the worse, 260 `pdf` (at most 1,002 eps) and 17 `logpdf`; no `cdf`, one `survival`
+   (10), six `quantile` (at most 56 eps). Dense small moves in densities are rounding: at shape 10,000 one
+   ulp of x moves the density by hundreds of eps.
+   *If a result does not pass*, report the row, both scores and the mpmath reference. The fix, and whether one is needed, is the user's decision.
+7. **Record**, a failure too (the security key, for the commit and for the push). `git diff --stat` must name only
+   `docs/ACCURACY_CHARACTERIZATION.md`, and the diff only your `isa=` block.
+
+   ```bash
+   mkdir -p docs/bench-evidence/DATE-K-accuracy
+   cp ~/Development/runs/libstats/accuracy/{fixed,old,offgrid,gate,worse}.txt docs/bench-evidence/DATE-K-accuracy/
+   ```
+
+   Write its `README.md`: machine, compiler, commit, each result of step 6, the worst rows, what the user decided. Commit that with the
+   tables (`git commit -m "accuracy: v3.0.0 on K"`). Then `git pull --rebase`, fill in your row below and your cell of the row
+   "L2, L2b" under "Where each machine stands" (`done DATE` or `failed DATE`), commit and push. On a conflict keep every machine's row.
+8. **Clean up**, once the push is confirmed. Keep the CSVs if step 6 left a question open.
+
+   ```bash
+   git worktree remove --force ~/Development/runs/libstats/accuracy/old
+   rm -rf ~/Development/runs/libstats/accuracy
+   ```
+
+   Tell the user the result in a few lines.
+
+#### Results (fill in your own row)
+
+| Machine | Date | Commit | Contract violations, fixed / off-grid | Rows worse than v2.5.1 | Off-grid rows skipped | Decided |
+|---|---|---|---|---|---|---|
+| Z | | | | | | |
+| K | | | | | | |
+| I | | | | | | |
+| M | | | | | | |
+
+### Sitting runbook [OPEN; Z first, then K, I and M at the same time]
+
+**For a session that starts here with no other context.** You take one machine's timing record: its costs, its work
+figure, and the checks on them. You need this section and `AGENTS.md`; nothing else in this file. Stop and ask the user
+where it says *stop*. The library is frozen: you change only your tier's costs and your tier's figure in
+`include/libstats/core/dispatch_thresholds.h`.
+
+The user starts you with, in the machine's libstats checkout:
+
+> You are on machine K. Run `git fetch origin`, `git switch dev/v3.0.0-corvus-adoption` and
+> `git pull --rebase`, one at a time. Then read "Sitting runbook" in PLAN.md for your machine and execute it.
+
+**Before you start, check these; *stop* if one is open.**
+- "Where each machine stands", near the top: your machine's row "L2, L2b" says done. Accuracy comes first, as a run of
+  its own: a wrong result means a fix in `src/`, and that voids every timing. Never overlap the two.
+- K, I and M: Z's cell of the row "5. Sitting" says done.
+- `scripts/timing_tests_run.py` and `scripts/cost_check_run.py` exist ([PR 418](https://github.com/OldCrow/libstats/pull/418)).
+- `git diff --stat 8532ae17 HEAD -- src include CMakeLists.txt` names nothing but `dispatch_thresholds.h`.
+
+**How it runs.** Three quiet stages, A, B and C. Each needs the machine to itself, for hours, with the Claude app closed. So
+you prepare a stage, *hand it to the user*, and they come back when it ends. Between stages you read the results and
+commit, with the user there to touch the security key. Each stage waits for the machine to be quiet by itself, so the accuracy
+run's leftover load does no harm, but nothing else may run: no build, no other session, no browser.
+
+`K` stands for your machine's letter and `DATE` for today's date, as in 2027-01-31: write both out. `OUT` is
+`~/Development/runs/libstats/sitting`. On Z write `python` for `python3`. Run each git command alone.
+
+| | Z | K | I | M |
+|---|---|---|---|---|
+| Tier in the header | `kAvx512` | `kAvx2` | `kAvx` | `kNeon` |
+| Level in `kParallelWorkNs` | `AVX512`, 40000 | `AVX2`, 115000 | the last value, 95000 | `NEON`, 65000 |
+| Build folder | `build-clangcl` | `build-release` | `build-release` | `build-release` |
+| Configure must say, after `Code layout:` | both options, `/clang:` form | `-mbranches-within-32B-boundaries`, `-falign-loops=64` | the same, the first as `-Wa,` | none applied |
+| Extra capture options | – | `--gate load:2.0` | `--gate load:0.30 --expect-governor schedutil` | `--gate cpu:15` |
+
+#### Your machine: make it quiet
+
+Show the user this list and let them do or approve each item; undo it after stage C. All: mains power, other programs closed.
+- **Z.** The checkout is `C:\Users\gdwol\Development\libstats-avx-head`. Git and the capture run in PowerShell 7, with
+  `$HOME` written for `~`; every other command in Git Bash, also those you hand to the user. Stop the Aura Wallpaper Service (it takes a full core). The screen may lock, but no
+  power button: one standby event voids the run, and the scripts then say so.
+- **K.** In Claude Code run scripts, builds and git outside the sandbox. `biomesyncd`, `photolibraryd` and
+  `mds_stores` burst: start a stage only when the 5-minute load (`uptime`) is below 2 as well.
+- **I.** `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor` must say `schedutil`; if not, the user runs
+  `sudo cpupower frequency-set -g schedutil`. The daily `aide` check, `apt-show-versions` and the flatpak updaters burst.
+- **M.** The sandbox as on K. Start each stage from Terminal.app. Pause Time Machine and Carbon Copy Cloner, and stop Backblaze
+  (`sudo launchctl bootout system/com.backblaze.bzserv`). The list of other noisy programs:
+  `docs/bench-evidence/2026-11-24-m1-v300-cost/quiet_run.sh.txt`.
+
+#### Steps
+
+1. **Build and smoke.** No quiet machine is needed. Configure must print the layout options of the table; if it does not, or the compiler
+   warns, *stop*.
+
+   K, I, M:
+
+   ```bash
+   cmake --preset release -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON
+   cmake --build build-release --parallel 4 --target strategy_profile system_inspector
+   scripts/capture_dispatcher_profile.sh --build-dir build-release --runs 1 --warmup 3 --gate cpu:100 --only Uniform
+   ```
+
+   Z, in PowerShell 7. The `python -c` part sets up Visual Studio for the command after it:
+
+   ```powershell
+   python -c "import sys,subprocess; sys.path.insert(0,'scripts'); import probe_run as p; sys.exit(subprocess.call(sys.argv[1:], env=p.visual_studio_environment()))" cmake --preset windows-clang-cl -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON
+   python -c "import sys,subprocess; sys.path.insert(0,'scripts'); import probe_run as p; sys.exit(subprocess.call(sys.argv[1:], env=p.visual_studio_environment()))" cmake --build build-clangcl --parallel 4 --target strategy_profile system_inspector
+   .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl -Runs 1 -WarmupSec 3 -QuietPct 100 -Only Uniform
+   ```
+
+   In the newest folder of `<build folder>/profiles/dispatcher/`: `logs/run.txt` has `exit=0`, and `metadata.json` says
+   `spaced-v3`. Smoke the rest, which takes about 15 minutes; each must end in `(smoke: no record)`, its verdict means nothing:
+
+   ```bash
+   python3 scripts/dispatch_gap_run.py --machine K --out ~/Development/runs/libstats/sitting/smoke-gap --smoke
+   python3 scripts/dispatch_model_run.py --machine K --out ~/Development/runs/libstats/sitting/smoke-auto --smoke
+   python3 scripts/timing_tests_run.py --machine K --out ~/Development/runs/libstats/sitting/smoke-timing --smoke
+   python3 scripts/cost_check_run.py --machine K --out ~/Development/runs/libstats/sitting/smoke-cost --smoke
+   ```
+
+   A script that stops with an error is a tool fault: make the smallest fix, show it to the user, and land it by a pull request
+   before the stages.
+2. **Stage A, the capture: hand over.** Give the user both commands for a terminal in the checkout. The first times SCALAR and
+   VECTORIZED three times, the second the large-parameter paths. Length: two to four hours [estimate; K's last one
+   took 3 h 48 min with more in it].
+
+   K, I, M. `EXTRA` stands for your extra capture options in the table:
+
+   ```bash
+   scripts/capture_dispatcher_profile.sh --build-dir build-release EXTRA
+   python3 scripts/probe_run.py --machine K --only params --out ~/Development/runs/libstats/sitting/params
+   ```
+
+   Z:
+
+   ```powershell
+   .\scripts\capture_dispatcher_profile.ps1 -BuildDir build-clangcl
+   python scripts/probe_run.py --machine Z --only params --out ~/Development/runs/libstats/sitting/params
+   ```
+
+   The first prints `Bundle:` and a folder in `data/profiles/dispatcher/`; the second must end in `RESULT: complete`. After an
+   interruption run that command again (`params` with a new `--out`, and then use that folder in step 4).
+3. **Read the capture.** `logs/clock_check.txt` in the bundle must say `OK: one clock across the runs`. It must not say
+   `FLAGGED`, and no `clock pin` line in `logs/strategy_profile_run<i>.txt` (on Z also in the `.err` file beside it) may count a wait
+   that `timed out`. Otherwise *stop*; the user decides about a retake. On K, `logs/run.txt` must name another environment pad for each run.
+   Complete the notes in `manifest.txt`: compiler, what was running, anything odd.
+4. **Costs.** Keep the evidence first, because the header names the folder the costs came from. `BUNDLE` is the capture's folder, `kAvx2` your tier:
+
+   ```bash
+   mkdir -p docs/bench-evidence/DATE-K-sitting/params
+   cp -r ~/Development/runs/libstats/sitting/params/results/. docs/bench-evidence/DATE-K-sitting/params/
+   python3 scripts/derive_row_costs.py kAvx2 --bundle BUNDLE --params docs/bench-evidence/DATE-K-sitting/params
+   ```
+
+   It lists each cost that moves by more than 1.25×. Explain those to the user (most of the present costs are from before the last kernel
+   changes). Then run it again with `--write` at the end, and check that `git diff` touches your tier only. Commit, because the
+   next scripts refuse a changed tree:
+
+   ```bash
+   git add BUNDLE docs/bench-evidence/DATE-K-sitting include/libstats/core/dispatch_thresholds.h
+   git commit -m "sitting on K: capture and costs"
+   ```
+
+5. **Stage B, the work figure: hand over.** About 100 minutes [estimate]:
+
+   ```bash
+   python3 scripts/dispatch_gap_run.py --machine K --out ~/Development/runs/libstats/sitting/gap
+   ```
+
+6. **Read the figure** in `gap/results`. The judge picks the figure whose mean slowdown in its worst gap is
+   lowest [DECIDED, user, 2027-01-01].
+   - The best figure is the lowest or highest tried: stage B again, with `--centre` at it (in µs) and a new `--out`.
+   - A `REVISIT` line: *stop*; the user decides before the figure is entered. Copy all the judge's checks into your record, met or not.
+
+   Enter it, in ns, for your level in `kParallelWorkNs`, change the comment above it (date, evidence folder), copy `gap/results`
+   to `docs/bench-evidence/DATE-K-sitting/gap`, and commit as in step 4.
+7. **Stage C, the checks: hand over.** They run on the final costs and figure. The AUTO
+   check alone took 3 h 40 min on Z (2026-12-26); the other two are not timed yet, so Z writes their length in its row.
+
+   ```bash
+   python3 scripts/dispatch_model_run.py --machine K --out ~/Development/runs/libstats/sitting/auto
+   python3 scripts/timing_tests_run.py --machine K --out ~/Development/runs/libstats/sitting/timing
+   python3 scripts/cost_check_run.py --machine K --out ~/Development/runs/libstats/sitting/cost
+   ```
+
+8. **Read them.**
+
+   | Result | Passes when | Otherwise |
+   |---|---|---|
+   | `auto/results/judge.txt` | no cell where AUTO is more than 1.25× slower than the better strategy | show the cells to the user |
+   | `timing/results/report.md` | `PASS`: every timing test in every pass, and `simd_verification` | *stop*: a finding, also if it failed in one pass only |
+   | `cost/results/report.md` | `PASS`: no judged cell over 1.25× its ratio on record (#156) | *stop*. List the `moved` rows in any case |
+
+   Then run the correctness suite on the new costs, which needs no quiet machine; every test must pass:
+
+   ```bash
+   ctest --test-dir ~/Development/runs/libstats/sitting/timing/build -LE "timing|benchmark" --parallel 4 --output-on-failure
+   ```
+
+   And read LogNormal PDF's cost in your table: K must stay at 6.10 ns or more and I at 12.21 or more, or the pool wakes another
+   number of helpers at 4,096 elements than it was tested with. If not, tell the user.
+   - **K only:** the layout guard was changed since it was last shown to fail. Build without the options:
+
+     ```bash
+     cmake -S . -B ~/Development/runs/libstats/sitting/layout-off -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON -DLIBSTATS_STABLE_CODE_LAYOUT=OFF
+     cmake --build ~/Development/runs/libstats/sitting/layout-off --parallel 4
+     ```
+
+     Then hand over this command, to be run three times with the app closed. It must fail each time; if it passes, *stop*:
+
+     ```bash
+     ctest --test-dir ~/Development/runs/libstats/sitting/layout-off -R '^test_code_layout$' -V
+     ```
+
+   - **I only:** `python3 scripts/vector_speedup_table.py BUNDLE` gives the speedup table for `docs/SIMD_BENCHMARK_RESULTS.md`, and the AUTO
+     check at 400,000 elements its column of forced strategies (#291).
+9. **Record**, a failure too. Copy `auto/results`, `timing/results` and `cost/results` to `auto`, `timing` and `cost` in `docs/bench-evidence/DATE-K-sitting/`,
+   and write its `README.md`: machine, compiler, commits, each result, the judge's checks, what the user decided. Then `git pull --rebase`, fill
+   in your row below and your cell of the row "5. Sitting" near the top of this file (`done DATE` or `failed DATE`), commit and push. On a
+   conflict in `kParallelWorkNs` or a table, keep every machine's value.
+10. **Clean up**, once the push is confirmed: undo the quiet list, then
+
+    ```bash
+    git worktree remove --force ~/Development/runs/libstats/sitting/cost/main-src
+    git worktree remove --force ~/Development/runs/libstats/sitting/smoke-cost/main-src
+    rm -rf ~/Development/runs/libstats/sitting
+    ```
+
+    Tell the user the result in a few lines.
+
+#### Results (fill in your own row)
+
+| Machine | Date | Costs moved over 1.25× | Work figure, µs | AUTO cells over 1.25× | Timing tests | Cost check | Length of A, B, C |
+|---|---|---|---|---|---|---|---|
+| Z | | | | | | | |
+| K | | | | | | | |
+| I | | | | | | | |
+| M | | | | | | | |
 
 ### Joint visit runbook [done on all five machines, 2027-01-02]
 
@@ -2343,7 +2704,10 @@ the floor wakes only one or two helpers, and any sleep on Apple silicon. A
 stop on it alone is followed by one repeat of the full E4; if that passes,
 the sitting is done and both are recorded.
 
-### Step 7 runbook: the capture sitting [OPEN; one per machine]
+### Step 7 runbook: background to the sitting [the steps are in "Sitting runbook", above]
+
+**Do not execute this section.** "Sitting runbook" replaced its steps on 2027-01-02 and wins where they differ. Kept for the
+reasons, the evidence and the labels that code and manifests cite.
 
 This is step 7 of the pool design, now step 5 of "Way ahead to v3.0.0":
 after `src/` is frozen, Z first, then K, I and M at once. The rules and gotchas
