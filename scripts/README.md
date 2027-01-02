@@ -27,6 +27,7 @@ These are part of the normal development workflow and are expected to be used re
   `data/profiles/dispatcher/<timestamp>_<platform>_<branch>_sha-<sha>/`. Each
   run waits for a quiet gate and a discarded warm-up; Windows opts each run out
   of power throttling and holds the display on, macOS runs under caffeinate.
+  It times SCALAR and VECTORIZED; `--strategies` names others.
   Re-run after any change to the SIMD tier or distribution batch path that might
   change a cost per element.
 - `derive_row_costs.py` — turns a tier's three-run bundle and its `params` probe into the two

@@ -20,7 +20,9 @@
 #
 # Options:
 #   --runs N             runs in the bundle (default 3)
-#   --large              extend the sizes to 2M (use when a run reports the 500,000 ceiling)
+#   --large              extend the sizes to 2M
+#   --strategies LIST    what to time (default SCALAR,VECTORIZED: the costs and the speedup table read
+#                        no PARALLEL cell). analyze_crossovers.py needs VECTORIZED,PARALLEL.
 #   --gap-us N           serial work after each call, microseconds (default 2000, the accepted
 #                        conservative gap; 0 = back to back). The row
 #                        costs are for a caller that leaves a gap.
@@ -42,6 +44,10 @@
 # once a minute during each run (logs/noise_run<i>.txt). LIBSTATS_THREAD_COUNT
 # is unset: the default ships.
 #
+# ENVIRONMENT PAD: each run gets a longer environment than the last, which moves the program's
+# stack. On Kaby Lake a kernel's time can depend on where its stack lies (corvus #120); with one
+# size, every run of a bundle would share one position. logs/run.txt names each run's pad.
+#
 # Exit codes: 0 done; 1 setup error; 2 gate did not settle; 4 a run failed. On a
 # non-zero exit the partial bundle stays under the build directory and nothing
 # is copied to data/.
@@ -50,6 +56,7 @@ set -u
 
 RUNS=3
 INCLUDE_LARGE=false
+STRATEGIES="SCALAR,VECTORIZED"
 GAP_US=2000
 BUILD_DIR_ARG="${BUILD_DIR:-build}"
 GATE=""
@@ -67,6 +74,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --runs) need "$@"; RUNS="$2"; shift 2 ;;
         --large) INCLUDE_LARGE=true; shift ;;
+        --strategies) need "$@"; STRATEGIES="$2"; shift 2 ;;
         --gap-us) need "$@"; GAP_US="$2"; shift 2 ;;
         --build-dir) need "$@"; BUILD_DIR_ARG="$2"; shift 2 ;;
         --gate) need "$@"; GATE="$2"; shift 2 ;;
@@ -83,6 +91,9 @@ done
 
 int_in() { [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge "$3" ] && [ "$2" -le "$4" ] || { echo "$1 must be an integer from $3 to $4 (got: '$2')" >&2; exit 1; }; }
 int_in --runs "$RUNS" 1 20
+# The profiler ignores a name it does not know, and would time nothing for it.
+[[ "$STRATEGIES" =~ ^(SCALAR|VECTORIZED|PARALLEL)(,(SCALAR|VECTORIZED|PARALLEL))*$ ]] ||
+    { echo "--strategies takes SCALAR, VECTORIZED and PARALLEL, separated by commas (got: '$STRATEGIES')" >&2; exit 1; }
 int_in --gap-us "$GAP_US" 0 10000000
 int_in --wait-min "$WAIT_MIN" 0 1440
 int_in --warmup "$WARMUP" 0 600
@@ -207,15 +218,19 @@ noise_sample() {
     fi
     echo "$(date '+%Y-%m-%d %H:%M:%S') load=$(load1) top3: $top3" >>"$1"
 }
-PROFILE_ARGS=(--gap-us "$GAP_US")
+PROFILE_ARGS=(--gap-us "$GAP_US" --strategies "$STRATEGIES")
 $INCLUDE_LARGE && PROFILE_ARGS+=(--large)
 [ -n "$ONLY" ] && PROFILE_ARGS+=(--only "$ONLY")
+
+# Bytes added to run N's environment: thirds of a 4 KB page, in steps of 16, so that three runs
+# put the stack at three offsets within a page.
+env_pad() { echo $(( ($1 - 1) * 1360 % 4096 )); }
 
 # ── CAPTURE ──────────────────────────────────────────────────────────────────
 unset LIBSTATS_THREAD_COUNT
 RC=0
 RUN_STARTS=""
-log "==== capture $RUN_ID runs=$RUNS gap_us=$GAP_US large=$INCLUDE_LARGE gate=$GATE dirty=$DIRTY cap=$TIER_CAP smoke=$SMOKE"
+log "==== capture $RUN_ID runs=$RUNS gap_us=$GAP_US large=$INCLUDE_LARGE strategies=$STRATEGIES gate=$GATE dirty=$DIRTY cap=$TIER_CAP smoke=$SMOKE"
 log "kernel=$(uname -srm) governor=$GOVERNOR caffeinated=${LIBSTATS_CAPTURE_CAFFEINATED:-no}"
 "$SYSTEM_INSPECTOR" --performance >"$LOG_DIR/system_inspector.txt" 2>&1
 
@@ -232,9 +247,11 @@ for (( i = 1; i <= RUNS; i++ )); do
     csv="$BUNDLE/strategy_profile_run$i.csv"
     t0="$(date +%s)"
     RUN_STARTS="${RUN_STARTS:+$RUN_STARTS, }$(date -u +%H:%MZ)"
-    "$STRATEGY_PROFILE" --output-csv "$csv" "${PROFILE_ARGS[@]}" >"$LOG_DIR/strategy_profile_run$i.txt" 2>&1 &
+    pad="$(env_pad "$i")"
+    LIBSTATS_CAPTURE_PAD="$(printf '%*s' "$pad" '' | tr ' ' x)" \
+        "$STRATEGY_PROFILE" --output-csv "$csv" "${PROFILE_ARGS[@]}" >"$LOG_DIR/strategy_profile_run$i.txt" 2>&1 &
     pid=$!
-    log "run $i start load=$(load1)"
+    log "run $i start load=$(load1) env_pad=$pad"
     next=$(( t0 + 50 ))
     while kill -0 "$pid" 2>/dev/null; do
         sleep 1
@@ -286,6 +303,8 @@ cat >"$BUNDLE/metadata.json" <<EOF
   "core_placement": "$(json "$PLACEMENT")",
   "gap_us": $GAP_US,
   "include_large": $INCLUDE_LARGE,
+  "strategies": "$STRATEGIES",
+  "env_pad_bytes": [$(for (( i = 1; i <= RUNS; i++ )); do [ "$i" -gt 1 ] && printf ', '; env_pad "$i" | tr -d '\n'; done)],
   "warmup_s": $WARMUP,
   "quiet_gate": "$GATE, two consecutive 10 s windows",
   "governor": "$GOVERNOR",

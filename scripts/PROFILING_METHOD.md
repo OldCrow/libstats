@@ -45,8 +45,10 @@ Enter only the tier of the machine measured. SSE2 and builds without SIMD read
 ## Step 1: capture
 
 Three spaced runs make one bundle; a cost is the median over them, so one
-disturbed run does not set it. Allow about an hour a run on Zen 4, longer on
-the others.
+disturbed run does not set it. Each run times SCALAR and VECTORIZED; on Linux and
+macOS each also starts with a longer environment than the last, so that no one
+stack position decides a cost. Allow up to an hour a run on Zen 4, longer on the
+others.
 
 ```bash
 scripts/capture_dispatcher_profile.sh --build-dir build         # Linux, macOS
@@ -180,7 +182,9 @@ without a limit.
 ## Reading crossovers
 
 AUTO does not use crossovers, but they summarise a capture, and every bundle
-from before v3.0.0 was read by them. `scripts/analyze_crossovers.py` prints:
+from before v3.0.0 was read by them. They need PARALLEL cells, which a capture
+takes only when asked: `--strategies VECTORIZED,PARALLEL` (PowerShell:
+`-Strategies 'VECTORIZED,PARALLEL'`). `scripts/analyze_crossovers.py` prints:
 
 - **The sustained crossover**: the smallest batch size at which PARALLEL beats
   VECTORIZED there and at every larger size in the grid; NEVER when there is

@@ -654,12 +654,26 @@ class StrategyProfiler {
                 find_first_crossover(size_map, Strategy::VECTORIZED, Strategy::PARALLEL);
 
             std::cout << formatter.formatRow({group_key.first, group_key.second,
-                                              crossover_to_string(scalar_to_vectorized),
-                                              crossover_to_string(vectorized_to_parallel)})
+                                              timed(Strategy::SCALAR, Strategy::VECTORIZED)
+                                                  ? crossover_to_string(scalar_to_vectorized)
+                                                  : "not timed",
+                                              timed(Strategy::VECTORIZED, Strategy::PARALLEL)
+                                                  ? crossover_to_string(vectorized_to_parallel)
+                                                  : "not timed"})
                       << "\n";
         }
 
         std::cout << "\n";
+    }
+
+    /// Both strategies are in this run: without one there is no crossover to report.
+    bool timed(Strategy a, Strategy b) const {
+        const auto has = [this](Strategy s) {
+            return strategies_.empty() ||
+                   std::find(strategies_.begin(), strategies_.end(),
+                             stats::detail::detail::strategyToString(s)) != strategies_.end();
+        };
+        return has(a) && has(b);
     }
 
     static std::optional<std::size_t> find_first_crossover(
