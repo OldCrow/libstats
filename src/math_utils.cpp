@@ -10,6 +10,7 @@
 #include "libstats/platform/simd.h"
 #include "libstats/stats/analysis/statistical_utilities.h"
 #include "portable_fma.h"
+#include "power_law_quantile.h"
 #include "sample_moments.h"
 
 #include <algorithm>
@@ -886,6 +887,17 @@ static double beta_continued_fraction_unscaled(double x, double y, double a, dou
     return detail::ONE / f;
 }
 
+double beta_tail_constant(double s, double t) noexcept {
+    // Γ(t)/Γ(s + t) by Stirling from t = 10: its log is then a sum of terms of size s. tgamma loses
+    // digits at large arguments on some platforms, and the log-gammas would cancel.
+    const double sum = s + t;
+    const double ratio =
+        t < detail::TEN ? std::tgamma(t) / std::tgamma(sum)
+                        : std::exp(s - s * std::log(t) - (sum - detail::HALF) * std::log1p(s / t) +
+                                   stirling_remainder_any(t) - stirling_remainder_any(sum));
+    return std::tgamma(s + detail::ONE) * ratio;
+}
+
 // log B(a, b). Formed directly, lgamma(a) + lgamma(b) − lgamma(a + b) cancels terms of size
 // max(a, b)·log(a + b): 2e-10 relative in the Student-t normaliser at ν = 1e6. Once the larger
 // argument x reaches kStirlingPrefactorShape, Stirling's series gives the difference for it
@@ -1739,6 +1751,18 @@ double inverse_t_cdf(double p, double df) noexcept {
     const double lbeta_a_half = lbeta(detail::HALF * df, detail::HALF);
     if (t_tails(std::numeric_limits<double>::max(), df, lbeta_a_half, false).tail >= q)
         return sign * std::numeric_limits<double>::infinity();
+
+    // Far in the tail I_x(a, ½) is its leading term x^a/(a·B(a, ½)), x = ν/t², so t has a closed
+    // form. The solver below works in log t from log q; its rounding, divided by ν, left t 117 to
+    // 474 ε off there (#334). a < 20 wherever the form applies, so the gammas are in range.
+    if (df < 40.0) {
+        const double shape = detail::HALF * df;
+        const double lead = detail::TWO * q * beta_tail_constant(shape, detail::HALF);
+        if (lead >= std::numeric_limits<double>::min() &&
+            std::pow(lead, -detail::ONE / df) > 0x1p27)
+            return sign * std::min(scaled_root(std::sqrt(df), lead, df, -detail::ONE),
+                                   std::numeric_limits<double>::max());
+    }
 
     // |t_q| > |z_q| at every ν: T is a normal scale mixture whose scale has mean below 1, and
     // Φ(x·w) is convex in w for x < 0. So log|z_q| − 1 is a lower bracket and log|z_q| a seed;

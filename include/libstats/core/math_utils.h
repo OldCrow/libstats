@@ -166,6 +166,13 @@ namespace detail {
 [[nodiscard]] double lbeta(double a, double b) noexcept;
 
 /**
+ * @brief s·B(s, t) for 0 < s < 40: I_z(s, t) → z^s / (s·B(s, t)) as z → 0
+ *
+ * Accurate to a few ε at every t > 0, for inverting a beta tail from its leading term.
+ */
+[[nodiscard]] double beta_tail_constant(double s, double t) noexcept;
+
+/**
  * @brief The shape-only constant log_beta_prefactor takes
  *
  * −log B(a, b) unless beta_density_uses_stirling(a, b); then the Stirling form's

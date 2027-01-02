@@ -5,6 +5,7 @@
 #include "libstats/core/dispatch_utils.h"
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
+#include "power_law_quantile.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -600,6 +601,20 @@ double FDistribution::getQuantile(double p) const {
     // detail::inverse_beta_i is not used.
     const bool upper = (p > detail::HALF);
     const double target = upper ? (detail::ONE - p) : p;
+
+    // Far in either tail the small side is I_z(s, t) = z^s/(s·B(s, t)) to within (s + t)·z, with
+    // z = r = d1·x/d2 and s = a below, z = 1/r and s = b above, so x has a closed form. The
+    // bisection's exp(t) left x up to 400 ε off there (#334).
+    const double s = upper ? b : a;
+    const double other = upper ? a : b;
+    const double scale = d2 / d1;
+    if (s < 40.0 && scale >= std::numeric_limits<double>::min() && std::isfinite(scale)) {
+        const double lead = target * detail::beta_tail_constant(s, other);
+        if (lead >= std::numeric_limits<double>::min() && std::isfinite(lead) &&
+            (detail::ONE + s + other) * std::pow(lead, detail::ONE / s) < 0x1p-54)
+            return std::max(detail::scaled_root(scale, lead, s, upper ? -detail::ONE : detail::ONE),
+                            std::numeric_limits<double>::denorm_min());
+    }
 
     // f(t) is increasing in t for both branches once signed this way.
     auto residual = [&](double t) {

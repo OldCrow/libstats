@@ -209,6 +209,16 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- Quantiles far in a power-law tail keep their digits: Student-t, F, InverseGamma,
+  Weibull and Pareto were 100 to 700 eps off at small shapes (#334). A Weibull
+  quantile no longer reads 0 when its power underflows and its scale does not.
+- The TruncatedNormal density and its moments keep their digits on a window that is
+  narrow beside its distance from the mean: 1,600 eps off for the density, 3,200 for
+  the variance (#318). The median of a symmetric window is exactly the mean (#277).
+- A von Mises quantile at p near 0 or 1 stays at its own end of the circle for every
+  mu. `mu - pi` could round onto the other end, where the CDF reads 1 (#215).
+- A moved-from Bernoulli, Geometric, ChiSquared or Erlang is its default distribution
+  throughout. Its moments and probabilities were those of another one (#269).
 - The AVX-512 kernels run only where the CPU also reports AVX2 and FMA. The
   compiler may use both there, and cl.exe did, so a virtual machine that offers
   AVX-512 and hides either could stop on an illegal instruction. No such machine

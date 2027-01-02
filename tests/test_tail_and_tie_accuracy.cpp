@@ -243,3 +243,117 @@ TEST(TailAndTie, ParetoCdfNearScale) {
         }
     }
 }
+
+// #334: a quantile in a power-law tail is scale · base^(1/k). Rounding 1/k, or a log of several
+// hundred, left these 45 to 620 ε off; Weibull(0.05, 1e300) at p = 1e-17 read 0, its power having
+// underflowed before the scale brought it back.
+TEST(TailAndTie, PowerLawQuantiles) {
+    struct Row {
+        double (*quantile)(double);
+        double p, want;
+    };
+    const Row kRows[] = {
+        {[](double p) { return StudentTDistribution(1.796).getQuantile(p); }, 1e-301,
+         -2.4917070270711941e+167},
+        {[](double p) { return StudentTDistribution(0.475).getQuantile(p); }, 8.15e-118,
+         -2.9493659161558791e+245},
+        {[](double p) { return StudentTDistribution(2.051).getQuantile(p); }, 1e-305,
+         -3.7010031409023534e+148},
+        {[](double p) { return StudentTDistribution(0.25).getQuantile(p); }, 1e-60,
+         -1.7046933308426473e+238},
+        {[](double p) { return StudentTDistribution(6.5).getQuantile(p); }, 1e-290,
+         -7.8587074781312529e+44},
+        {[](double p) { return WeibullDistribution(0.0939, 0.0035).getQuantile(p); }, 6.78e-26,
+         3.206606103082211e-271},
+        {[](double p) { return WeibullDistribution(0.125, 2.0).getQuantile(p); }, 1e-35,
+         2.0000000000000002e-280},
+        {[](double p) { return WeibullDistribution(0.05, 1e+300).getQuantile(p); }, 1e-17,
+         1.000000000000045e-40},
+        {[](double p) { return WeibullDistribution(0.03, 1e-250).getQuantile(p); }, 0.9999999,
+         1.7530364957887524e-210},
+        {[](double p) { return FDistribution(254.3, 0.1157).getQuantile(p); }, 0.99999999999957,
+         5.7592806392129704e+212},
+        {[](double p) { return FDistribution(254.3, 0.1157).getQuantile(p); }, 0.9999999944,
+         4.2933047905309476e+141},
+        {[](double p) { return FDistribution(0.844, 0.0699).getQuantile(p); }, 0.999999998,
+         1.1374880276074345e+247},
+        {[](double p) { return FDistribution(7.0, 0.3).getQuantile(p); }, 0.999999999999999,
+         2.1119495879720575e+99},
+        {[](double p) { return FDistribution(0.844, 0.0699).getQuantile(p); }, 1.19e-106,
+         3.4586491626065898e-250},
+        {[](double p) { return FDistribution(0.844, 0.0699).getQuantile(p); }, 1.03e-56,
+         7.4768309413202826e-132},
+        {[](double p) { return FDistribution(0.3, 1000000.0).getQuantile(p); }, 1e-40,
+         9.0485797172649265e-267},
+        {[](double p) { return InverseGammaDistribution(0.0557, 722.5).getQuantile(p); },
+         0.9999999999946, 2.4048065461474506e+205},
+        {[](double p) { return InverseGammaDistribution(0.1786, 0.00197).getQuantile(p); },
+         0.99999999999919, 1.5413805905640697e+65},
+        {[](double p) { return InverseGammaDistribution(2.5, 1e-300).getQuantile(p); }, 0.9,
+         1.2419984352016973e-300},
+        {[](double p) { return InverseGammaDistribution(0.07, 1e-250).getQuantile(p); },
+         0.999999999999999, 3.2897859729676226e-36},
+        {[](double p) { return ParetoDistribution(1.0, 0.05).getQuantile(p); }, 0.999999999999999,
+         1.0161205041844919e+300},
+        {[](double p) { return ParetoDistribution(2.5, 0.07).getQuantile(p); }, 0.9999999999999997,
+         3.1961936683555974e+221},
+        {[](double p) { return ParetoDistribution(3.0, 0.001).getQuantile(p); }, 0.45,
+         1.3014628041615681e+260},
+        {[](double p) { return ParetoDistribution(1e-300, 0.03).getQuantile(p); },
+         0.999999999999999, 1.0270116223442348e+200},
+    };
+    for (const Row& r : kRows) {
+        char at[64];
+        std::snprintf(at, sizeof at, "row %d, p = %.17g", static_cast<int>(&r - kRows), r.p);
+        expectRel(at, r.quantile(r.p), r.want, 24 * kEps);
+    }
+}
+
+// #318: a window narrow beside its distance from the mean. The width came from β − α, which holds
+// the rounding of both bounds: the first window's density was 1,600 ε off, its variance 3,200.
+TEST(TailAndTie, TruncatedNormalNarrowWindow) {
+    struct Row {
+        double mu, sigma, a, b, x, pdf, logpdf, variance, entropy;
+    };
+    const Row kRows[] = {
+        {-0x1.6776f899a0da4p+0, 0x1.8e4a967e6f5dfp+2, -0x1.3014cbbf88d39p+5, -0x1.3003f6a57c8edp+5,
+         -0x1.300e101b83eb4p+5, 121.57513723070331, 4.8005324850632478, 5.6292570647773202e-06,
+         -4.801314193886018},
+        {0x1.3333333333333p-2, 0x1.6666666666666p-1, 0x1.199999999999ap+1, 0x1.19d14e3bcd35bp+1,
+         0x1.19afe1da7b0b4p+1, 588.62241126465335, 6.3777849106175912, 2.4083276228052215e-07,
+         -6.3771288400505632},
+        {-0x1.199999999999ap+0, 0x1.4cccccccccccdp+0, -0x1.099999999999ap+3, -0x1.092fec56d5cfbp+3,
+         -0x1.096f544bb1af4p+3, 77.08548651655353, 4.3449150205220217, 1.3865364202378407e-05,
+         -4.3506535838405149},
+    };
+    for (const Row& r : kRows) {
+        const TruncatedNormalDistribution d(r.mu, r.sigma, r.a, r.b);
+        const std::string at = "window at " + std::to_string(r.a) + " ";
+        expectRel(at + "pdf", d.getProbability(r.x), r.pdf, 40 * kEps);
+        expectRel(at + "logpdf", d.getLogProbability(r.x), r.logpdf, 16 * kEps);
+        expectRel(at + "variance", d.getVariance(), r.variance, 16 * kEps);
+        expectRel(at + "entropy", d.getEntropy(), r.entropy, 16 * kEps);
+    }
+}
+
+// #277: the median of a symmetric window was an erfc round trip away from the mean.
+TEST(TailAndTie, SymmetricTruncatedNormalMedian) {
+    EXPECT_EQ(TruncatedNormalDistribution(0.0, 1.0, -2.0, 2.0).getMedian(), 0.0);
+    EXPECT_EQ(TruncatedNormalDistribution(0.0, 1.0, -1.0, 1.0).getMedian(), 0.0);
+    EXPECT_EQ(TruncatedNormalDistribution(3.0, 2.0, 1.0, 5.0).getQuantile(0.5), 3.0);
+}
+
+// #215: μ ± π rounds, and its distance from μ could wrap to the other end, where F is 1.
+TEST(TailAndTie, VonMisesEndQuantilesStayAtTheirEnd) {
+    for (const double kappa : {0.0, 0.5, 5.0}) {
+        for (int i = -628; i <= 628; ++i) {
+            const double mu = 0.005 * i;
+            const VonMisesDistribution d(mu, kappa);
+            for (const double p : {1e-100, 1e-20})
+                EXPECT_LT(d.getCumulativeProbability(d.getQuantile(p)), 1e-15)
+                    << "mu = " << mu << ", kappa = " << kappa << ", p = " << p;
+            EXPECT_GT(d.getCumulativeProbability(d.getQuantile(1.0)), 1.0 - 1e-15)
+                << "mu = " << mu << ", kappa = " << kappa;
+        }
+    }
+}

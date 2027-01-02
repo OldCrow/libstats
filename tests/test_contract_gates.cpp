@@ -140,6 +140,10 @@ void checkAssignRefreshesCache(const D& a, const D& b) {
     expectSameState(m, expected, "move-assign");
     // The moved-from source was reset to the default parameters.
     expectSameState(src, D(), "moved-from source");
+    D source = b;
+    const D constructed(std::move(source));
+    expectSameState(constructed, expected, "move-construct");
+    expectSameState(source, D(), "moved-from source of a construction");
 }
 }  // namespace
 
@@ -149,6 +153,12 @@ TEST(ContractGates, F1_AssignmentRefreshesCachedValues) {
     checkAssignRefreshesCache(PoissonDistribution(2.0), PoissonDistribution(9.0));
     checkAssignRefreshesCache(UniformDistribution(0.0, 1.0), UniformDistribution(3.0, 9.0));
     checkAssignRefreshesCache(DiscreteDistribution(0, 3), DiscreteDistribution(5, 9));
+    // These compute through a delegate, which the move left with its own default (#269): a
+    // moved-from Bernoulli had p = 0.5 and mean 5.
+    checkAssignRefreshesCache(BernoulliDistribution(0.2), BernoulliDistribution(0.9));
+    checkAssignRefreshesCache(GeometricDistribution(0.2), GeometricDistribution(0.9));
+    checkAssignRefreshesCache(ChiSquaredDistribution(3.0), ChiSquaredDistribution(7.0));
+    checkAssignRefreshesCache(ErlangDistribution(2, 1.5), ErlangDistribution(7, 3.0));
 }
 
 //==============================================================================

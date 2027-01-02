@@ -6,6 +6,7 @@
 #include "libstats/core/math_utils.h"
 #include "libstats/core/parallel_batch_fit.h"
 #include "portable_fma.h"
+#include "power_law_quantile.h"
 #include "text_format.h"
 
 #include <algorithm>
@@ -545,15 +546,27 @@ double InverseGammaDistribution::getQuantile(double p) const {
     const bool upper = (p > detail::HALF);
     const double target = upper ? (detail::ONE - p) : p;
 
+    // Far in the upper tail S(x) = P(α, β/x) is its leading term (β/x)^α/Γ(α + 1), so x has a
+    // closed form; the bisection's exp(t) left it up to 300 ε off there (#334).
+    if (upper && a < 40.0) {
+        const double lead = target * std::tgamma(a + detail::ONE);
+        if (std::pow(lead, detail::ONE / a) < 0x1p-54)
+            return detail::scaled_root(b, lead, a, -detail::ONE);
+    }
+
+    // β only scales X. Solving in a unit near β/(α + 1), a power of two and so exact, keeps |t|,
+    // and with it the rounding of exp(t), small whatever the units.
+    const int unit = std::ilogb(b) - std::ilogb(a + detail::ONE);
+    const double b_unit = std::ldexp(b, -unit);
     auto residual = [&](double t) {
         const double x = std::exp(t);
-        return upper ? (target - sfImpl(x, a, b)) : (cdfImpl(x, a, b) - target);
+        return upper ? (target - sfImpl(x, a, b_unit)) : (cdfImpl(x, a, b_unit) - target);
     };
 
     double lo = kLogXLo;
     double hi = kLogXHi;
     if (residual(lo) >= detail::ZERO_DOUBLE)
-        return std::exp(lo);  // quantile is below the smallest positive double
+        return std::max(std::ldexp(std::exp(lo), unit), std::numeric_limits<double>::denorm_min());
     if (residual(hi) <= detail::ZERO_DOUBLE)
         return kInf;  // true overflow: the quantile exceeds the double range
 
@@ -564,7 +577,8 @@ double InverseGammaDistribution::getQuantile(double p) const {
         else
             hi = mid;
     }
-    return std::exp(detail::HALF * (lo + hi));
+    return std::max(std::ldexp(std::exp(detail::HALF * (lo + hi)), unit),
+                    std::numeric_limits<double>::denorm_min());
 }
 
 double InverseGammaDistribution::sample(std::mt19937& rng) const {
