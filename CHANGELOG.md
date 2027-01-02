@@ -209,6 +209,10 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- The AVX-512 kernels run only where the CPU also reports AVX2 and FMA. The
+  compiler may use both there, and cl.exe did, so a virtual machine that offers
+  AVX-512 and hides either could stop on an illegal instruction. No such machine
+  was reported.
 - `ValidationResult::getWorstPValue` returns NaN when either p-value is NaN. It
   ignored a NaN Anderson-Darling p-value.
 - `UniformDistribution::uniformityTest` returns a p-value. It returned

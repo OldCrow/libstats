@@ -19,14 +19,19 @@
  *
  * The third test pins SIMDPolicy's tier report to VectorOps' — the same gates
  * live in two translation units, and a mismatch there is silent.
+ *
+ * Those tests see one CPU, and one that has every feature cannot show that a
+ * gate asks for each. The last two put made-up CPUs to the gates' rules.
  */
 
 #include "libstats/platform/cpu_detection.h"
 #include "libstats/platform/simd.h"
 #include "libstats/platform/simd_policy.h"
+#include "simd_gates.h"
 
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <initializer_list>
 #include <string>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386) || defined(_M_IX86)
@@ -86,6 +91,8 @@ struct IndependentView {
     bool avx2 = false;       ///< leaf 7 EBX[5]
     bool avx512f = false;    ///< leaf 7 EBX[16]
     bool avx512dq = false;   ///< leaf 7 EBX[17]
+    bool avx512bw = false;   ///< leaf 7 EBX[30]
+    bool avx512vl = false;   ///< leaf 7 EBX[31]
     bool ymm_state = false;  ///< XCR0[2:1] == 11b
     bool zmm_state = false;  ///< XCR0[7:5] == 111b
 };
@@ -103,6 +110,8 @@ IndependentView read_cpu() noexcept {
         v.avx2 = (leaf7.ebx & (1U << 5)) != 0U;
         v.avx512f = (leaf7.ebx & (1U << 16)) != 0U;
         v.avx512dq = (leaf7.ebx & (1U << 17)) != 0U;
+        v.avx512bw = (leaf7.ebx & (1U << 30)) != 0U;
+        v.avx512vl = (leaf7.ebx & (1U << 31)) != 0U;
     }
 
     if (v.osxsave) {
@@ -157,6 +166,9 @@ TEST(SimdDispatchGates, Avx512TierImpliesDqAndZmmState) {
         EXPECT_TRUE(cpu.avx512dq)
             << "dispatch selected the AVX-512 tier on a CPU without AVX-512DQ (leaf 7 EBX[17]); "
                "simd_avx512.cpp executes _mm512_cvtepi64_pd and would SIGILL here (#117)";
+        EXPECT_TRUE(cpu.avx2 && cpu.fma)
+            << "dispatch selected the AVX-512 tier on a CPU without AVX2 or FMA; the compiler may "
+               "use both in simd_avx512.cpp";
         EXPECT_TRUE(cpu.zmm_state)
             << "dispatch selected the AVX-512 tier while XCR0[7:5] != 111b, so the OS is not "
                "saving opmask/ZMM_Hi256/Hi16_ZMM state (Intel SDM Vol. 1 §15.2) (#117)";
@@ -166,12 +178,13 @@ TEST(SimdDispatchGates, Avx512TierImpliesDqAndZmmState) {
 
     #if defined(LIBSTATS_HAS_AVX512)
     // The other side of the guard: with the AVX-512 kernels compiled in, hardware
-    // that really does have F+DQ and full ZMM state must have been selected. Without
-    // this half, dropping the tier entirely would still pass the block above.
-    if (cpu.avx512f && cpu.avx512dq && cpu.zmm_state && cpu.ymm_state) {
-        EXPECT_EQ(tier, "AVX-512")
-            << "this CPU reports AVX-512F+DQ with full ZMM state and the AVX-512 kernels are "
-               "compiled in, but dispatch did not select them";
+    // that really does have AVX2+FMA, F+DQ+BW+VL and full ZMM state must have been selected.
+    // Without this half, dropping the tier entirely would still pass the block above.
+    if (cpu.avx2 && cpu.fma && cpu.avx512f && cpu.avx512dq && cpu.avx512bw && cpu.avx512vl &&
+        cpu.zmm_state && cpu.ymm_state) {
+        EXPECT_EQ(tier, "AVX-512") << "this CPU reports AVX2+FMA and AVX-512F+DQ+BW+VL with full "
+                                      "ZMM state and the AVX-512 kernels are "
+                                      "compiled in, but dispatch did not select them";
     }
     #endif
 
@@ -180,6 +193,8 @@ TEST(SimdDispatchGates, Avx512TierImpliesDqAndZmmState) {
     const bool expect_avx512f = cpu.avx && cpu.ymm_state && cpu.zmm_state && cpu.avx512f;
     EXPECT_EQ(stats::arch::supports_avx512(), expect_avx512f);
     EXPECT_EQ(stats::arch::supports_avx512dq(), expect_avx512f && cpu.avx512dq);
+    EXPECT_EQ(stats::arch::supports_avx512bw(), expect_avx512f && cpu.avx512bw);
+    EXPECT_EQ(stats::arch::supports_avx512vl(), expect_avx512f && cpu.avx512vl);
 #endif
 }
 
@@ -227,4 +242,63 @@ TEST(SimdDispatchGates, PolicyAndDispatchAgreeOnTier) {
 
     // getLevelString() is the string surface of the same enum and must not diverge from it.
     EXPECT_EQ(normalize_tier(stats::arch::simd::SIMDPolicy::getLevelString()), policy);
+}
+
+namespace {
+
+using Cpu = stats::arch::Features;
+
+struct Feature {
+    const char* name;
+    bool Cpu::* bit;
+};
+
+/// A CPU with exactly these features.
+Cpu cpuWith(std::initializer_list<Feature> features) {
+    Cpu cpu;
+    for (const Feature& f : features)
+        cpu.*f.bit = true;
+    return cpu;
+}
+
+/// The gate opens with the required features alone, and stays shut without any one of them on a
+/// CPU that has everything else.
+void expectNeedsExactly(bool (*gate)(const Cpu&), std::initializer_list<Feature> required) {
+    EXPECT_FALSE(gate(Cpu{}));
+    EXPECT_TRUE(gate(cpuWith(required))) << "the gate asks for more than its kernels need";
+    for (const Feature& missing : required) {
+        Cpu cpu = cpuWith({{"sse2", &Cpu::sse2},
+                           {"sse3", &Cpu::sse3},
+                           {"ssse3", &Cpu::ssse3},
+                           {"sse4_1", &Cpu::sse4_1},
+                           {"sse4_2", &Cpu::sse4_2},
+                           {"avx", &Cpu::avx},
+                           {"avx2", &Cpu::avx2},
+                           {"fma", &Cpu::fma},
+                           {"avx512f", &Cpu::avx512f},
+                           {"avx512dq", &Cpu::avx512dq},
+                           {"avx512cd", &Cpu::avx512cd},
+                           {"avx512bw", &Cpu::avx512bw},
+                           {"avx512vl", &Cpu::avx512vl}});
+        EXPECT_TRUE(gate(cpu));
+        cpu.*missing.bit = false;
+        EXPECT_FALSE(gate(cpu)) << "the gate lets in a CPU without " << missing.name;
+    }
+}
+
+}  // namespace
+
+TEST(SimdDispatchGates, Avx512GateAsksForEachFeature) {
+    expectNeedsExactly(stats::arch::simd_gates::allowsAvx512Tier<Cpu>,
+                       {{"avx2", &Cpu::avx2},
+                        {"fma", &Cpu::fma},
+                        {"avx512f", &Cpu::avx512f},
+                        {"avx512dq", &Cpu::avx512dq},
+                        {"avx512bw", &Cpu::avx512bw},
+                        {"avx512vl", &Cpu::avx512vl}});
+}
+
+TEST(SimdDispatchGates, Avx2GateAsksForEachFeature) {
+    expectNeedsExactly(stats::arch::simd_gates::allowsAvx2Tier<Cpu>,
+                       {{"avx2", &Cpu::avx2}, {"fma", &Cpu::fma}});
 }
