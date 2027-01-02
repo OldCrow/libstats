@@ -10,6 +10,11 @@
 // Buffers: bench_buffers.h fixes where the output sits relative to the input. Until 2026-12-24
 // they were separate heap vectors, so a ratio against an earlier record is comparable, but its
 // absolute ns are not.
+//
+// The last two columns are the lowest and highest reference-clock step of the row's cells
+// (ref_step_ns): rows, or two binaries, whose steps differ ran at different clock speeds. The row
+// "gauss_under" is the Gaussian where every density and CDF value is subnormal or zero (M11 of
+// docs/PERFORMANCE_MEASUREMENT_AUDIT.md): the other rows time ordinary results only.
 #include "bench_buffers.h"
 #include "libstats/distributions/beta.h"
 #include "libstats/distributions/binomial.h"
@@ -23,6 +28,7 @@
 #include "libstats/distributions/weibull.h"
 #include "sustained_timing.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -31,12 +37,17 @@
 #include <span>
 using clk = std::chrono::steady_clock;
 static double sink = 0.0;
+static double ref_low = 0.0, ref_high = 0.0;  // the reference-clock steps of the current row
 template <class F>
 double ns_per(std::size_t n, F&& f) {
-    return bench_timing::timeCell(f).min_ns / static_cast<double>(n);
+    const bench_timing::CellTiming t = bench_timing::timeCell(f);
+    ref_low = ref_low == 0.0 ? t.ref_step_ns : std::min(ref_low, t.ref_step_ns);
+    ref_high = std::max(ref_high, t.ref_step_ns);
+    return t.min_ns / static_cast<double>(n);
 }
 template <class D>
 void bench(const char* name, D& d, double lo, double hi, bool integer) {
+    ref_low = ref_high = 0.0;
     const std::size_t N = 1'000'000, NS = 100'000, NQ = 10'000;
     std::mt19937_64 rng(42);
     std::uniform_real_distribution<double> u(lo, hi);
@@ -88,8 +99,8 @@ void bench(const char* name, D& d, double lo, double hi, bool integer) {
             a += d.getQuantile(ps[i]);
         sink += a;
     });
-    std::printf("%-12s %9.1f %9.1f %9.1f %9.1f %9.1f %9.1f %9.1f\n", name, pdf_b, lpdf_b, cdf_b,
-                pdf_s, lpdf_s, cdf_s, q);
+    std::printf("%-12s %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %9.3f %7.4f %7.4f\n", name, pdf_b,
+                lpdf_b, cdf_b, pdf_s, lpdf_s, cdf_s, q, ref_low, ref_high);
 }
 // LIBSTATS_BENCH_WARMUP_SECONDS=N: spin N seconds before the first measurement, so every row is
 // taken in the sustained-frequency regime. Off by default. Needed on the Zen 4 box, where boost
@@ -110,8 +121,8 @@ static void warmup() {
 }
 int main() {
     warmup();
-    std::printf("%-12s %9s %9s %9s %9s %9s %9s %9s\n", "ns/elem", "pdf@1e6", "lpdf@1e6", "cdf@1e6",
-                "pdf-sc", "lpdf-sc", "cdf-sc", "quantile");
+    std::printf("%-12s %9s %9s %9s %9s %9s %9s %9s %7s %7s\n", "ns/elem", "pdf@1e6", "lpdf@1e6",
+                "cdf@1e6", "pdf-sc", "lpdf-sc", "cdf-sc", "quantile", "ref-min", "ref-max");
     auto g = stats::GammaDistribution::create(2.5, 1.5);
     bench("gamma", *g, 0.0, 20.0, false);
     auto b = stats::BetaDistribution::create(2.0, 5.0);
@@ -124,6 +135,7 @@ int main() {
     bench("binomial", *bi, 0.0, 50.0, true);
     auto n = stats::GaussianDistribution::create(0.0, 1.0);
     bench("gaussian", *n, -5.0, 5.0, false);
+    bench("gauss_under", *n, -45.0, -37.7, false);
     auto ln = stats::LogNormalDistribution::create(0.0, 1.0);
     bench("lognormal", *ln, 0.01, 10.0, false);
     auto vm = stats::VonMisesDistribution::create(0.0, 3.0);

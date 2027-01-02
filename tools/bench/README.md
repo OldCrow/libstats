@@ -13,9 +13,10 @@ record (2026-09-30, AVX2, quiet, one pass) is
 
 - `distributions_bench.cpp` — public API: batch pdf/logpdf/cdf at 1e6 under
   auto dispatch, scalar pdf/logpdf/cdf at 1e5, quantile at 1e4; ns/element,
-  fastest timed block, ten distributions.
+  fastest timed block, ten distributions and a row whose results underflow; each
+  row ends with its lowest and highest reference-clock step.
 - `elementary_bench.cpp` — `VectorOps::vector_exp/log/cos/sin/erf` at 1e3 and
-  1e6 (retired tier kernels vs corvus).
+  1e6 (retired tier kernels vs corvus), with the same clock columns.
 - `corvus_scaling_bench.cpp` — corvus called directly: ns/element vs span
   length 1 … 65536, to separate per-call overhead from per-element cost.
 - `batch_gap_bench.cpp` — forced VECTORIZED against forced PARALLEL when

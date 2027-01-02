@@ -181,9 +181,9 @@ step. A new moment, entropy or estimator gets rows in
 ```bash
 ctest --test-dir build -LE "timing|benchmark"   # correctness, parallel-safe
 ctest --test-dir build -j1 -L timing            # timing, on a quiet machine
-./build/tools/simd_verification                 # SIMD correctness + performance
+./build/tools/simd_verification                 # SIMD correctness, rough speedups
 ./build/tools/strategy_profile                  # forced strategies, threshold tuning
-./build/tools/system_inspector --performance    # capability analysis
+./build/tools/system_inspector --performance    # capabilities; its timings are a demonstration
 ```
 
 **A timing run needs the machine to itself**: no builds, sweeps or other

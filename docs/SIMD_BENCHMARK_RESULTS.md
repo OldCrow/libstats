@@ -58,27 +58,43 @@ v2.5.0. InverseGamma PDF and LogPDF are the exception on this
 machine, 1.27× and 1.31×: a serial fixup loop after the Gamma delegate
 bounds them.
 
-**Vector speedup over the scalar loop** (`simd_verification`, n = 1024,
-same quiet session):
+**Vector speedup over the scalar loop** at 4,096 elements on one thread, from
+the capture of 2026-12-19 (`ee154c8`, three spaced runs;
+`scripts/vector_speedup_table.py`). The scalar loop calls the one-value function
+for each element, so the ratio includes what those calls cost. The largest ratio
+of the three runs is within 1.02× of the smallest at the median row, 1.33× at the
+worst. This replaces a table from `simd_verification`, whose ratios do not repeat.
+I's step 7 capture replaces it in turn: the kernels have changed since.
 
 | Distribution | PDF | LogPDF | CDF |
 |---|---|---|---|
-| Uniform | 14.4× | 27.1× | 9.9× |
-| Gaussian | 7.8× | 34.6× | 2.5× |
-| Exponential | 5.4× | 19.0× | 7.0× |
-| Discrete | 2.8× | 3.6× | 6.4× |
-| Poisson | 1.7× | 1.8× | 1.4× |
-| Gamma | 3.2× | 4.0× | 1.8× |
-| ChiSquared | 3.8× | 3.7× | 1.3× |
-| StudentT | 3.5× | 3.6× | 8.2× |
-| Beta | 3.3× | 3.7× | 1.9× |
-| von Mises | 3.6× | 4.0× | 1.1× |
+| Uniform | 20.8× | 20.0× | 5.5× |
+| Gaussian | 5.2× | 11.2× | 2.2× |
+| Exponential | 5.2× | 7.8× | 2.8× |
+| Discrete | 3.8× | 3.9× | 6.5× |
+| Poisson | 1.6× | 1.8× | 1.6× |
+| Gamma | 3.4× | 3.3× | 1.4× |
+| StudentT | 3.6× | 3.5× | 8.5× |
+| Beta | 2.9× | 3.0× | 1.6× |
+| ChiSquared | 3.4× | 3.3× | 1.5× |
+| LogNormal | 3.6× | 4.4× | 2.6× |
+| Pareto | 3.8× | 4.1× | 2.8× |
+| Weibull | 3.4× | 3.4× | 3.1× |
+| Rayleigh | 3.2× | 3.2× | 2.2× |
+| VonMises | 4.1× | 4.6× | 1.1× |
+| Binomial | 1.1× | 1.1× | 2.0× |
+| NegBinomial | 1.3× | 1.2× | 2.0× |
 | Geometric | 1.3× | 1.3× | 2.1× |
-| Laplace | 3.8× | 9.8× | 2.4× |
-| Cauchy | 6.3× | 4.5× | 2.2× |
-
-Kernels: `vector_exp` 2.7×, `vector_log` 1.3×, `vector_erf` 1.9×,
-`vector_cos` 1.9×.
+| Laplace | 3.2× | 5.6× | 2.2× |
+| Cauchy | 6.1× | 3.7× | 1.9× |
+| Logistic | 3.5× | 3.3× | 3.2× |
+| Gumbel | 3.6× | 3.8× | 3.7× |
+| HalfNormal | 4.5× | 7.4× | 4.1× |
+| TruncatedNormal | 3.0× | 3.9× | 1.4× |
+| Bernoulli | 1.6× | 1.9× | 3.9× |
+| Erlang | 3.4× | 3.3× | 1.5× |
+| FisherF | 1.3× | 1.4× | 1.7× |
+| InverseGamma | 1.3× | 1.4× | 1.5× |
 
 ## v2.5.0 dispatch table re-derivation (2026-10-14/15)
 

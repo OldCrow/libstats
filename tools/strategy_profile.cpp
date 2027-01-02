@@ -381,7 +381,9 @@ class StrategyProfiler {
     }
 
     void profile_gaussian_distribution() {
-        const auto gaussian = stats::GaussianDistribution::create(0.0, 1.0).unwrap();
+        const auto gaussian = stats::GaussianDistribution::create(profile_inputs::kGaussianMean,
+                                                                  profile_inputs::kGaussianSigma)
+                                  .unwrap();
         profile_distribution("Gaussian", gaussian, [this](std::size_t count) {
             return profile_inputs::make("Gaussian", count, gen_);
         });

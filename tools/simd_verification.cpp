@@ -328,8 +328,8 @@ class SIMDVerifier {
 
     void testPrimitiveVectorOps() {
         stats::detail::detail::subsectionHeader("Primitive Vector Operations");
-        std::cout << "Direct SIMD vs scalar benchmarks for each vector op (authoritative speedup "
-                     "signal)\n";
+        std::cout << "SIMD against scalar for each vector op. Speedups here are rough: they come "
+                     "from a few calls and do not repeat.\n";
 
         using VectorOps = stats::arch::simd::VectorOps;
 

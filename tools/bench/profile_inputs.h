@@ -7,6 +7,8 @@
 // Gaussian draws from N(0, 1) since 2026-12-25. Until then it was a sorted ramp from -4 to 4, the
 // same on every call: CDF read 6.6 ns on it against 3.7 on N(0, 1), because its scalar tail pass
 // took 32% of the ramp against 8% of a normal sample (docs/PERFORMANCE_MEASUREMENT_AUDIT.md, M2).
+// Since 2027-01-01 the row is Gaussian(0.7, 1.9) and so are its draws: general parameters cost up
+// to 1.34x the standard ones, which take a shorter path, and a caller's are rarely standard (F11).
 //
 // Rotation supplies the fresh inputs for the gap between timed calls.
 #pragma once
@@ -25,6 +27,10 @@
 
 namespace profile_inputs {
 
+// The Gaussian every user of these inputs times.
+inline constexpr double kGaussianMean = 0.7;
+inline constexpr double kGaussianSigma = 1.9;
+
 inline std::vector<double> make(std::string_view name, std::size_t count, std::mt19937& gen) {
     using namespace stats::detail;
     if (name == "Uniform") {
@@ -37,7 +43,7 @@ inline std::vector<double> make(std::string_view name, std::size_t count, std::m
     }
     if (name == "Gaussian") {
         std::vector<double> values(count);
-        std::normal_distribution<double> dist(ZERO_DOUBLE, ONE);
+        std::normal_distribution<double> dist(kGaussianMean, kGaussianSigma);
         for (auto& value : values) {
             value = dist(gen);
         }

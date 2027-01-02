@@ -170,7 +170,9 @@ int main(int argc, char** argv) {
     using namespace stats;
     // The profiler's parameters (strategy_profile.cpp).
     bench("Uniform", "profiled", true, UniformDistribution::create(0.0, 1.0));
-    bench("Gaussian", "profiled", true, GaussianDistribution::create(0.0, 1.0));
+    bench("Gaussian", "profiled", true,
+          GaussianDistribution::create(profile_inputs::kGaussianMean,
+                                       profile_inputs::kGaussianSigma));
     bench("Exponential", "profiled", true, ExponentialDistribution::create(1.0));
     bench("Discrete", "profiled", true, DiscreteDistribution::create(0, 10));
     bench("Poisson", "profiled", true, PoissonDistribution::create(3.5));

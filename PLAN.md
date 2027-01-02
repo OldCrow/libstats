@@ -395,12 +395,12 @@ The runbook is to be written once 4.6 is in dev. It holds:
 | #291 asks for an Ivy Bridge column in `docs/SIMD_BENCHMARK_RESULTS.md` | release docs, from I's sitting |
 | CHANGELOG has no entry for dispatch by work, batch agreement or the density fixes | release docs |
 | Three workflow updates on `main` (#362, #363, #365) were not in dev | merged 2026-12-30; looked again 2027-01-01: `main` has nothing that dev lacks |
-| M4, M8, M11, M12 of the measurement audit | before step 5, with the sitting tools |
+| M4, M8, M11, M12 of the measurement audit | done 2027-01-01, on `v3/sitting-tools` |
 | S15 (Cauchy's per-thread buffer is never released) and S17 (stale comments) | 4.6 |
 | Eight classes had no NaN batch gate | done, #385: all 27, and PARALLEL on a split batch |
 | #307, #323 and #333 are built here but not labelled `fixed-on-branch` | label them [user] |
 
-**Decisions owed** [OPEN, user]: the work-figure rule (before Z's sitting).
+**Decisions owed:** none. The work-figure rule is decided [user, 2027-01-01]: "Step 7 runbook", 7.
 
 **The crossover table is removed** [DECIDED, user, 2026-12-31], with `LIBSTATS_DISPATCH=table`,
 `selectStrategy` and the tools that served only the table: `threshold_validator`, `table_ab_bench` and
@@ -2085,12 +2085,12 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 0. **Before any sitting:**
    - "Way ahead" steps 2, 3 and 4 are done, every machine's 4.4 check is
      read, `src/` is frozen and its CI is green.
-   - **To write first, on Z** [decided, user, 2026-12-27], and smoke there and
-     under WSL2: Gaussian(0.7, 1.9) in the capture (proposal 3); the work-figure
-     run for any tier, with the output read (proposal 2; from
-     `dispatch_gap_run.py --figures`, which knows only Z's 40, 45 and 50 µs); a
-     script that fills both cost tables. (The AUTO check's judge is done:
-     `dispatch_model_judge.py`, with the crossover table's removal.)
+   - **The sitting tools** [decided, user, 2026-12-27; written 2027-01-01 on
+     `v3/sitting-tools`, smoked on Z and under WSL2]: Gaussian(0.7, 1.9) in the
+     capture, the AUTO check and the work-figure run (proposal 3); the
+     work-figure run for any tier, with the output read (proposal 2); a script
+     that enters both cost tables. That script gives every cost now in the header
+     from its committed data.
    - **Trial capture on Z [run 2026-12-31 at `dd5fbddd`, portable build; agreed, user,
      2026-12-25]**, read before any machine captures. Result:
      - *Retakes of PARALLEL cells mostly fail.* 905 of 2,268 cells were irregular at
@@ -2170,17 +2170,45 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
 
    `--large` only if a run reports the 500,000 ceiling. Read the clock
    check (below), fill in the bundle's `manifest.txt` notes, commit.
-6. **Costs.** `scripts/derive_row_costs.py kAvx512=<bundle>` gives the tier's
-   row costs. The large-parameter costs come from
-   `python3 scripts/probe_run.py --machine <letter> --only params --out <dir>`.
-   Put both in `dispatch_thresholds.h`: the machine's own tier only.
+6. **Costs.** `python3 scripts/probe_run.py --machine <letter> --only params
+   --out <dir>` times the large-parameter paths. Then
+   `python3 scripts/derive_row_costs.py kAvx512 --bundle <bundle> --params
+   <dir>/results` prints both tables and each cost that moves by more than 1.25×;
+   explain those, then repeat it with `--write`. The machine's own tier only.
+   Commit before step 7: its scripts refuse a changed tree.
 7. **Work figure, then the AUTO check** (these replace the crossover rows and
    their A/B).
-   - *Work figure:* the run times forced VECTORIZED and forced PARALLEL around
-     the tier's present figure, after 2, 20 and 60 ms gaps and 20 ms asleep, the
-     output read in every call. Recommended rule [OPEN, user; fix it before the
-     first sitting]: the figure whose mean slowdown in its worst gap is lowest,
-     which is how Z's 40 µs was chosen. Set `kParallelWorkNs`.
+   - *Work figure:* `python3 scripts/dispatch_gap_run.py --machine <letter> --out
+     <dir>`, about 100 minutes [estimate], times forced VECTORIZED and forced
+     PARALLEL at six figures from 0.7 to 1.75 times the tier's present one, after
+     2, 20 and 60 ms gaps and 20 ms asleep, the output read in every call. If the
+     verdict is at an edge, repeat with `--centre`. Z's 40 µs was the lowest of the
+     three figures tried in December, so only this run looks below it. The
+     rule [DECIDED, user, 2027-01-01]: the figure whose mean slowdown in its worst gap is
+     lowest, which is how Z's 40 µs was chosen; `dispatch_figure_judge.py` applies it.
+     Set `kParallelWorkNs`.
+   - *Evidence against that rule* [DECIDED, user, 2027-01-01: record it as routinely as
+     what supports it; the limits are proposals, set before any sitting]. The judge prints
+     the first four on every run, held or not; copy all four into the sitting's record. A
+     `REVISIT` line goes to the user before the figure is entered.
+     1. The chosen figure is more than 10% slow on average in its worst gap: no one
+        figure serves every caller, and AUTO would need the pool's idle time.
+     2. Averaged over the gaps, another figure is more than 2 points better: the worst
+        gap outvotes the rest.
+     3. More than 5% of cells in one gap are over 1.25×: the mean hides them.
+     4. One row, measured at three sizes or more, is more than 10% slow over all its
+        cells: its cost is wrong, or work does not predict its gain. Look there, not at
+        the figure.
+     5. Callers' real gaps differ from those timed (2, 20 and 60 ms, 20 ms asleep). In
+        December 60 ms set 40 µs's worst case; if such callers are rare, it should not.
+     6. CPU time, power or callers that run threads of their own matter: the rule counts
+        elapsed time only.
+
+     A different figure on each machine, a verdict at an edge, and rounds that disagree
+     say nothing about the rule: the last two ask for another run. On December's data
+     (Z, 40 µs, output not read) the first three hold: 6.9%, 0 points, 3.1%. The fourth
+     finds Gaussian CDF, 10.9%: its cost, 6.6 ns, came from the old input ramp, and the
+     run's own inputs took 3.9 (audit, M2). The capture replaces it.
    - *AUTO check:* `scripts/dispatch_model_run.py --machine <letter> --out <dir>`
      times AUTO against both forced strategies over all rows, and its judge lists each
      cell where AUTO is more than 1.25× slower than the better one: those go to the user.
@@ -2189,7 +2217,10 @@ AVX2-capped bundle as kAvx2's `confirm=`), K `kAvx2`, I `kAvx`, M `kNeon`.
    at least 6.10 ns) and I wakes 2 (at least 12.21). If a count changes,
    say so; the release documents state the result.
 9. **The #156 regression check** ("#156 — decided").
-10. **Record**: your status line ("Leg status") and your column in "Where
+   `distributions_bench` has a row `gauss_under` (results that underflow) and
+   prints the reference clock: compare rows only where the steps agree.
+10. **Record**: on I, the speedup table of `docs/SIMD_BENCHMARK_RESULTS.md` from
+    `scripts/vector_speedup_table.py <bundle>` (#291); your status line ("Leg status") and your column in "Where
     each machine stands"; commit the evidence and push. The next machine
     pulls first.
 
@@ -2202,7 +2233,7 @@ run, an irregular share well above K's, or a `timed out` count above 0 is a
 finding: stop and report before the A/B. Retaking a run is the user's call.
 
 **spaced-v3** (2026-12-25) is what the recapture uses: spaced-v2 below, with
-fresh inputs at every size, Gaussian inputs from N(0, 1), PARALLEL cells
+fresh inputs at every size, Gaussian(0.7, 1.9) and its draws (N(0, 1) until 2027-01-01), PARALLEL cells
 flagged by the same test (retaken only in `dispatch_model_bench`), and a finer clock on Windows. Rebuild first: the
 capture stops on a stale program. Read the `multi-threaded cells` line of each
 run's log, and the rows `analyze_crossovers.py` lists as moving by more than
@@ -2237,7 +2268,7 @@ the crossover table, since removed, and stay as a record) [user, 2026-12-16; the
   is the script's default v3.0.0 mode.
 - **Row costs come from the spaced bundles** [user, 2026-12-13], the median
   over 10,000–100,000 [kept, user, 2026-12-16]; `scripts/derive_row_costs.py
-  kAvx512=<bundle> …`. SSE2 and no-SIMD take `kAvx`'s. Rows whose cost
+  kAvx512 --bundle <bundle>`. SSE2 and no-SIMD take `kAvx`'s. Rows whose cost
   steps inside that window move the helper count by less than one.
 - **Criterion**, over the A/B's pooled files: CONFIRM when its crossover
   lies within one bench size of the new value, REFUSE otherwise, and the

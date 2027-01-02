@@ -8,19 +8,27 @@
 // Buffers: each input has its own output at the placement bench_buffers.h fixes. Until 2026-12-24
 // all three were separate heap vectors, so a ratio against an earlier record is comparable, but
 // its absolute ns are not.
+//
+// Each row ends with the lowest and highest reference-clock step of its cells (ref_step_ns): rows,
+// or two binaries, whose steps differ ran at different clock speeds.
 #include "bench_buffers.h"
 #include "libstats/platform/simd.h"
 #include "sustained_timing.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
 using clk = std::chrono::steady_clock;
 static double sink;
+static double ref_low = 0.0, ref_high = 0.0;  // the reference-clock steps of the current row
 template <class F>
 double ns_per(std::size_t n, F&& f) {
-    return bench_timing::timeCell(f).min_ns / static_cast<double>(n);
+    const bench_timing::CellTiming t = bench_timing::timeCell(f);
+    ref_low = ref_low == 0.0 ? t.ref_step_ns : std::min(ref_low, t.ref_step_ns);
+    ref_high = std::max(ref_high, t.ref_step_ns);
+    return t.min_ns / static_cast<double>(n);
 }
 // LIBSTATS_BENCH_WARMUP_SECONDS=N: spin N seconds before the first measurement, so every row is
 // taken in the sustained-frequency regime. Off by default. Needed on the Zen 4 box, where boost
@@ -52,7 +60,8 @@ int main() {
         const double* xe = narrow.in().data();
         double* y = wide.out().data();
         double* ye = narrow.out().data();
-        std::printf("n=%-8zu exp %5.2f  log %5.2f  cos %5.2f  sin %5.2f  erf %5.2f\n", n,
+        ref_low = ref_high = 0.0;
+        std::printf("n=%-8zu exp %6.3f  log %6.3f  cos %6.3f  sin %6.3f  erf %6.3f", n,
                     ns_per(n,
                            [&] {
                                V::vector_exp(xe, ye, n);
@@ -77,6 +86,7 @@ int main() {
                         V::vector_erf(xe, ye, n);
                         sink += ye[n / 2];
                     }));
+        std::printf("  ref %.4f to %.4f\n", ref_low, ref_high);
     }
     std::printf("(sink %g)\n", sink);
 }
