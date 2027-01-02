@@ -1,0 +1,138 @@
+# Results that changed on purpose between 02acb4ab and the head before the freeze of src/.
+# For scripts/sweep_ab.sh --expect; the format is in scripts/compare_sweeps.py, the use in PLAN.md,
+# "Joint visit runbook". Derived on Z, 2027-01-01, at e1b18f06: GCC under WSL2 at AVX-512, AVX2 and
+# AVX (the same 124 lines each) and clang-cl on Windows (those and the five of truncated_normal's
+# quantile, whose median on a symmetric window is now exactly mu). Do not add a line without a cause.
+#   cauchy cdf, survival                         #399
+#   fit, moments                                 #383 #389 #390 #392 #405 #408 #409
+#   weibull, pareto densities and weibull cdf    #409
+#   quantiles, truncated_normal densities        #412
+bits beta(.5,.7) fit
+bits beta(.5,.7) moments
+bits beta(1,1) moments
+bits beta(1,3) moments
+bits beta(120.5,80.5) fit
+bits beta(120.5,80.5) moments
+bits beta(2.3,3.7) fit
+bits beta(2.3,3.7) moments
+bits beta(2e5,3e5) fit
+bits beta(2e5,3e5) moments
+bits beta(3,1) moments
+bits beta(60,60) fit
+bits beta(60,60) moments
+bits binomial(40,.37) moments
+bits cauchy(0,1e-300) cdf
+bits cauchy(0,1e-300) survival
+bits chisquared(300) fit
+bits chisquared(4.5) fit
+bits chisquared(4.5) moments
+bits erlang(4,1.3) fit
+bits erlang(4,1.3) moments
+bits erlang(60,1.3) fit
+bits erlang(60,1.3) moments
+bits fisherf(5.5,8.5) fit
+bits fisherf(5.5,8.5) moments
+bits gamma(.5,1.3) moments
+bits gamma(150.5,1.3) fit
+bits gamma(1e6,1.3) fit
+bits gamma(2.5,1.3) fit
+bits gamma(2.5,1.3) moments
+bits gamma(40,2) fit
+bits gamma(40,2) moments
+bits gaussian(.7,1.9) fit
+bits gaussian(0,1) fit
+bits geometric(.37) moments
+bits inversegamma(.5,1) moments
+bits inversegamma(150,300) fit
+bits inversegamma(150,300) moments
+bits inversegamma(150,300) quantile
+bits inversegamma(2.5,1.3) fit
+bits inversegamma(2.5,1.3) moments
+bits inversegamma(2.5,1.3) quantile
+bits inversegamma(2.5,1e-300) fit
+bits inversegamma(2.5,1e-300) quantile
+bits logistic(1e3,.01) fit
+bits lognormal(.3,.8) fit
+bits lognormal(300,.1) fit
+bits negbinomial(5.5,.37) fit
+bits negbinomial(5.5,.37) moments
+bits pareto(1.3,2.7) logpdf
+bits pareto(1.3,2.7) pdf
+bits pareto(1.3,2.7) quantile
+bits pareto(1e-200,1.5) logpdf
+bits pareto(1e-200,1.5) pdf
+bits pareto(1e-200,1.5) quantile
+bits pareto(1e-5,.3) logpdf
+bits pareto(1e-5,.3) pdf
+bits pareto(1e-5,.3) quantile
+bits pareto(1e200,1) logpdf
+bits pareto(1e200,1) pdf
+bits pareto(1e200,1) quantile
+bits poisson(400.3) moments
+bits poisson(7.3) moments
+bits studentt(300) moments
+bits weibull(.5,2.3) cdf
+bits weibull(.5,2.3) logpdf
+bits weibull(.5,2.3) pdf
+bits weibull(.5,2.3) survival
+bits weibull(1,2.3) cdf
+bits weibull(1,2.3) logpdf
+bits weibull(1,2.3) pdf
+bits weibull(1,2.3) survival
+bits weibull(1.5,1e-300) cdf
+bits weibull(1.5,1e-300) logpdf
+bits weibull(1.5,1e-300) pdf
+bits weibull(1.5,1e-300) quantile
+bits weibull(1.5,1e-300) survival
+bits weibull(1.7,2.3) cdf
+bits weibull(1.7,2.3) logpdf
+bits weibull(1.7,2.3) pdf
+bits weibull(1.7,2.3) survival
+bits weibull(40,1.3) cdf
+bits weibull(40,1.3) logpdf
+bits weibull(40,1.3) moments
+bits weibull(40,1.3) pdf
+bits weibull(40,1.3) survival
+sweep fisher_f cdf x
+sweep fisher_f logpdf x
+sweep fisher_f pdf x
+sweep fisher_f quantile
+sweep fisher_f survival x
+sweep inverse_gamma cdf x
+sweep inverse_gamma logpdf x
+sweep inverse_gamma pdf x
+sweep inverse_gamma quantile
+sweep inverse_gamma survival x
+sweep pareto cdf x
+sweep pareto logpdf
+sweep pareto logpdf x
+sweep pareto pdf
+sweep pareto pdf x
+sweep pareto quantile
+sweep pareto survival x
+sweep student_t cdf x
+sweep student_t logpdf x
+sweep student_t pdf x
+sweep student_t quantile
+sweep student_t survival x
+sweep truncated_normal cdf x
+sweep truncated_normal logpdf
+sweep truncated_normal logpdf x
+sweep truncated_normal pdf
+sweep truncated_normal pdf x
+sweep truncated_normal quantile
+sweep truncated_normal survival x
+sweep von_mises cdf x
+sweep von_mises logpdf x
+sweep von_mises pdf x
+sweep von_mises quantile
+sweep von_mises survival x
+sweep weibull cdf
+sweep weibull cdf x
+sweep weibull logpdf
+sweep weibull logpdf x
+sweep weibull pdf
+sweep weibull pdf x
+sweep weibull quantile
+sweep weibull survival
+sweep weibull survival x

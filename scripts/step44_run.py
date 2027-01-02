@@ -82,7 +82,7 @@ def main():
     modes = COMPARED + (["slowcells"] if args.machine in SLOW_CELLS or args.smoke else [])
     if args.only:
         modes = args.only.split(",")
-        if set(modes) - {*COMPARED, "slowcells"}:
+        if set(modes) - {*COMPARED, "alignshort", "slowcells"}:
             raise Fatal(f"unknown mode in --only: {args.only}")
     if args.smoke:
         args.passes, args.warmup = 1, 0

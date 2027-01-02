@@ -87,8 +87,9 @@ $CxxCompiler = CacheValue 'CMAKE_CXX_COMPILER'
 $TierCap = CacheValue 'LIBSTATS_MAX_SIMD_TIER'
 
 # ── TREE STATE ───────────────────────────────────────────────────────────────
-$BranchName = ([string](git -C $ProjectRoot branch --show-current)).Trim()
-$GitSha = ([string](git -C $ProjectRoot rev-parse --short HEAD)).Trim()
+$BranchName = "$(git -C $ProjectRoot branch --show-current)".Trim()
+if (-not $BranchName) { $BranchName = 'detached' }  # a worktree at a commit prints nothing
+$GitSha = "$(git -C $ProjectRoot rev-parse --short HEAD)".Trim()
 if (-not $GitSha) { Write-Error "Cannot read the git state of $ProjectRoot."; exit 1 }
 $Dirty = @(git -C $ProjectRoot status --porcelain --untracked-files=no).Count
 if ($Dirty -gt 0 -and -not $AllowDirty) {

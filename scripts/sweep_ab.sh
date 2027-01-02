@@ -5,7 +5,8 @@
 # Does a change move any result? Builds two commits of this repo side by side, runs the correctness
 # suite on the new one, writes the fixed and off-grid accuracy sweeps of both, and compares them bit
 # for bit, and does the same with the hashes of tools/bench/batch_bits.cpp (every batch call, edges
-# and extreme parameters included). Linux and macOS. Written for the corvus v1.3.0 pin (PLAN.md, "Sweep runbook: the corvus
+# and extreme parameters included). Linux and macOS; on Windows through scripts/freeze_visit.py, which
+# sets up the compiler. Written for the corvus v1.3.0 pin (PLAN.md, "Sweep runbook: the corvus
 # v1.3.0 baseline"); it serves any commit pair that must not change bits.
 #
 # The commits are built in detached worktrees under --out, so this checkout is not touched and may
@@ -24,6 +25,9 @@
 #   --out DIR             work folder, outside this checkout (required); a rerun reuses it
 #   --jobs N              build parallelism (default 4)
 #   --skip-tests          leave out the correctness suite on the new tree
+#   --expect FILE         the moves that are intended, for commits that differ on purpose: only a
+#                         move the file does not name fails (compare_sweeps.py)
+#   --cap TIER            build both at LIBSTATS_MAX_SIMD_TIER=TIER, to check a lower tier here
 #
 # The last line is "RESULT: PASS" or "RESULT: FAIL"; the summary is also in <out>/summary.txt. A pass
 # can carry notes on NaNs whose sign changed (compare_sweeps.py); the batch hashes ignore NaN signs.
@@ -37,6 +41,8 @@ ISA=""
 OUT=""
 JOBS=4
 TESTS=true
+EXPECT=""
+CAP=""
 
 usage() { sed -n '/^# USAGE/,/^# Exit codes/p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -50,15 +56,19 @@ while [ "$#" -gt 0 ]; do
         --out) need "$@"; OUT=$2; shift 2 ;;
         --jobs) need "$@"; JOBS=$2; shift 2 ;;
         --skip-tests) TESTS=false; shift ;;
+        --expect) need "$@"; EXPECT=$2; shift 2 ;;
+        --cap) need "$@"; CAP=$2; shift 2 ;;
         *) usage ;;
     esac
 done
 [ -n "$OLD" ] && [ -n "$NEW" ] && [ -n "$ISA" ] && [ -n "$OUT" ] || usage
 
 REPO=$(git rev-parse --show-toplevel) || die "not in a git checkout"
-for tool in cmake ninja python3; do
+PYTHON=${PYTHON:-python3}
+for tool in cmake ninja "$PYTHON"; do
     command -v "$tool" >/dev/null || die "$tool is not on PATH"
 done
+[ -z "$EXPECT" ] || [ -s "$EXPECT" ] || die "no list at $EXPECT"
 for rev in "$OLD" "$NEW"; do
     git -C "$REPO" cat-file -e "$rev^{commit}" 2>/dev/null || die "no commit $rev here: git fetch"
 done
@@ -70,6 +80,8 @@ fi
 
 mkdir -p "$OUT" || die "cannot create $OUT"
 OUT=$(cd "$OUT" && pwd)
+# Git Bash: CMake cannot read /c/...
+command -v cygpath >/dev/null && OUT=$(cygpath -m "$OUT")
 case "$OUT/" in "$REPO"/*) die "--out must be outside $REPO" ;; esac
 mkdir -p "$OUT/old-csv" "$OUT/new-csv" "$OUT/logs"
 SUMMARY="$OUT/summary.txt"
@@ -99,7 +111,7 @@ build() { # side rev [cmake --build arguments]
     [ -z "$(git -C "$tree" status --porcelain --untracked-files=no)" ] || die "$tree is dirty"
     # The logs are appended to, so a rerun that builds nothing still reports the first build.
     cmake -S "$tree" -B "$tree/build-release" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON \
+        -DCMAKE_DISABLE_FIND_PACKAGE_corvus=ON ${CAP:+"-DLIBSTATS_MAX_SIMD_TIER=$CAP"} \
         -DCMAKE_PROJECT_libstats_INCLUDE="$OUT/batch_bits.cmake" >>"$log.configure.log" 2>&1 ||
         die "configure of $side failed: $log.configure.log"
     cmake --build "$tree/build-release" --parallel "$JOBS" "$@" >>"$log.build.log" 2>&1 ||
@@ -138,14 +150,17 @@ for pid in "${pids[@]}"; do
     wait "$pid" || { say "a sweep failed: see $OUT/logs"; fail=1; }
 done
 
-python3 "$REPO/scripts/compare_sweeps.py" "$OUT/old-csv" "$OUT/new-csv" --isa "$ISA" \
+"$PYTHON" "$REPO/scripts/compare_sweeps.py" "$OUT/old-csv" "$OUT/new-csv" --isa "$ISA" \
+    ${EXPECT:+--expect "$EXPECT"} \
     >"$OUT/logs/compare.log" 2>&1 || fail=1
 tee -a "$SUMMARY" <"$OUT/logs/compare.log"
 
 rows=$(wc -l <"$OUT/new-csv/bits.txt" | tr -d ' ')
 moved=$(diff "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt" | grep -c '^>')
 say "batch bits: $rows hashes, $moved differ"
-if [ "$rows" -lt 10000 ] || [ "$moved" -ne 0 ] ||
+if [ -n "$EXPECT" ]; then
+    [ "$rows" -ge 10000 ] || fail=1 # compare_sweeps.py judged the moved ones
+elif [ "$rows" -lt 10000 ] || [ "$moved" -ne 0 ] ||
     ! cmp -s "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt"; then
     diff "$OUT/old-csv/bits.txt" "$OUT/new-csv/bits.txt" | grep '^>' | cut -c3- | cut -d, -f1-3 |
         sort | uniq -c | head -20 | tee -a "$SUMMARY"
