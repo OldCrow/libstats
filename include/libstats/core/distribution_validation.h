@@ -21,6 +21,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -52,9 +53,12 @@ struct ValidationResult {
 
     /**
      * @brief Get the worst (minimum) p-value from all tests
-     * @return Minimum p-value across all performed tests
+     * @return Minimum p-value across all performed tests; NaN if either p-value is NaN
      */
-    double getWorstPValue() const noexcept { return std::min(ks_p_value, ad_p_value); }
+    double getWorstPValue() const noexcept {
+        // std::min returns its first argument when the second is NaN.
+        return std::isnan(ad_p_value) ? ad_p_value : std::min(ks_p_value, ad_p_value);
+    }
 };
 
 /**

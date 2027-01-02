@@ -29,7 +29,7 @@ namespace detail {
 // C++20 CONCEPTS FOR TYPE SAFETY (imported from utility_common.h)
 // =============================================================================
 
-// FloatingPoint and MathFunction concepts are now defined in utility_common.h
+// The FloatingPoint concept is defined in utility_common.h
 // and available through the math namespace
 
 // =============================================================================
@@ -468,91 +468,6 @@ void vector_lbeta(std::span<const double> a_values, std::span<const double> b_va
 [[nodiscard]] std::size_t vectorized_math_threshold() noexcept;
 
 // =============================================================================
-// NUMERICAL INTEGRATION
-// =============================================================================
-
-// Catalina concept-syntax fallback removed in v2.0.0 (v2.0.0 requires macOS 13+).
-#define LIBSTATS_MATHFUNC_TEMPLATE_1(name) template <MathFunction<double> name>
-#define LIBSTATS_MATHFUNC_TEMPLATE_2(name1, name2)                                                 \
-    template <MathFunction<double> name1, MathFunction<double> name2>
-#define LIBSTATS_CONSTRAINED_NODISCARD [[nodiscard]]
-
-/**
- * @brief Adaptive Simpson's rule for numerical integration
- * @param func Function to integrate
- * @param lower_bound Lower integration bound
- * @param upper_bound Upper integration bound
- * @param tolerance Relative tolerance for convergence
- * @param max_depth Maximum recursion depth
- * @return Integral approximation
- */
-LIBSTATS_MATHFUNC_TEMPLATE_1(F)
-LIBSTATS_CONSTRAINED_NODISCARD double adaptive_simpson(F&& func, double lower_bound,
-                                                       double upper_bound,
-                                                       double tolerance = detail::DEFAULT_TOLERANCE,
-                                                       int max_depth = 20) noexcept;
-
-/**
- * @brief Gauss-Legendre quadrature for smooth functions
- * @param func Function to integrate
- * @param lower_bound Lower integration bound
- * @param upper_bound Upper integration bound
- * @param n_points Number of quadrature points (8, 16, 32, 64)
- * @return Integral approximation
- */
-LIBSTATS_MATHFUNC_TEMPLATE_1(F)
-LIBSTATS_CONSTRAINED_NODISCARD double gauss_legendre(F&& func, double lower_bound,
-                                                     double upper_bound,
-                                                     int n_points = 16) noexcept;
-
-// =============================================================================
-// ROOT FINDING AND OPTIMIZATION
-// =============================================================================
-
-/**
- * @brief Newton-Raphson method for root finding
- * @param func Function for which to find root
- * @param derivative Derivative of the function
- * @param initial_guess Initial guess for the root
- * @param tolerance Convergence tolerance
- * @param max_iterations Maximum number of iterations
- * @return Root approximation
- */
-LIBSTATS_MATHFUNC_TEMPLATE_2(F, DF)
-LIBSTATS_CONSTRAINED_NODISCARD double newton_raphson(F&& func, DF&& derivative,
-                                                     double initial_guess,
-                                                     double tolerance = detail::DEFAULT_TOLERANCE,
-                                                     int max_iterations = 100) noexcept;
-
-/**
- * @brief Brent's method for root finding (robust bracketing method)
- * @param func Function for which to find root
- * @param lower_bound Lower bracket (func(lower_bound) and func(upper_bound) must have opposite
- * signs)
- * @param upper_bound Upper bracket
- * @param tolerance Convergence tolerance
- * @param max_iterations Maximum number of iterations
- * @return Root approximation
- */
-LIBSTATS_MATHFUNC_TEMPLATE_1(F)
-LIBSTATS_CONSTRAINED_NODISCARD double brent_root(F&& func, double lower_bound, double upper_bound,
-                                                 double tolerance = detail::DEFAULT_TOLERANCE,
-                                                 int max_iterations = 100) noexcept;
-
-/**
- * @brief Golden section search for univariate optimization
- * @param func Function to minimize
- * @param lower_bound Lower search bound
- * @param upper_bound Upper search bound
- * @param tolerance Convergence tolerance
- * @return Minimum location
- */
-LIBSTATS_MATHFUNC_TEMPLATE_1(F)
-LIBSTATS_CONSTRAINED_NODISCARD double golden_section_search(
-    F&& func, double lower_bound, double upper_bound,
-    double tolerance = detail::DEFAULT_TOLERANCE) noexcept;
-
-// =============================================================================
 // STATISTICAL DISTRIBUTION FUNCTIONS
 // =============================================================================
 
@@ -576,14 +491,6 @@ LIBSTATS_CONSTRAINED_NODISCARD double golden_section_search(
  * @return t such that P(T <= t) = p where T ~ t(df)
  */
 [[nodiscard]] double inverse_t_cdf(double p, double df) noexcept;
-
-/**
- * @brief Chi-squared distribution CDF
- * @param x value (x >= 0)
- * @param df degrees of freedom (df > 0)
- * @return P(X <= x) where X ~ χ²(df)
- */
-[[nodiscard]] double chi_squared_cdf(double x, double df) noexcept;
 
 /**
  * @brief Inverse chi-squared distribution CDF (quantile function)
@@ -769,15 +676,6 @@ template <typename Cdf, typename Sf>
 // removal.
 
 /**
- * @brief Gamma distribution CDF
- * @param x value (x >= 0)
- * @param shape shape parameter (alpha > 0)
- * @param scale scale parameter (beta > 0)
- * @return P(X <= x) where X ~ Gamma(shape, scale)
- */
-[[nodiscard]] double gamma_cdf(double x, double shape, double scale) noexcept;
-
-/**
  * @brief Inverse gamma distribution CDF (quantile function)
  * @param p probability value in (0, 1)
  * @param shape shape parameter (alpha > 0)
@@ -829,34 +727,6 @@ namespace detail {
 // =============================================================================
 
 /**
- * @brief Compute log(1 + exp(x)) with numerical stability
- * @param x Input value
- * @return log(1 + exp(x))
- */
-[[nodiscard]] inline double log1pexp(double x) noexcept {
-    if (x > detail::LOG1PEXP_LARGE_THRESHOLD) [[likely]] {
-        return x;  // exp(x) dominates
-    } else if (x > detail::LOG1PEXP_SMALL_THRESHOLD) {
-        return std::log1p(std::exp(x));
-    } else [[unlikely]] {
-        return std::exp(x);  // 1 + exp(x) ≈ 1
-    }
-}
-
-/**
- * @brief Compute log(exp(x) - 1) with numerical stability
- * @param x Input value (x > 0)
- * @return log(exp(x) - 1)
- */
-[[nodiscard]] inline double logexpm1(double x) noexcept {
-    if (x > detail::LOG1PEXP_LARGE_THRESHOLD) [[likely]] {
-        return x;  // exp(x) dominates
-    } else {
-        return std::log(std::expm1(x));
-    }
-}
-
-/**
  * @brief Compute log(x + y) given log(x) and log(y) with numerical stability
  * @param log_x log(x)
  * @param log_y log(y)
@@ -874,17 +744,6 @@ namespace detail {
 }
 
 /**
- * @brief Check if a floating-point value is finite and safe for computation
- * @param x Value to check
- * @return true if x is finite and safe
- */
-template <typename T>
-    requires FloatingPoint<T>
-LIBSTATS_CONSTRAINED_NODISCARD constexpr bool is_safe_float(T x) noexcept {
-    return std::isfinite(x) && std::abs(x) < detail::MAX_DISTRIBUTION_PARAMETER;
-}
-
-/**
  * @brief Clamp value to safe range for floating-point computation
  * @param x Value to clamp
  * @param min_val Minimum allowed value
@@ -893,36 +752,12 @@ LIBSTATS_CONSTRAINED_NODISCARD constexpr bool is_safe_float(T x) noexcept {
  */
 template <typename T>
     requires FloatingPoint<T>
-LIBSTATS_CONSTRAINED_NODISCARD constexpr T clamp_safe(T x, T min_val, T max_val) noexcept {
+[[nodiscard]] constexpr T clamp_safe(T x, T min_val, T max_val) noexcept {
     if (std::isnan(x)) [[unlikely]] {
         return x;
     }
     return std::clamp(x, min_val, max_val);
 }
-
-/**
- * @brief Safe division with zero checking
- * @param numerator Numerator
- * @param denominator Denominator
- * @param default_value Value to return if denominator is zero
- * @return Safe division result; NaN when either argument is NaN
- */
-template <typename T>
-    requires FloatingPoint<T>
-LIBSTATS_CONSTRAINED_NODISCARD constexpr T safe_divide(T numerator, T denominator,
-                                                       T default_value = T{0}) noexcept {
-    if (std::isnan(numerator)) {
-        return numerator;
-    }
-    if (std::abs(denominator) < detail::ZERO) {
-        return default_value;
-    }
-    return numerator / denominator;
-}
-
-#undef LIBSTATS_MATHFUNC_TEMPLATE_1
-#undef LIBSTATS_MATHFUNC_TEMPLATE_2
-#undef LIBSTATS_CONSTRAINED_NODISCARD
 
 /**
  * @brief Compute log(sum(exp(x_i))) with numerical stability (LogSumExp)
@@ -955,30 +790,6 @@ LIBSTATS_CONSTRAINED_NODISCARD constexpr T safe_divide(T numerator, T denominato
     }
 
     return detail::safe_log(sum_exp) + max_val;
-}
-
-/**
- * @brief Compute stable weighted average in log space
- * @param log_values Vector of log values
- * @param log_weights Vector of log weights
- * @return Weighted average in log space
- */
-[[nodiscard]] inline double log_weighted_average(std::span<const double> log_values,
-                                                 std::span<const double> log_weights) noexcept {
-    if (log_values.size() != log_weights.size() || log_values.empty()) {
-        return detail::MIN_LOG_PROBABILITY;
-    }
-
-    // Compute log(sum(w_i * v_i)) and log(sum(w_i))
-    std::vector<double> log_weighted_values(log_values.size());
-    for (std::size_t i = 0; i < log_values.size(); ++i) {
-        log_weighted_values[i] = log_values[i] + log_weights[i];
-    }
-
-    double log_sum_weighted = log_sum_exp(log_weighted_values);
-    double log_sum_weights = log_sum_exp(log_weights);
-
-    return log_sum_weighted - log_sum_weights;
 }
 
 }  // namespace detail

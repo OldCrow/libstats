@@ -454,21 +454,14 @@ void test_helpers_propagate_nan() {
     // The NaN at each place: the largest element is found by comparing, which a NaN defeats.
     for (size_t at = 0; at < 5; ++at) {
         vector<double> v = {-1.0, -2.0, -0.5, -3.0, -1.5};
-        const vector<double> weights(5, -1.0);
         v[at] = nan;
         EXPECT_TRUE(isnan(log_sum_exp(v))) << at << ": " << log_sum_exp(v);
-        EXPECT_TRUE(isnan(log_weighted_average(v, weights))) << at;
-        EXPECT_TRUE(isnan(log_weighted_average(weights, v))) << at;
     }
     EXPECT_EQ(log_sum_exp(vector<double>(3, -inf)), MIN_LOG_PROBABILITY);
 
     EXPECT_TRUE(isnan(clamp_safe(nan, 1.0, 2.0)));
     EXPECT_EQ(clamp_safe(0.0, 1.0, 2.0), 1.0);
     EXPECT_EQ(clamp_safe(inf, 1.0, 2.0), 2.0);
-    EXPECT_TRUE(isnan(safe_divide(1.0, nan, 7.0)));
-    EXPECT_TRUE(isnan(safe_divide(nan, 0.0, 7.0)));
-    EXPECT_EQ(safe_divide(1.0, 0.0, 7.0), 7.0);
-    EXPECT_EQ(safe_divide(1.0, 4.0, 7.0), 0.25);
 
     // Two equal infinities: their difference is NaN, their log-sum is not.
     EXPECT_EQ(log_sum_exp(-inf, -inf), -inf);
@@ -626,6 +619,15 @@ TEST(NumericalSafety, LogMatrixSpecialValues) {
 }
 TEST(NumericalSafety, HelpersPropagateNaN) {
     test_helpers_propagate_nan();
+}
+TEST(NumericalSafety, SpansOverlap) {
+    const double x[6] = {};
+    EXPECT_TRUE(spans_overlap(x, x, 3));
+    EXPECT_TRUE(spans_overlap(x, x + 2, 3));
+    EXPECT_TRUE(spans_overlap(x + 2, x, 3));
+    EXPECT_FALSE(spans_overlap(x, x + 3, 3)) << "adjacent ranges share nothing";
+    EXPECT_FALSE(spans_overlap(x + 3, x, 3));
+    EXPECT_FALSE(spans_overlap(x, x, 0));
 }
 TEST(NumericalSafety, LargeArrays) {
     test_large_arrays();

@@ -1765,25 +1765,6 @@ double inverse_t_cdf(double p, double df) noexcept {
            }));
 }
 
-double chi_squared_cdf(double x, double df) noexcept {
-    // Chi-squared CDF using regularized incomplete gamma function
-    if (x < detail::ZERO_DOUBLE) {
-        return detail::ZERO_DOUBLE;
-    }
-
-    if (df <= detail::ZERO_DOUBLE) {
-        return std::numeric_limits<double>::quiet_NaN();
-    }
-
-    if (x == detail::ZERO_DOUBLE) {
-        return detail::ZERO_DOUBLE;
-    }
-
-    // Chi-squared with df degrees of freedom is Gamma(df/2, 2)
-    // CDF = P(df/2, x/2) = regularized incomplete gamma function
-    return gamma_p(df * detail::HALF, x * detail::HALF);
-}
-
 double inverse_chi_squared_cdf(double p, double df) noexcept {
     // Chi-squared(df) is Gamma(df/2, scale 2).
     if (p < detail::ZERO_DOUBLE || p > detail::ONE || df <= detail::ZERO_DOUBLE) {
@@ -1793,21 +1774,6 @@ double inverse_chi_squared_cdf(double p, double df) noexcept {
 }
 
 // f_cdf / inverse_f_cdf removed in v2.4.0 — see the note in math_utils.h.
-
-double gamma_cdf(double x, double shape, double scale) noexcept {
-    // Gamma distribution CDF using regularized incomplete gamma function
-    if (x < detail::ZERO_DOUBLE || shape <= detail::ZERO_DOUBLE || scale <= detail::ZERO_DOUBLE) {
-        return detail::ZERO_DOUBLE;
-    }
-
-    if (x == detail::ZERO_DOUBLE) {
-        return detail::ZERO_DOUBLE;
-    }
-
-    // Gamma CDF: F(x; α, β) = P(α, x/β) where α=shape, β=scale
-    // P(a,x) is the regularized incomplete gamma function
-    return gamma_p(shape, x / scale);
-}
 
 double gamma_inverse_cdf(double p, double shape, double scale) noexcept {
     if (p < detail::ZERO_DOUBLE || p > detail::ONE || shape <= detail::ZERO_DOUBLE ||

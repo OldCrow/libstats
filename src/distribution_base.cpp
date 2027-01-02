@@ -313,9 +313,8 @@ bool DistributionBase::isApproximatelyEqual(const DistributionInterface& other,
 // Cache management is handled by ThreadSafeCacheManager base class
 
 // numericalIntegration, adaptiveSimpsonIntegration, newtonRaphsonQuantile removed
-// in v2.0.0 (Step 3B). Use detail::adaptive_simpson() and detail::newton_raphson()
-// from math_utils.h directly. No derived distribution called these through the
-// protected interface.
+// in v2.0.0 (Step 3B). No derived distribution called these through the protected
+// interface.
 
 void DistributionBase::validateFittingData(const std::vector<double>& data) {
     if (data.empty()) {

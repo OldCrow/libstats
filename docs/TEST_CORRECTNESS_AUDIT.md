@@ -270,8 +270,14 @@ Each test failed on the old code. Two more guard code with no defect, and failed
 `WeibullEnhancedTest.RatioToTheScaleOutsideTheDoubleRange` and `DiscreteEnhancedTest.AllOutcomes`.
 
 Confidence intervals and the other samplers had no new defect. Gaussian mean intervals cover 94.1% at
-n = 30, where they switch to z, as documented. Not run: the helpers no library code calls, such as the
-root finders in `math_utils.h` and `normalize_probabilities` in `safety.h`.
+n = 30, where they switch to z, as documented.
+
+The helpers that no library code calls were checked last. Five root finders and integrators in
+`math_utils.h` had no definition. `ConvergenceDetector` took NaN for convergence, and
+`normalize_probabilities`, `recover_from_underflow`, `log_weighted_average`, `safe_divide` and
+`gamma_cdf` were wrong in some cases. All are removed, with the unused helpers that worked.
+`ValidationResult::getWorstPValue` ignored a NaN Anderson-Darling p-value; it is fixed
+(`ValidationResult.WorstPValueKeepsANaN`, seen to fail on the old code).
 
 The digits cost time. Per value, on Zen 4 in batches of 1,000: the Weibull log-density 1.5 to 1.9 ns
 (2.5 ns from shape 16), its CDF 3.2 to 3.6 ns (4.2 ns), the Pareto log-density 0.8 to 1.7 ns.

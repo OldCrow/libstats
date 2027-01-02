@@ -51,23 +51,10 @@ class DistributionBase;
 #if LIBSTATS_HAS_STD_CONCEPTS_HEADER
 template <typename T>
 concept FloatingPoint = std::floating_point<T>;
-
-template <typename F, typename T>
-concept MathFunction =
-    std::invocable<F, T> && std::convertible_to<std::invoke_result_t<F, T>, double>;
 #else
 template <typename T>
 concept FloatingPoint = std::is_floating_point_v<T>;
-
-template <typename F, typename T>
-concept MathFunction = std::is_invocable_r_v<double, F, T>;
 #endif
-
-namespace safety {
-// Forward declarations for safety utilities
-enum class RecoveryStrategy;
-class ConvergenceDetector;
-}  // namespace safety
 
 namespace detail {  // validation utilities
 // Forward declarations for validation utilities

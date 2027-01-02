@@ -189,6 +189,19 @@ and only its special-function calls were re-pointed at corvus.
   `quantile_accuracy`. The test suite caught each of four planted defects of the
   kinds they look for; the tools missed three (`test_concurrency_stress`,
   `test_distribution_identities` and the per-distribution tests cover them).
+- Helpers in `stats::detail` that nothing in libstats called. Five had no
+  definition, so a call did not compile: `brent_root`, `newton_raphson`,
+  `golden_section_search`, `adaptive_simpson`, `gauss_legendre`. Six gave wrong
+  results in some cases: `ConvergenceDetector` (NaN read as converged),
+  `normalize_probabilities`, `recover_from_underflow`, `log_weighted_average`,
+  `safe_divide` and `gamma_cdf`. The rest: `chi_squared_cdf`, `log1pexp`,
+  `logexpm1`, `is_safe_float`, `handle_nan_values`, `RecoveryStrategy`,
+  `is_probability_distribution`, `check_bounds`, `check_matrix_bounds`,
+  `check_probability`, `check_log_probability`, `check_vector_finite`,
+  `safe_matrix_index`, `safe_pointer_offset`, `safe_array_size`,
+  `verify_simd_alignment`; the macros `LIBSTATS_ASSERT_BOUNDS`,
+  `LIBSTATS_ASSERT_MATRIX_BOUNDS` and `LIBSTATS_ASSERT_ALIGNMENT`; the concept
+  `stats::MathFunction`. The migration guide names replacements.
 - The local special-function cores (series, continued fractions, Temme
   tails, the logit-Newton beta inverse; the gamma inverse's closure stays
   until the pin bump), the Bessel tiers (`std::cyl_bessel_i` / A&S) with
@@ -196,6 +209,8 @@ and only its special-function calls were re-pointed at corvus.
   the x86 erf kernels in the SIMD TUs. `test_bessel_tier` → `test_bessel`.
 
 ### Fixed
+- `ValidationResult::getWorstPValue` returns NaN when either p-value is NaN. It
+  ignored a NaN Anderson-Darling p-value.
 - `UniformDistribution::uniformityTest` returns a p-value. It returned
   2 min(T, 2 - T) of its statistic T, as large as 2, and did not reject any of 8,000
   samples, uniform or not. It now needs 3 observations and returns NaN for data
@@ -272,8 +287,8 @@ and only its special-function calls were re-pointed at corvus.
   `clamp_log_probability` and their `vector_` forms return NaN for NaN; they
   returned the value they clamp to. `LogSpaceOps::isLogZero(NaN)` is false.
   `detail::log_sum_exp` of a span returns NaN when any value is NaN; it
-  skipped the NaN or returned a wrong finite number. `detail::clamp_safe` and
-  `safe_divide` return NaN for NaN too; they returned their default.
+  skipped the NaN or returned a wrong finite number. `detail::clamp_safe`
+  returns NaN for NaN too; it returned its default.
 - `detail::log_sum_exp(x, x)` of two equal infinities is that infinity; it was
   NaN.
 - `stats::analysis::kolmogorovSmirnovTest`, `andersonDarlingTest` and

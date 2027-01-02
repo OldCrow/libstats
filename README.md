@@ -99,14 +99,10 @@ A modern C++20 statistical distributions library demonstrating how to build stat
 - **SIMD Optimized**: Vectorized operations for bulk calculations
 - **Memory Safe**: RAII principles and smart pointer usage
 - **Exception Safe**: Robust error handling throughout
-- **C++20 Concepts**: Type-safe mathematical function interfaces
 - **Parallel Processing**: one thread pool whose idle workers sleep; a batch runs as one shared job
 
 ### 🛡️ **Safety & Numerical Stability**
-- **Memory Safety**: Comprehensive bounds checking and overflow protection
 - **Numerical Stability**: Safe mathematical operations and edge case handling
-- **Error Recovery**: Multiple strategies for handling numerical failures
-- **Convergence Detection**: Advanced monitoring for iterative algorithms
 - **Diagnostics**: Automated numerical health assessment
 
 ### 🧪 **Statistical Validation**
@@ -215,7 +211,6 @@ Headers depend strictly downward through six layers; `stats/analysis/` sits besi
 - Smart caching and adaptive algorithm selection
 
 ### 🛡️ **Safety**
-- Memory-safe operations with comprehensive bounds checking
 - Exception-safe error handling with safe factory methods
 - Thread-safe concurrent access with reader-writer locks
 - Numerical stability with log-space arithmetic
