@@ -393,7 +393,7 @@ create_libstats_gtest(test_grain_sizes test_grain_sizes.cpp)
 if(GTEST_FOUND)
     add_executable(test_header_facts test_header_facts.cpp)
     target_include_directories(test_header_facts PRIVATE ${LIBSTATS_BUILD_INCLUDE_DIRS})
-    target_link_libraries(test_header_facts PRIVATE GTest::gtest GTest::gtest_main)
+    target_link_libraries(test_header_facts PRIVATE GTest::gtest_main GTest::gtest)
     libstats_apply_warnings(test_header_facts)
     get_property(_libstats_simd_definitions CACHE LIBSTATS_SIMD_DEFINITIONS PROPERTY VALUE)
     foreach(
