@@ -160,6 +160,9 @@ cmake -B build-strict -DCMAKE_BUILD_TYPE=Strict
 cmake --build build-strict --parallel
 ```
 
+`-Werror` does not reach the linker, and this job runs on Linux. The two macOS build legs therefore
+fail on any `ld: warning:` line in their build log.
+
 ### Pre-commit hooks
 
 `.pre-commit-config.yaml` runs clang-format (`.clang-format`; it owns include

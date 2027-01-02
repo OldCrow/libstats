@@ -284,7 +284,22 @@ jobs:
           JOBS="${NUMBER_OF_PROCESSORS:-2}"
         fi
         echo "Parallel build jobs: ${JOBS}"
-        cmake --build build --config ${{ matrix.build_type }} --parallel "${JOBS}"
+        cmake --build build --config ${{ matrix.build_type }} --parallel "${JOBS}" 2>&1 |
+          tee "$RUNNER_TEMP/build.log"
+
+    # Apple's linker warns where the others say nothing, and -Werror does not reach it: a library
+    # linked twice (#415) passed here and failed a machine's visit. Linker warnings only, because
+    # GoogleTest's own sources warn under AppleClang 21.
+    - name: No linker warnings (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        log="$RUNNER_TEMP/build.log"
+        grep -q 'Linking CXX executable' "$log" || { echo "::error::no link step in the build log"; exit 1; }
+        if grep -B1 'ld: warning:' "$log"; then
+          echo "::error::the linker warned: see the lines above"
+          exit 1
+        fi
 
     - name: Setup Windows DLL paths
       if: runner.os == 'Windows'
