@@ -519,8 +519,13 @@ The work folder is outside the checkout because the scripts refuse one inside it
 
 **All**: `cmake` 3.25 or later, `ninja`, Python 3.11 or later with mpmath (Xcode's `python3` is 3.9; look
 for `python3.11` to `python3.14` and use that name). If mpmath is missing and the
-user agrees: `python3 -m venv ~/libstats-venv` (on Linux it may need the package `python3-venv`), then `~/libstats-venv/bin/pip install mpmath`, and use
-`~/libstats-venv/bin/python` for `python3` in steps 2 and 3. (Z has mpmath.)
+user agrees, in the checkout: `python3 -m venv build-venv` (git ignores it; on Linux it may need the package `python3-venv`),
+then `build-venv/bin/pip install mpmath`, and use `build-venv/bin/python` for `python3` in steps 2 and 3. (Z has mpmath.)
+
+**M and C: GoogleTest must be installed**; `--check` does not look for it. `brew list --versions googletest` must name a
+version; if not, and the user agrees, `brew install googletest`. Without it the build fetches and compiles
+GoogleTest, whose own header warns under AppleClang 21 (`-Wcharacter-conversion`), and `results` fails on any
+warning. [DERIVED from CI's macos-latest log, 2027-01-02; not seen on M or C.]
 
 - **Z.** The checkout is `C:\Users\gdwol\Development\libstats-avx-head`. Git commands go in
   PowerShell, because the key does not work from Git Bash; the rest in Git Bash. The script finds Visual Studio, sets up
