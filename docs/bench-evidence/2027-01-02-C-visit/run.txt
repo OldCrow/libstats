@@ -1,0 +1,15 @@
+2027-01-02 09:33:10 machine C at 432bca4f
+2027-01-02 09:33:10 results: running
+2027-01-02 09:41:27 results: pass, 8.3 min: 123 tests, 0 warnings; 2050 + 1149 + 1686 changes, all listed
+2027-01-02 09:41:27 score: running
+2027-01-02 09:42:27 score: pass, 1.0 min: fixed: 2050 rows, 0 skipped, 423 values clearly better, 18 clearly worse; offgrid: 1149 rows, 0 skipped, 345 values clearly better, 5 clearly worse
+2027-01-02 09:42:27 layout: running
+2027-01-02 09:42:27 layout: pass, 0.0 min: options as expected, warning that one is ignored: yes
+2027-01-02 09:42:27 gap: running
+2027-01-02 09:44:56 gap: pass, 2.5 min: RESULT: complete (smoke: no record)
+2027-01-02 09:44:56 auto: running
+2027-01-02 09:48:41 auto: pass, 3.8 min: RESULT: complete (smoke: no record)
+2027-01-02 09:48:41 capture: running
+2027-01-02 09:50:52 capture: pass, 2.2 min: timing method spaced-v3; 6 pin lines in capture.txt
+2027-01-02 09:50:52 report: /Users/wolfman/Development/runs/libstats/visit/record/report.md
+2027-01-02 09:50:52 RESULT: PASS

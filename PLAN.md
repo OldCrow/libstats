@@ -45,7 +45,7 @@ runbook", below).**
 | 2. Probes ("Probe runbook") | done 2026-12-25 | done 2026-12-25 | done 2026-12-26 | done 2026-12-26 | done 2026-12-25 |
 | Trial capture and slow-cell check ("Step 7 runbook", 0) | done 2026-12-31 | – | – | – | – |
 | 4.4 check ("4.4 check runbook") | done 2026-12-28 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 | done 2026-12-29 |
-| One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | **next** | optional |
+| One visit before the freeze ("Joint visit runbook", below) | done 2027-01-02 | done 2027-01-02 | done 2027-01-02 | **next** | done 2027-01-02 |
 | 5. Sitting ("Step 7 runbook", 1–10) | waits for 4 | after Z | after K | after I | – |
 
 What follows from the probes' rows is decided in "What the probes decide", below.
@@ -593,7 +593,7 @@ on Z, suits I. This is a timing run, about 100 minutes [estimate], and needs the
 | K | 2027-01-02 | `b2b98774` | pass; at `7bd6c334` it failed on a linker warning, fixed in #415 | pass | pass | pass | – |
 | I | 2027-01-02 | `7bd6c334` | pass | pass | pass | pass | within its limit, 1.019×; read and accepted by the user |
 | M | | | | | | | – |
-| C | | | | | | | – |
+| C | 2027-01-02 | `432bca4f` | pass | pass | pass | pass | – |
 
 *I's head check* [DERIVED, 2027-01-02]: `kAlignedHeadMin` stays at 1,024 for v3.0.0. A lower one is a possible gain
 for a later release: on misaligned output a head saves about 6% at 256 elements and 3 to 4% at 512 (medians

@@ -1,0 +1,42 @@
+{
+  "captured_at_utc": "2027-01-02T14-48-42Z",
+  "run_id": "2027-01-02T14-48-42Z_darwin-x86_64__sha-432bca4f",
+  "runs": 1,
+  "run_starts_utc": "14:49Z",
+  "git_branch": "",
+  "git_sha": "432bca4f",
+  "tree_dirty": 0,
+  "project_root": "/Users/wolfman/Development/runs/libstats/visit/bits/new",
+  "build_dir": "/Users/wolfman/Development/runs/libstats/visit/bits/new/build-release",
+  "build_type": "Release",
+  "cxx_compiler": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/c++",
+  "timing_method": "spaced-v3",
+  "core_placement": "none (no core topology or no hard affinity)",
+  "gap_us": 2000,
+  "include_large": false,
+  "warmup_s": 3,
+  "quiet_gate": "cpu:101, two consecutive 10 s windows",
+  "governor": "n/a",
+  "os": "darwin (macOS 26.7.5)",
+  "arch": "x86_64",
+  "simd_tier_capped": "",
+  "cpu_brand": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+  "physical_cores": 8,
+  "logical_cores": 16
+}
+
+2027-01-02 09:48:42 ==== capture 2027-01-02T14-48-42Z_darwin-x86_64__sha-432bca4f runs=1 gap_us=2000 large=false gate=cpu:101 dirty=0 cap= smoke=true
+2027-01-02 09:48:42 kernel=Darwin 25.6.0 x86_64 governor=n/a caffeinated=1
+2027-01-02 09:49:04 run 1 gate cpu=1.2,3.6 quiet
+2027-01-02 09:49:07 run 1 warm-up 3s discarded
+2027-01-02 09:49:07 run 1 start load=6.73
+2027-01-02 09:50:52 run 1 end exit=0 csv_lines=253 105s load=2.82
+2027-01-02 09:50:52 ==== capture end exit=0
+2027-01-02 09:50:52 clock check exit=0 -> logs/clock_check.txt: OK: one clock across the runs
+
+pin placement (start): none (no core topology or no hard affinity)
+clock pin (start): stood down, 10% of held level samples off the level (1.26050 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (start): off; 0 single-threaded cells, 0 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
+pin placement (end): none (no core topology or no hard affinity)
+clock pin (end): stood down, 10% of held level samples off the level (1.26050 ns/step, tol 1.5%; limit 10%): the spinners do not hold this clock
+clock pin (end): off; 168 single-threaded cells, 3 retakes, 0 irregular after 3 tries (median/min > 1.10 and median - min > 200 ns)
