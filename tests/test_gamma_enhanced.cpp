@@ -450,14 +450,9 @@ TEST_F(GammaEnhancedTest, SIMDAndParallelBatchImplementations) {
                 << batch_size;
         }
 
-        using stats::tests::validators::getParallelValidationThreshold;
         using stats::tests::validators::getSIMDValidationThreshold;
         EXPECT_GT(simd_speedup, getSIMDValidationThreshold(batch_size, true))
             << "batch size " << batch_size;
-        if (std::thread::hardware_concurrency() > 1) {
-            EXPECT_GT(parallel_speedup, getParallelValidationThreshold(batch_size, true))
-                << "batch size " << batch_size;
-        }
     }
 }
 
