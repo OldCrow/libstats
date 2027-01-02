@@ -472,8 +472,11 @@ The first five rows are the 7 that no defect makes fail. The last three rows fai
 Open, not part of this audit:
 - Timing: `test_math_comprehensive`, `ErfPerformance` and `GammaPerformance` assert a speed-up in a test without the `timing` label,
   as does `test_poisson_enhanced.cpp`.
-- `test_simd_dispatch_gates.cpp` (finding 10) cannot show that a tier needs DQ or FMA on a CPU that has both. It needs the gate to take
-  its CPU bits as arguments, a change in `src/simd_gates.h`.
+- `test_simd_dispatch_gates.cpp` (finding 10) could not show that a tier needs DQ or FMA on a CPU that has
+  both. Done since: the rules in `src/simd_gates.h` take the feature record, and the test puts made-up CPUs
+  to them. It failed on each of ten planted defects: each requirement of a gate dropped, and one too many
+  in each gate. The AVX-512 gate did not ask for AVX2 and FMA, though cl.exe uses both in its kernels
+  (9 FMA and 2 AVX2 instructions; clang-cl 1 AVX2); it does now.
 - The Shapiro-Wilk comment says χ²(1); the code uses χ²(2). The chi-squared tests leave out the expected mass outside the
   range of the data.
 

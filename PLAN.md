@@ -123,7 +123,7 @@ What follows from the probes' rows is decided in "What the probes decide", below
      values computed by the code under test; tolerances wide enough to hide the defect; cases that
      skip on every machine; tests that repeat another; state kept between cases or repeats.
      **Done on Z** [2027-01-01], report `docs/TEST_CORRECTNESS_AUDIT.md`. Each of the 1,430 correctness cases was seen to
-     fail on a planted defect, except seven that proved nothing. Merged: #397 to #409.
+     fail on a planted defect, except seven that proved nothing. Merged: #397 to #410.
      - Those seven are removed, and five cases that `test_analysis_reference.cpp` covers better [DECIDED, user,
        2027-01-01].
      - K, I and M run the library fixes of the audit (#399, #400, #401 and the entropy PR) at the joint
@@ -166,8 +166,11 @@ What follows from the probes' rows is decided in "What the probes decide", below
        read 0; Pareto's moments overflowed. Weibull and Pareto density kernels changed, so
        their timings on K, I and M must come from this code or later.
      - The `stats::detail` helpers that nothing calls or tests are removed, and
-       `ValidationResult::getWorstPValue` keeps a NaN [DECIDED, user, 2027-01-01], on
-       `v3/remove-unused-helpers`. Five were declared and never defined; six gave wrong results.
+       `ValidationResult::getWorstPValue` keeps a NaN [DECIDED, user, 2027-01-01], in
+       #410. Five were declared and never defined; six gave wrong results.
+     - The SIMD tier gates are tested for each CPU feature they require [DECIDED, user, 2027-01-01], on
+       `v3/simd-gate-test`: the rules in `src/simd_gates.h` take the feature record. The AVX-512
+       tier now needs AVX2 and FMA too: cl.exe uses both in its kernels.
      - `LogSpaceOps::logSumExp` and the matrix forms propagate a NaN, as `logSumExpArray` does; so do
        `safeLog` and `precomputeLogMatrix`, where negatives stay log-zero [DECIDED, user, 2026-12-31];
        in #400.

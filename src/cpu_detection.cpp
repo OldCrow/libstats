@@ -23,6 +23,7 @@
 
 #include "libstats/core/math_constants.h"
 #include "libstats/platform/platform_constants.h"
+#include "simd_gates.h"
 
 #include <array>
 #include <chrono>
@@ -795,6 +796,14 @@ bool supports_avx512bw() {
 
 bool supports_avx512vl() {
     return get_features().avx512vl;
+}
+
+bool simd_gates::avx512Tier() {
+    return allowsAvx512Tier(get_features());
+}
+
+bool simd_gates::avx2Tier() {
+    return allowsAvx2Tier(get_features());
 }
 
 bool supports_sve() {
