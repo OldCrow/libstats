@@ -166,7 +166,7 @@ Library findings (the two medium ones are fixed, see "Library fixes"; line numbe
 
 For the timing part: `PoissonEnhanced.SIMDAndParallelBatchImplementations` failed in 5 of 46 runs with
 8 programs at once and passes alone. Its speed-up assertions
-(`test_poisson_enhanced.cpp:364`, `:372`) depend on the machine's load, in a test without the `timing` label.
+(`test_poisson_enhanced.cpp:364`, `:372`) depend on the machine's load; ctest runs that case only under the `timing` label.
 
 Correctness suites with PR 2 (Zen 4, Release), no compiler warning: clang-cl 155 of 155, cl.exe 154 of 154,
 GCC 15.2 151 of 151, Clang 23.1.7 151 of 151. macOS: PR 1 passed in CI, PR 2 not run yet.
@@ -470,8 +470,12 @@ Also fixed:
 The first five rows are the 7 that no defect makes fail. The last three rows fail on gross defects, but not on what their names claim.
 
 Open, not part of this audit:
-- Timing: `test_math_comprehensive`, `ErfPerformance` and `GammaPerformance` assert a speed-up in a test without the `timing` label,
-  as does `test_poisson_enhanced.cpp`.
+- Timing labels: nothing to do. An earlier version of this report said that `ErfPerformance`, `GammaPerformance`
+  and a Poisson case assert a speed-up without the `timing` label. They have had it since #212
+  (`libstats_split_timing_cases` in `tests/CMakeLists.txt`): CI's selection leaves them out, as does `ctest -LE timing`.
+  Run directly, without ctest, a program runs its timing cases too.
+  Every case that asserts a speed-up is labelled. The unlabelled cases with a time limit guard against a hang or a
+  stall, and their limits are far from normal: `GammaQuantileAccuracy.LargeShape` takes 20 ms of its 1 s.
 - `test_simd_dispatch_gates.cpp` (finding 10) could not show that a tier needs DQ or FMA on a CPU that has
   both. Done since: the rules in `src/simd_gates.h` take the feature record, and the test puts made-up CPUs
   to them. It failed on each of ten planted defects: each requirement of a gate dropped, and one too many
