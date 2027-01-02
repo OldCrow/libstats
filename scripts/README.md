@@ -59,6 +59,9 @@ These are part of the normal development workflow and are expected to be used re
 - `freeze_visit.py` — one machine's checks before `src/` freezes, in one command: suite, results,
   accuracy of what changed, layout options, and the sitting tools as smokes. All platforms. `PLAN.md`,
   "Joint visit runbook".
+- `timing_tests_run.py` — builds the suite Release and runs every `timing` test, three passes
+  behind the quiet gate, then `simd_verification`; on Windows it opts each program out of power
+  throttling, which `ctest` cannot. All platforms; `--smoke` checks the plumbing.
 - `probe_run.py` — builds and runs the placement probes
   (`tools/bench/probes/`) on one machine behind its quiet gate; Linux, macOS
   and Windows; `--smoke` checks the plumbing. `PLAN.md`, "Probe runbook".

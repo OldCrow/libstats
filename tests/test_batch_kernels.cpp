@@ -6,6 +6,7 @@
 // wrapper with a wrong operation or a select with swapped arguments fails here.
 
 #include "batch_kernels.h"
+#include "libstats/platform/simd.h"
 
 #include <algorithm>
 #include <array>
@@ -308,6 +309,14 @@ TEST(BatchKernels, AddReciprocalCorrection) {
             }
         }
     }
+}
+
+// The tests above pass with the scalar fallback in place of the tier's kernels: the bits are the
+// same and only the speed is lost.
+TEST(BatchKernels, TheActiveTierIsNotTheFallback) {
+    if (!stats::simd::ops::VectorOps::is_simd_available())
+        GTEST_SKIP() << "no SIMD tier on this CPU or in this build";
+    EXPECT_NE(&batchKernels(), &kBatchKernelsFallback);
 }
 
 TEST(BatchKernels, StirlingFinish) {

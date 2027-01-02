@@ -537,18 +537,17 @@ TEST_F(GaussianEnhancedTest, AutoDispatchAssessment) {
             double performance_ratio = auto_time / traditional_time;
             // Auto-dispatch adds O(1) strategy-selection overhead (history query +
             // threshold comparison). For small batches this is proportionally large,
-            // but for large batches it is negligible. The threshold is intentionally
-            // generous to pass on a wide range of hardware: slow machines with higher
-            // overhead-to-computation ratios still satisfy the bound.
-            //   <= 100 elements : 10x  (strategy overhead dominates tiny computation)
-            //   > 100 elements  :  5x  (overhead should become small relative to work)
+            // but for large batches it is negligible.
+            //   <= 100 elements : 10x   (1.7 us of extra overhead a call read 41x at 5 elements)
+            //   > 100 elements  :  0.7x (0.08-0.1x on Zen 4; 1x if AUTO picks SCALAR)
             if (batch_size <= 100) {
                 EXPECT_LT(performance_ratio, 10.0)
                     << "Auto-dispatch should be reasonable for small batches (batch size "
                     << batch_size << ")";
             } else {
-                EXPECT_LT(performance_ratio, 5.0)
-                    << "Auto-dispatch overhead should be bounded for batch size " << batch_size;
+                // A bar of 1 or more passes an AUTO that picks SCALAR, whose ratio is 1.
+                EXPECT_LT(performance_ratio, 0.7)
+                    << "AUTO should beat a loop of scalar calls at batch size " << batch_size;
             }
         }
     }
