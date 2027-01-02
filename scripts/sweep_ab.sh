@@ -17,7 +17,7 @@
 # Results do not depend on load, so no quiet machine is needed.
 #
 # USAGE (from the repository root)
-#   scripts/sweep_ab.sh --old 0296770d --new 538ba00f --isa AVX2 --out ~/libstats-sweep-v130
+#   scripts/sweep_ab.sh --old 0296770d --new 538ba00f --isa AVX2 --out ~/Development/runs/libstats/sweep-v130
 #
 # Options:
 #   --old REV, --new REV  the commits to compare (required)
